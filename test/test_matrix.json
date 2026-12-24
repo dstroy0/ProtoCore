@@ -2738,7 +2738,8 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn"
@@ -2778,7 +2779,8 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
       ],
       "tests": [
         "env/http/test_h3_e2e"
@@ -2875,7 +2877,8 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<network_drivers/presentation/http/http_fields/http_fields.c>"
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>",
+        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server"
@@ -5154,7 +5157,8 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
+        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn"
@@ -5199,6 +5203,22 @@
       ],
       "extra_scripts": [
         "pre:test/gen_test_runners.py"
+      ]
+    },
+    
+    "native_quic_pn": {
+      "desc": "QUIC packet numbers: the packets that came, the ones in flight, ACK ranges and loss.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_HTTP3=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
+        "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
+        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/presentation/http/http3/test_quic_pn"
       ]
     },
     "native_quic_packet_rfc": {
@@ -5264,7 +5284,8 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>"
+        "+<src/server/storage/mnt/mnt.c>",
+        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server"

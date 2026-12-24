@@ -762,6 +762,9 @@ void test_a_request_past_the_buffer_is_refused()
     TEST_ASSERT_EQUAL_STRING("", status_on(0));
     deliver(0, bytes, sizeof(bytes), EMBED_FALSE);
     TEST_ASSERT_EQUAL_STRING("413", status_on(0));
+    // The client can stop its side, because the answer is there (RFC 9114 sec 4.1).
+    TEST_ASSERT_TRUE(find_stream(&g_qc, 0)->stop);
+    TEST_ASSERT_EQUAL_UINT64(H3_NO_ERROR, find_stream(&g_qc, 0)->stop_error);
     const size_t sent = find_stream(&g_qc, 0)->tx_have;
     deliver(0, bytes, sizeof(bytes), EMBED_TRUE);
     TEST_ASSERT_EQUAL_UINT(sent, find_stream(&g_qc, 0)->tx_have);
@@ -778,6 +781,43 @@ void test_a_request_past_the_buffer_is_refused()
     TEST_ASSERT_EQUAL_INT(0, g_requests);
     TEST_ASSERT_EQUAL_INT(0, g_fields);
     TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// The end of a stream frees its entry. A second stream in the same entry has none of the state of the first one.
+void test_the_end_of_a_stream_frees_its_entry(void)
+{
+    static uint8_t bytes[64];
+    fresh_h3();
+    H3ConnCtx *const h3 = (H3ConnCtx *)g_h3_b;
+    const size_t at = put_headers(bytes, sizeof(bytes), 1u);
+    for (uint64_t id = 0; id < 4u * 4u * PROTOCORE_H3_MAX_STREAMS; id += 4u)
+    {
+        deliver(id, bytes, at, EMBED_FALSE);
+        TEST_ASSERT_NOT_NULL(protocore_h3_stream_get(h3, id, EMBED_FALSE));
+        g_qc.cb.on_stream_closed(g_qc.cb.app, g_qc_ctx, id);
+        TEST_ASSERT_NULL(protocore_h3_stream_get(h3, id, EMBED_FALSE));
+    }
+    g_qc.cb.on_stream_closed(g_qc.cb.app, g_qc_ctx, 0); // no entry has this id
+    TEST_ASSERT_FALSE(g_qc.close_queued);
+}
+
+// RFC 9114 sec 6.2.1 and RFC 9204 sec 4.2: a client that ends one of these streams breaks the connection. A stream of
+// an unknown type can end.
+void test_the_end_of_a_critical_stream_closes_the_connection(void)
+{
+    static const uint8_t KINDS[4] = {0x00, 0x02, 0x03, 0x21};
+    for (size_t i = 0; i < 4u; i++)
+    {
+        fresh_h3();
+        deliver(2, &KINDS[i], 1, EMBED_FALSE);
+        TEST_ASSERT_FALSE(g_qc.close_queued);
+        g_qc.cb.on_stream_closed(g_qc.cb.app, g_qc_ctx, 2);
+        TEST_ASSERT_EQUAL(i < 3u, g_qc.close_queued);
+        if (i < 3u)
+        {
+            TEST_ASSERT_EQUAL_UINT64(H3_CLOSED_CRITICAL_STREAM, g_qc.close_error);
+        }
+    }
 }
 
 // A cookie or a user-agent that fills most of the buffer goes to the application whole.

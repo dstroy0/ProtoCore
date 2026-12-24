@@ -4235,6 +4235,7 @@ protocore_env(native_h3_conn
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -4280,6 +4281,7 @@ protocore_env(native_h3_e2e
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -4403,6 +4405,7 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -8310,6 +8313,7 @@ protocore_env(native_quic_conn
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -8387,6 +8391,26 @@ protocore_env(native_quic_packet_rfc
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# QUIC packet numbers: the packets that came, the ones in flight, ACK ranges and loss.
+protocore_env(native_quic_pn
+  SUITE unit/src/network_drivers/presentation/http/http3/test_quic_pn
+  SOURCES
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HTTP3=1"
+    "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # HTTP/3 server glue (network_drivers/presentation/http/http3/quic_server): the UDP-facing pool that routes datagrams by Destination Connection ID to a pool of QuicConn + H3Conn engines.
 protocore_env(native_quic_server
   SUITE unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server
@@ -8430,6 +8454,7 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_NET_STACK=1"

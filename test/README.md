@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **451 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **452 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -366,6 +366,7 @@ The native test matrix has **451 environments**, one for each feature. [`harness
 | `native_quic_crypto_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_crypto` | QUIC packet protection (network_drivers/presentation/http/http3/quic_crypto, RFC 9001 sec 5). |
 | `native_quic_frame_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_frame` | QUIC frame coding (network_drivers/presentation/http/http3/quic_frame, RFC 9000 sec 19). |
 | `native_quic_packet_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_packet` | QUIC packet headers and packet-number coding (network_drivers/presentation/http/http3/quic_packet, RFC 9000 sec 17). |
+| `native_quic_pn` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_pn` | QUIC packet numbers: the packets that came, the ones in flight, ACK ranges and loss. |
 | `native_quic_server` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server` | HTTP/3 server glue (network_drivers/presentation/http/http3/quic_server): the UDP-facing pool that routes datagrams by Destination Connection ID to a pool of QuicConn + H3Conn engines. |
 | `native_quic_tls_pqc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_WORKER_TASK_STACK=16384`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_tls` | TLS 1.3 QUIC handshake with the X25519MLKEM768 post-quantum hybrid group (IANA 0x11ec, PROTOCORE_ENABLE_PQC_KEX=1). |
 | `native_quic_tls_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_tls` | The TLS 1.3 server handshake state machine QUIC runs (network_drivers/presentation/http/http3/quic_tls, RFC 9001 / RFC 8446). |
@@ -392,10 +393,10 @@ The native test matrix has **451 environments**, one for each feature. [`harness
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
 | `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
-| `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
 | `native_scp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/scp/test_scp` | SCP (RCP) protocol wire codec (network_drivers/application/scp). |
@@ -495,10 +496,10 @@ The native test matrix has **451 environments**, one for each feature. [`harness
 | `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
 | `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
-| `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
 | `native_template` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_template` | test_template against the native_stack_http stack. |
 | `native_time_compat` | default | `unit/src/shared/time_compat/test_time_compat` | Reentrant broken-down UTC (shared/time_compat). |
 | `native_time_fallback` | `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/server/clock/time_source/test_time_source` | Multi-source time fallback matrix (server/clock/time_source). |
@@ -783,7 +784,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6639 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6672 test cases**, in **391** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -22984,7 +22985,7 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h3_conn (28 tests)</b></summary>
+<summary><b>test_h3_conn (30 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_request_dispatch_and_response</b></summary>
@@ -23174,18 +23175,38 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_request_past_the_buffer_is_refused</b> &mdash; <i>The first frame has no complete header, or another type than HEADERS.</i></summary>
+    <summary><b>test_a_request_past_the_buffer_is_refused</b> &mdash; <i>The client can stop its side, because the answer is there (RFC 9114 sec 4.1).</i></summary>
 
-    * **Objective**: The first frame has no complete header, or another type than HEADERS.
+    * **Objective**: The client can stop its side, because the answer is there (RFC 9114 sec 4.1).
     * **Assertions**:
       * `Assert equal string ("", status_on(0))`
       * `Assert equal string ("413", status_on(0))`
+      * `Assert true (find_stream(&g_qc, 0)->stop)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_NO_ERROR, find_stream(&g_qc, 0)->stop_error);`
       * `Assert equal uint (sent, find_stream(&g_qc, 0)->tx_have)`
       * `Assert equal string ("431", status_on(4))`
       * `Assert equal string ("431", status_on(8))`
       * `Assert equal int (0, g_requests)`
       * `Assert equal int (0, g_fields)`
       * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_a_stream_frees_its_entry</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (protocore_h3_stream_get(h3, id, EMBED_FALSE))`
+      * `Assert null (protocore_h3_stream_get(h3, id, EMBED_FALSE))`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_a_critical_stream_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert equal (i < 3u, g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_CLOSED_CRITICAL_STREAM, g_qc.close_error);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -23298,6 +23319,11 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
       * `Assert equal string ("GET", g_method)`
       * `Assert equal string ("/hello", g_path)`
       * `Assert true (got)`
+      * `Assert equal string ("/hello", g_path)`
+      * `Assert not equal (SIZE_MAX, p2)`
+      * `Assert true (n > 0)`
+      * `Assert true (answered)`
+      * `Assert false (QuicConnV.closed)`
   </details>
 
 </details>
@@ -48862,7 +48888,7 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (52 tests)</b></summary>
+<summary><b>test_quic_conn (69 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake_and_stream</b></summary>
@@ -48942,11 +48968,14 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_recv_ping_and_max_data</b></summary>
+    <summary><b>test_quic_recv_ping_and_max_data</b> &mdash; <i>A limit does not go down (RFC 9000 sec 4.1).</i></summary>
 
+    * **Objective**: A limit does not go down (RFC 9000 sec 4.1).
     * **Assertions**:
       * `Assert true (QuicConnV.ok)`
-      * `Assert false (QuicConnV.closed)`
+      * `Assert false (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(1000000, g_qc.tx_limit);`
+      * `TEST_ASSERT_EQUAL_UINT64(1000000, g_qc.tx_limit);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49036,28 +49065,39 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_recv_handshake_done_frame</b></summary>
+    <summary><b>test_quic_recv_handshake_done_frame</b> &mdash; <i>Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).</i></summary>
 
-    * **Assertions**:
-      * `Assert true (QuicConnV.ok)`
-      * `Assert false (QuicConnV.closed)`
+    * **Objective**: Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_stream_frames</b></summary>
+    <summary><b>test_quic_conn_app_frame_in_initial</b> &mdash; <i>Sec 12.4: a STREAM frame in an Initial packet does not reach the application.</i></summary>
 
+    * **Objective**: Sec 12.4: a STREAM frame in an Initial packet does not reach the application.
     * **Assertions**:
       * `Assert equal uint (0, g_stream_len)`
-      * `Assert true (g_stream_fin)`
-      * `Assert true (QuicConnV.ok)`
+      * `Assert false (g_stream_fin)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_crypto_window_clamp</b></summary>
+    <summary><b>test_quic_conn_stream_frames</b> &mdash; <i>Data after a gap does not go to the application, and its packet gets no ACK.</i></summary>
 
+    * **Objective**: Data after a gap does not go to the application, and its packet gets no ACK.
+    * **Assertions**:
+      * `Assert equal uint (0, g_stream_len)`
+      * `TEST_ASSERT_EQUAL_HEX64(0, g_qc.space[QUIC_ENC_APP].rx.seen);`
+      * `Assert equal uint (0, send_app())`
+      * `Assert true (g_stream_fin)`
+      * `TEST_ASSERT_EQUAL_UINT64(4, g_stream_id);`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_crypto_window_clamp</b> &mdash; <i>RFC 9000 sec 7.5: the data does not fit in the window.</i></summary>
+
+    * **Objective**: RFC 9000 sec 7.5: the data does not fit in the window.
     * **Assertions**:
       * `Assert true (QuicConnV.ok)`
-      * `Assert false (QuicConnV.closed)`
       * `Assert false (QuicConnV.closed)`
   </details>
 
@@ -49106,11 +49146,13 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_close_level_fallback</b></summary>
+    <summary><b>test_quic_conn_late_initial_has_no_effect</b> &mdash; <i>RFC 9001 sec 4.9.1: the Initial keys have no use after a Handshake packet.</i></summary>
 
+    * **Objective**: RFC 9001 sec 4.9.1: the Initial keys have no use after a Handshake packet.
     * **Assertions**:
-      * `Assert true (QuicConnV.n > 0)`
-      * `Assert true (QuicConnV.closed)`
+      * `Assert equal uint (0, QuicConnV.n)`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert false (QuicConnV.closed)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49127,36 +49169,263 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_stream_duplicate_and_stale_fin</b></summary>
+    <summary><b>test_quic_conn_stream_duplicate_and_stale_fin</b> &mdash; <i>The same bytes in a new packet.</i></summary>
 
+    * **Objective**: The same bytes in a new packet.
     * **Assertions**:
-      * `Assert true (QuicConnV.ok)`
+      * `Assert equal uint (4, g_stream_len)`
       * `Assert equal uint (4, g_stream_len)`
       * `Assert true (QuicConnV.ok)`
       * `Assert equal uint (4, g_stream_len)`
-      * `Assert true (QuicConnV.ok)`
-      * `Assert false (g_stream_fin)`
-      * `Assert true (QuicConnV.ok)`
+      * `Assert equal uint (6, g_stream_len)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY("abcdef", g_stream_data, 6);`
       * `Assert true (g_stream_fin)`
-      * `Assert true (QuicConnV.ok)`
       * `Assert false (g_stream_fin)`
+      * `Assert false (g_qc.close_queued)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_frame_dispatch_variants</b></summary>
+    <summary><b>test_quic_conn_final_size</b> &mdash; <i>RFC 9000 sec 4.5: each of these changes the end of the stream.</i></summary>
+
+    * **Objective**: RFC 9000 sec 4.5: each of these changes the end of the stream.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_loss_from_client</b> &mdash; <i>Packet 1 with "cd" got lost.</i></summary>
+
+    * **Objective**: Packet 1 with "cd" got lost.
+    * **Assertions**:
+      * `Assert equal uint (2, g_stream_len)`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY("abcdef", g_stream_data, 6);`
+      * `Assert true (g_stream_fin)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_ACK, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(4, f.ack.largest);`
+      * `TEST_ASSERT_EQUAL_UINT64(1, f.ack.first_range);`
+      * `TEST_ASSERT_EQUAL_UINT64(1, f.ack.range_count);`
+      * `Assert equal uint (2, f.ack.ranges_len)`
+      * `TEST_ASSERT_EQUAL_HEX8(1, f.ack.ranges[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0, f.ack.ranges[1]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_loss_from_server</b> &mdash; <i>The client has the last packet only.</i></summary>
+
+    * **Objective**: The client has the last packet only.
+    * **Assertions**:
+      * `Assert equal uint (1, queue_stream(0, part[i], 1, (embed_bool)(i == 3)))`
+      * `Assert true (send_app() > 0)`
+      * `Assert not null (st)`
+      * `Assert equal uint (0, st->tx_sent)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(0, f.stream.offset);`
+      * `TEST_ASSERT_EQUAL_UINT64(4, f.stream.length);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY("abcd", f.stream.data, 4);`
+      * `Assert true (f.stream.fin)`
+      * `TEST_ASSERT_EQUAL_UINT64(4, g_qc.tx_total); // a byte counts one time against the limit`
+      * `Assert equal uint (0, g_closed_count)`
+      * `Assert equal uint (1, g_closed_count)`
+      * `TEST_ASSERT_EQUAL_UINT64(0, g_closed_id);`
+      * `Assert null (entry_of(0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_ack_of_unsent_packet</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_many_requests</b> &mdash; <i>A late copy of a frame does not open an ended stream, and no data goes out on one.</i></summary>
+
+    * **Objective**: A late copy of a frame does not open an ended stream, and no data goes out on one.
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert equal uint (3, g_stream_len)`
+      * `TEST_ASSERT_EQUAL_UINT64(id, g_stream_id);`
+      * `Assert equal uint (2, queue_stream(id, "OK", 2, EMBED_TRUE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(id, f.stream.id);`
+      * `Assert equal uint (i + 1u, g_closed_count)`
+      * `Assert true (raised)`
+      * `TEST_ASSERT_EQUAL_UINT64(100, g_qc.bidi.base);`
+      * `Assert equal uint (0, g_stream_len)`
+      * `Assert null (entry_of(0))`
+      * `Assert equal uint (0, queue_stream(0, "OK", 2, EMBED_TRUE))`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_requests_end_out_of_order</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0)`
+      * `TEST_ASSERT_EQUAL_UINT64(4, g_closed_id);`
+      * `TEST_ASSERT_EQUAL_UINT64(0, g_qc.bidi.base);`
+      * `TEST_ASSERT_EQUAL_HEX64(2, g_qc.bidi.ended);`
+      * `Assert true (send_app() > 0)`
+      * `TEST_ASSERT_EQUAL_UINT64(0, g_closed_id);`
+      * `TEST_ASSERT_EQUAL_UINT64(2, g_qc.bidi.base);`
+      * `TEST_ASSERT_EQUAL_HEX64(0, g_qc.bidi.ended);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_client_resets_request</b> &mdash; <i>A second RESET_STREAM changes nothing.</i></summary>
+
+    * **Objective**: A second RESET_STREAM changes nothing.
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(7, g_qc.rx_total); // the final size counts against the limit (sec 4.5)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_RESET_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(0, f.stream_ctl.id);`
+      * `TEST_ASSERT_EQUAL_UINT64(0x10c, f.stream_ctl.value);`
+      * `TEST_ASSERT_EQUAL_UINT64(0, f.stream_ctl.size);`
+      * `Assert equal uint (0, queue_stream(0, "OK", 2, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_UINT64(7, g_qc.rx_total);`
+      * `Assert equal uint (0, g_closed_count)`
+      * `Assert equal uint (1, g_closed_count)`
+      * `Assert null (entry_of(0))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_client_stops_answer</b> &mdash; <i>The RESET_STREAM goes out again after a timeout.</i></summary>
+
+    * **Objective**: The RESET_STREAM goes out again after a timeout.
+    * **Assertions**:
+      * `Assert equal uint (5, queue_stream(0, "HELLO", 5, EMBED_FALSE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_RESET_STREAM, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(0x10c, f.stream_ctl.value);`
+      * `TEST_ASSERT_EQUAL_UINT64(5, f.stream_ctl.size);`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_RESET_STREAM, &f))`
+      * `Assert false (sent_frame(QUIC_FT_STREAM, &f))`
+      * `Assert equal uint (1, g_closed_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_stop_client_data</b></summary>
 
     * **Assertions**:
       * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_INT64(5, g_qc.space[QUIC_ENC_INITIAL].largest_acked);`
-      * `Assert false (g_qc.space[QUIC_ENC_INITIAL].ack_eliciting_rx)`
-      * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_INT64(5, g_qc.space[QUIC_ENC_INITIAL].largest_acked);`
-      * `Assert true (QuicConnV.ok)`
-      * `Assert true (QuicConnV.closed)`
-      * `Assert false (g_qc.space[QUIC_ENC_INITIAL].ack_eliciting_rx)`
-      * `Assert true (QuicConnV.ok)`
-      * `Assert false (QuicConnV.closed)`
+      * `Assert equal uint (3, queue_stream(0, "413", 3, EMBED_TRUE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_STOP_SENDING, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(0, f.stream_ctl.id);`
+      * `TEST_ASSERT_EQUAL_UINT64(0x100, f.stream_ctl.value);`
+      * `Assert true (sent_frame(QUIC_FT_STREAM, &f))`
+      * `Assert true (f.stream.fin)`
+      * `Assert false (QuicConnV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_obeys_client_limits</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (10, queue_stream(0, "0123456789", 10, EMBED_TRUE))`
+      * `Assert not null (st)`
+      * `Assert true (send_app() > 0)`
+      * `Assert equal uint (3, st->tx_sent)`
+      * `Assert false (st->tx_fin_sent)`
+      * `Assert equal uint (0, send_app())`
+      * `Assert true (send_app() > 0)`
+      * `Assert equal uint (5, st->tx_sent)`
+      * `TEST_ASSERT_EQUAL_UINT64(20, st->tx_limit);`
+      * `Assert true (send_app() > 0)`
+      * `Assert equal uint (10, st->tx_sent)`
+      * `Assert true (st->tx_fin_sent)`
+      * `TEST_ASSERT_EQUAL_UINT64(10, g_qc.tx_total);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_holds_client_to_limits</b> &mdash; <i>The limit of the connection goes up when the client used half of the step.</i></summary>
+
+    * **Objective**: The limit of the connection goes up when the client used half of the step.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(16, g_qc.rx_limit);`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_MAX_DATA, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(16, f.max_data.max);`
+      * `Assert equal uint (6, g_stream_len)`
       * `Assert equal uint (0, g_stream_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_wrong_stream_kind</b> &mdash; <i>RFC 9000 sec 19.4 to 19.10: a frame for a stream that cannot take it.</i></summary>
+
+    * **Objective**: RFC 9000 sec 19.4 to 19.10: a frame for a stream that cannot take it.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_server_control_streams</b> &mdash; <i>The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either.</i></summary>
+
+    * **Objective**: The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either.
+    * **Assertions**:
+      * `Assert equal uint (1, queue_stream(id, "\x02", 1, EMBED_FALSE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert false (entry_of(3)->tx_reset)`
+      * `Assert null (entry_of(3))`
+      * `Assert null (entry_of(7))`
+      * `Assert null (entry_of(11))`
+      * `Assert equal uint (0, g_closed_count)`
+      * `TEST_ASSERT_EQUAL_UINT64(before + 3u, g_qc.bidi.limit);`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_client_ends_control_stream</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1, g_closed_count)`
+      * `TEST_ASSERT_EQUAL_UINT64(2, g_closed_id);`
+      * `TEST_ASSERT_EQUAL_UINT64(1, g_qc.uni.base);`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_MAX_STREAMS_UNI, &f))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_path_challenge</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_PATH_RESPONSE, &f))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(ask + 1, f.path.data, 8);`
+      * `Assert equal uint (0, send_app())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_packets_in_flight_are_bounded</b> &mdash; <i>An ACK that we owe goes out with a full table.</i></summary>
+
+    * **Objective**: An ACK that we owe goes out with a full table.
+    * **Assertions**:
+      * `Assert equal uint (1, queue_stream(0, "x", 1, EMBED_FALSE))`
+      * `Assert equal uint (PROTOCORE_QUIC_INFLIGHT - 1u, sent)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_ACK, &f))`
+      * `Assert false (sent_frame(QUIC_FT_STREAM, &f))`
+      * `Assert true (send_app() > 0)`
+      * `Assert equal uint (2u * PROTOCORE_QUIC_INFLIGHT, st->tx_sent)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_frame_dispatch_variants</b> &mdash; <i>An ACK with the ECN counts, and then an older ACK.</i></summary>
+
+    * **Objective**: An ACK with the ECN counts, and then an older ACK.
+    * **Assertions**:
+      * `Assert true (send_app() > 0)`
+      * `TEST_ASSERT_EQUAL_UINT64(2, g_qc.space[QUIC_ENC_APP].next_pn);`
+      * `Assert true (QuicConnV.ok)`
+      * `TEST_ASSERT_EQUAL_INT64(1, g_qc.space[QUIC_ENC_APP].largest_acked);`
+      * `Assert false (g_qc.space[QUIC_ENC_APP].ack_eliciting_rx)`
+      * `TEST_ASSERT_EQUAL_INT64(1, g_qc.space[QUIC_ENC_APP].largest_acked);`
+      * `Assert true (QuicConnV.closed)`
+      * `Assert false (g_qc.space[QUIC_ENC_APP].ack_eliciting_rx)`
+      * `Assert true (QuicConnV.ok)`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert true (g_qc.space[QUIC_ENC_APP].ack_eliciting_rx)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49171,9 +49440,9 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
 
     * **Assertions**:
       * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT64(5, g_qc.space[QUIC_ENC_INITIAL].largest_rx);`
+      * `TEST_ASSERT_EQUAL_UINT64(5, g_qc.space[QUIC_ENC_INITIAL].rx.largest);`
       * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT64(5, g_qc.space[QUIC_ENC_INITIAL].largest_rx);`
+      * `TEST_ASSERT_EQUAL_UINT64(5, g_qc.space[QUIC_ENC_INITIAL].rx.largest);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49185,21 +49454,16 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_quic_conn_crypto_after_handshake_done</b></summary>
+    <summary><b>test_quic_conn_crypto_after_handshake_done</b> &mdash; <i>RFC 9001 sec 4.9.2: a late Handshake packet has no effect after the end of the handshake.</i></summary>
 
+    * **Objective**: RFC 9001 sec 4.9.2: a late Handshake packet has no effect after the end of the handshake.
     * **Assertions**:
-      * `Assert true (g_qc.handshake_done_sent)`
-      * `Assert false (g_qc.handshake_done_queued)`
-      * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT8(QTLS_DONE, g_qc.tls.state);`
-      * `Assert false (g_qc.handshake_done_queued)`
-      * `Assert false (QuicConnV.closed)`
-      * `Assert true (off > 0)`
-      * `Assert true (QuicConnV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT64(off + sizeof(frag), g_qc.space[QUIC_ENC_HANDSHAKE].crypto_rx_off);`
-      * `Assert true (g_qc.handshake_done_queued)`
-      * `Assert false (g_qc.handshake_done_sent)`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, g_qc.control_due & CTL_HANDSHAKE_DONE);`
+      * `Assert true (g_qc.space[QUIC_ENC_HANDSHAKE].discarded)`
+      * `TEST_ASSERT_EQUAL_UINT64(off, g_qc.space[QUIC_ENC_HANDSHAKE].crypto_rx_off);`
+      * `Assert false (g_qc.close_queued)`
       * `Assert false (g_hs_done)`
+      * `TEST_ASSERT_EQUAL_UINT8(QTLS_DONE, g_qc.tls.state);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49274,15 +49538,12 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
       * `Assert not null (st)`
       * `Assert true (st->tx_sent > 0)`
       * `Assert true (st->tx_sent < st->tx_have)`
-      * `TEST_ASSERT_EQUAL_UINT64(st->tx_sent, st->tx_off);`
+      * `Assert equal uint (st->tx_sent, st->tx_high)`
       * `Assert false (st->tx_fin_sent)`
       * `Assert true (QuicConnV.n > 0)`
       * `Assert equal uint (st->tx_have, st->tx_sent)`
       * `Assert true (st->tx_fin_sent)`
-      * `Assert equal uint (2, QuicConnV.n)`
-      * `Assert true (QuicConnV.n > 0)`
-      * `Assert equal uint (before + 2, st->tx_sent)`
-      * `Assert true (st->tx_fin_sent)`
+      * `Assert equal uint (0, QuicConnV.n)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -49342,6 +49603,7 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
     * **Assertions**:
       * `Assert true (QuicConnV.n > 0)`
       * `Assert true (g_qc.pto_armed)`
+      * `Assert true (QuicConnV.n > 0)`
       * `TEST_ASSERT_EQUAL_UINT8(8, g_qc.pto_count);`
       * `Assert true (g_qc.pto_armed)`
       * `TEST_ASSERT_EQUAL_UINT32(2097152000u, g_qc.pto_deadline_ms);`
@@ -49387,7 +49649,7 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
       * `Assert true (g_qc.pto_armed)`
       * `TEST_ASSERT_EQUAL_UINT32(1000 + PROTOCORE_QUIC_PTO_MS, g_qc.pto_deadline_ms);`
       * `Assert false (g_qc.pto_armed)`
-      * `TEST_ASSERT_EQUAL_UINT8(0, g_qc.pto_count);`
+      * `TEST_ASSERT_EQUAL_UINT8(3, g_qc.pto_count); // only an ACK takes the backoff away`
       * `Assert false (g_qc.pto_armed)`
   </details>
 
@@ -49407,11 +49669,9 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
     <summary><b>test_quic_conn_pto_requeues_handshake_done_once</b></summary>
 
     * **Assertions**:
-      * `Assert true (g_qc.handshake_done_sent)`
-      * `Assert true (g_qc.handshake_done_queued)`
-      * `Assert false (g_qc.handshake_done_sent)`
-      * `Assert true (g_qc.handshake_done_queued)`
-      * `Assert false (g_qc.handshake_done_sent)`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, g_qc.control_due & CTL_HANDSHAKE_DONE);`
+      * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
+      * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
   </details>
 
 </details>
@@ -49546,7 +49806,7 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_frame (13 tests)</b></summary>
+<summary><b>test_quic_frame (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9000_frame_type_table</b> &mdash; <i>sec 19.8: the STREAM type bits</i></summary>
@@ -49767,6 +50027,70 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
       * `Assert equal uint (0u, quic_frame_n)`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9000_ack_range_below_zero_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, QuicFrame.parse(quic_frame_work, FIRST, sizeof(FIRST), &f))`
+      * `Assert equal uint (0u, QuicFrame.parse(quic_frame_work, GAP, sizeof(GAP), &f))`
+      * `Assert equal uint (0u, QuicFrame.parse(quic_frame_work, LENGTH, sizeof(LENGTH), &f))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9000_ack_with_ranges</b> &mdash; <i>10, 9 and 8 came, 7 and 6 did not, 5 came, 4 did not, 3 came.</i></summary>
+
+    * **Objective**: 10, 9 and 8 came, 7 and 6 did not, 5 came, 4 did not, 3 came.
+    * **Assertions**:
+      * `Assert equal uint (9u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 10u, 0xA7u))`
+      * `Assert equal memory (WANT, g_out, 9)`
+      * `Assert equal uint (9u, QuicFrame.parse(quic_frame_work, WANT, sizeof(WANT), &f))`
+      * `Assert equal ptr (WANT + 5, f.ack.ranges)`
+      * `Assert equal uint (4u, f.ack.ranges_len)`
+      * `Assert equal uint (5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 0u, 1u))`
+      * `Assert equal uint (5u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, sizeof(g_out), 63u, UINT64_MAX))`
+      * `Assert equal uint (0u, QuicFrame.build_ack_ranges(quic_frame_work, g_out, cap, 10u, 0xA7u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9000_stream_control_frames</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (4u, QuicFrame.build_reset_stream(quic_frame_work, g_out, sizeof(g_out), 8u, 37u, 7u))`
+      * `Assert equal memory (RESET, g_out, 4)`
+      * `Assert equal uint (4u, QuicFrame.parse(quic_frame_work, RESET, 4, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(8u, f.stream_ctl.id);`
+      * `TEST_ASSERT_EQUAL_UINT64(37u, f.stream_ctl.value);`
+      * `TEST_ASSERT_EQUAL_UINT64(7u, f.stream_ctl.size);`
+      * `Assert equal uint (3u, QuicFrame.build_stop_sending(quic_frame_work, g_out, sizeof(g_out), 8u, 37u))`
+      * `Assert equal memory (STOP, g_out, 3)`
+      * `Assert equal uint (3u, QuicFrame.parse(quic_frame_work, STOP, 3, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(8u, f.stream_ctl.id);`
+      * `TEST_ASSERT_EQUAL_UINT64(37u, f.stream_ctl.value);`
+      * `Assert equal uint (4u, QuicFrame.parse(quic_frame_work, LIMIT, 4, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(4u, f.stream_ctl.id);`
+      * `TEST_ASSERT_EQUAL_UINT64(15293u, f.stream_ctl.value);`
+      * `Assert equal uint (2u, QuicFrame.build_max_streams(quic_frame_work, g_out, sizeof(g_out), EMBED_FALSE, 37u))`
+      * `Assert equal memory (BIDI, g_out, 2)`
+      * `Assert equal uint (2u, QuicFrame.build_max_streams(quic_frame_work, g_out, sizeof(g_out), EMBED_TRUE, 37u))`
+      * `Assert equal memory (UNI, g_out, 2)`
+      * `Assert equal uint (9u, QuicFrame.build_path_response(quic_frame_work, g_out, sizeof(g_out), PATH + 1))`
+      * `Assert equal memory (PATH, g_out, 9)`
+      * `Assert equal uint (9u, QuicFrame.parse(quic_frame_work, PATH, 9, &f))`
+      * `Assert equal ptr (PATH + 1, f.path.data)`
+      * `Assert equal uint (0u, QuicFrame.parse(quic_frame_work, PATH, 8, &f))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_stream_control_frames_without_room</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, QuicFrame.build_reset_stream(quic_frame_work, g_out, cap, 8u, 37u, 7u))`
+      * `Assert equal uint (0u, QuicFrame.parse(quic_frame_work, RESET, cap, &f))`
+      * `Assert equal uint (0u, QuicFrame.build_stop_sending(quic_frame_work, g_out, cap, 8u, 37u))`
+      * `Assert equal uint (0u, QuicFrame.build_max_streams(quic_frame_work, g_out, cap, EMBED_TRUE, 37u))`
+      * `Assert equal uint (0u, QuicFrame.build_path_response(quic_frame_work, g_out, 8, RESET))`
+  </details>
+
 </details>
 
 <details>
@@ -49932,6 +50256,114 @@ A full directory of all **6639 test cases**, in **390** test suite directories. 
       * `Assert false (quic_packet_ok)`
       * `Assert false (quic_packet_ok)`
       * `Assert false (quic_packet_ok)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_quic_pn (10 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_first_packet_is_new</b></summary>
+
+    * **Assertions**:
+      * `Assert false (QuicPn.duplicate(work, &g_rx, 0u))`
+      * `Assert true (QuicPn.duplicate(work, &g_rx, 0u))`
+      * `Assert false (QuicPn.duplicate(work, &g_rx, 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_first_packet_with_a_high_number</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(1000u, g_rx.largest);`
+      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
+      * `Assert false (QuicPn.duplicate(work, &g_rx, 999u))`
+      * `Assert true (QuicPn.duplicate(work, &g_rx, 1000u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_packets_out_of_order</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(6u, g_rx.largest);`
+      * `TEST_ASSERT_EQUAL_HEX64(0xBu, g_rx.seen); // 6, 5 and 3`
+      * `Assert false (QuicPn.duplicate(work, &g_rx, 4u))`
+      * `Assert true (QuicPn.duplicate(work, &g_rx, 3u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_window_edges</b> &mdash; <i>A step of the full window leaves only the new packet.</i></summary>
+
+    * **Objective**: A step of the full window leaves only the new packet.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX64(0x8000000000000001u, g_rx.seen);`
+      * `Assert false (QuicPn.duplicate(work, &g_rx, 1u))`
+      * `TEST_ASSERT_EQUAL_HEX64(3u, g_rx.seen);`
+      * `Assert true (QuicPn.duplicate(work, &g_rx, 0u))`
+      * `Assert false (QuicPn.duplicate(work, &g_rx, 1u))`
+      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
+      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_table_has_room_until_it_is_full</b></summary>
+
+    * **Assertions**:
+      * `Assert true (QuicPn.room(work, &g_tx))`
+      * `Assert false (QuicPn.room(work, &g_tx))`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.waiting(work, &g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ack_removes_only_what_it_has</b> &mdash; <i>The same ACK again removes nothing.</i></summary>
+
+    * **Objective**: The same ACK again removes nothing.
+    * **Assertions**:
+      * `Assert true (verdict.progress)`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, verdict.lost.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.waiting(work, &g_tx).streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(4u, QuicPn.waiting(work, &g_tx).control);`
+      * `Assert false (QuicPn.acked(work, &g_tx, &ack).progress)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ack_ranges</b> &mdash; <i>8 and 7, then 4, then 2 and 1.</i></summary>
+
+    * **Objective**: 8 and 7, then 4, then 2 and 1.
+    * **Assertions**:
+      * `Assert true (verdict.progress)`
+      * `TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), verdict.lost.streams); // three or more before 8`
+      * `TEST_ASSERT_EQUAL_HEX32(1u << 6, QuicPn.waiting(work, &g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_ranges_round_trip</b></summary>
+
+    * **Assertions**:
+      * `Assert true (n > 0u)`
+      * `Assert equal uint (n, QuicFrame.parse(work, frame, n, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(2u, f.ack.range_count);`
+      * `Assert equal (came, QuicPn.acked(work, &g_tx, &f.ack).progress)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_loss_needs_three_later_packets</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(0u, QuicPn.acked(work, &g_tx, &ack).lost.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.waiting(work, &g_tx).streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.acked(work, &g_tx, &ack).lost.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, QuicPn.waiting(work, &g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_lose_and_forget</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(2u, left.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, left.control);`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, QuicPn.waiting(work, &g_tx).streams | QuicPn.waiting(work, &g_tx).control);`
   </details>
 
 </details>

@@ -178,13 +178,14 @@ static size_t open_long(const uint8_t *dg, size_t len, QuicPacketKeys *keys, uin
         QuicCrypto.packet_unprotect(quic_crypto_work, work, off, (size_t)length, 0, keys, EMBED_TRUE, plain, &pn);
     return quic_crypto_n;
 }
+static uint64_t g_server_pn; // the number of the last 1-RTT packet of the server
+
 static size_t open_short(const uint8_t *dg, size_t len, uint8_t dcl, QuicPacketKeys *keys, uint8_t *plain)
 {
     static uint8_t work[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (work), .src = (dg), .bytes = (len));
-    uint64_t pn = 0;
-    size_t quic_crypto_n =
-        QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys, EMBED_FALSE, plain, &pn);
+    size_t quic_crypto_n = QuicCrypto.packet_unprotect(quic_crypto_work, work, 1 + dcl, len - (1 + dcl), 0, keys,
+                                                       EMBED_FALSE, plain, &g_server_pn);
     return quic_crypto_n;
 }
 static size_t extract_crypto(const uint8_t *p, size_t len, uint8_t *out)
@@ -309,6 +310,7 @@ void test_http3_get_end_to_end()
     QuicTp.defaults(quic_tp_work, &ctp);
     ctp.initial_max_data = 524288;
     ctp.initial_max_sd_bidi_local = 131072;
+    ctp.initial_max_sd_uni = 1024;
     uint8_t ctpe[128];
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;
@@ -539,4 +541,51 @@ void test_http3_get_end_to_end()
         }
     }
     TEST_ASSERT_TRUE(got);
+
+    // More requests on the same connection than its table has entries. Each one gets its answer.
+    uint64_t client_pn = 1;
+    for (uint64_t sid = 4; sid <= 100; sid += 4)
+    {
+        quic_frame_n = QuicFrame.build_ack(quic_frame_work, sfr, sizeof(sfr), g_server_pn, 0, 0);
+        sfrl = quic_frame_n;
+        sfrl += QuicFrame.build_stream(quic_frame_work, sfr + sfrl, sizeof(sfr) - sfrl, sid, 0, h3req, h3l, EMBED_TRUE);
+        s1l = build_short(s1, sizeof(s1), SERVER_SCID, sizeof(SERVER_SCID), client_pn, &ap_c, sfr, sfrl);
+        client_pn++;
+        g_path[0] = 0;
+        QuicConnV.bind.b = qc_b;
+        QuicConnV.recv_args.datagram = s1;
+        QuicConnV.recv_args.len = s1l;
+        QuicConn.recv(qc_ctx);
+        TEST_ASSERT_EQUAL_STRING("/hello", g_path);
+
+        embed_bool answered = EMBED_FALSE;
+        for (;;)
+        {
+            QuicConnV.send_args.out = sdg;
+            QuicConnV.send_args.cap = sizeof(sdg);
+            QuicConn.send(qc_ctx);
+            sl = QuicConnV.n;
+            if (sl == 0)
+            {
+                break;
+            }
+            const size_t p2 = open_short(sdg, sl, sizeof(SERVER_SCID), &ap_s, plain);
+            TEST_ASSERT_NOT_EQUAL(SIZE_MAX, p2);
+            size_t fo = 0;
+            while (fo < p2)
+            {
+                QuicFrameHeader f;
+                const size_t n = QuicFrame.parse(quic_frame_work, plain + fo, p2 - fo, &f);
+                TEST_ASSERT_TRUE(n > 0);
+                fo += n;
+                if (f.type >= QUIC_FT_STREAM && f.type <= QUIC_FT_STREAM + 7 && f.stream.id == sid)
+                {
+                    answered = (embed_bool)(f.stream.length > 0 && f.stream.fin != 0);
+                }
+            }
+        }
+        TEST_ASSERT_TRUE(answered);
+    }
+    QuicConn.is_closed(qc_ctx);
+    TEST_ASSERT_FALSE(QuicConnV.closed);
 }

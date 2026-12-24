@@ -599,6 +599,10 @@ src/
 │   │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   │   ├── quic_packet.c
 │   │   │   │   │   └── quic_packet.h
+│   │   │   │   ├── quic_pn/
+│   │   │   │   │   ├── CMakeLists.txt
+│   │   │   │   │   ├── quic_pn.c
+│   │   │   │   │   └── quic_pn.h
 │   │   │   │   ├── quic_server/
 │   │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   │   ├── quic_server.c
@@ -3061,6 +3065,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_PQ_ITEM_SIZE` | `32` | Bytes per preempting-queue item (the posted item must fit). |
 | `PROTOCORE_PQ_STACK` | `4096` | Stack (bytes) for each task of the preempt queue (ESP32). |
 | `PROTOCORE_PROTOBUF_BORROW` | `512u` | The writer and reader rows of the protobuf codec, one pair for each entry. |
+| `PROTOCORE_QUIC_INFLIGHT` | `10` | QUIC packets in flight for each number space. |
 | `PROTOCORE_QUIC_INGEST_RING` | `8` | Datagrams buffered from the stack task until the server poll drains them. |
 | `PROTOCORE_QUIC_MAX_CONNS` | `2` | Simultaneous HTTP/3 connections. |
 | `PROTOCORE_QUIC_MAX_DATAGRAM` | `1350` | Largest UDP payload the QUIC transport sends or accepts (conservative, under a 1500 MTU). |
