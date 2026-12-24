@@ -683,6 +683,22 @@ static const char OPCUA_TRANSPORT_URI[] =
 // protocore_config.h under PROTOCORE_ENABLE_OPCUA. Thus a deployment can override them. The struct default and the
 // builder fallback both use them, and the two cannot differ.
 
+#if PROTOCORE_HAS_NET_STACK
+// The header of each message: the type, the chunk type and the MessageSize (Part 6 sec 7.1.2.2).
+#define OPCUA_HEAD_LEN 8u
+
+// One client, and the message that comes in from it. The server takes the octets out of the receive ring at once. Thus
+// a message can be larger than the ring, and the TCP window stays open.
+typedef struct
+{
+    uint8_t msg[PROTOCORE_OPCUA_BUF];
+    size_t held;     ///< octets of the message that came
+    uint32_t serial; ///< the serial of the connection; a new one on the same index has another serial
+    uint8_t slot;
+    embed_bool used;
+} OpcuaConn;
+#endif
+
 // All the OPC UA state, in one owner of internal linkage. It holds the identity that the server advertises, and the
 // Read, Write and Browse resolvers of the application. On a build with a network stack, it also holds the receive and
 // response buffers. It holds the SecureChannel, the Session and the ContinuationPoints of the one client too. No
@@ -698,8 +714,8 @@ typedef struct
     const char *ns_uri[PROTOCORE_OPCUA_NAMESPACES + 1];
     uint16_t ns_n;
 #if PROTOCORE_HAS_NET_STACK
-    uint8_t msg[PROTOCORE_OPCUA_BUF]; // single-accessor reassembly buffer
-    uint8_t resp[2048];               // single-accessor response buffer (ACK / OPN / MSG response)
+    OpcuaConn conns[PROTOCORE_OPCUA_MAX_CONNS];
+    uint8_t resp[2048]; // the answer to one message (ACK, ERR, OPN or MSG)
     uint32_t channel_id;
     uint32_t token_id;
     uint32_t seq;
@@ -1566,8 +1582,8 @@ static void opcua_points_free(void)
 // Answers one MSG request: it builds the response of the service in s_opcua.resp, and gives its length. A request
 // that does not parse sets *malformed and gives 0. An unknown service answers with a ServiceFault, so that the
 // client never hangs.
-static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_t seq, int64_t now,
-                                   embed_bool *malformed)
+static size_t opcua_service_answer(const OpcUaMsg *msg, const uint8_t *octets, size_t msg_size, uint32_t seq,
+                                   int64_t now, embed_bool *malformed)
 {
     size_t n = 0;
     if (msg->type_id == OPCUA_ID_GET_ENDPOINTS_REQ)
@@ -1589,7 +1605,7 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_
     else if (msg->type_id == OPCUA_ID_READ_REQ)
     {
         OpcUaReadRequest rr;
-        if (!protocore_opcua_parse_read(s_opcua.msg, msg_size, &rr))
+        if (!protocore_opcua_parse_read(octets, msg_size, &rr))
         {
             *malformed = EMBED_TRUE;
             return 0;
@@ -1608,7 +1624,7 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_
     else if (msg->type_id == OPCUA_ID_BROWSE_REQ)
     {
         OpcUaBrowseRequest br;
-        if (!protocore_opcua_parse_browse(s_opcua.msg, msg_size, &br))
+        if (!protocore_opcua_parse_browse(octets, msg_size, &br))
         {
             *malformed = EMBED_TRUE;
             return 0;
@@ -1619,7 +1635,7 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_
     else if (msg->type_id == PROTOCORE_UA_ID_BRWS_NEXT_REQ)
     {
         OpcUaBrowseNextRequest bn;
-        if (!protocore_opcua_parse_browse_next(s_opcua.msg, msg_size, &bn))
+        if (!protocore_opcua_parse_browse_next(octets, msg_size, &bn))
         {
             *malformed = EMBED_TRUE;
             return 0;
@@ -1630,7 +1646,7 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_
     else if (msg->type_id == OPCUA_ID_WRITE_REQ)
     {
         OpcUaWriteRequest wr;
-        if (!protocore_opcua_parse_write(s_opcua.msg, msg_size, &wr))
+        if (!protocore_opcua_parse_write(octets, msg_size, &wr))
         {
             *malformed = EMBED_TRUE;
             return 0;
@@ -1657,122 +1673,189 @@ static size_t opcua_service_answer(const OpcUaMsg *msg, size_t msg_size, uint32_
     return n;
 }
 
+// The entry of the client on connection @p slot, or NULL.
+static OpcuaConn *opcua_conn_of(uint8_t slot)
+{
+    for (size_t i = 0; i < PROTOCORE_OPCUA_MAX_CONNS; i++)
+    {
+        if (s_opcua.conns[i].used && s_opcua.conns[i].slot == slot && s_opcua.conns[i].serial == conn_pool[slot].serial)
+        {
+            return &s_opcua.conns[i];
+        }
+    }
+    return NULL;
+}
+
+// The connection @p slot is over. Its entry goes to the next client.
+static void opcua_closed(uint8_t slot)
+{
+    OpcuaConn *const conn = opcua_conn_of(slot);
+    if (conn != NULL)
+    {
+        conn->used = EMBED_FALSE;
+    }
+}
+
+static void opcua_end(uint8_t slot)
+{
+    opcua_closed(slot);
+    conn_io_close(slot);
+}
+
+// Sends the Error message with @p code, and closes the connection (Part 6 sec 7.1.2.5).
+static void opcua_refuse(uint8_t slot, uint32_t code, const char *reason)
+{
+    const size_t len = protocore_opcua_build_error(code, reason, s_opcua.resp, sizeof(s_opcua.resp));
+    conn_io_send(slot, s_opcua.resp, len);
+    opcua_end(slot);
+}
+
+// True where a new client can take @p conn. A stop of the server ends a connection with no event. Thus an entry can
+// still be in use after the end of its connection, or when a new one has its index.
+static embed_bool opcua_conn_vacant(const OpcuaConn *conn)
+{
+    if (!conn->used || conn->serial != conn_pool[conn->slot].serial)
+    {
+        return EMBED_TRUE;
+    }
+    ConnPoolV.slot = conn->slot;
+    ConnPool.active(protocore_conn_pool_span());
+    return (embed_bool)!ConnPoolV.ok;
+}
+
+static void opcua_accept(uint8_t slot)
+{
+    for (size_t i = 0; i < PROTOCORE_OPCUA_MAX_CONNS; i++)
+    {
+        OpcuaConn *const conn = &s_opcua.conns[i];
+        if (opcua_conn_vacant(conn))
+        {
+            conn->used = EMBED_TRUE;
+            conn->slot = slot;
+            conn->serial = conn_pool[slot].serial;
+            conn->held = 0;
+            return;
+        }
+    }
+    opcua_refuse(slot, PROTOCORE_OPCUA_BAD_TCP_NOT_ENOUGH_RESOURCES, "too many clients");
+}
+
+// Moves octets from the ring until @p conn holds @p want octets of its message. True when it holds them.
+static embed_bool opcua_take(OpcuaConn *conn, size_t want)
+{
+    const size_t waits = conn_io_available(conn->slot);
+    const size_t need = want - conn->held;
+    const size_t len = waits < need ? waits : need;
+    conn_io_peek(conn->slot, 0, conn->msg + conn->held, len);
+    conn_io_consume(conn->slot, len);
+    conn->held += len;
+    return (embed_bool)(conn->held == want);
+}
+
+static embed_bool opcua_type_is(const UaMsgHeader *h, const char *type)
+{
+    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = h->type, .other = type, .bytes = 3) == 0);
+}
+
+// The answer to a Hello, in s_opcua.resp. Zero when the message is malformed.
+static size_t opcua_hello_answer(const uint8_t *msg, size_t len)
+{
+    OpcUaHello hello;
+    return protocore_opcua_parse_hello(msg, len, &hello)
+               ? protocore_opcua_build_ack(&hello, s_opcua.resp, sizeof(s_opcua.resp))
+               : 0;
+}
+
+// The answer to an OpenSecureChannel, in s_opcua.resp. Zero when the message is malformed.
+static size_t opcua_open_answer(const uint8_t *msg, size_t len, int64_t now)
+{
+    OpcUaOpenChannel oc;
+    if (!protocore_opcua_parse_open(msg, len, &oc))
+    {
+        return 0;
+    }
+    if (oc.secure_channel_id == 0) // a new channel, thus the server assigns its id
+    {
+        opcua_points_free();
+        oc.secure_channel_id = ++s_opcua.channel_id;
+    }
+    const uint32_t token = ++s_opcua.token_id;
+    const uint32_t seq = ++s_opcua.seq;
+    const uint32_t lifetime = oc.requested_lifetime ? oc.requested_lifetime : 3600000u;
+    return protocore_opcua_build_open_response(&oc, oc.secure_channel_id, token, seq, now, lifetime, s_opcua.resp,
+                                               sizeof(s_opcua.resp));
+}
+
+// Answers the whole message of @p conn. EMBED_FALSE when the connection must close: the message is malformed, or it is
+// a CloseSecureChannel.
+static embed_bool opcua_message_answered(const OpcuaConn *conn, const UaMsgHeader *h)
+{
+    const int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
+    size_t n = 0;
+    embed_bool stays = EMBED_FALSE;
+    if (opcua_type_is(h, "HEL"))
+    {
+        n = opcua_hello_answer(conn->msg, h->size);
+        stays = (embed_bool)(n > 0);
+    }
+    else if (opcua_type_is(h, "OPN"))
+    {
+        n = opcua_open_answer(conn->msg, h->size, now);
+        stays = (embed_bool)(n > 0);
+    }
+    else if (opcua_type_is(h, "MSG"))
+    {
+        OpcUaMsg m;
+        embed_bool malformed = (embed_bool)!protocore_opcua_parse_msg(conn->msg, h->size, &m);
+        if (!malformed)
+        {
+            n = opcua_service_answer(&m, conn->msg, h->size, ++s_opcua.seq, now, &malformed);
+        }
+        stays = (embed_bool)!malformed;
+    }
+    conn_io_send(conn->slot, s_opcua.resp, n);
+    return stays;
+}
+
 void protocore_opcua_rx(uint8_t slot)
 {
-    ConnPoolV.slot = slot;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok)
+    OpcuaConn *const conn = opcua_conn_of(slot);
+    // Read each message that is whole. A client can send a message behind another one, and does not wait between them.
+    while (conn != NULL && conn->used)
     {
-        return;
-    }
-
-    // Drain every complete UACP message currently in the rx ring (a client may
-    // pipeline HEL then OPN; each arrives framed by an 8-byte header + MessageSize).
-    for (;;)
-    {
-        if (conn_io_available(slot) < 8)
+        if (conn->held < OPCUA_HEAD_LEN && !opcua_take(conn, OPCUA_HEAD_LEN))
         {
-            return; // need the UACP header
+            return;
         }
-
-        uint8_t hdr[8];
-        conn_io_peek(slot, 0, hdr, 8);
         UaMsgHeader h;
-        if (!protocore_opcua_parse_header(hdr, 8, &h) || h.size < 8 || h.size > sizeof(s_opcua.msg))
+        (void)protocore_opcua_parse_header(conn->msg, OPCUA_HEAD_LEN, &h); // it has the 8 octets that it reads
+        if (h.size < OPCUA_HEAD_LEN || !(opcua_type_is(&h, "HEL") || opcua_type_is(&h, "OPN") ||
+                                         opcua_type_is(&h, "MSG") || opcua_type_is(&h, "CLO")))
         {
-            conn_io_close(slot);
+            opcua_refuse(slot, PROTOCORE_OPCUA_BAD_TCP_MESSAGE_TYPE_INVALID, "message type");
             return;
         }
-        if (conn_io_available(slot) < h.size)
+        if (h.size > sizeof(conn->msg))
         {
-            return; // wait for the full message
-        }
-
-        conn_io_peek(slot, 0, s_opcua.msg, h.size);
-        conn_io_consume(slot, h.size);
-
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "HEL", .bytes = 3) == 0)
-        {
-            OpcUaHello hello;
-            size_t n = 0;
-            if (protocore_opcua_parse_hello(s_opcua.msg, h.size, &hello))
-            {
-                n = protocore_opcua_build_ack(&hello, s_opcua.resp, sizeof(s_opcua.resp));
-            }
-            if (n > 0)
-            {
-                conn_io_send(slot, s_opcua.resp, n);
-            }
-            else
-            {
-                conn_io_close(slot);
-                return;
-            }
-        }
-        else if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "OPN", .bytes = 3) == 0)
-        {
-            OpcUaOpenChannel oc;
-            if (!protocore_opcua_parse_open(s_opcua.msg, h.size, &oc))
-            {
-                conn_io_close(slot);
-                return;
-            }
-            if (oc.secure_channel_id == 0) // fresh issue -> assign a channel id
-            {
-                opcua_points_free();
-                oc.secure_channel_id = ++s_opcua.channel_id;
-            }
-            uint32_t token = ++s_opcua.token_id;
-            uint32_t seq = ++s_opcua.seq;
-            uint32_t lifetime = oc.requested_lifetime ? oc.requested_lifetime : 3600000u;
-            int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
-            size_t n = protocore_opcua_build_open_response(&oc, oc.secure_channel_id, token, seq, now, lifetime,
-                                                           s_opcua.resp, sizeof(s_opcua.resp));
-            if (n > 0)
-            {
-                conn_io_send(slot, s_opcua.resp, n);
-            }
-            else
-            {
-                conn_io_close(slot);
-                return;
-            }
-        }
-        else if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "MSG", .bytes = 3) == 0)
-        {
-            OpcUaMsg m;
-            if (!protocore_opcua_parse_msg(s_opcua.msg, h.size, &m))
-            {
-                conn_io_close(slot);
-                return;
-            }
-            int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
-            uint32_t seq = ++s_opcua.seq;
-            embed_bool malformed = EMBED_FALSE;
-            const size_t n = opcua_service_answer(&m, h.size, seq, now, &malformed);
-            if (malformed)
-            {
-                conn_io_close(slot);
-                return;
-            }
-            if (n > 0)
-            {
-                conn_io_send(slot, s_opcua.resp, n);
-            }
-        }
-        else if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "CLO", .bytes = 3) == 0)
-        {
-            conn_io_close(slot);
+            opcua_refuse(slot, PROTOCORE_OPCUA_BAD_TCP_MESSAGE_TOO_LARGE, "message size");
             return;
+        }
+        if (!opcua_take(conn, h.size))
+        {
+            return;
+        }
+        conn->held = 0;
+        if (!opcua_message_answered(conn, &h))
+        {
+            opcua_end(slot);
         }
     }
 }
 
-// The OPC UA ProtoHandler (the dispatch seam of Layer 5) has only a data handler. The handshake reads from the
-// receive ring. Thus there is no accept, close or poll state for each connection. An accessor returns it, with no
-// dependency on the session, and Session.proto->register_builtins() installs it. A designated initializer binds each
-// member by its name, and not by its position. The server uses only the data seam, and the rest stay null.
-static const ProtoHandler s_opcua_handler = {.on_data = protocore_opcua_rx};
+// The OPC UA ProtoHandler, the dispatch seam of Layer 5. An abort goes to on_close. Session.proto->register_builtins()
+// installs it.
+static const ProtoHandler s_opcua_handler = {
+    .on_accept = opcua_accept, .on_data = protocore_opcua_rx, .on_close = opcua_closed};
 const ProtoHandler *protocore_opcua_protocore_handler(void)
 {
     return &s_opcua_handler;

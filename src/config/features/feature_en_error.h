@@ -1866,6 +1866,15 @@ static_assert((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS, "PROTO_MAX_HANDLERS must
 #ifndef PROTOCORE_OPCUA_BUF
 #define PROTOCORE_OPCUA_BUF 8192 ///< Server's advertised buffer / max-message size for the handshake.
 #endif
+#if PROTOCORE_OPCUA_BUF < 8192
+#error "ProtoCore: PROTOCORE_OPCUA_BUF must be >= 8192 (OPC UA Part 6 sec 7.1.2.3)"
+#endif
+#ifndef PROTOCORE_OPCUA_MAX_CONNS
+#define PROTOCORE_OPCUA_MAX_CONNS 2 ///< clients at one time. Each one has a message buffer of PROTOCORE_OPCUA_BUF.
+#endif
+#if PROTOCORE_OPCUA_MAX_CONNS < 1
+#error "ProtoCore: PROTOCORE_OPCUA_MAX_CONNS must be >= 1"
+#endif
 #ifndef PROTOCORE_OPCUA_READ_MAX
 #define PROTOCORE_OPCUA_READ_MAX 8 ///< max NodesToRead handled per ReadRequest.
 #endif
