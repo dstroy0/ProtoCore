@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -55,8 +55,9 @@ static size_t write_len(uint8_t *p, size_t len)
 // Append a TLV. Returns false on overflow.
 static embed_bool tlv(uint8_t *out, size_t cap, size_t *n, uint8_t tag, const uint8_t *val, size_t val_len)
 {
-    size_t need = 1 + len_octets(val_len) + val_len;
-    if (*n + need > cap)
+    const size_t head = 1u + len_octets(val_len);
+    // A sum with the length of the caller can wrap, and the difference cannot. The position is never past cap.
+    if ((val_len && !val) || head > cap - *n || val_len > cap - *n - head)
     {
         return EMBED_FALSE;
     }
@@ -70,7 +71,7 @@ static embed_bool tlv(uint8_t *out, size_t cap, size_t *n, uint8_t tag, const ui
     return EMBED_TRUE;
 }
 
-// Append a BER INTEGER (unsigned value, minimal length, leading 0x00 if the MSB is set).
+// Append a BER INTEGER (unsigned value, minimal length, leading 0x00 in front of a high first bit).
 static embed_bool protocore_ber_int(uint8_t *out, size_t cap, size_t *n, uint8_t tag, uint32_t v)
 {
     uint8_t buf[5];
@@ -103,7 +104,7 @@ static embed_bool protocore_ber_int(uint8_t *out, size_t cap, size_t *n, uint8_t
 static embed_bool protocore_ber_str(uint8_t *out, size_t cap, size_t *n, uint8_t tag, const char *s)
 {
     return tlv(out, cap, n, tag, (const uint8_t *)(s ? s : ""),
-               s ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap + 1) : 0);
+               s ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap) : 0);
 }
 
 static embed_bool protocore_ber_bool(uint8_t *out, size_t cap, size_t *n, uint8_t tag, embed_bool v)
@@ -117,7 +118,7 @@ static embed_bool protocore_ber_bool(uint8_t *out, size_t cap, size_t *n, uint8_
 static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, const uint8_t **vptr, size_t *vlen)
 {
     const uint8_t *q = *p;
-    if (q + 2 > end)
+    if (end - q < 2)
     {
         return EMBED_FALSE;
     }
@@ -126,7 +127,7 @@ static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, 
     if (len & 0x80)
     {
         size_t nb = len & 0x7F;
-        if (nb == 0 || nb > 4 || q + nb > end)
+        if (nb == 0 || nb > 4 || nb > (size_t)(end - q)) // cast: q is never past the end
         {
             return EMBED_FALSE;
         }
@@ -147,15 +148,32 @@ static embed_bool ber_read(const uint8_t *end, const uint8_t **p, uint8_t *tag, 
     return EMBED_TRUE;
 }
 
-// A big-endian unsigned BER INTEGER value (a leading 0x00 sign octet folds in harmlessly).
-static uint32_t ber_uint(const uint8_t *v, size_t n)
+// Read an INTEGER that is not negative (X.690 sec 8.3). A zero octet can come before the four octets of the value. A
+// value of more than 32 bits is an error, because its low part is another number.
+static embed_bool ber_uint(const uint8_t *v, size_t n, uint32_t *out)
 {
+    if (n == 0 || n > 5 || (n == 5 && v[0] != 0))
+    {
+        return EMBED_FALSE;
+    }
     uint32_t x = 0;
     for (size_t i = 0; i < n; i++)
     {
         x = (x << 8) | v[i];
     }
-    return x;
+    *out = x;
+    return EMBED_TRUE;
+}
+
+// Read a BOOLEAN: one octet, and each value other than zero is TRUE (X.690 sec 8.2).
+static embed_bool ber_bool(const uint8_t *v, size_t n, embed_bool *out)
+{
+    if (n != 1)
+    {
+        return EMBED_FALSE;
+    }
+    *out = v[0] != 0;
+    return EMBED_TRUE;
 }
 
 size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap)
@@ -191,6 +209,10 @@ size_t protocore_goose_pdu(const protocore_goose *g, uint8_t *out, size_t cap)
     }
 
     size_t content_len = n - RESERVE;
+    if (content_len > 0xFFFFu) // the reserved area has room for a length of two octets
+    {
+        return 0;
+    }
     size_t hdr = 1 + len_octets(content_len);
     // Move the content down so the 0x61 tag + length sit immediately before it (no gap).
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = out + hdr, .src = out + RESERVE, .bytes = content_len);
@@ -220,11 +242,11 @@ size_t protocore_goose_frame(const uint8_t *dst, const uint8_t *src, uint16_t ap
     out[21] = 0;
 
     size_t pdu = protocore_goose_pdu(g, out + 22, cap - 22);
-    if (!pdu)
+    if (!pdu || pdu > 0xFFFFu - 8u)
     {
         return 0;
     }
-    uint16_t goose_len = (uint16_t)(8 + pdu); // GOOSE header (8) + APDU
+    uint16_t goose_len = (uint16_t)(8 + pdu); // the header and the APDU. The test above bounds the sum
     out[16] = (uint8_t)(goose_len >> 8);
     out[17] = (uint8_t)goose_len;
     return 22 + pdu;
@@ -261,6 +283,7 @@ embed_bool protocore_goose_parse_frame(const uint8_t *buf, size_t len, protocore
         {
             return EMBED_FALSE;
         }
+        embed_bool ok = EMBED_TRUE;
         switch (tag)
         {
         case 0x80:
@@ -268,7 +291,7 @@ embed_bool protocore_goose_parse_frame(const uint8_t *buf, size_t len, protocore
             out->gocb_ref_len = vlen;
             break;
         case 0x81:
-            out->time_allowed_to_live = ber_uint(v, vlen);
+            ok = ber_uint(v, vlen, &out->time_allowed_to_live);
             break;
         case 0x82:
             out->dat_set = (const char *)v;
@@ -279,35 +302,37 @@ embed_bool protocore_goose_parse_frame(const uint8_t *buf, size_t len, protocore
             out->go_id_len = vlen;
             break;
         case 0x84:
-            if (vlen == 8)
-            {
-                out->t = v;
-            }
+            ok = vlen == 8; // a UtcTime has eight octets
+            out->t = v;
             break;
         case 0x85:
-            out->st_num = ber_uint(v, vlen);
+            ok = ber_uint(v, vlen, &out->st_num);
             break;
         case 0x86:
-            out->sq_num = ber_uint(v, vlen);
+            ok = ber_uint(v, vlen, &out->sq_num);
             break;
         case 0x87:
-            out->simulation = (vlen >= 1 && v[0] != 0);
+            ok = ber_bool(v, vlen, &out->simulation);
             break;
         case 0x88:
-            out->conf_rev = ber_uint(v, vlen);
+            ok = ber_uint(v, vlen, &out->conf_rev);
             break;
         case 0x89:
-            out->nds_com = (vlen >= 1 && v[0] != 0);
+            ok = ber_bool(v, vlen, &out->nds_com);
             break;
         case 0x8A:
-            out->num_entries = ber_uint(v, vlen);
+            ok = ber_uint(v, vlen, &out->num_entries);
             break;
         case 0xAB:
             out->all_data = v;
             out->all_data_len = vlen;
             break;
         default:
-            break; // unknown / future tags are skipped
+            break; // the walk steps over an unknown tag
+        }
+        if (!ok)
+        {
+            return EMBED_FALSE;
         }
     }
     return EMBED_TRUE;
