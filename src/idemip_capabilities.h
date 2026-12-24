@@ -47,10 +47,9 @@
 #define IDEMIP_ENABLE_UDP 1
 #endif
 
-// The port puts each frame of IPv4 and of IPv6 in the one transmit buffer that the driver gives. The send path of
-// idemIP has IPv4 only, and a second owner of that buffer would lose frames. Thus it stays out of the build.
+// The port gives each payload to the send path of idemIP. Thus the driver has one owner of its transmit buffer.
 #ifndef IDEMIP_ENABLE_IP_OUTPUT
-#define IDEMIP_ENABLE_IP_OUTPUT 0
+#define IDEMIP_ENABLE_IP_OUTPUT 1
 #endif
 
 #ifndef IDEMIP_ENABLE_TIME_DETERMINISM

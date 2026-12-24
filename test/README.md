@@ -792,7 +792,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7048 test cases**, in **396** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7063 test cases**, in **396** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -13904,7 +13904,7 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
 
     * **Assertions**:
       * `Assert false (answer_parse(p, n, 0x9999, &ip))`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, ip); // and no address is reported`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, ip); // no address`
       * `Assert true (answer_parse(p, n, 0x1234, &ip))`
   </details>
 
@@ -14047,6 +14047,7 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
       * `Assert true (set_server("192.0.2.53"))`
       * `Assert false (set_server("256.0.0.1"))`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert not null (d)`
       * `TEST_ASSERT_EQUAL_UINT8(192, d->addr[0]);`
       * `TEST_ASSERT_EQUAL_UINT8(53, d->addr[3]);`
   </details>
@@ -29380,7 +29381,7 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (13 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -29515,6 +29516,23 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(second.bytes, src, IDEMIP_IP6_ADDR_LEN);`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_too_big_lowers_the_segment_size</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (ND6_PATH_WRITE, tcp_captured_len())`
+      * `Assert true (host_peer_tcp_text_max() <= ND6_PATH_MTU - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_too_big_that_quotes_no_sent_octet_is_ignored</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, tcp_captured_len())`
+      * `Assert equal uint (ND6_PATH_WRITE, tcp_captured_len())`
+      * `Assert equal uint (ND6_PATH_WRITE, host_peer_tcp_text_max())`
+  </details>
+
 </details>
 
 <details>
@@ -29570,13 +29588,14 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_estimate_goes_with_the_last_connection</b></summary>
+    <summary><b>test_the_next_connection_starts_at_the_estimate</b></summary>
 
     * **Assertions**:
       * `Assert not null (first)`
       * `Assert not null (second)`
       * `Assert equal uint (PMTU4_WRITE, tcp_captured_len())`
-      * `Assert equal uint (PMTU4_WRITE, host_peer_tcp_text_max())`
+      * `Assert equal uint (PMTU4_TEXT_MAX, host_peer_tcp_text_max())`
+      * `Assert equal uint (too_bigs, host_peer_too_bigs())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -32391,7 +32410,7 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_inflate (11 tests)</b></summary>
+<summary><b>test_inflate (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc1951_hand_built_blocks</b> &mdash; <i>"AB": 'B' is 66.</i></summary>
@@ -32461,6 +32480,60 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
     <summary><b>test_two_blocks_concatenate</b> &mdash; <i>Non-final stored "Hi" (BFINAL=0 so the first octet is 0x00), then the final fixed "A".</i></summary>
 
     * **Objective**: Non-final stored "Hi" (BFINAL=0 so the first octet is 0x00), then the final fixed "A".
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_too_many_codes_are_refused</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_cut_dynamic_header_is_refused</b> &mdash; <i>The header takes 71 bits, and the code of symbol 18 ends at bit 74.</i></summary>
+
+    * **Objective**: The header takes 71 bits, and the code of symbol 18 ends at bit 74.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_code_length_is_refused</b> &mdash; <i>One code of 1 bit alone leaves a part of the code space with no symbol.</i></summary>
+
+    * **Objective**: One code of 1 bit alone leaves a part of the code space with no symbol.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_block_with_no_end_code_is_refused</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_code_that_does_not_fill_its_space_is_refused</b> &mdash; <i>Three literal codes of one bit</i></summary>
+
+    * **Objective**: Three literal codes of one bit
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_one_code_of_one_bit</b> &mdash; <i>The end code alone, as the bit 0</i></summary>
+
+    * **Objective**: The end code alone, as the bit 0
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_cut_extra_bits_are_refused</b> &mdash; <i>Literal 144 has 9 bits and length symbol 281 has 8.</i></summary>
+
+    * **Objective**: Literal 144 has 9 bits and length symbol 281 has 8.
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_cut_block_header_is_refused</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_literal_past_the_output_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (INFLATE_ERR_OVERFLOW, InflateV.value)`
+      * `TEST_ASSERT_EQUAL_HEX8('A', g_out[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0u, g_out[1]);`
   </details>
 
 </details>
@@ -52867,7 +52940,7 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_frame (17 tests)</b></summary>
+<summary><b>test_quic_frame (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc9000_frame_type_table</b> &mdash; <i>sec 19.8: the STREAM type bits</i></summary>
@@ -52904,9 +52977,9 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc9000_single_octet_frames</b> &mdash; <i>sec 19.1: PADDING has no semantic value; n of them are n zero octets, each parsed on its own</i></summary>
+    <summary><b>test_rfc9000_single_octet_frames</b> &mdash; <i>sec 19.1: n PADDING frames are n zero octets, and the parser takes one at a time</i></summary>
 
-    * **Objective**: sec 19.1: PADDING has no semantic value; n of them are n zero octets, each parsed on its own
+    * **Objective**: sec 19.1: n PADDING frames are n zero octets, and the parser takes one at a time
     * **Assertions**:
       * `Assert equal uint (1u, quic_frame_n)`
       * `TEST_ASSERT_EQUAL_HEX8(0x01, g_out[0]);`
@@ -53007,9 +53080,9 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc9000_connection_close_variants</b> &mdash; <i>transport variant: 0x1c, error PROTOCOL_VIOLATION (0x0a), triggering frame type CRYPTO (0x06)</i></summary>
+    <summary><b>test_rfc9000_connection_close_variants</b> &mdash; <i>The transport form: 0x1c, PROTOCOL_VIOLATION (0x0a), and the type of the frame at fault, CRYPTO (0x06)</i></summary>
 
-    * **Objective**: transport variant: 0x1c, error PROTOCOL_VIOLATION (0x0a), triggering frame type CRYPTO (0x06)
+    * **Objective**: The transport form: 0x1c, PROTOCOL_VIOLATION (0x0a), and the type of the frame at fault, CRYPTO (0x06)
     * **Assertions**:
       * `Assert equal uint (6u, quic_frame_n)`
       * `Assert equal memory (TRANSPORT, g_out, 6)`
@@ -53031,9 +53104,9 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc9000_transport_error_codes</b> &mdash; <i>RFC 9001 sec 4.8: a TLS alert travels as 0x0100 + the alert description</i></summary>
+    <summary><b>test_rfc9000_transport_error_codes</b> &mdash; <i>RFC 9001 sec 4.8: the code of a TLS alert is 0x0100 plus the alert description</i></summary>
 
-    * **Objective**: RFC 9001 sec 4.8: a TLS alert travels as 0x0100 + the alert description
+    * **Objective**: RFC 9001 sec 4.8: the code of a TLS alert is 0x0100 plus the alert description
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_HEX64(0x00u, (uint64_t)QUIC_ERR_NO_ERROR);`
       * `TEST_ASSERT_EQUAL_HEX64(0x01u, (uint64_t)QUIC_ERR_INTERNAL);`
@@ -53067,8 +53140,9 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_truncated_frames_are_refused</b></summary>
+    <summary><b>test_truncated_frames_are_refused</b> &mdash; <i>A CRYPTO frame, a STREAM frame and a CONNECTION_CLOSE frame have 1 of the 5 octets that they name.</i></summary>
 
+    * **Objective**: A CRYPTO frame, a STREAM frame and a CONNECTION_CLOSE frame have 1 of the 5 octets that they name.
     * **Assertions**:
       * `Assert equal uint (0u, quic_frame_n)`
       * `Assert equal uint (0u, quic_frame_n)`
@@ -53150,6 +53224,33 @@ A full directory of all **7048 test cases**, in **396** test suite directories. 
       * `Assert equal uint (0u, QuicFrame.build_stop_sending(quic_frame_work, g_out, cap, 8u, 37u))`
       * `Assert equal uint (0u, QuicFrame.build_max_streams(quic_frame_work, g_out, cap, EMBED_TRUE, 37u))`
       * `Assert equal uint (0u, QuicFrame.build_path_response(quic_frame_work, g_out, 8, RESET))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_frame_is_refused_at_each_cut</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_value_past_its_limit_is_refused</b> &mdash; <i>2^60 as a varint of 8 octets, and then the value above it</i></summary>
+
+    * **Objective**: 2^60 as a varint of 8 octets, and then the value above it
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_new_connection_id_is_refused</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_builder_is_refused_at_each_smaller_room</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal (0u, whole[i])`
+      * `Assert equal uint (cap >= whole[i] ? whole[i] : 0u, built[i])`
+      * `Assert equal uint (0u, QuicFrame.build_padding(quic_frame_work, g_out, 4u, 5u))`
+      * `Assert equal uint (0u, QuicFrame.build_crypto(quic_frame_work, g_out, 2u, 1u, NULL, 0u))`
+      * `Assert equal uint (3u, QuicFrame.build_crypto(quic_frame_work, g_out, 3u, 1u, NULL, 0u))`
   </details>
 
 </details>

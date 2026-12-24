@@ -277,11 +277,18 @@ unsigned host_peer_arp_announcements(void);
 /** @brief The other ARP REQUESTs that the stack sent (RFC 826): those that resolve an address. */
 unsigned host_peer_arp_requests(void);
 
+/** @brief An address behind the gateway of the stack, host order: 198.51.100.2 (RFC 5737). */
+#define HOST_PEER_FAR_IP 0xC6336402u
+
+/** @brief With @p on, each later IPv4 connection of the peer comes from HOST_PEER_FAR_IP, through the gateway. */
+void host_peer_far(embed_bool on);
+
 /**
- * @brief The MTU of the path behind the gateway (RFC 1191 sec 2). 0 is no limit.
+ * @brief The MTU of the path behind the gateway (RFC 1191 sec 2, RFC 8201 sec 3). 0 is no limit.
  *
  * The gateway drops each IPv4 datagram of the stack that has DF set and passes @p mtu. It answers each one with a
- * Datagram Too Big. @p quote_shift moves the quoted TCP sequence number, as a forged message does (RFC 5927 sec 7.2).
+ * Datagram Too Big. It drops each IPv6 packet that passes @p mtu too, and answers with a Packet Too Big. For TCP,
+ * @p quote_shift moves the quoted sequence number, as a forged message does (RFC 5927 sec 7.2).
  */
 void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift);
 
@@ -624,6 +631,9 @@ const uint8_t *protocore_net_host_sent(size_t *len);
 
 /** @brief Open a connection from the peer to the test listener of the stack. The block of the stack, or NULL. */
 protocore_pcb *host_peer_test_open(void);
+
+/** @brief As host_peer_test_open, over IPv6. The case brings IPv6 up with host_peer_ipv6_up first. */
+protocore_pcb *host_peer_test_open6(void);
 
 /**
  * @brief The block that a case binds to each entry of the connection pool that it sets up by hand.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for Path MTU Discovery over IPv4 in the idemIP adapter (src/ports/idemip/idemip_net.c). The peer of
@@ -35,9 +35,12 @@
 
 static const uint8_t s_text[PMTU4_WRITE];
 
+// Each connection comes from HOST_PEER_FAR_IP. RFC 1191 sec 6.2: the estimate is on the row of a destination that a
+// gateway leads to.
 void setUp(void)
 {
     host_peer_begin();
+    host_peer_far(EMBED_TRUE);
 }
 
 void tearDown(void)
@@ -52,7 +55,7 @@ static void write_text(protocore_pcb *pcb)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(pcb));
 }
 
-// One datagram of @p len octets from PMTU4_UDP_PORT to the peer. The result of the send.
+// One datagram of @p len octets from PMTU4_UDP_PORT to HOST_PEER_FAR_IP. The result of the send.
 static protocore_net_err send_octets(protocore_udp_pcb *pcb, uint16_t len)
 {
     protocore_pbuf *const b = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, len, PROTOCORE_NET_PBUF_RAM);
@@ -60,8 +63,8 @@ static protocore_net_err send_octets(protocore_udp_pcb *pcb, uint16_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = b->payload, .src = s_text, .bytes = len);
     protocore_net_ip to;
     // Explicit casts take one octet each out of the word
-    protocore_net_ip4_set(&to, (uint8_t)(HOST_PEER_IP >> 24), (uint8_t)(HOST_PEER_IP >> 16),
-                          (uint8_t)(HOST_PEER_IP >> 8), (uint8_t)HOST_PEER_IP);
+    protocore_net_ip4_set(&to, (uint8_t)(HOST_PEER_FAR_IP >> 24), (uint8_t)(HOST_PEER_FAR_IP >> 16),
+                          (uint8_t)(HOST_PEER_FAR_IP >> 8), (uint8_t)HOST_PEER_FAR_IP);
     const protocore_net_err sent = protocore_net_udp_sendto(pcb, b, &to, 9u);
     protocore_net_pbuf_free(b);
     return sent;
@@ -178,27 +181,27 @@ void test_the_estimate_returns_to_the_link_after_the_timeout(void)
     TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, host_peer_tcp_text_max());
 }
 
-// RFC 1191 sec 6.2: the estimate of a path sits on the per-host row of its destination. When the last connection to
-// the destination closes, the row goes, so that the table keeps a row for each open connection. Thus the next
-// connection starts at the MTU of the link.
-void test_the_estimate_goes_with_the_last_connection(void)
+// RFC 1191 sec 6.2: the estimate of a path is on the per-host row of its destination, and each connection to that
+// destination uses it. Thus the first segment of a later connection fits the path, and draws no Datagram Too Big.
+void test_the_next_connection_starts_at_the_estimate(void)
 {
     protocore_pcb *const first = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(first);
     host_peer_path_mtu(PMTU4_PATH_MTU, 0u);
     write_text(first);
     host_peer_advance(5000u);
-    host_peer_path_mtu(0u, 0u);
     host_peer_reset(host_peer_conn_of(first));
     host_peer_advance(100u);
     protocore_pcb *const second = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(second);
     (void)host_peer_tcp_text_max();
     tcp_capture_reset();
+    const unsigned too_bigs = host_peer_too_bigs();
     write_text(second);
     host_peer_advance(1000u);
     TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, tcp_captured_len());
-    TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, host_peer_tcp_text_max());
+    TEST_ASSERT_EQUAL_UINT(PMTU4_TEXT_MAX, host_peer_tcp_text_max());
+    TEST_ASSERT_EQUAL_UINT(too_bigs, host_peer_too_bigs());
 }
 
 // RFC 4884 sec 4: a Datagram Too Big can carry an ICMP Extension Structure behind the "original datagram" field. The

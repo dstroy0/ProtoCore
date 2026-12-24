@@ -6,9 +6,9 @@
  * @brief The stack task of idemIP and the protocore_net_* calls over it. See idemip_answers.h.
  *
  * idemIP decides, and this file acts. Dispatch reads each received frame and reports what it decided. The stack
- * task sends the reply, calls the callback of the control block, and gives the descriptor back. The send path
- * takes the octets of a write into the send storage of the TCB and queues them on TcpPcb. TcpOut decides when a
- * segment goes out and builds it. This file puts the IPv4 and Ethernet headers in front of it and posts the frame.
+ * task calls the callback of the control block, and gives the descriptor back. The send path takes the octets of a
+ * write into the send storage of the TCB and queues them on TcpPcb. TcpOut decides when a segment goes out and builds
+ * it. Output of idemIP takes the segment, and it does each step from there to the frames in the ring.
  *
  * Only the stack task touches a cell of idemIP. A call from another task goes through protocore_net_call_marshal.
  */
@@ -108,8 +108,9 @@ EMBED_BEGIN_DECLS
 /** @brief The MSS over IPv6: the Ethernet payload less the IPv6 and TCP headers (RFC 8200 sec 8.3). */
 #define NET_MSS6 ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN))
 
-/** @brief The octets in front of a TCP segment or a UDP datagram in a transmit buffer that carries IPv6. */
-#define NET_IP6_OFF (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN)
+/** @brief The longest message that this file builds for Output: an Ethernet payload with no IPv4 header. */
+#define NET_MESSAGE_BYTES (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN)
+static_assert(IDEMIP_OUTPUT_BYTES >= IDEMIP_ETH_MAX_PAYLOAD, "a row of Output has the largest datagram of this file");
 
 /** @brief The MSS that RFC 9293 sec 3.7.1 assumes when the peer announces none. */
 #define NET_MSS_DEFAULT 536u
@@ -126,9 +127,6 @@ EMBED_STATIC_ASSERT(NET_DHCP_MSG_BYTES >= IDEMIP_DHCP6_FIXED_LEN + 4u * 8u + NET
                                               IDEMIP_DHCP6_DUID_MAX + IDEMIP_DHCP6_IA_NA_FIXED_LEN +
                                               IDEMIP_DHCP6_IAADDR_FIXED_LEN + 64u,
                     "a DHCPv6 Request must fit NET_DHCP_MSG_BYTES");
-
-/** @brief The octets in front of a TCP segment or a UDP datagram in a transmit buffer. */
-#define NET_IP4_OFF (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN)
 
 /**
  * @brief The loopback interface: interface 1, and its IPv4 address 127.0.0.1 in host order (RFC 1122 sec 3.2.1.3 case
@@ -168,37 +166,18 @@ enum
     NET_PCB_CLOSED,   ///< the transport closed it. The TCB finishes the close, and no callback runs.
 };
 
-/**
- * @brief The frames that wait on the address of their next hop: IDEMIP_ARP_PENDING of them. ARP (RFC 826) and Neighbor
- *        Discovery (RFC 4861 sec 7.2.2) share the table, one frame for each unresolved hop.
- */
-#define NET_HOP_WAITS IDEMIP_ARP_PENDING
-
-/** @brief One frame that waits on the address of its next hop. net_hop_frame gives its octets. */
-typedef struct
-{
-    embed_bool waiting;                ///< the record holds a frame
-    embed_bool v6;                     ///< the hop is an IPv6 address, which Neighbor Discovery resolves
-    uint8_t tries;                     ///< the Neighbor Solicitations sent for an IPv6 hop
-    uint16_t len;                      ///< the octets of the frame
-    uint32_t hop;                      ///< the IPv4 next hop that the frame waits on, host order
-    uint32_t deadline;                 ///< the time past which a frame that waits on ARP drops
-    uint32_t asked;                    ///< the time of the last REQUEST or solicitation for the hop
-    uint8_t hop6[IDEMIP_IP6_ADDR_LEN]; ///< the IPv6 next hop that the frame waits on
-} NetHopWait;
-
 /** @brief The send storage of one TCB. The segments of its queue name octets in it. */
 typedef struct
 {
     uint8_t octets[PROTOCORE_NET_SND_BYTES];
-    uint16_t used;          ///< the octets written since the storage went empty
-    uint16_t acked;         ///< the octets of those that the peer acknowledged
-    uint32_t write_seq;     ///< the sequence number of the next octet a write queues
-    uint32_t rtt_start_ms;  ///< the time that the timed segment went out (RFC 6298 sec 2)
-    embed_bool rtt_timing;  ///< the TCB times a segment for a round-trip sample, at TcpPcbCtl::rtseq
-    embed_bool nodelay;     ///< the Nagle algorithm is off (RFC 9293 sec 3.7.4 MUST-17)
-    embed_bool fin_wait;    ///< CLOSE came in ESTABLISHED or SYN-RECEIVED: FIN-WAIT-1 of RFC 9293 sec 3.10.4
-    embed_bool pmtu_resend; ///< a Datagram Too Big lowered the path MTU, and each ACK sends a part again
+    uint16_t used;         ///< the octets written since the storage went empty
+    uint16_t acked;        ///< the octets of those that the peer acknowledged
+    uint32_t write_seq;    ///< the sequence number of the next octet a write queues
+    uint32_t rtt_start_ms; ///< the time that the timed segment went out (RFC 6298 sec 2)
+    embed_bool rtt_timing; ///< the TCB times a segment for a round-trip sample, at TcpPcbCtl::rtseq
+    embed_bool nodelay;    ///< the Nagle algorithm is off (RFC 9293 sec 3.7.4 MUST-17)
+    embed_bool fin_wait;   ///< CLOSE came in ESTABLISHED or SYN-RECEIVED: FIN-WAIT-1 of RFC 9293 sec 3.10.4
+    uint16_t resend_mss;   ///< the MSS of the part that went again for a Datagram Too Big, 0 for none
 } NetSend;
 
 /** @brief One buffer that protocore_net_pbuf_alloc gave out. */
@@ -233,6 +212,8 @@ typedef struct
     uint8_t *ip4_addr;
     uint8_t *ip6_addr;
     uint8_t *ip6_select;
+    uint8_t *ip6_ident;
+    uint8_t *output;
     uint8_t *pmtu4;
     uint8_t *raw_pcb;
     uint8_t *udp_pcb;
@@ -279,11 +260,9 @@ struct IdemipNetStorage
     NetSend *send; ///< the send storage of each TCB, IDEMIP_TCP_PCBS of them, in a cellblock of its own
     protocore_udp_pcb udp[IDEMIP_UDP_PCBS];
     NetPbuf pbufs[PROTOCORE_NET_PBUFS];
-    protocore_pbuf rx;                  ///< the run that a receive callback gets
-    uint8_t *transmit;                  ///< the transmit buffer that interface 0 holds, NULL for none
-    uint8_t transmit_index;             ///< its descriptor
-    NetHopWait hop_wait[NET_HOP_WAITS]; ///< the frames that wait on the address of their next hop
-    IdemIpDadCfg dad_cfg;               ///< the configuration that Dad.bind takes
+    protocore_pbuf rx;    ///< the run that a receive callback gets
+    uint8_t *message;     ///< the NET_MESSAGE_BYTES octets that take each message before Output takes it
+    IdemIpDadCfg dad_cfg; ///< the configuration that Dad.bind takes
 #if PROTOCORE_NET_IID_EUI64
     uint8_t iid[IDEMIP_ETHIP6_IID_LEN]; ///< the interface identifier of interface 0 (RFC 2464 sec 4)
 #else
@@ -292,13 +271,9 @@ struct IdemipNetStorage
     uint8_t *iid_key;      ///< a key of this boot only, in the secure pool, until a store keeps it. NULL for none
     embed_bool iid_seeded; ///< Iid took its two keys (RFC 7217 sec 5, RFC 8981 sec 3.3.2)
 #endif
-    uint8_t hop_limit6;                         ///< CurHopLimit (RFC 4861 sec 6.3.4), 0 for the default of 64
-    uint32_t retrans6_ms;                       ///< RetransTimer (RFC 4861 sec 6.3.4), 0 for the default of sec 10
-    uint8_t router_probe6[IDEMIP_IP6_ADDR_LEN]; ///< the router that RFC 4191 sec 3.5 probes in the next pass
-    embed_bool router_probe6_due;               ///< router_probe6 holds a router to probe
-    uint32_t router_share_key;                  ///< the random word of the router choice (RFC 4311 sec 2)
-    embed_bool v6_up;                           ///< interface 0 formed its link-local address for this link
-    embed_word call_read;                       ///< the ticket of the next call that the stack task runs
+    uint32_t retrans6_ms; ///< RetransTimer (RFC 4861 sec 6.3.4), 0 for the default of sec 10
+    embed_bool v6_up;     ///< interface 0 formed its link-local address for this link
+    embed_word call_read; ///< the ticket of the next call that the stack task runs
     protocore_platform_task task;
     const IdemIpPhyDriver *driver;           ///< the link driver of interface 0
     IdemIpDhcp4Cfg dhcp_cfg;                 ///< the configuration that Dhcp4.bind takes
@@ -339,9 +314,9 @@ struct IdemipNetStorage
 // the stack runs from its start to the end of the program.
 // The cells that net_take_all takes, each with the cost of its cell.
 #define NET_UNIT_CELL(borrow_) PROTOCORE_CELLBLOCK_BYTES(borrow_)
-// The RFC 7217 generator only where the identifiers do not come from the EUI-64
+// The unit that forms the interface identifiers: Ethip6 forms them from the EUI-64, and Iid by RFC 7217
 #if PROTOCORE_NET_IID_EUI64
-#define NET_IID_CELL 0u
+#define NET_IID_CELL NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW)
 #else
 #define NET_IID_CELL NET_UNIT_CELL(IDEMIP_IID_BORROW)
 #endif
@@ -355,7 +330,7 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_TICK_BORROW) + NET_UNIT_CELL(IDEMIP_DISPATCH_BORROW) + NET_UNIT_CELL(IDEMIP_STATS_BORROW) +  \
      NET_UNIT_CELL(IDEMIP_PHY_BORROW) + NET_UNIT_CELL(IDEMIP_DMA_BORROW) + NET_UNIT_CELL(IDEMIP_DHCP4_BORROW) +        \
      NET_UNIT_CELL(IDEMIP_DHCP6_BORROW) + NET_UNIT_CELL(IDEMIP_ACD_BORROW) + NET_UNIT_CELL(IDEMIP_IP4_ROUTE_BORROW) +  \
-     NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) +                                        \
+     NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_IDENT_BORROW) +                                     \
      NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) + NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) +    \
      NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
@@ -365,28 +340,29 @@ struct IdemipNetStorage
 // The frame storage of interface 0, apart from each borrow: each pool starts on a cache line (dma.h).
 #define NET_RX_FRAMES_BYTES (IDEMIP_RX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
 #define NET_TX_FRAMES_BYTES (IDEMIP_TX_DESCRIPTORS * IDEMIP_DMA_BUF_STRIDE)
-// The octets of the frames that wait on their next hop, one buffer for each record of hop_wait.
-#define NET_HOP_FRAMES_BYTES (NET_HOP_WAITS * IDEMIP_DMA_BUF_STRIDE)
+// The borrow of Output with its rows of datagrams, and then the message buffer. The sum is a whole number of cache
+// lines, as a frame pool is.
+#define NET_OUT_MESSAGE_AT IDEMIP_ROUND_UP(IDEMIP_OUTPUT_BORROW, MMGR_CARCER_ALIGN)
+#define NET_OUT_BYTES IDEMIP_ROUND_UP(NET_OUT_MESSAGE_AT + NET_MESSAGE_BYTES, IDEMIP_CACHE_LINE_BYTES)
 
 // Where the die has a second segment of DRAM (pool_placement.h), pools of the stack go there.
 // ESP32-S3: the receive frames take the first segment, and the send cells take the second. These are the two
-// largest pools there. The frames that wait on their next hop follow the receive frames.
+// largest pools there. The rows of Output follow the receive frames.
 //
-// Classic ESP32: the six pools take the segment in a row from its base. The three frame pools come first, and each
-// frame pool is a whole number of cache lines. Thus each pool after them starts on a cache line too. The run ends at
-// or below the pools of other modules at the top of the segment (dram2_layout.h).
+// Classic ESP32: the six pools take the segment in a row from its base. The two frame pools and the rows of Output come
+// first, and each one is a whole number of cache lines. Thus each pool after them starts on a cache line too. The run
+// ends at or below the pools of other modules at the top of the segment (dram2_layout.h).
 #if PROTOCORE_HAS_DRAM2 && PROTOCORE_HAS_DRAM3
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
 PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, PROTOCORE_DRAM3_BASE, PROTOCORE_DRAM3_END);
 PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_END);
-PROTOCORE_POOL_PLACED(net_hop_frames, NET_HOP_FRAMES_BYTES, PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES,
-                      PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_PLACED(net_out_rows, NET_OUT_BYTES, PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_END);
 ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
 #elif PROTOCORE_HAS_DRAM2
 #define NET_TX_FRAMES_AT (PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES)
-#define NET_HOP_FRAMES_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
-#define NET_SEND_CELLS_AT (NET_HOP_FRAMES_AT + NET_HOP_FRAMES_BYTES)
+#define NET_OUT_ROWS_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
+#define NET_SEND_CELLS_AT (NET_OUT_ROWS_AT + NET_OUT_BYTES)
 #define NET_UNIT_CELLS_AT (NET_SEND_CELLS_AT + NET_SEND_CELLS_BYTES)
 #define NET_CTX_CELLS_AT (NET_UNIT_CELLS_AT + NET_UNIT_BYTES)
 PROTOCORE_POOL_PLACED(net_unit_cells, NET_UNIT_BYTES, NET_UNIT_CELLS_AT, PROTOCORE_DRAM2_TOP);
@@ -394,12 +370,12 @@ PROTOCORE_POOL_PLACED(net_ctx_cells, NET_CTX_CELLS_BYTES, NET_CTX_CELLS_AT, PROT
 PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, NET_SEND_CELLS_AT, PROTOCORE_DRAM2_TOP);
 PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_TOP);
 PROTOCORE_POOL_PLACED(net_tx_frames, NET_TX_FRAMES_BYTES, NET_TX_FRAMES_AT, PROTOCORE_DRAM2_TOP);
-PROTOCORE_POOL_PLACED(net_hop_frames, NET_HOP_FRAMES_BYTES, NET_HOP_FRAMES_AT, PROTOCORE_DRAM2_TOP);
+PROTOCORE_POOL_PLACED(net_out_rows, NET_OUT_BYTES, NET_OUT_ROWS_AT, PROTOCORE_DRAM2_TOP);
 #else
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
 PROTOCORE_POOL_STORAGE(net_send_cells, NET_SEND_CELLS_BYTES);
-PROTOCORE_POOL_STORAGE(net_hop_frames, NET_HOP_FRAMES_BYTES);
+PROTOCORE_POOL_STORAGE(net_out_rows, NET_OUT_BYTES);
 ParsMemoriaeInternae(net_rx_frames, NET_RX_FRAMES_BYTES);
 ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
 #endif
@@ -484,7 +460,7 @@ static embed_bool net_take_all(NetUnits *u)
     u->acd[0] = net_take(IDEMIP_ACD_BORROW, idemip_owner_acd, &whole);
     u->ip4_route = net_take(IDEMIP_IP4_ROUTE_BORROW, idemip_owner_ip4_route, &whole);
     u->pmtu4 = net_take(IDEMIP_PMTU4_BORROW, idemip_owner_pmtu4, &whole);
-    u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6, &whole);
+    u->ip6_ident = net_take(IDEMIP_IP6_IDENT_BORROW, idemip_owner_ip6_ident, &whole);
     u->ip6_addr = net_take(IDEMIP_IP6_ADDR_BORROW, idemip_owner_ip6_addr, &whole);
     u->ip6_select = net_take(IDEMIP_IP6_SELECT_BORROW, idemip_owner_ip6_select, &whole);
     u->ip6_reass = net_take(IDEMIP_IP6_REASS_BORROW, idemip_owner_ip6_reass, &whole);
@@ -495,10 +471,14 @@ static embed_bool net_take_all(NetUnits *u)
     u->slaac[0] = net_take(IDEMIP_SLAAC_BORROW, idemip_owner_slaac, &whole);
     u->loopif = net_take(IDEMIP_LOOPIF_BORROW, idemip_owner_loopif, &whole);
     u->ip4_ident = net_take(IDEMIP_IP4_IDENT_BORROW, idemip_owner_ip4_ident, &whole);
-#if !PROTOCORE_NET_IID_EUI64
+#if PROTOCORE_NET_IID_EUI64
+    u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6, &whole);
+#else
     // The generator holds the two RFC 7217 sec 5 keys, as the ISN unit holds its RFC 6528 key, and clear zeroes them
     u->iid = net_take(IDEMIP_IID_BORROW, idemip_owner_iid, &whole);
 #endif
+    // The rows of datagrams have a pool of their own, which one start of the stack uses
+    u->output = mmgr_pars_storage_net_out_rows;
     return whole;
 }
 
@@ -528,6 +508,8 @@ static void net_clear_all(const NetUnits *u)
     Ip4Addr.clear(u->ip4_addr);
     Ip6Addr.clear(u->ip6_addr);
     Ip6Select.clear(u->ip6_select);
+    Ip6Ident.clear(u->ip6_ident);
+    Output.clear(u->output);
     Pmtu4.clear(u->pmtu4);
     RawPcb.clear(u->raw_pcb);
     UdpPcb.clear(u->udp_pcb);
@@ -555,10 +537,40 @@ static void net_clear_all(const NetUnits *u)
     }
 }
 
+// Binds the send path of idemIP, and then the units that send through it. Igmp and Mld6 send each message that they
+// owe.
+static embed_bool net_bind_output(const NetUnits *u)
+{
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(u->output);
+    oi->bind_args = (OutputBindArgs){.stats = u->stats,
+                                     .netif = u->netif,
+                                     .loopif = u->loopif,
+                                     .vlan = u->vlan,
+                                     .arp = u->arp,
+                                     .ip4_addr = u->ip4_addr,
+                                     .ip4_route = u->ip4_route,
+                                     .igmp = u->igmp,
+                                     .pmtu4 = u->pmtu4,
+                                     .ip4_ident = u->ip4_ident,
+                                     .ip6_select = u->ip6_select,
+                                     .mld6 = u->mld6,
+                                     .ip6_ident = u->ip6_ident,
+                                     .share_key = protocore_platform_rand_u32()};
+    Output.bind(u->output);
+    IgmpIo *const gi = IDEMIP_IGMP_IO(u->igmp);
+    gi->bind_args.output = u->output;
+    Igmp.bind(u->igmp);
+    Mld6Io *const mi = IDEMIP_MLD6_IO(u->mld6);
+    mi->bind_args.output = u->output;
+    Mld6.bind(u->mld6);
+    return (embed_bool)(oi->status == IDEMIP_OK && gi->status == IDEMIP_OK && mi->status == IDEMIP_OK);
+}
+
 // Binds the units that each interface shares: the receive path and the scheduler.
 static embed_bool net_bind_shared(const NetUnits *u)
 {
     DispatchIo *const di = IDEMIP_DISPATCH_IO(u->dispatch);
+    di->bind_args.output = u->output;
     di->bind_args.stats = u->stats;
     di->bind_args.netif = u->netif;
     di->bind_args.loopif = u->loopif;
@@ -585,6 +597,7 @@ static embed_bool net_bind_shared(const NetUnits *u)
     }
     TickIo *const ti = IDEMIP_TICK_IO(u->tick);
     ti->bind_args.dispatch = u->dispatch;
+    ti->bind_args.output = u->output;
     ti->bind_args.timeouts = u->timeouts;
     ti->bind_args.stats = u->stats;
     ti->bind_args.arp = u->arp;
@@ -595,6 +608,19 @@ static embed_bool net_bind_shared(const NetUnits *u)
     ti->bind_args.netif = u->netif;
     Tick.bind(u->tick);
     return ti->status == IDEMIP_OK;
+}
+
+// The state of the link of interface 0, from its driver into the interface table. Output sends nothing on a link that
+// is down.
+static void net_link_state(const NetUnits *u, const IdemIpPhyDriver *driver)
+{
+    const embed_bool up = (embed_bool)(driver->link != NULL && driver->link().up);
+    NetifIo *const ni = IDEMIP_NETIF_IO(u->netif);
+    ni->if_args.index = 0u;
+    // Explicit casts keep the flag bits in the 16 bits of the field
+    ni->if_args.set = (uint16_t)(IDEMIP_NETIF_FLAG_UP | (up ? IDEMIP_NETIF_FLAG_LINK_UP : 0u));
+    ni->if_args.clear = (uint16_t)(up ? 0u : IDEMIP_NETIF_FLAG_LINK_UP);
+    Netif.set_flags(u->netif);
 }
 
 // Binds interface 0 to the link driver of the platform and to its frame storage.
@@ -623,19 +649,23 @@ static embed_bool net_bind_link(const NetUnits *u, const IdemIpPhyDriver *driver
     DispatchIo *const di = IDEMIP_DISPATCH_IO(u->dispatch);
     di->if_args = (DispatchIfArgs){.dma = u->dma[0], .vid = 1u, .index = 0u};
     Dispatch.if_bind(u->dispatch);
-    // The drain of this file gives each frame to Dispatch itself. Thus the row of the scheduler has no reply buffer.
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(u->output);
+    oi->if_args = (OutputIfArgs){.dma = u->dma[0], .nd6 = u->nd6[0], .vid = 1u, .index = 0u};
+    Output.if_bind(u->output);
+    net_link_state(u, driver);
+    // The scheduler builds a Time Exceeded in the message buffer
     TickIo *const ti = IDEMIP_TICK_IO(u->tick);
-    ti->if_args.dma = u->dma[0];
-    ti->if_args.nd6 = u->nd6[0];
-    ti->if_args.out = NULL;
-    ti->if_args.out_cap = 0u;
-    ti->if_args.index = 0u;
+    ti->if_args = (TickIfArgs){.dma = u->dma[0],
+                               .nd6 = u->nd6[0],
+                               .out = mmgr_pars_storage_net_out_rows + NET_OUT_MESSAGE_AT,
+                               .out_cap = NET_MESSAGE_BYTES,
+                               .index = 0u};
     Tick.if_bind(u->tick);
-    return di->status == IDEMIP_OK && ti->status == IDEMIP_OK;
+    return di->status == IDEMIP_OK && oi->status == IDEMIP_OK && ti->status == IDEMIP_OK;
 }
 
-// RFC 1122 sec 3.2.1.3 case (g): this binds the loopback interface. The send in net_ip4_send puts each datagram to
-// 127/8 in a region of the loopif. The drain in net_loop_drain gives each region to Dispatch as a frame of this
+// RFC 1122 sec 3.2.1.3 case (g): this binds the loopback interface. Output puts each datagram to this host in a region
+// of the loopif. The drain in net_loop_drain gives each region to Dispatch as a frame of this
 // interface. No wire reaches it, and so Dispatch accepts 127/8 on it and drops 127/8 on interface 0.
 //
 // The interface table keeps the loopif borrow as the mark of a bound link, and does not call it. The interface has no
@@ -678,137 +708,42 @@ static embed_bool net_bind_loopback(const NetUnits *u)
 // The transmit path
 // ---------------------------------------------------------------------------
 
-// Holds the transmit buffer of interface 0. False where the ring has no free buffer.
-static embed_bool net_tx_hold(struct IdemipNetStorage *n)
+// Gives the first @p args.payload_len octets of the message buffer to Output as one IPv4 datagram. True where Output
+// has it. Output then finds the path and the hardware address, and it sends the datagram when it can. RFC 1112 sec 6.1:
+// a datagram to a group has no copy for this host, because the seam has no setting for that copy.
+//
+// RFC 6864 sec 5.2: the source of the Identification holds back while each value is in use. A datagram that fits the
+// path then goes with DF set, as an atomic datagram that takes no value (sec 4.1). False for a datagram that does not
+// fit, and the caller can send it again later.
+static embed_bool net_ip4_send(struct IdemipNetStorage *n, OutputSend4Args args)
 {
-    if (n->transmit != NULL)
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
+    args.payload = n->message;
+    args.netif = IDEMIP_OUTPUT_NETIF_ANY;
+    args.no_copy = EMBED_TRUE;
+    oi->now_ms = n->now_ms;
+    oi->send4_args = args;
+    Output.send4(n->u.output);
+    if (oi->status == IDEMIP_BUSY && !args.df)
     {
-        return EMBED_TRUE;
+        oi->send4_args.df = EMBED_TRUE;
+        Output.send4(n->u.output);
     }
-    const DmaIo *const mi = IDEMIP_DMA_IO(n->u.dma[0]);
-    Dma.tx_take(n->u.dma[0]);
-    if (mi->status != IDEMIP_OK)
-    {
-        Dma.tx_reap(n->u.dma[0]);
-        Dma.tx_take(n->u.dma[0]);
-        if (mi->status != IDEMIP_OK)
-        {
-            return EMBED_FALSE;
-        }
-    }
-    n->transmit = mi->buf;
-    n->transmit_index = mi->index;
-    return EMBED_TRUE;
+    return (embed_bool)(oi->status == IDEMIP_OK);
 }
 
-// Sends the buffer that interface 0 holds, with len octets of frame in it.
-static embed_bool net_tx_post(struct IdemipNetStorage *n, size_t len)
+// Gives the first @p args.payload_len octets of the message buffer to Output as one IPv6 packet, as net_ip4_send does
+// (RFC 3493 sec 5.2).
+static embed_bool net6_send(struct IdemipNetStorage *n, OutputSend6Args args)
 {
-    DmaIo *const mi = IDEMIP_DMA_IO(n->u.dma[0]);
-    mi->desc_args.index = n->transmit_index;
-    // Explicit cast narrows the length, which IDEMIP_DMA_FRAME_MAX holds below 65536
-    mi->desc_args.len = (uint16_t)len;
-    Dma.tx_post(n->u.dma[0]);
-    if (mi->status != IDEMIP_OK)
-    {
-        return EMBED_FALSE;
-    }
-    n->transmit = NULL;
-    return EMBED_TRUE;
-}
-
-static void net_arp_request(struct IdemipNetStorage *n, uint32_t target);
-
-// The octets of the frame that record @p slot of hop_wait holds, its Ethernet header first.
-static uint8_t *net_hop_frame(const struct IdemipNetStorage *n, const NetHopWait *slot)
-{
-    // Explicit cast: the difference is the index of the record, which is 0 or above
-    return mmgr_pars_storage_net_hop_frames + ((size_t)(slot - n->hop_wait) * IDEMIP_DMA_BUF_STRIDE);
-}
-
-// Keeps the frame of @p len octets in the kept buffer back until ARP resolves @p hop. RFC 1122 sec 2.3.2.2: the
-// latest frame to one unresolved address takes the place of an older one. The record copies the frame, and the kept
-// buffer stays the one open claim of the driver. NULL where each record holds a frame for another hop: the frame
-// then drops, as a full ARP queue drops one. A new record has its REQUEST due at once. A record that waits already
-// keeps the time of its last REQUEST, for the limit of RFC 1122 sec 2.3.2.1.
-static NetHopWait *net_arp_park(struct IdemipNetStorage *n, uint32_t hop, size_t len)
-{
-    NetHopWait *slot = NULL;
-    uint16_t i = 0u;
-    while (i < NET_HOP_WAITS && slot == NULL)
-    {
-        if (n->hop_wait[i].waiting && !n->hop_wait[i].v6 && n->hop_wait[i].hop == hop)
-        {
-            slot = &n->hop_wait[i];
-        }
-        i++;
-    }
-    i = 0u;
-    while (i < NET_HOP_WAITS && slot == NULL)
-    {
-        if (!n->hop_wait[i].waiting)
-        {
-            slot = &n->hop_wait[i];
-        }
-        i++;
-    }
-    if (slot == NULL || len > IDEMIP_DMA_FRAME_MAX)
-    {
-        return NULL;
-    }
-    if (!slot->waiting)
-    {
-        slot->asked = n->now_ms - IDEMIP_ARP_TMR_INTERVAL_MS;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = net_hop_frame(n, slot), .src = n->transmit, .bytes = len);
-    slot->waiting = EMBED_TRUE;
-    slot->v6 = EMBED_FALSE;
-    // Explicit cast narrows the length, which the test above holds at IDEMIP_DMA_FRAME_MAX
-    slot->len = (uint16_t)len;
-    slot->hop = hop;
-    slot->deadline = n->now_ms + (IDEMIP_ARP_MAXPENDING_S * 1000u);
-    return slot;
-}
-
-// Sends each frame whose hop ARP resolved, and drops each one past its deadline. No row only means that the REPLY
-// did not come yet, since the REPLY adds the row. The frame goes back into the kept buffer to go out.
-static void net_arp_flush(struct IdemipNetStorage *n)
-{
-    ArpTableIo *const ar = IDEMIP_ARP_IO(n->u.arp);
-    for (uint16_t i = 0u; i < NET_HOP_WAITS; i++)
-    {
-        NetHopWait *const slot = &n->hop_wait[i];
-        if (!slot->waiting || slot->v6)
-        {
-            continue;
-        }
-        ar->now_ms = n->now_ms;
-        ar->find_args.spa = slot->hop;
-        ar->find_args.pro = IDEMIP_ETHERTYPE_IPV4;
-        ar->find_args.netif = 0u; // a row belongs to one interface (RFC 3927 sec 3.2)
-        ArpTable.find(n->u.arp);
-        if (ar->status == IDEMIP_OK && net_tx_hold(n))
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = net_hop_frame(n, slot), .bytes = slot->len);
-            // The destination address is the first field of the Ethernet header (RFC 894).
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = ar->mac, .bytes = IDEMIP_MAC_LEN);
-            const embed_bool posted = net_tx_post(n, slot->len);
-            if (posted)
-            {
-                slot->waiting = EMBED_FALSE;
-            }
-        }
-        else if ((int32_t)(n->now_ms - slot->deadline) >= 0)
-        {
-            slot->waiting = EMBED_FALSE;
-        }
-        else if (ar->status == IDEMIP_ERR && (n->now_ms - slot->asked) >= IDEMIP_ARP_TMR_INTERVAL_MS)
-        {
-            // No REPLY came in a second. The REQUEST goes again, one each second while the entry is pending.
-            slot->asked = n->now_ms;
-            net_arp_request(n, slot->hop);
-        }
-    }
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
+    args.payload = n->message;
+    args.netif = IDEMIP_OUTPUT_NETIF_ANY;
+    args.no_copy = EMBED_TRUE;
+    oi->now_ms = n->now_ms;
+    oi->send6_args = args;
+    Output.send6(n->u.output);
+    return (embed_bool)(oi->status == IDEMIP_OK);
 }
 
 // The record of interface 0: its hardware address, its address, mask and gateway. NULL where it has no record.
@@ -836,10 +771,8 @@ static uint32_t net_ip4_word(const uint8_t *octets)
     return ((uint32_t)octets[0] << 24) | ((uint32_t)octets[1] << 16) | ((uint32_t)octets[2] << 8) | octets[3];
 }
 
-// The IPv4 address, mask and gateway of interface 0, and the rows of the route table that follow from them. RFC 1191
-// sec 6.2 keeps the path MTU of a destination on a per-host row of that table. Set_pmtu derives each such row from
-// the row that routes the destination. Thus the table holds the connected network and the default gateway. A new
-// address clears the table, and so each estimate of the last network goes. False where Netif refuses the address.
+// The IPv4 address, mask and gateway of interface 0. Output puts the gateway in the route table. A new address clears
+// that table. Thus each path MTU of the last network goes with it. False where Netif refuses the address.
 static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, uint32_t netmask, uint32_t gateway)
 {
     NetifIo *const ni = IDEMIP_NETIF_IO(n->u.netif);
@@ -853,115 +786,7 @@ static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, ui
         return EMBED_FALSE;
     }
     Ip4Route.clear(n->u.ip4_route);
-    if (address == 0u)
-    {
-        return EMBED_TRUE;
-    }
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->now_ms = n->now_ms;
-    ri->add_args = (Ip4RouteAddArgs){.dst = address & netmask, .mask = netmask, .flags = IDEMIP_IP4_ROUTE_F_STATIC};
-    Ip4Route.add(n->u.ip4_route);
-    if (gateway != 0u)
-    {
-        ri->add_args =
-            (Ip4RouteAddArgs){.gw = gateway, .flags = IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_STATIC};
-        Ip4Route.add(n->u.ip4_route);
-    }
     return EMBED_TRUE;
-}
-
-// RFC 826: one REQUEST for the address @p target from the address @p sender, broadcast on interface 0. RFC 5227 sec
-// 1.1: with a sender of 0, the REQUEST is an ARP Probe. With a sender equal to the target, it is an ARP Announcement.
-static void net_arp_send(struct IdemipNetStorage *n, uint32_t sender, uint32_t target)
-{
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || !net_tx_hold(n))
-    {
-        return;
-    }
-    static const uint8_t broadcast[IDEMIP_MAC_LEN] = {0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu};
-    uint8_t *const frame = n->transmit;
-    idemip_arp_build_request(frame + IDEMIP_ETH_HDR_LEN, ni->hwaddr, sender, target);
-    idemip_eth_build(frame, broadcast, ni->hwaddr, IDEMIP_ETHERTYPE_ARP);
-    (void)net_tx_post(n, IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_ARP_LEN));
-}
-
-// RFC 826: one REQUEST for the address @p target, from the address of interface 0.
-static void net_arp_request(struct IdemipNetStorage *n, uint32_t target)
-{
-    const NetifIo *const ni = net_netif(n);
-    if (ni != NULL)
-    {
-        net_arp_send(n, ni->addr, target);
-    }
-}
-
-// The Ethernet address of the next hop toward @p dst, into @p mac. RFC 1122 sec 3.3.1.1: an address on the
-// connected network goes direct, and each other one goes to the gateway. A broadcast and a multicast group map
-// with no ARP.
-//
-// False where ARP has no address for the hop yet. The hop goes into @p hop_out, and 0 where no route names one. The
-// flag @p ask_out is EMBED_TRUE where ARP has no row. The caller then sends the REQUEST, once the
-// buffer that it holds is free of the frame.
-//
-// RFC 1122 sec 3.3.6: the directed broadcast of the network of the interface goes to the link broadcast. A directed
-// broadcast for another network goes to the gateway. A mask with no host field has no broadcast address.
-static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, uint32_t dst, uint8_t *mac,
-                               uint32_t *hop_out, embed_bool *ask_out)
-{
-    *hop_out = 0u;
-    *ask_out = EMBED_FALSE;
-    const uint32_t host_field = ~ni->mask;
-    const embed_bool directed =
-        (embed_bool)(ni->mask != 0u && host_field != 0u && (dst & ni->mask) == (ni->addr & ni->mask) &&
-                     (dst & host_field) == host_field);
-    if (dst == 0xFFFFFFFFu || directed)
-    {
-        static const uint8_t broadcast[IDEMIP_MAC_LEN] = {0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu, 0xFFu};
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac, .src = broadcast, .bytes = IDEMIP_MAC_LEN);
-        return EMBED_TRUE;
-    }
-    if ((dst >> 28) == 0xEu)
-    {
-        idemip_ip4_addr_mcast_mac(mac, dst);
-        return EMBED_TRUE;
-    }
-    NetifIo *const route = IDEMIP_NETIF_IO(n->u.netif);
-    route->route_args.dst = dst;
-    route->route_args.index = 0u;
-    Netif.local4(n->u.netif);
-    uint32_t hop = (route->status == IDEMIP_OK && route->local) ? dst : ni->gw;
-    // RFC 1122 sec 3.3.1.2: a destination off the connected network goes to the next hop of the route table. That
-    // table holds the RFC 3442 routes of the lease, and the default gateway where no other row matches.
-    if (hop != dst)
-    {
-        Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-        ri->now_ms = n->now_ms;
-        ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
-        Ip4Route.lookup(n->u.ip4_route);
-        if (ri->status == IDEMIP_OK && ri->next_hop != 0u)
-        {
-            hop = ri->next_hop;
-        }
-    }
-    if (hop == 0u)
-    {
-        return EMBED_FALSE;
-    }
-    *hop_out = hop;
-    ArpTableIo *const ar = IDEMIP_ARP_IO(n->u.arp);
-    ar->now_ms = n->now_ms;
-    ar->find_args.spa = hop;
-    ar->find_args.pro = IDEMIP_ETHERTYPE_IPV4;
-    ar->find_args.netif = 0u;
-    ArpTable.find(n->u.arp);
-    if (ar->status == IDEMIP_OK)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac, .src = ar->mac, .bytes = IDEMIP_MAC_LEN);
-        return EMBED_TRUE;
-    }
-    *ask_out = (embed_bool)(ar->status == IDEMIP_ERR);
-    return EMBED_FALSE;
 }
 
 static_assert(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
@@ -970,311 +795,6 @@ static_assert(IDEMIP_ENABLE_TCP_ICMP, "the port takes the TCB of each ICMP error
 static_assert(IDEMIP_ENABLE_TCP_TIME_WAIT_REUSE, "the port lets a SYN open a connection from TIME-WAIT");
 static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
               "the port takes the lifetimes of each prefix from Nd6Io::view of idemIP");
-
-// RFC 1191 sec 6.2: the estimate of the path to @p dst on its per-host row. With no estimate, the MTU of the first hop.
-static size_t net_ip4_path_mtu(struct IdemipNetStorage *n, uint32_t dst)
-{
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
-    Ip4Route.lookup(n->u.ip4_route);
-    return (ri->status == IDEMIP_OK && ri->pmtu != 0u) ? (size_t)ri->pmtu : (size_t)IDEMIP_ETH_MAX_PAYLOAD;
-}
-
-// The Identification and the flags of one IPv4 datagram of @p proto to @p dst (RFC 791 sec 3.1). TCP runs Path MTU
-// Discovery. Thus its segments go with DF set (RFC 1191 sec 3), and RFC 6864 sec 4.1 lets them carry any
-// Identification. Each other datagram goes without DF, so that a gateway can fragment it. It takes its Identification
-// from Ip4Ident, and so no value comes again within one MDL (RFC 6864 sec 4.3).
-//
-// RFC 6864 sec 5.2: the source holds back its output while each value is in use. A datagram that fits the path then
-// goes with DF set, as an atomic datagram that takes no value. A datagram that does not fit stays here. False for that
-// datagram, and the caller can send it again later.
-static embed_bool net_ip4_fragment_fields(struct IdemipNetStorage *n, uint8_t proto, uint32_t dst,
-                                          IdemIpIp4Fields *fields)
-{
-    if (proto == IDEMIP_IP4_PROTO_TCP)
-    {
-        fields->flags_frag = IDEMIP_IP4_FLAG_DF;
-        return EMBED_TRUE;
-    }
-    Ip4IdentIo *const ii = IDEMIP_IP4_IDENT_IO(n->u.ip4_ident);
-    ii->now_ms = n->now_ms;
-    Ip4Ident.take(n->u.ip4_ident);
-    if (ii->status == IDEMIP_OK)
-    {
-        fields->id = ii->id;
-        return EMBED_TRUE;
-    }
-    if ((size_t)fields->total_len > net_ip4_path_mtu(n, dst))
-    {
-        return EMBED_FALSE;
-    }
-    fields->flags_frag = IDEMIP_IP4_FLAG_DF;
-    return EMBED_TRUE;
-}
-
-// Puts the frame of @p len octets in the kept transmit buffer into a region of the loopback interface. The loopif keeps
-// a copy. Thus the buffer is free for the next frame. False where each region is full, as for a full ring.
-static embed_bool net_loop_post(struct IdemipNetStorage *n, size_t len)
-{
-    LoopifIo *const li = IDEMIP_LOOPIF_IO(n->u.loopif);
-    li->output_args.frame = n->transmit;
-    li->output_args.len = len;
-    Loopif.output(n->u.loopif);
-    return (embed_bool)(li->status == IDEMIP_OK);
-}
-
-// Puts the IPv4 header and the Ethernet header in front of the @p upper_len octets at NET_IP4_OFF of the kept
-// transmit buffer, and sends the frame. False where the next hop has no address yet, or the ring takes no frame. RFC
-// 1122 sec 3.2.1.3 case (g): a datagram to 127/8 does not leave the host. It goes to the loopback interface, which has
-// no next hop.
-static embed_bool net_ip4_send(struct IdemipNetStorage *n, uint32_t src, uint32_t dst, uint8_t proto, uint8_t tos,
-                               uint8_t ttl, size_t upper_len)
-{
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || n->transmit == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    const embed_bool loopback = (embed_bool)(idemip_ip4_addr_type(dst) == IDEMIP_IP4_TYPE_LOOPBACK);
-    uint8_t mac[IDEMIP_MAC_LEN] = {0};
-    uint32_t hop = 0u;
-    embed_bool ask = EMBED_FALSE;
-    embed_bool resolved = loopback;
-    if (!loopback)
-    {
-        resolved = net_next_hop(n, ni, dst, mac, &hop, &ask);
-    }
-    if (!resolved && hop == 0u)
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t *const frame = n->transmit;
-    IdemIpIp4Fields fields = {0};
-    fields.tos = tos;
-    // Explicit cast narrows the length, which IDEMIP_ETH_MAX_PAYLOAD holds below 65536
-    fields.total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + upper_len);
-    if (!net_ip4_fragment_fields(n, proto, dst, &fields))
-    {
-        return EMBED_FALSE;
-    }
-    fields.ttl = ttl;
-    fields.proto = proto;
-    fields.src = src;
-    fields.dst = dst;
-    idemip_ip4_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
-    if (loopback)
-    {
-        idemip_eth_build(frame, s_net_loop_mac, s_net_loop_mac, IDEMIP_ETHERTYPE_IPV4);
-        return net_loop_post(n, IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV4_HDR_LEN + upper_len));
-    }
-    idemip_eth_build(frame, mac, ni->hwaddr, IDEMIP_ETHERTYPE_IPV4);
-    const size_t frame_len = IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV4_HDR_LEN + upper_len);
-    if (!resolved)
-    {
-        // The frame waits for the reply, and the send is OK. The REQUEST goes out
-        // after the park, in a buffer of its own, since the park moves the frame out of the transmit buffer. RFC 1122
-        // sec 2.3.2.1: one REQUEST each second at most for the hop, and net_arp_flush sends the next ones.
-        NetHopWait *const wait = net_arp_park(n, hop, frame_len);
-        if (wait == NULL)
-        {
-            return EMBED_FALSE;
-        }
-        if (ask && (n->now_ms - wait->asked) >= IDEMIP_ARP_TMR_INTERVAL_MS)
-        {
-            wait->asked = n->now_ms;
-            net_arp_request(n, hop);
-        }
-        return EMBED_TRUE;
-    }
-    return net_tx_post(n, frame_len);
-}
-
-/** @brief RFC 3376 sec 4: the offset of an IGMP message in a frame, behind an IPv4 header with the Router Alert. */
-#define NET_IGMP_OFF (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN)
-
-/** @brief RFC 3376 sec 4.2.16: the octets of an IGMPv3 Report, which the MTU of the link less that header bounds. */
-#define NET_IGMP_V3_CAP (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN - IDEMIP_IGMP_RA_LEN)
-
-// RFC 3376 sec 4: sends the IGMP message of @p len octets at NET_IGMP_OFF of the kept transmit buffer to the group
-// @p dst. The IPv4 header has a TTL of 1, the Type of Service 0xc0, and the Router Alert option of RFC 2113. The
-// source is the address of interface 0. Before it has one, the source is 0.0.0.0, as RFC 3376 sec 4.2.13 permits.
-static void net_igmp_post(struct IdemipNetStorage *n, uint32_t dst, size_t len)
-{
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL)
-    {
-        return;
-    }
-    uint8_t *const frame = n->transmit;
-    uint8_t *const ip = frame + IDEMIP_ETH_HDR_LEN;
-    const size_t ip_len = IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN + len;
-    IdemIpIp4Fields fields = {0};
-    fields.tos = IDEMIP_IGMP_TOS;
-    // Explicit cast narrows the length, which NET_IGMP_V3_CAP holds below 65536
-    fields.total_len = (uint16_t)ip_len;
-    // RFC 3376 sec 8.1: the Robustness Variable sends each Report more than once. Thus the port drops a Report that
-    // Ip4Ident holds back.
-    if (!net_ip4_fragment_fields(n, IDEMIP_IGMP_IP_PROTO, dst, &fields))
-    {
-        return;
-    }
-    fields.ttl = IDEMIP_IGMP_TTL;
-    fields.proto = IDEMIP_IGMP_IP_PROTO;
-    fields.src = ni->addr;
-    fields.dst = dst;
-    idemip_ip4_build(ip, &fields);
-    // RFC 791 sec 3.1: the IHL counts 32-bit words, and the option is one word. The checksum then covers the option.
-    idemip_ip4_set_ver_ihl(ip, (uint8_t)(IDEMIP_IP4_IHL_MIN + 1u));
-    uint8_t *const option = ip + IDEMIP_IPV4_HDR_LEN;
-    option[0] = IDEMIP_IGMP_RA_TYPE;
-    option[1] = IDEMIP_IGMP_RA_LEN;
-    idemip_wr16(option + 2u, IDEMIP_IGMP_RA_VALUE);
-    idemip_ip4_recksum(ip);
-    uint8_t mac[IDEMIP_MAC_LEN];
-    idemip_ip4_addr_mcast_mac(mac, dst);
-    idemip_eth_build(frame, mac, ni->hwaddr, IDEMIP_ETHERTYPE_IPV4);
-    (void)net_tx_post(n, IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, ip_len));
-}
-
-// RFC 2236 sec 2 and sec 9: the 8 octets of a message of @p type for the group @p group, to @p dst. A Version 1 or 2
-// Report goes to the group, and a Leave Group goes to ALL-ROUTERS.
-static void net_igmp_short(struct IdemipNetStorage *n, uint8_t type, uint32_t group, uint32_t dst)
-{
-    if (!net_tx_hold(n))
-    {
-        return;
-    }
-    uint8_t *const msg = n->transmit + NET_IGMP_OFF;
-    msg[IDEMIP_IGMP_OFF_TYPE] = type;
-    msg[IDEMIP_IGMP_OFF_MAX_RESP] = 0u;
-    idemip_wr16(msg + IDEMIP_IGMP_OFF_CKSUM, 0u);
-    idemip_wr32(msg + IDEMIP_IGMP_OFF_GROUP, group);
-    idemip_wr16(msg + IDEMIP_IGMP_OFF_CKSUM, idemip_cksum(msg, IDEMIP_IGMP_MSG_LEN));
-    net_igmp_post(n, dst, IDEMIP_IGMP_MSG_LEN);
-}
-
-// RFC 3376 sec 4.2: the Version 3 Membership Reports that the IGMP unit owes, to 224.0.0.22. Where one Report cannot
-// hold the response to a General Query, the unit sets 'more', and the next Report holds the remainder.
-static void net_igmp_v3(struct IdemipNetStorage *n)
-{
-    IgmpIo *const gi = IDEMIP_IGMP_IO(n->u.igmp);
-    do
-    {
-        if (!net_tx_hold(n))
-        {
-            return;
-        }
-        gi->write_args = (IgmpWriteArgs){.out = n->transmit + NET_IGMP_OFF, .cap = NET_IGMP_V3_CAP};
-        Igmp.write(n->u.igmp);
-        if (gi->status != IDEMIP_OK)
-        {
-            return;
-        }
-        net_igmp_post(n, gi->dest, gi->out_len);
-    } while (gi->more);
-}
-
-// The messages that the last call into the IGMP unit owes. In the IGMPv1 and IGMPv2 modes of RFC 3376 sec 7.2.1 that
-// is a Report or a Leave Group. In IGMPv3 mode it is the Version 3 Reports, which the unit builds.
-static void net_igmp_owed(struct IdemipNetStorage *n)
-{
-    const IgmpIo *const gi = IDEMIP_IGMP_IO(n->u.igmp);
-    if (gi->status != IDEMIP_OK)
-    {
-        return;
-    }
-    const uint32_t group = gi->group;
-    const embed_bool report = gi->send_report;
-    const embed_bool leave = gi->send_leave;
-    const embed_bool v3 = gi->send_v3;
-    const uint8_t report_type = gi->report_v1 ? IDEMIP_IGMP_TYPE_REPORT_V1 : IDEMIP_IGMP_TYPE_REPORT_V2;
-    if (report)
-    {
-        net_igmp_short(n, report_type, group, group);
-    }
-    if (leave)
-    {
-        net_igmp_short(n, IDEMIP_IGMP_TYPE_LEAVE, group, IDEMIP_IGMP_ALL_ROUTERS);
-    }
-    if (v3)
-    {
-        net_igmp_v3(n);
-    }
-}
-
-// ---------------------------------------------------------------------------
-// The replies that Dispatch builds: ARP and ICMP
-// ---------------------------------------------------------------------------
-
-static embed_bool net6_post(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t nh,
-                            uint8_t hop_limit, uint8_t tclass, size_t payload_len, const uint8_t *mac);
-
-// Sends what the last Dispatch.input built at the start of the kept buffer. That is an ARP reply, an ICMP reply, or
-// the ICMP error of a drop. An ICMP message moves behind the room of its two headers.
-static void net_answer(struct IdemipNetStorage *n, const uint8_t *request)
-{
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if ((di->act & IDEMIP_DISPATCH_ACT_SEND) == 0u || n->transmit == NULL)
-    {
-        return;
-    }
-    if (di->pcb_kind == IDEMIP_DISPATCH_PCB_ARP)
-    {
-        (void)net_tx_post(n, di->out_len);
-        return;
-    }
-    const embed_bool error = (embed_bool)((di->act & IDEMIP_DISPATCH_ACT_DROP) != 0u);
-    const embed_bool icmp = (embed_bool)(error || di->pcb_kind == IDEMIP_DISPATCH_PCB_ICMP);
-    if (icmp && di->ip_version == 6u)
-    {
-        // RFC 4443 sec 4.2: the reply is a message at the start of the kept buffer. It moves behind the room of the
-        // IPv6 header, and goes to the link source of the request.
-        const Icmp6InIo *const ic6 = IDEMIP_ICMP6_IN_IO(n->u.icmp6_in);
-        if (!error && (ic6->act & IDEMIP_ICMP6_IN_ACT_REPLY) == 0u)
-        {
-            return;
-        }
-        uint8_t *const frame6 = n->transmit;
-        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = frame6 + (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN), .src = frame6,
-                   .bytes = ic6->out_len);
-        uint8_t mac[IDEMIP_MAC_LEN];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac, .src = idemip_eth_src(request), .bytes = IDEMIP_MAC_LEN);
-        // RFC 4861 sec 6.3.4: CurHopLimit, 64 before a Router Advertisement gives one.
-        (void)net6_post(n, ic6->src, ic6->dst, IDEMIP_IP6_NH_ICMPV6, n->hop_limit6 != 0u ? n->hop_limit6 : 64u, 0u,
-                        ic6->out_len, mac);
-        return;
-    }
-    if (!icmp || di->ip_version != 4u)
-    {
-        return;
-    }
-    const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
-    uint8_t *const frame = n->transmit;
-    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = frame + NET_IP4_OFF, .src = frame, .bytes = ic->out_len);
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL)
-    {
-        return;
-    }
-    IdemIpIp4Fields fields = {0};
-    // Explicit cast narrows the length, which the request frame holds below IDEMIP_DMA_FRAME_MAX
-    fields.total_len = (uint16_t)(IDEMIP_IPV4_HDR_LEN + ic->out_len);
-    // RFC 1122 sec 3.2.2.6: the requester sends its next Echo Request. Thus the port drops a reply that Ip4Ident holds
-    // back.
-    if (!net_ip4_fragment_fields(n, IDEMIP_IP4_PROTO_ICMP, ic->dst, &fields))
-    {
-        return;
-    }
-    fields.tos = ic->tos; // RFC 1812 sec 4.3.2.5: the reply has the precedence of the request
-    fields.ttl = IDEMIP_IP_DEFAULT_TTL;
-    fields.proto = IDEMIP_IP4_PROTO_ICMP;
-    fields.src = ic->src;
-    fields.dst = ic->dst;
-    idemip_ip4_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
-    // The reply goes to the link source of the request: the next hop back to the requester.
-    idemip_eth_build(frame, idemip_eth_src(request), ni->hwaddr, IDEMIP_ETHERTYPE_IPV4);
-    (void)net_tx_post(n, IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV4_HDR_LEN + ic->out_len));
-}
 
 // ---------------------------------------------------------------------------
 // TCP
@@ -1327,45 +847,71 @@ static uint16_t net_mss(struct IdemipNetStorage *n)
 {
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     const uint16_t mss = tp->ctl.mss;
-    // RFC 9293 sec 3.7.1: the effective MSS takes the path MTU. That is the Ethernet payload, or the estimate that
-    // RFC 1191 sec 6.4 keeps for the destination, less the IPv4 and TCP headers.
-    uint16_t own = tp->info.ip_version == 6u ? NET_MSS6 : NET_MSS;
-    if (tp->info.ip_version == 4u)
+    // RFC 9293 sec 3.7.1: the effective MSS takes the path MTU, less the IP and TCP headers. Output gives the MTU of
+    // the interface, or the lower estimate of RFC 1191 or RFC 8201.
+    const embed_bool v6 = (embed_bool)(tp->info.ip_version == 6u);
+    uint16_t own = v6 ? NET_MSS6 : NET_MSS;
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
+    oi->now_ms = n->now_ms;
+    if (v6)
     {
-        Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-        ri->lookup_args = (Ip4RouteLookupArgs){.dst = net_ip4_word(tp->info.remote_ip)};
-        Ip4Route.lookup(n->u.ip4_route);
-        const uint16_t headers = (uint16_t)(IDEMIP_IPV4_HDR_LEN + IDEMIP_TCP_HDR_LEN);
-        if (ri->status == IDEMIP_OK && ri->pmtu > headers && (uint16_t)(ri->pmtu - headers) < own)
-        {
-            // Explicit cast narrows the difference, which the test above holds below NET_MSS
-            own = (uint16_t)(ri->pmtu - headers);
-        }
+        oi->path6_args =
+            (OutputPath6Args){.dst = tp->info.remote_ip, .src = tp->info.local_ip, .netif = IDEMIP_OUTPUT_NETIF_ANY};
+        Output.path6(n->u.output);
+    }
+    else
+    {
+        oi->path4_args = (OutputPath4Args){.dst = net_ip4_word(tp->info.remote_ip),
+                                           .src = net_ip4_word(tp->info.local_ip),
+                                           .netif = IDEMIP_OUTPUT_NETIF_ANY};
+        Output.path4(n->u.output);
+    }
+    // Explicit cast narrows the sum, which is 60 at most
+    const uint16_t headers = (uint16_t)((v6 ? IDEMIP_IPV6_HDR_LEN : IDEMIP_IPV4_HDR_LEN) + IDEMIP_TCP_HDR_LEN);
+    if (oi->status == IDEMIP_OK && oi->mtu > headers && (uint16_t)(oi->mtu - headers) < own)
+    {
+        // Explicit cast narrows the difference, which the test above holds below the MSS of the link
+        own = (uint16_t)(oi->mtu - headers);
     }
     const uint16_t announced = mss != 0u ? mss : (uint16_t)NET_MSS_DEFAULT;
     return announced < own ? announced : own;
 }
 
-static embed_bool net6_send(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t nh,
-                            uint8_t tclass, size_t payload_len);
+// Gives the segment that TcpOut built in the message buffer to Output. RFC 1191 sec 3: TCP runs Path MTU Discovery.
+// Thus its IPv4 datagrams have DF set. The Hop Limit of IPv6 is CurHopLimit (RFC 4861 sec 6.3.2), and the TTL of a
+// block names IPv4 alone.
+static embed_bool net_tcp_segment(struct IdemipNetStorage *n, uint8_t tos, uint8_t ttl)
+{
+    const TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
+    const TcpOutBuildArgs *const b = &to->build_args;
+    if (b->ip_version == 6u)
+    {
+        return net6_send(n, (OutputSend6Args){.dst = b->remote_ip,
+                                              .src = b->local_ip,
+                                              .payload_len = to->res.built,
+                                              .proto = IDEMIP_IP6_NH_TCP,
+                                              .traffic_class = tos});
+    }
+    return net_ip4_send(n, (OutputSend4Args){.dst = net_ip4_word(b->remote_ip),
+                                             .src = net_ip4_word(b->local_ip),
+                                             .payload_len = to->res.built,
+                                             .proto = IDEMIP_IP4_PROTO_TCP,
+                                             .tos = tos,
+                                             .ttl = ttl,
+                                             .df = EMBED_TRUE});
+}
 
-// Builds one segment of the loaded TCB into the kept transmit buffer, and sends it. False where it did not go.
+// Builds one segment of the loaded TCB, and sends it. False where it did not go.
 static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_t ack, uint8_t flags,
                                const uint8_t *data, uint16_t len, uint8_t tos, uint8_t ttl)
 {
-    if (!net_tx_hold(n))
-    {
-        return EMBED_FALSE;
-    }
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
     TcpOutBuildArgs *const b = &to->build_args;
     const embed_bool v6 = (embed_bool)(tp->info.ip_version == 6u);
-    const size_t off = v6 ? NET_IP6_OFF : NET_IP4_OFF;
     *b = (TcpOutBuildArgs){0};
-    b->buf = n->transmit + off;
-    // Explicit cast narrows the room, which IDEMIP_DMA_FRAME_MAX holds below 65536
-    b->cap = (uint16_t)(IDEMIP_DMA_FRAME_MAX - off);
+    b->buf = n->message;
+    b->cap = NET_MESSAGE_BYTES;
     b->data = data;
     b->len = len;
     b->local_ip = tp->info.local_ip;
@@ -1386,21 +932,7 @@ static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_
     to->ctl = tp->ctl;
     to->state = tp->state;
     TcpOut.build(n->u.tcp_out);
-    if (to->status != IDEMIP_OK)
-    {
-        return EMBED_FALSE;
-    }
-    if (v6)
-    {
-        // The Hop Limit of IPv6 is CurHopLimit (RFC 4861 sec 6.3.4), and the TTL of the block names IPv4 alone.
-        uint8_t local[IDEMIP_IP6_ADDR_LEN];
-        uint8_t remote[IDEMIP_IP6_ADDR_LEN];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = local, .src = tp->info.local_ip, .bytes = IDEMIP_IP6_ADDR_LEN);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = remote, .src = tp->info.remote_ip, .bytes = IDEMIP_IP6_ADDR_LEN);
-        return net6_send(n, local, remote, IDEMIP_IP6_NH_TCP, tos, to->res.built);
-    }
-    return net_ip4_send(n, net_ip4_word(tp->info.local_ip), net_ip4_word(tp->info.remote_ip), IDEMIP_IP4_PROTO_TCP, tos,
-                        ttl, to->res.built);
+    return (embed_bool)(to->status == IDEMIP_OK && net_tcp_segment(n, tos, ttl));
 }
 
 // A reply to a segment that names no TCB, with the addresses of the frame. That is the reset of RFC 9293 sec 3.10.7.1,
@@ -1409,12 +941,11 @@ static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_
 static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if ((di->ip_version != 4u && di->ip_version != 6u) || !net_tx_hold(n))
+    if (di->ip_version != 4u && di->ip_version != 6u)
     {
         return;
     }
     const embed_bool v6 = (embed_bool)(di->ip_version == 6u);
-    const size_t off = v6 ? NET_IP6_OFF : NET_IP4_OFF;
     const uint8_t *const ip = frame + di->ip_off;
     const uint8_t *const seg = frame + di->payload_off;
     uint8_t local[IDEMIP_TCP_PCB_ADDR_BYTES] = {0};
@@ -1432,9 +963,8 @@ static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame
     TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
     TcpOutBuildArgs *const b = &to->build_args;
     *b = (TcpOutBuildArgs){0};
-    b->buf = n->transmit + off;
-    // Explicit cast narrows the room, which IDEMIP_DMA_FRAME_MAX holds below 65536
-    b->cap = (uint16_t)(IDEMIP_DMA_FRAME_MAX - off);
+    b->buf = n->message;
+    b->cap = NET_MESSAGE_BYTES;
     b->local_ip = local;
     b->remote_ip = remote;
     b->local_port = idemip_tcp_dst_port(seg);
@@ -1450,41 +980,13 @@ static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame
         b->mss = v6 ? NET_MSS6 : NET_MSS;
     }
     TcpOut.build(n->u.tcp_out);
-    if (to->status != IDEMIP_OK)
+    if (to->status == IDEMIP_OK)
     {
-        return;
+        (void)net_tcp_segment(n, 0u, IDEMIP_IP_DEFAULT_TTL);
     }
-    if (v6)
-    {
-        (void)net6_send(n, local, remote, IDEMIP_IP6_NH_TCP, 0u, to->res.built);
-        return;
-    }
-    (void)net_ip4_send(n, net_ip4_word(local), net_ip4_word(remote), IDEMIP_IP4_PROTO_TCP, 0u, IDEMIP_IP_DEFAULT_TTL,
-                       to->res.built);
 }
 
-// RFC 1191 sec 6.2: the per-host row of @p remote holds the estimate of its path. When no TCB to @p remote stays open,
-// the row goes. Thus the table keeps a row free for the next connection. A remote of 0 names no IPv4 TCB.
-static void net_pmtu4_release(struct IdemipNetStorage *n, uint32_t remote)
-{
-    if (remote == 0u)
-    {
-        return;
-    }
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
-    {
-        if (net_tcb_load(n, tcb) && tp->info.ip_version == 4u && net_ip4_word(tp->info.remote_ip) == remote)
-        {
-            return;
-        }
-    }
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->remove_args = (Ip4RouteRemoveArgs){.dst = remote, .mask = 0xFFFFFFFFu};
-    Ip4Route.remove(n->u.ip4_route);
-}
-
-// Frees control block @p p. The TCB that it named goes back to TcpPcb when @p release is true.
+// Frees control block @p p. Where @p release is EMBED_TRUE, the TCB of the block closes too.
 static void net_pcb_free(struct IdemipNetStorage *n, protocore_pcb *p, embed_bool release)
 {
     // The block of a connection sits at the place of its TCB, and a block that the transport let go names no TCB.
@@ -1494,13 +996,9 @@ static void net_pcb_free(struct IdemipNetStorage *n, protocore_pcb *p, embed_boo
     {
         // Explicit cast narrows the place, which IDEMIP_TCP_PCBS holds below 65536
         const uint16_t tcb = (uint16_t)(p - &n->pcb[0]);
-        TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-        const embed_bool ip4 = (embed_bool)(net_tcb_load(n, tcb) && tp->info.ip_version == 4u);
-        const uint32_t remote = ip4 ? net_ip4_word(tp->info.remote_ip) : 0u;
-        tp->pcb_args.index = tcb;
+        IDEMIP_TCP_PCB_IO(n->u.tcp_pcb)->pcb_args.index = tcb;
         TcpPcb.close(n->u.tcp_pcb);
         n->send[tcb] = (NetSend){0};
-        net_pmtu4_release(n, remote);
     }
     *p = (protocore_pcb){0};
 }
@@ -1644,9 +1142,9 @@ static void net_tcp_pmtu_resend(struct IdemipNetStorage *n, const protocore_pcb 
 {
     NetSend *const s = &n->send[tcb];
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    if (!s->pmtu_resend || !net_tcb_load(n, tcb) || tp->info.unacked == IDEMIP_TCP_PCB_NONE)
+    if (s->resend_mss == 0u || !net_tcb_load(n, tcb) || tp->info.unacked == IDEMIP_TCP_PCB_NONE)
     {
-        s->pmtu_resend = EMBED_FALSE;
+        s->resend_mss = 0u;
         return;
     }
     const uint16_t mss = net_mss(n);
@@ -1654,69 +1152,31 @@ static void net_tcp_pmtu_resend(struct IdemipNetStorage *n, const protocore_pcb 
     TcpPcb.seg_load(n->u.tcp_pcb);
     if (tp->status != IDEMIP_OK || tp->seg.len <= mss)
     {
-        s->pmtu_resend = EMBED_FALSE;
+        s->resend_mss = 0u;
         return;
     }
+    s->resend_mss = mss;
     net_tcp_resend(n, p, tcb);
 }
 
-// RFC 1191 sec 3 and sec 6.4: a Datagram Too Big about a TCP segment of this end, which the frame @p frame carries.
-// Dispatch gives the TCB that sent the segment. RFC 5927 sec 7.2: the quoted sequence number lies from SND.UNA up to
-// SND.NXT there, so that a forged message lowers nothing.
-// The estimate that it lowers goes on the per-host row of the destination (sec 6.2). The TCB sends the part of the
-// dropped octets that fits at once, and each later ACK sends the next part. A message that lowers nothing sends
-// nothing, as sec 6.4 forbids a retransmission for each message.
-static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
+// RFC 1191 sec 3 and RFC 8201 sec 4: a Too Big message about a TCP segment of this end. Dispatch gives the TCB that
+// sent the segment, and Output has the estimate. The TCB sends the part of the dropped octets that fits at once, and
+// each later ACK sends the next part. A message that does not lower the MSS sends nothing, as RFC 1191 sec 6.4 forbids
+// a retransmission for each message.
+static void net_pmtu_act(struct IdemipNetStorage *n)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
-    if (di->tcp_icmp != IDEMIP_TCP_ICMP_TOO_BIG || di->ip_version != 4u)
+    if (di->tcp_icmp != IDEMIP_TCP_ICMP_TOO_BIG)
     {
         return;
     }
     const uint16_t tcb = di->pcb;
-    const uint8_t *const ip = frame + di->ip_off;
-    const uint8_t *const message = ip + idemip_ip4_hdr_len(ip);
-    // RFC 4884 sec 4: the length attribute bounds the "original datagram" field, and an ICMP Extension Structure can
-    // follow it. The quote reads stay inside the field.
-    const size_t len = IDEMIP_ICMP_ERR_HDR_LEN + ic->quote_len;
-    const uint8_t *const quoted = message + IDEMIP_ICMP_ERR_HDR_LEN;
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->lookup_args = (Ip4RouteLookupArgs){.dst = idemip_ip4_dst(quoted)};
-    Ip4Route.lookup(n->u.ip4_route);
-    if (ri->status != IDEMIP_OK)
+    NetSend *const s = &n->send[tcb];
+    if (net_tcb_load(n, tcb) && (s->resend_mss == 0u || net_mss(n) < s->resend_mss))
     {
-        return;
+        s->resend_mss = UINT16_MAX;
+        net_tcp_pmtu_resend(n, net_pcb_of(n, tcb), tcb);
     }
-    // Sec 6.2: a row with no estimate holds the MTU of the first hop.
-    Pmtu4Io *const pi = IDEMIP_PMTU4_IO(n->u.pmtu4);
-    pi->too_big_args = (Pmtu4TooBigArgs){.msg = message,
-                                         .len = len,
-                                         .held = ri->pmtu != 0u ? ri->pmtu : (uint16_t)IDEMIP_ETH_MAX_PAYLOAD,
-                                         .first_hop_mtu = (uint16_t)IDEMIP_ETH_MAX_PAYLOAD};
-    pi->now_ms = n->now_ms;
-    Pmtu4.too_big(n->u.pmtu4);
-    if (pi->status != IDEMIP_OK || !pi->decreased)
-    {
-        return;
-    }
-    ri->now_ms = n->now_ms;
-    ri->pmtu_args = (Ip4RoutePmtuArgs){.dst = pi->dst, .mtu = pi->mtu};
-    Ip4Route.set_pmtu(n->u.ip4_route);
-    if (ri->status != IDEMIP_OK)
-    {
-        return;
-    }
-    n->send[tcb].pmtu_resend = EMBED_TRUE;
-    net_tcp_resend(n, net_pcb_of(n, tcb), tcb);
-}
-
-// RFC 1191 sec 6.3: the estimates that no Datagram Too Big lowered for IDEMIP_IP4_ROUTE_PMTU_TIMEOUT_MS go back to the
-// MTU of the first hop. The route unit runs the sweep once in IDEMIP_IP4_ROUTE_PMTU_SWEEP_MS.
-static void net_pmtu4_pass(struct IdemipNetStorage *n)
-{
-    IDEMIP_IP4_ROUTE_IO(n->u.ip4_route)->now_ms = n->now_ms;
-    Ip4Route.tick(n->u.ip4_route);
 }
 
 // Sends what the unsent queue of TCB @p tcb holds, as far as the windows and the sender's algorithm let it go.
@@ -2233,23 +1693,24 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     p->on_recv(p->arg, p, &n->rx, &src, idemip_udp_src_port(dgram));
 }
 
-// Builds one UDP datagram of @p len octets into the transmit buffer that interface 0 holds, and sends it with the TTL
-// @p ttl. RFC 2131 sec 4.1: a client with no address yet sends from 0.0.0.0, and @p src then holds 0.0.0.0. False
-// where it did not go.
+// Builds one UDP datagram of @p len octets, and sends it with the TTL @p ttl. RFC 2131 sec 4.1: a client with no
+// address yet sends from 0.0.0.0, and @p src then holds 0.0.0.0. False where it did not go.
 static embed_bool net_udp_send(struct IdemipNetStorage *n, uint32_t src, uint16_t src_port, uint8_t tos, uint8_t ttl,
                                uint32_t dst, uint16_t dst_port, const void *data, uint16_t len)
 {
-    if (len > PROTOCORE_NET_PBUF_BYTES || !net_tx_hold(n))
+    if (len > PROTOCORE_NET_PBUF_BYTES)
     {
         return EMBED_FALSE;
     }
-    uint8_t *const dgram = n->transmit + NET_IP4_OFF;
+    uint8_t *const dgram = n->message;
     // Explicit cast narrows the length, which PROTOCORE_NET_PBUF_BYTES holds below 65536
     const uint16_t udp_len = (uint16_t)(IDEMIP_UDP_HDR_LEN + len);
     idemip_udp_build(dgram, src_port, dst_port, udp_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dgram + IDEMIP_UDP_HDR_LEN, .src = data, .bytes = len);
     idemip_udp_cksum_write(dgram, udp_len, src, dst);
-    return net_ip4_send(n, src, dst, IDEMIP_IP4_PROTO_UDP, tos, ttl, udp_len);
+    return net_ip4_send(
+        n, (OutputSend4Args){
+               .dst = dst, .src = src, .payload_len = udp_len, .proto = IDEMIP_IP4_PROTO_UDP, .tos = tos, .ttl = ttl});
 }
 
 // ---------------------------------------------------------------------------
@@ -2257,18 +1718,14 @@ static embed_bool net_udp_send(struct IdemipNetStorage *n, uint32_t src, uint16_
 // ---------------------------------------------------------------------------
 
 // The ARP Probe or the ARP Announcement that the last call of the ACD unit asked for (RFC 5227 sec 2.1.1, sec 2.3 and
-// sec 2.4).
-static void net_acd_send(struct IdemipNetStorage *n)
+// sec 2.4). Each one is a REQUEST for the address, and its sender is the address of interface 0. Sec 1.1: a sender of 0
+// makes it a probe, and a sender equal to the target makes it an announcement.
+static void net_acd_send(struct IdemipNetStorage *n, uint32_t address)
 {
-    const AcdIo *const ai = IDEMIP_ACD_IO(n->u.acd[0]);
-    if (ai->send_probe)
-    {
-        net_arp_send(n, 0u, ai->ipaddr);
-    }
-    if (ai->send_announce)
-    {
-        net_arp_send(n, ai->ipaddr, ai->ipaddr);
-    }
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
+    oi->now_ms = n->now_ms;
+    oi->arp_args = (OutputArpArgs){.tpa = address, .netif = 0u};
+    Output.arp(n->u.output);
 }
 
 // RFC 5227 sec 2.1: the probe of @p address before interface 0 uses it. Sec 2.4 (b) then defends the address one time
@@ -2297,7 +1754,10 @@ static void net_acd_arp(struct IdemipNetStorage *n, const uint8_t *frame, size_t
     ai->arp_in_args = (AcdArpInArgs){
         .packet = frame + IDEMIP_ETH_HDR_LEN, .now_ms = n->now_ms, .rand = protocore_platform_rand_u32()};
     Acd.arp_in(n->u.acd[0]);
-    net_acd_send(n);
+    if (ai->send_probe || ai->send_announce)
+    {
+        net_acd_send(n, ai->ipaddr);
+    }
     if (ai->abandon)
     {
         n->acd_conflict = EMBED_TRUE;
@@ -2347,6 +1807,11 @@ static void net_dhcp_apply(struct IdemipNetStorage *n)
     }
     if (address != 0u && ai->ipaddr != address)
     {
+        // RFC 2131 sec 4.4.5: a client with a new address does not use the old one again
+        if (n->lease_address != 0u && net_addr4_put(n, 0u, 0u, 0u))
+        {
+            n->lease_address = 0u;
+        }
         net_acd_claim(n, address);
         return;
     }
@@ -2587,28 +2052,34 @@ static void net_static_apply(struct IdemipNetStorage *n)
     (void)net_addr4_put(n, address, address != 0u ? n->static_mask : 0u, address != 0u ? n->static_gateway : 0u);
 }
 
-// One step of the ACD unit in each pass: the probe or the announcement that falls due, and the static address. A
-// conflict on the lease waits for net_dhcp_pass.
+// One step of the ACD unit in each pass. The interface first takes the address that the unit lets it use. The probe or
+// the announcement that is due then goes, and the sender of an announcement is that address. A conflict on the lease
+// waits for net_dhcp_pass.
 static void net_acd_pass(struct IdemipNetStorage *n)
 {
     AcdIo *const ai = IDEMIP_ACD_IO(n->u.acd[0]);
     ai->tick_args = (AcdTickArgs){.now_ms = n->now_ms, .rand = protocore_platform_rand_u32()};
     Acd.tick(n->u.acd[0]);
-    net_acd_send(n);
-    if (!n->static_addr)
+    const embed_bool due = (embed_bool)(ai->send_probe || ai->send_announce);
+    const uint32_t address = ai->ipaddr;
+    if (n->static_addr)
     {
-        return;
+        n->acd_conflict = EMBED_FALSE;
+        net_static_apply(n);
     }
-    n->acd_conflict = EMBED_FALSE;
-    net_static_apply(n);
+    else
+    {
+        net_dhcp_apply(n);
+    }
+    if (due)
+    {
+        net_acd_send(n, address);
+    }
 }
 
 // ---------------------------------------------------------------------------
 // IPv6: the addresses of interface 0, Neighbor Discovery, and the sends (RFC 8200, RFC 4861, RFC 4862)
 // ---------------------------------------------------------------------------
-
-/** @brief RFC 4861 sec 6.3.4: CurHopLimit, before a Router Advertisement gives one. */
-#define NET_IP6_HOP_LIMIT 64u
 
 /**
  * @brief RFC 1112 sec 6.1 and RFC 3493 sec 5.2: the TTL, or the IPv6 Hop Limit, of a datagram to a group when the
@@ -2616,20 +2087,8 @@ static void net_acd_pass(struct IdemipNetStorage *n)
  */
 #define NET_MULTICAST_TTL 1u
 
-/** @brief RFC 4861 sec 7.2.2 and sec 10: MAX_MULTICAST_SOLICIT, the solicitations for one unresolved hop. */
-#define NET_ND_SOLICITS 3u
-
 /** @brief The octets of a link-layer address option on Ethernet (RFC 4861 sec 4.6.1, RFC 2464 sec 6). */
 #define NET_ND_LLAO_LEN 8u
-
-/** @brief RFC 2710 sec 3: the Hop-by-Hop Options header with the Router Alert option of RFC 2711, padded to 8. */
-#define NET_MLD_HBH_LEN 8u
-
-/** @brief RFC 3810 sec 5.2.15: the octets of an MLDv2 Report, which the MTU of the link less the two headers bounds. */
-#define NET_MLD_V2_CAP (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - NET_MLD_HBH_LEN)
-
-// Next Header ICMPv6, length 0, the Router Alert option of RFC 2711 sec 2 with the value 0 (MLD), and a PadN.
-static const uint8_t s_net6_mld_hbh[NET_MLD_HBH_LEN] = {IDEMIP_IP6_NH_ICMPV6, 0u, 0x05u, 0x02u, 0u, 0u, 0x01u, 0u};
 
 static const uint8_t s_net6_all_nodes[IDEMIP_IP6_ADDR_LEN] = {0xFFu, 0x02u, 0u, 0u, 0u, 0u, 0u, 0u,
                                                               0u,    0u,    0u, 0u, 0u, 0u, 0u, 0x01u};
@@ -2724,66 +2183,20 @@ static embed_bool net6_link_local(const struct IdemipNetStorage *net, uint8_t *o
     return EMBED_FALSE;
 }
 
-static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t *hop);
-
-// RFC 8028 sec 3: true where the router @p router advertised a prefix that holds @p addr.
-static embed_bool net6_advertised(const struct IdemipNetStorage *n, const uint8_t *router, const uint8_t *addr)
-{
-    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-    nd->tick_args.now_ms = n->now_ms;
-    nd->prefix_args = (Nd6PrefixArgs){.prefix = addr, .router = router};
-    Nd6.router_prefix_find(n->u.nd6[0]);
-    return (embed_bool)(nd->status == IDEMIP_OK && nd->advertised);
-}
-
-// RFC 6724 sec 5 over the addresses of interface 0. Sec 4 puts each address of the link in the candidate set. A
-// tentative address is never a source (RFC 4862 sec 5.4). False where no address may go.
-//
-// Rule 5.5 prefers an address in a prefix that the next hop advertised. RFC 10076 sec 3.2 makes that rule a requirement
-// for all nodes. A multicast destination and a link-local one have no next hop.
+// The source address of a packet to @p dst, into @p out: RFC 6724 sec 5 over the addresses of interface 0, with
+// rule 5.5 (RFC 10076 sec 3.2). False where no address may go.
 static embed_bool net6_source(struct IdemipNetStorage *n, const uint8_t *dst, uint8_t *out)
 {
-    const IdemIpIp6Type type = idemip_ip6_addr_type(dst);
-    // The ND unit selects the next hop with no source.
-    uint8_t hop[IDEMIP_IP6_ADDR_LEN];
-    const embed_bool routed = (embed_bool)(type != IDEMIP_IP6_TYPE_LINK_LOCAL && type != IDEMIP_IP6_TYPE_MULTICAST &&
-                                           net6_next_hop(n, NULL, dst, hop));
-    uint8_t *const work = n->u.ip6_select;
-    Ip6SelectIo *const choice = IDEMIP_IP6_SELECT_IO(work);
-    Ip6Select.clear(work);
-    for (uint8_t slot = 0u; slot < (uint8_t)IDEMIP_IP6_ADDRESSES; slot++)
-    {
-        uint8_t addr[IDEMIP_IP6_ADDR_LEN];
-        IdemIpNetifAddr6State state = IDEMIP_NETIF_ADDR6_INVALID;
-        if (!net6_addr_at(n, slot, addr, &state) ||
-            (state != IDEMIP_NETIF_ADDR6_PREFERRED && state != IDEMIP_NETIF_ADDR6_DEPRECATED))
-        {
-            continue;
-        }
-        choice->source_args = (Ip6SelectSourceArgs){.addr = addr,
-                                                    .zone = IDEMIP_IP6_ZONE_DEFAULT,
-                                                    .netif = 0u,
-                                                    .deprecated = (embed_bool)(state == IDEMIP_NETIF_ADDR6_DEPRECATED),
-                                                    .next_hop = (embed_bool)(routed && net6_advertised(n, hop, addr))};
-        Ip6Select.source_add(work); // the unit has room for each address of the interface
-    }
-    choice->query_args = (Ip6SelectQueryArgs){.addr = dst, .zone = IDEMIP_IP6_ZONE_DEFAULT, .netif = 0u};
-    Ip6Select.source_select(work);
-    if (choice->status != IDEMIP_OK || !choice->found)
+    OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
+    oi->now_ms = n->now_ms;
+    oi->path6_args = (OutputPath6Args){.dst = dst, .netif = IDEMIP_OUTPUT_NETIF_ANY};
+    Output.path6(n->u.output);
+    if (oi->status != IDEMIP_OK)
     {
         return EMBED_FALSE;
     }
-    net6_copy(out, choice->source);
+    net6_copy(out, oi->src6);
     return EMBED_TRUE;
-}
-
-// RFC 2464 sec 7: the Ethernet address of the IPv6 multicast group @p group.
-static void net6_group_mac(struct IdemipNetStorage *n, const uint8_t *group, uint8_t *mac)
-{
-    Ethip6Io *const ei = IDEMIP_ETHIP6_IO(n->u.ethip6);
-    ei->multicast_args.dst = group;
-    Ethip6.multicast_map(n->u.ethip6);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac, .src = ei->mac, .bytes = IDEMIP_MAC_LEN);
 }
 
 // RFC 4291 sec 2.7.1: the solicited-node multicast address of @p addr, into @p out.
@@ -2793,30 +2206,6 @@ static void net6_solicited(struct IdemipNetStorage *n, const uint8_t *addr, uint
     ai->solicited_args.addr = addr;
     Ip6Addr.solicited(n->u.ip6_addr);
     net6_copy(out, ai->solicited);
-}
-
-// Puts the IPv6 header and the Ethernet header to @p mac in front of the @p payload_len octets at NET_IP6_OFF of the
-// kept transmit buffer. Then it sends the frame.
-static embed_bool net6_post(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t nh,
-                            uint8_t hop_limit, uint8_t tclass, size_t payload_len, const uint8_t *mac)
-{
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || n->transmit == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t *const frame = n->transmit;
-    // Explicit cast narrows the length, which IDEMIP_ETH_MAX_PAYLOAD holds below 65536
-    const IdemIpIp6BuildArgs fields = {.src = src,
-                                       .dst = dst,
-                                       .flow_label = 0u,
-                                       .payload_len = (uint16_t)payload_len,
-                                       .traffic_class = tclass,
-                                       .next_hdr = nh,
-                                       .hop_limit = hop_limit};
-    idemip_ip6_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
-    idemip_eth_build(frame, mac, ni->hwaddr, IDEMIP_ETHERTYPE_IPV6);
-    return net_tx_post(n, IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV6_HDR_LEN + payload_len));
 }
 
 // Builds a link-layer address option of @p type for interface 0 at @p at (RFC 4861 sec 4.6.1).
@@ -2840,51 +2229,30 @@ static void net_random_fill(uint8_t *out, size_t len)
     }
 }
 
-// RFC 4861 sec 7.2.2 and RFC 4862 sec 5.4.2: one Neighbor Solicitation for @p target. A solicitation of Duplicate
-// Address Detection goes from the unspecified address, with no Source Link-Layer Address option. RFC 7527 sec 4.1: it
-// carries the nonce of the DAD unit in a Nonce option of RFC 3971 sec 5.3.2. Each other one goes from an address of
-// interface 0, with that option. @p mac is the cached link-layer address for a unicast probe. It is NULL for the
-// solicited-node group of the target.
-static void net6_ns_send(struct IdemipNetStorage *n, const uint8_t *target, embed_bool dad, const uint8_t *mac)
+// Sends the @p len octets of a Neighbor Discovery message in the message buffer from @p src to @p dst. It writes the
+// checksum, and uses the Hop Limit of RFC 4861 sec 7.1.
+static void net6_nd_send(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, size_t len)
 {
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || !net_tx_hold(n))
-    {
-        return;
-    }
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
-    if (dad)
-    {
-        net6_copy(src, s_net6_unspecified);
-    }
-    else if (!net6_source(n, target, src))
-    {
-        return;
-    }
+    net6_cksum_put(n->message + 2u, net6_cksum(n->message, len, src, dst, IDEMIP_IP6_NH_ICMPV6));
+    // Explicit cast narrows the length of a message with one or two options
+    (void)net6_send(n, (OutputSend6Args){.dst = dst,
+                                         .src = src,
+                                         .payload_len = (uint16_t)len,
+                                         .proto = IDEMIP_IP6_NH_ICMPV6,
+                                         .hop_limit = IDEMIP_ICMP6_ND_HOP_LIMIT});
+}
+
+// RFC 4862 sec 5.4.2: one Neighbor Solicitation of Duplicate Address Detection for @p target. It goes from the
+// unspecified address to the solicited-node group, with no Source Link-Layer Address option. RFC 7527 sec 4.1: it
+// carries the nonce of the DAD unit in a Nonce option of RFC 3971 sec 5.3.2. Output sends each other solicitation.
+static void net6_dad_send(struct IdemipNetStorage *n, const uint8_t *target)
+{
     uint8_t dst[IDEMIP_IP6_ADDR_LEN];
-    uint8_t dst_mac[IDEMIP_MAC_LEN];
-    if (mac != NULL)
-    {
-        net6_copy(dst, target);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst_mac, .src = mac, .bytes = IDEMIP_MAC_LEN);
-    }
-    else
-    {
-        net6_solicited(n, target, dst);
-        net6_group_mac(n, dst, dst_mac);
-    }
-    uint8_t *const msg = n->transmit + NET_IP6_OFF;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .bytes = IDEMIP_ICMP6_NS_HDR_LEN, .val = 0u);
-    idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_NEIGHBOR_SOLICIT, 0u);
-    net6_copy(msg + 8u, target);
-    size_t len = IDEMIP_ICMP6_NS_HDR_LEN;
-    if (!dad)
-    {
-        net6_llao_put(ni, msg + len, IDEMIP_ICMP6_ND_OPT_SLLA);
-        len += NET_ND_LLAO_LEN;
-    }
+    net6_solicited(n, target, dst);
+    uint8_t *const msg = n->message;
+    size_t len = icmp6_build.neighbor_solicit(msg, target, NULL);
     const uint8_t *const nonce = IDEMIP_DAD_IO(n->u.dad[0])->nonce;
-    if (dad && nonce != NULL)
+    if (nonce != NULL)
     {
         msg[len] = (uint8_t)IDEMIP_ICMP6_ND_OPT_NONCE;
         msg[len + 1u] = (uint8_t)((IDEMIP_DAD_NONCE_LEN + IDEMIP_ICMP6_ND_OPT_HDR_LEN) / 8u);
@@ -2892,131 +2260,69 @@ static void net6_ns_send(struct IdemipNetStorage *n, const uint8_t *target, embe
                    .bytes = IDEMIP_DAD_NONCE_LEN);
         len += IDEMIP_DAD_NONCE_LEN + IDEMIP_ICMP6_ND_OPT_HDR_LEN;
     }
-    net6_cksum_put(msg + 2u, net6_cksum(msg, len, src, dst, IDEMIP_IP6_NH_ICMPV6));
-    (void)net6_post(n, src, dst, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, 0u, len, dst_mac);
+    net6_nd_send(n, s_net6_unspecified, dst, len);
 }
 
-// RFC 4861 sec 7.2.4: a Neighbor Advertisement for @p target, an address of interface 0, to @p dst at @p mac. It
-// carries the Target Link-Layer Address option, and the flags @p flags. An answer to a unicast source sets the
-// Solicited flag and the Override flag (sec 7.2.4). An unsolicited one of RFC 9131 sec 6.1.2 sets neither.
-static void net6_na_send(struct IdemipNetStorage *n, const uint8_t *target, const uint8_t *dst, const uint8_t *mac,
-                         uint8_t flags)
+// RFC 4861 sec 7.2.4: a Neighbor Advertisement for @p target, an address of interface 0, to @p dst. It carries the
+// Target Link-Layer Address option, and the flags @p flags. An answer to a unicast source sets the Solicited flag and
+// the Override flag (sec 7.2.4). An unsolicited one of RFC 9131 sec 6.1.2 sets neither.
+static void net6_na_send(struct IdemipNetStorage *n, const uint8_t *target, const uint8_t *dst, uint8_t flags)
 {
     const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || !net_tx_hold(n))
+    if (ni == NULL)
     {
         return;
     }
-    uint8_t *const msg = n->transmit + NET_IP6_OFF;
+    uint8_t *const msg = n->message;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .bytes = IDEMIP_ICMP6_NA_HDR_LEN, .val = 0u);
     idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_NEIGHBOR_ADVERT, 0u);
     msg[4] = flags;
     net6_copy(msg + 8u, target);
     net6_llao_put(ni, msg + IDEMIP_ICMP6_NA_HDR_LEN, IDEMIP_ICMP6_ND_OPT_TLLA);
-    const size_t len = IDEMIP_ICMP6_NA_HDR_LEN + NET_ND_LLAO_LEN;
-    net6_cksum_put(msg + 2u, net6_cksum(msg, len, target, dst, IDEMIP_IP6_NH_ICMPV6));
-    (void)net6_post(n, target, dst, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, 0u, len, mac);
+    net6_nd_send(n, target, dst, IDEMIP_ICMP6_NA_HDR_LEN + NET_ND_LLAO_LEN);
 }
 
 // RFC 4861 sec 6.3.7: one Router Solicitation to the all-routers group, with the Source Link-Layer Address option.
 // The ND unit sets when each one is due.
 static void net6_rs_send(struct IdemipNetStorage *n)
 {
-    const NetifIo *const ni = net_netif(n);
     uint8_t src[IDEMIP_IP6_ADDR_LEN];
-    if (ni == NULL || !net6_source(n, s_net6_all_routers, src) || !net_tx_hold(n))
+    const embed_bool found = net6_source(n, s_net6_all_routers, src);
+    const NetifIo *const ni = net_netif(n);
+    if (ni == NULL || !found)
     {
         return;
     }
-    uint8_t *const msg = n->transmit + NET_IP6_OFF;
+    uint8_t *const msg = n->message;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .bytes = IDEMIP_ICMP6_RS_HDR_LEN, .val = 0u);
     idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_ROUTER_SOLICIT, 0u);
     net6_llao_put(ni, msg + IDEMIP_ICMP6_RS_HDR_LEN, IDEMIP_ICMP6_ND_OPT_SLLA);
-    const size_t len = IDEMIP_ICMP6_RS_HDR_LEN + NET_ND_LLAO_LEN;
-    net6_cksum_put(msg + 2u, net6_cksum(msg, len, src, s_net6_all_routers, IDEMIP_IP6_NH_ICMPV6));
-    uint8_t mac[IDEMIP_MAC_LEN];
-    net6_group_mac(n, s_net6_all_routers, mac);
-    (void)net6_post(n, src, s_net6_all_routers, IDEMIP_IP6_NH_ICMPV6, IDEMIP_ICMP6_ND_HOP_LIMIT, 0u, len, mac);
+    net6_nd_send(n, src, s_net6_all_routers, IDEMIP_ICMP6_RS_HDR_LEN + NET_ND_LLAO_LEN);
 }
 
-// RFC 2710 sec 3: each MLD message goes from a link-local source address, for a group of any scope. RFC 3590 sec 4:
-// where the interface holds no valid link-local address, the source is the unspecified address.
-static void net6_mld_source(const struct IdemipNetStorage *net, uint8_t *out)
-{
-    if (!net6_link_local(net, out))
-    {
-        net6_copy(out, s_net6_unspecified);
-    }
-}
-
-// RFC 2710 sec 3 and sec 4: one Multicast Listener Report for @p group, to the group. It has a Hop Limit of 1 and the
-// Router Alert option, and goes from the source of net6_mld_source.
-static void net6_mld_report(struct IdemipNetStorage *n, const uint8_t *group)
-{
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
-    net6_mld_source(n, src);
-    if (!net_tx_hold(n))
-    {
-        return;
-    }
-    uint8_t *const hbh = n->transmit + NET_IP6_OFF;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbh, .src = s_net6_mld_hbh, .bytes = NET_MLD_HBH_LEN);
-    uint8_t *const msg = hbh + NET_MLD_HBH_LEN;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .bytes = IDEMIP_ICMP6_MLD_MSG_LEN, .val = 0u);
-    idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_MLD_REPORT, 0u);
-    net6_copy(msg + 8u, group);
-    net6_cksum_put(msg + 2u, net6_cksum(msg, IDEMIP_ICMP6_MLD_MSG_LEN, src, group, IDEMIP_IP6_NH_ICMPV6));
-    uint8_t mac[IDEMIP_MAC_LEN];
-    net6_group_mac(n, group, mac);
-    (void)net6_post(n, src, group, IDEMIP_IP6_NH_HOPOPT, 1u, 0u, NET_MLD_HBH_LEN + IDEMIP_ICMP6_MLD_MSG_LEN, mac);
-}
-
-// RFC 3810 sec 5.2: the Version 2 Multicast Listener Reports that the MLD unit owes, to FF02::16. Each one has a Hop
-// Limit of 1 and the Router Alert option, and goes from the source of net6_mld_source. Where one Report cannot hold
-// the response to a General Query, the unit sets 'more', and the next Report holds the remainder.
-static void net6_mld_v2(struct IdemipNetStorage *n)
+// RFC 2710 sec 4 and RFC 3810 sec 6.1: interface 0 joins the group @p group, or leaves it. The MLD unit sends the
+// message for that. It refuses a change while an earlier message has no room in the ring. Thus the port gives the
+// finished frames back to the ring, and asks one time more. PROTOCORE_NET_ERR_MEM where the unit still has no room.
+static protocore_net_err net6_group_set(struct IdemipNetStorage *n, const uint8_t *group, embed_bool join)
 {
     Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
-    net6_mld_source(n, src);
-    do
+    mi->group_args = (Mld6GroupArgs){.group = group,
+                                     .now_ms = n->now_ms,
+                                     .rand = protocore_platform_rand_u32(),
+                                     .netif = 0u,
+                                     .done_always = EMBED_FALSE};
+    void (*const change)(uint8_t *work) = join ? Mld6.join : Mld6.leave;
+    change(n->u.mld6);
+    if (mi->status == IDEMIP_BUSY)
     {
-        if (!net_tx_hold(n))
-        {
-            return;
-        }
-        uint8_t *const hbh = n->transmit + NET_IP6_OFF;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbh, .src = s_net6_mld_hbh, .bytes = NET_MLD_HBH_LEN);
-        uint8_t *const msg = hbh + NET_MLD_HBH_LEN;
-        mi->write_args = (Mld6WriteArgs){.out = msg, .cap = NET_MLD_V2_CAP};
-        Mld6.write(n->u.mld6);
-        if (mi->status != IDEMIP_OK)
-        {
-            return;
-        }
-        net6_cksum_put(msg + 2u, net6_cksum(msg, mi->out_len, src, mi->dest, IDEMIP_IP6_NH_ICMPV6));
-        uint8_t mac[IDEMIP_MAC_LEN];
-        net6_group_mac(n, mi->dest, mac);
-        (void)net6_post(n, src, mi->dest, IDEMIP_IP6_NH_HOPOPT, 1u, 0u, NET_MLD_HBH_LEN + mi->out_len, mac);
-    } while (mi->more);
-}
-
-// RFC 4862 sec 5.4.2: joins the group @p group, and sends the report that the MLD unit owes for it. That is an MLDv1
-// Report in the compatibility mode of RFC 3810 sec 8.2.1, and an MLDv2 State Change Report otherwise.
-static void net6_join(struct IdemipNetStorage *n, const uint8_t *group)
-{
-    Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-    mi->group_args = (Mld6GroupArgs){
-        .group = group, .now_ms = n->now_ms, .rand = protocore_platform_rand_u32(), .netif = 0u, .done_always = 0u};
-    Mld6.join(n->u.mld6);
-    if (mi->status == IDEMIP_OK && mi->send_report)
-    {
-        net6_mld_report(n, group);
+        Dma.tx_reap(n->u.dma[0]);
+        change(n->u.mld6);
     }
-    if (mi->status == IDEMIP_OK && mi->send_v2)
+    if (mi->status == IDEMIP_BUSY)
     {
-        net6_mld_v2(n);
+        return PROTOCORE_NET_ERR_MEM;
     }
+    return mi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
 }
 
 // RFC 4861 sec 6.3.4: the RetransTimer of interface 0, which the last Router Advertisement set. Before one, and after a
@@ -3058,11 +2364,11 @@ static void net6_dad_event(struct IdemipNetStorage *n)
     {
         uint8_t group[IDEMIP_IP6_ADDR_LEN];
         net6_copy(group, dd->solicited);
-        net6_join(n, group);
+        (void)net6_group_set(n, group, EMBED_TRUE);
     }
     if (IDEMIP_DAD_IO(n->u.dad[0])->send_ns)
     {
-        net6_ns_send(n, target, EMBED_TRUE, NULL);
+        net6_dad_send(n, target);
     }
     if (IDEMIP_DAD_IO(n->u.dad[0])->unique)
     {
@@ -3077,14 +2383,6 @@ static void net6_dad_event(struct IdemipNetStorage *n)
             nd->tick_args.rand = protocore_platform_rand_u32();
             nd->solicit_args.delayed = EMBED_TRUE;
             Nd6.solicit_start(n->u.nd6[0]);
-        }
-        // RFC 3810 sec 5.2.13: the reports before this went from the unspecified address. The MLD unit sets each
-        // group of the interface due again, and the pass sends the new reports from the link-local address.
-        if (idemip_ip6_addr_type(target) == IDEMIP_IP6_TYPE_LINK_LOCAL)
-        {
-            Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-            mi->group_args = (Mld6GroupArgs){.now_ms = n->now_ms, .netif = 0u};
-            Mld6.resend(n->u.mld6);
         }
     }
     else if (IDEMIP_DAD_IO(n->u.dad[0])->duplicate)
@@ -3103,9 +2401,7 @@ static void net6_dad_event(struct IdemipNetStorage *n)
     // R, S and O flags are all clear. The DAD unit sets when each one is due.
     if (IDEMIP_DAD_IO(n->u.dad[0])->send_na)
     {
-        uint8_t mac[IDEMIP_MAC_LEN];
-        net6_group_mac(n, s_net6_all_routers, mac);
-        net6_na_send(n, target, s_net6_all_routers, mac, 0u);
+        net6_na_send(n, target, s_net6_all_routers, 0u);
     }
 }
 
@@ -3428,247 +2724,6 @@ static void net6_link_up(struct IdemipNetStorage *n)
     net6_addr_begin(n, addr, EMBED_TRUE, (embed_bool)PROTOCORE_NET_IID_EUI64);
 }
 
-// Parks the frame of @p len octets in the kept buffer until Neighbor Discovery resolves @p hop (RFC 4861 sec 7.2.2).
-// The latest frame to one hop takes the place of an older one. False where each record holds a frame for another hop.
-static embed_bool net6_park(struct IdemipNetStorage *n, const uint8_t *hop, size_t len)
-{
-    NetHopWait *slot = NULL;
-    uint16_t i = 0u;
-    while (i < NET_HOP_WAITS && slot == NULL)
-    {
-        if (n->hop_wait[i].waiting && n->hop_wait[i].v6 && net6_same(n->hop_wait[i].hop6, hop))
-        {
-            slot = &n->hop_wait[i];
-        }
-        i++;
-    }
-    i = 0u;
-    while (i < NET_HOP_WAITS && slot == NULL)
-    {
-        if (!n->hop_wait[i].waiting)
-        {
-            slot = &n->hop_wait[i];
-            slot->tries = 0u;
-        }
-        i++;
-    }
-    if (slot == NULL || len > IDEMIP_DMA_FRAME_MAX)
-    {
-        return EMBED_FALSE;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = net_hop_frame(n, slot), .src = n->transmit, .bytes = len);
-    slot->waiting = EMBED_TRUE;
-    slot->v6 = EMBED_TRUE;
-    // Explicit cast narrows the length, which the test above holds at IDEMIP_DMA_FRAME_MAX
-    slot->len = (uint16_t)len;
-    net6_copy(slot->hop6, hop);
-    return EMBED_TRUE;
-}
-
-// The cached link-layer address of the neighbor @p hop, into @p mac. RFC 4861 sec 7.3.3: a packet to a STALE
-// neighbor moves it to DELAY. RFC 7048 sec 3: a packet to an UNREACHABLE neighbor keeps its multicast solicitations
-// on. False where the cache has no address for it.
-static embed_bool net6_neighbor_mac(const struct IdemipNetStorage *n, const uint8_t *hop, uint8_t *mac)
-{
-    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-    nd->tick_args.now_ms = n->now_ms;
-    nd->neighbor_args.addr = hop;
-    Nd6.neighbor_find(n->u.nd6[0]);
-    if (nd->status != IDEMIP_OK || nd->lladdr == NULL || nd->state == IDEMIP_ND6_INCOMPLETE)
-    {
-        return EMBED_FALSE;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac, .src = nd->lladdr, .bytes = IDEMIP_MAC_LEN);
-    if (nd->state == IDEMIP_ND6_STALE || nd->state == IDEMIP_ND6_UNREACHABLE)
-    {
-        nd->neighbor_args.index = nd->neighbor;
-        Nd6.neighbor_used(n->u.nd6[0]);
-    }
-    return EMBED_TRUE;
-}
-
-// RFC 4861 sec 5.2: the next hop toward @p dst, into @p hop. A link-local destination and one that a prefix of the
-// Prefix List covers are on the link. RFC 4191 sec 3.2 sends each other one to the router of the longest route that
-// matches, by preference and then by reachability. RFC 8028 sec 3 puts a router that advertised a prefix of @p src
-// first. @p src is NULL where the caller has no source yet. False where the ND unit knows no route and no default
-// router.
-//
-// The ND unit can skip a router that is not reachable. That router gets the probe of sec 3.5 in the next pass. The
-// transmit buffer holds the frame of this call until then.
-static embed_bool net6_next_hop(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t *hop)
-{
-    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-    nd->tick_args.now_ms = n->now_ms;
-    if (idemip_ip6_addr_type(dst) == IDEMIP_IP6_TYPE_LINK_LOCAL)
-    {
-        net6_copy(hop, dst);
-        return EMBED_TRUE;
-    }
-    nd->prefix_args = (Nd6PrefixArgs){.prefix = dst};
-    Nd6.prefix_on_link(n->u.nd6[0]);
-    if (nd->status == IDEMIP_OK && nd->on_link)
-    {
-        net6_copy(hop, dst);
-        return EMBED_TRUE;
-    }
-    nd->router_args.dst = dst;
-    nd->router_args.src = src;
-    // RFC 4311 sec 2: equivalent routers divide the destinations. Without the key, a remote node can predict the
-    // choice.
-    nd->router_args.share_key = n->router_share_key;
-    Nd6.router_select(n->u.nd6[0]);
-    if (nd->status == IDEMIP_OK && nd->probe && nd->target != NULL)
-    {
-        net6_copy(n->router_probe6, nd->target);
-        n->router_probe6_due = EMBED_TRUE;
-    }
-    if (nd->status != IDEMIP_OK || nd->next_hop == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    net6_copy(hop, nd->next_hop);
-    return EMBED_TRUE;
-}
-
-// Puts the IPv6 header and the Ethernet header in front of the @p payload_len octets at NET_IP6_OFF of the kept
-// transmit buffer. Then it sends the frame toward @p dst. An unresolved hop parks the frame and gets a solicitation
-// (RFC 4861 sec 7.2.2). False where no route names a hop, or the frame cannot wait.
-static embed_bool net6_send(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t nh,
-                            uint8_t tclass, size_t payload_len)
-{
-    if (n->transmit == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    const uint8_t hop_limit = n->hop_limit6 != 0u ? n->hop_limit6 : (uint8_t)NET_IP6_HOP_LIMIT;
-    uint8_t mac[IDEMIP_MAC_LEN];
-    if (idemip_ip6_addr_type(dst) == IDEMIP_IP6_TYPE_MULTICAST)
-    {
-        net6_group_mac(n, dst, mac);
-        return net6_post(n, src, dst, nh, hop_limit, tclass, payload_len, mac);
-    }
-    uint8_t hop[IDEMIP_IP6_ADDR_LEN];
-    if (!net6_next_hop(n, src, dst, hop))
-    {
-        return EMBED_FALSE;
-    }
-    if (net6_neighbor_mac(n, hop, mac))
-    {
-        return net6_post(n, src, dst, nh, hop_limit, tclass, payload_len, mac);
-    }
-    // The frame waits with an Ethernet destination that the resolution writes. The solicitation goes out after the
-    // park, in a buffer of its own, since the park moves the frame out of the kept buffer.
-    static const uint8_t none[IDEMIP_MAC_LEN] = {0u};
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t *const frame = n->transmit;
-    // Explicit cast narrows the length, which IDEMIP_ETH_MAX_PAYLOAD holds below 65536
-    const IdemIpIp6BuildArgs fields = {.src = src,
-                                       .dst = dst,
-                                       .flow_label = 0u,
-                                       .payload_len = (uint16_t)payload_len,
-                                       .traffic_class = tclass,
-                                       .next_hdr = nh,
-                                       .hop_limit = hop_limit};
-    idemip_ip6_build(frame + IDEMIP_ETH_HDR_LEN, &fields);
-    idemip_eth_build(frame, none, ni->hwaddr, IDEMIP_ETHERTYPE_IPV6);
-    const size_t frame_len = IDEMIP_ETH_HDR_LEN + idemip_eth_pad(frame, IDEMIP_IPV6_HDR_LEN + payload_len);
-    if (!net6_park(n, hop, frame_len))
-    {
-        return EMBED_FALSE;
-    }
-    // RFC 4861 sec 7.2.2: the entry starts in the INCOMPLETE state, and a solicitation goes to the solicited-node
-    // group.
-    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-    nd->neighbor_args = (Nd6NeighborArgs){.addr = hop,
-                                          .lladdr = NULL,
-                                          .state = IDEMIP_ND6_INCOMPLETE,
-                                          .is_router = EMBED_FALSE,
-                                          .solicited = EMBED_FALSE,
-                                          .override = EMBED_FALSE,
-                                          .index = 0u};
-    nd->neighbor_args.addr = hop;
-    Nd6.neighbor_find(n->u.nd6[0]);
-    if (nd->status != IDEMIP_OK)
-    {
-        nd->neighbor_args.addr = hop;
-        Nd6.neighbor_set(n->u.nd6[0]);
-    }
-    for (uint16_t i = 0u; i < NET_HOP_WAITS; i++)
-    {
-        NetHopWait *const slot = &n->hop_wait[i];
-        if (slot->waiting && slot->v6 && net6_same(slot->hop6, hop) && slot->tries == 0u)
-        {
-            slot->tries = 1u;
-            slot->asked = n->now_ms;
-            net6_ns_send(n, hop, EMBED_FALSE, NULL);
-        }
-    }
-    return EMBED_TRUE;
-}
-
-// Sends the parked frame of @p slot to @p mac. The frame stays parked where the driver has no free buffer.
-static void net6_parked_send(struct IdemipNetStorage *n, NetHopWait *slot, const uint8_t *mac)
-{
-    if (net_tx_hold(n))
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = net_hop_frame(n, slot), .bytes = slot->len);
-        // The destination address is the first field of the Ethernet header (RFC 894).
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->transmit, .src = mac, .bytes = IDEMIP_MAC_LEN);
-        if (net_tx_post(n, slot->len))
-        {
-            slot->waiting = EMBED_FALSE;
-        }
-    }
-}
-
-// The hop of @p slot did not answer. Its frame drops, and the INCOMPLETE entry of the hop goes.
-static void net6_parked_fail(const struct IdemipNetStorage *n, NetHopWait *slot)
-{
-    slot->waiting = EMBED_FALSE;
-    Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-    nd->neighbor_args.addr = slot->hop6;
-    Nd6.neighbor_find(n->u.nd6[0]);
-    if (nd->status == IDEMIP_OK && nd->state == IDEMIP_ND6_INCOMPLETE)
-    {
-        nd->neighbor_args.index = nd->neighbor;
-        Nd6.neighbor_remove(n->u.nd6[0]);
-    }
-}
-
-// Sends each parked frame whose hop Neighbor Discovery resolved. RFC 4861 sec 7.2.2: a hop that does not answer
-// MAX_MULTICAST_SOLICIT solicitations, RetransTimer apart, fails, and its frame drops.
-static void net6_flush(struct IdemipNetStorage *n)
-{
-    for (uint16_t i = 0u; i < NET_HOP_WAITS; i++)
-    {
-        NetHopWait *const slot = &n->hop_wait[i];
-        if (!slot->waiting || !slot->v6)
-        {
-            continue;
-        }
-        uint8_t mac[IDEMIP_MAC_LEN];
-        const embed_bool due = (embed_bool)((n->now_ms - slot->asked) >= net6_retrans_ms(n));
-        if (net6_neighbor_mac(n, slot->hop6, mac))
-        {
-            net6_parked_send(n, slot, mac);
-        }
-        else if (due && slot->tries >= NET_ND_SOLICITS)
-        {
-            net6_parked_fail(n, slot);
-        }
-        else if (due)
-        {
-            slot->tries++;
-            slot->asked = n->now_ms;
-            net6_ns_send(n, slot->hop6, EMBED_FALSE, NULL);
-        }
-    }
-}
-
 // The option of @p type in the @p len octets of options at @p opts, or NULL. Dispatch checked that each option has a
 // length above zero (RFC 4861 sec 4.6). Thus the walk steps by each length.
 static const uint8_t *net6_opt(const uint8_t *opts, size_t len, uint8_t type)
@@ -3697,8 +2752,7 @@ static uint32_t net6_rd32(const uint8_t *at)
 }
 
 // RFC 4861 sec 7.2.3 and RFC 4862 sec 5.4.3: one Neighbor Solicitation.
-static void net6_ns_in(struct IdemipNetStorage *n, const uint8_t *frame, const uint8_t *ip6, const uint8_t *msg,
-                       size_t len)
+static void net6_ns_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uint8_t *msg, size_t len)
 {
     const uint8_t *const target = idemip_icmp6_nd_target(msg);
     const uint8_t *const src = idemip_ip6_src(ip6);
@@ -3757,12 +2811,10 @@ static void net6_ns_in(struct IdemipNetStorage *n, const uint8_t *frame, const u
     }
     uint8_t own[IDEMIP_IP6_ADDR_LEN];
     net6_copy(own, target);
-    uint8_t mac[IDEMIP_MAC_LEN];
     if (from_dad)
     {
         // RFC 4861 sec 7.2.4: the answer to a solicitation from the unspecified address goes to the all-nodes group.
-        net6_group_mac(n, s_net6_all_nodes, mac);
-        net6_na_send(n, own, s_net6_all_nodes, mac, (uint8_t)IDEMIP_ICMP6_NA_FLAG_O);
+        net6_na_send(n, own, s_net6_all_nodes, (uint8_t)IDEMIP_ICMP6_NA_FLAG_O);
         return;
     }
     // sec 7.2.3: the Source Link-Layer Address option creates or updates the entry of the source, as STALE.
@@ -3782,12 +2834,9 @@ static void net6_ns_in(struct IdemipNetStorage *n, const uint8_t *frame, const u
                                               .index = 0u};
         Nd6.neighbor_set(n->u.nd6[0]);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mac,
-               .src = sllao != NULL ? sllao + IDEMIP_ICMP6_ND_OPT_OFF_LLADDR : idemip_eth_src(frame),
-               .bytes = IDEMIP_MAC_LEN);
-    uint8_t to[IDEMIP_IP6_ADDR_LEN];
-    net6_copy(to, src);
-    net6_na_send(n, own, to, mac, (uint8_t)(IDEMIP_ICMP6_NA_FLAG_O | IDEMIP_ICMP6_NA_FLAG_S));
+    // sec 7.2.4: a solicitation with no such option can leave no entry for its source. Output then resolves that
+    // address before the answer goes.
+    net6_na_send(n, own, src, (uint8_t)(IDEMIP_ICMP6_NA_FLAG_O | IDEMIP_ICMP6_NA_FLAG_S));
 }
 
 // RFC 4861 sec 7.2.5 and RFC 4862 sec 5.4.4: one Neighbor Advertisement.
@@ -3831,7 +2880,6 @@ static void net6_na_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
                           .override = (embed_bool)((flags & IDEMIP_ICMP6_NA_FLAG_O) != 0u),
                           .index = 0u};
     Nd6.neighbor_set(n->u.nd6[0]);
-    net6_flush(n);
 }
 
 // RFC 4861 sec 6.3.4 and RFC 4862 sec 5.5.3: one Router Advertisement. sec 6.1.2: one from a source that is not
@@ -3862,10 +2910,6 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
     if (nd->status == IDEMIP_OK)
     {
         n->retrans6_ms = nd->retrans_ms;
-    }
-    if (idemip_icmp6_ra_cur_hop(msg) != 0u)
-    {
-        n->hop_limit6 = idemip_icmp6_ra_cur_hop(msg);
     }
     // RFC 4861 sec 4.2: the M flag says that addresses come from DHCPv6, and the O flag says that other configuration
     // does. RFC 8415 sec 18.2.6 gets the other configuration alone by Information-request.
@@ -4038,7 +3082,7 @@ static void net6_nd_act(struct IdemipNetStorage *n, const uint8_t *frame)
     switch (idemip_icmp6_type(msg))
     {
     case IDEMIP_ICMP6_NEIGHBOR_SOLICIT:
-        net6_ns_in(n, frame, ip6, msg, len);
+        net6_ns_in(n, ip6, msg, len);
         break;
     case IDEMIP_ICMP6_NEIGHBOR_ADVERT:
         net6_na_in(n, ip6, msg, len);
@@ -4057,8 +3101,7 @@ static void net6_nd_act(struct IdemipNetStorage *n, const uint8_t *frame)
 }
 
 // The work of interface 0 that each pass owes IPv6. First is the link-local address when the link comes up. Then
-// come the events of Duplicate Address Detection, the lifetimes of the SLAAC addresses, the Router Solicitations, and
-// the parked frames.
+// come the events of Duplicate Address Detection, and the lifetimes of the SLAAC addresses.
 static void net6_pass(struct IdemipNetStorage *n)
 {
     const embed_bool up = (embed_bool)(n->driver != NULL && n->driver->link != NULL && n->driver->link().up);
@@ -4109,21 +3152,9 @@ static void net6_pass(struct IdemipNetStorage *n)
             net6_addr_put(n, addr, IDEMIP_NETIF_ADDR6_DEPRECATED);
         }
     }
-    // RFC 4191 sec 3.5: one Neighbor Solicitation to a preferable router that the last next-hop choice skipped as not
-    // reachable. A known link-layer address takes the probe as a unicast.
-    if (n->router_probe6_due)
-    {
-        n->router_probe6_due = EMBED_FALSE;
-        uint8_t target[IDEMIP_IP6_ADDR_LEN];
-        net6_copy(target, n->router_probe6);
-        uint8_t mac[IDEMIP_MAC_LEN];
-        const embed_bool unicast = net6_neighbor_mac(n, target, mac);
-        net6_ns_send(n, target, EMBED_FALSE, unicast ? mac : NULL);
-    }
 #if !PROTOCORE_NET_IID_EUI64
     net6_iid_key_keep(n);
 #endif
-    net6_flush(n);
 }
 
 // RFC 768 over IPv6 (RFC 8200 sec 8.1): one datagram of @p len octets to @p dst. It goes from @p bound, the address
@@ -4147,24 +3178,20 @@ static embed_bool net6_udp_send(struct IdemipNetStorage *n, const uint8_t *bound
     {
         return EMBED_FALSE;
     }
-    if (!net_tx_hold(n))
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t *const dgram = n->transmit + NET_IP6_OFF;
+    uint8_t *const dgram = n->message;
     // Explicit cast narrows the length, which the test above holds below 65536
     const uint16_t udp_len = (uint16_t)(IDEMIP_UDP_HDR_LEN + len);
     idemip_udp_build(dgram, src_port, dst_port, udp_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dgram + IDEMIP_UDP_HDR_LEN, .src = data, .bytes = len);
     const uint16_t sum = net6_cksum(dgram, udp_len, src, dst, IDEMIP_IP6_NH_UDP);
     idemip_udp_set_cksum(dgram, sum == 0u ? 0xFFFFu : sum);
-    if (idemip_ip6_addr_type(dst) == IDEMIP_IP6_TYPE_MULTICAST)
-    {
-        uint8_t mac[IDEMIP_MAC_LEN];
-        net6_group_mac(n, dst, mac);
-        return net6_post(n, src, dst, IDEMIP_IP6_NH_UDP, multicast_hops, tclass, udp_len, mac);
-    }
-    return net6_send(n, src, dst, IDEMIP_IP6_NH_UDP, tclass, udp_len);
+    const embed_bool group = (embed_bool)(idemip_ip6_addr_type(dst) == IDEMIP_IP6_TYPE_MULTICAST);
+    return net6_send(n, (OutputSend6Args){.dst = dst,
+                                          .src = src,
+                                          .payload_len = udp_len,
+                                          .proto = IDEMIP_IP6_NH_UDP,
+                                          .traffic_class = tclass,
+                                          .hop_limit = group ? multicast_hops : 0u});
 }
 
 // ---------------------------------------------------------------------------
@@ -4387,12 +3414,10 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
                          uint8_t netif)
 {
     DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    // Without a transmit buffer, Dispatch has nowhere to build a reply and reports the frame BUSY.
-    const embed_bool held = net_tx_hold(n);
     di->input_args.frame = request;
     di->input_args.len = request_len;
-    di->input_args.out = held ? n->transmit : NULL;
-    di->input_args.out_cap = held ? (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF) : 0u;
+    di->input_args.out = n->message;
+    di->input_args.out_cap = NET_MESSAGE_BYTES;
     di->input_args.now_ms = n->now_ms;
     di->input_args.rand = protocore_platform_rand_u32();
     di->input_args.desc = desc;
@@ -4402,55 +3427,12 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     // Each offset of the result counts from this frame. It is the request, or the whole datagram in the borrow of
     // Dispatch where the request was the last fragment. The next input writes over that borrow.
     const uint8_t *const frame = di->frame;
-    net_answer(n, frame);
     net6_nd_act(n, frame);
     net_tcp_reopened(n);
     net_tcp_act(n, frame);
-    net_pmtu4_act(n, frame);
+    net_pmtu_act(n);
     net_udp_act(n, frame);
     net_acd_arp(n, request, request_len);
-}
-
-// Gives the scheduler the kept transmit buffer where @p held is EMBED_TRUE, or no buffer. A send takes the buffer. Thus
-// each step that can build an ICMP message gets it again.
-static void net_tick_out(struct IdemipNetStorage *n, embed_bool held)
-{
-    TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
-    ti->if_args = (TickIfArgs){.dma = n->u.dma[0],
-                               .nd6 = n->u.nd6[0],
-                               .out = held ? n->transmit : NULL,
-                               .out_cap = held ? (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP6_OFF) : 0u,
-                               .index = 0u};
-    Tick.if_bind(n->u.tick);
-}
-
-// Runs one flush step of the scheduler, with the kept transmit buffer.
-static void net_flush_step(struct IdemipNetStorage *n)
-{
-    net_tick_out(n, net_tx_hold(n));
-    Tick.flush(n->u.tick);
-}
-
-// Sends the ICMP Time Exceeded that the last flush step built at the start of the kept buffer (RFC 1122 sec 3.3.2, RFC
-// 8200 sec 4.5). The message moves behind the room of its two headers.
-static void net_time_exceeded(struct IdemipNetStorage *n)
-{
-    const TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
-    const size_t len = ti->out_len;
-    if (len == 0u)
-    {
-        return;
-    }
-    if (ti->unit == IDEMIP_TICK_UNIT_IP6_DROP)
-    {
-        const Icmp6InIo *const ic6 = IDEMIP_ICMP6_IN_IO(n->u.icmp6_in);
-        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = n->transmit + NET_IP6_OFF, .src = n->transmit, .bytes = len);
-        (void)net6_send(n, ic6->src, ic6->dst, IDEMIP_IP6_NH_ICMPV6, 0u, len);
-        return;
-    }
-    const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
-    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = n->transmit + NET_IP4_OFF, .src = n->transmit, .bytes = len);
-    (void)net_ip4_send(n, ic->src, ic->dst, IDEMIP_IP4_PROTO_ICMP, ic->tos, IDEMIP_IP_DEFAULT_TTL, len);
 }
 
 // Drains the receive ring of interface 0. Each frame goes through Dispatch, and this file acts on what it decided
@@ -4465,8 +3447,7 @@ static void net_drain(struct IdemipNetStorage *n)
         {
             return;
         }
-        // The take of a transmit buffer in net_frame_in writes the same operand block. Thus the loop reads the
-        // request first.
+        // A send in net_frame_in writes the same operand block. Thus the loop reads the descriptor first.
         const uint8_t descriptor = mi->index;
         net_frame_in(n, mi->buf, mi->len, descriptor, 0u);
         mi->desc_args.index = descriptor;
@@ -4542,11 +3523,13 @@ void protocore_net_pass(void)
     {
         return;
     }
+    // Each call of the ring and each step of the pass uses this time.
+    n->now_ms = protocore_platform_millis();
     if (n->task_runs)
     {
         net_calls_run(n);
     }
-    n->now_ms = protocore_platform_millis();
+    net_link_state(&n->u, n->driver);
     TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
     ti->open_args.now_ms = n->now_ms;
     ti->open_args.rand = protocore_platform_rand_u32();
@@ -4563,54 +3546,22 @@ void protocore_net_pass(void)
     {
         Tick.drain(n->u.tick);
     }
-    // A report of the ARP unit with no length is an address that a REQUEST is due for.
+    // The scheduler itself sends each ARP REQUEST, each Neighbor Solicitation of the reachability machine, and each
+    // IGMP and MLD message.
     Tick.service(n->u.tick);
     while (ti->status == IDEMIP_OK)
     {
-        if (ti->unit == IDEMIP_TICK_UNIT_ARP && ti->len == 0u && ti->ip != 0u)
-        {
-            net_arp_request(n, ti->ip);
-        }
-        // RFC 4861 sec 7.3.3: the reachability machine asks for a solicitation, to the cached address of a neighbor in
-        // PROBE, and to the solicited-node group otherwise.
         const Nd6Io *const nd = IDEMIP_ND6_IO(n->u.nd6[0]);
-        if (ti->unit == IDEMIP_TICK_UNIT_ND6 && nd->solicit && nd->target != NULL)
-        {
-            uint8_t target[IDEMIP_IP6_ADDR_LEN];
-            net6_copy(target, nd->target);
-            uint8_t mac[IDEMIP_MAC_LEN];
-            const embed_bool unicast = (embed_bool)(!nd->multicast && net6_neighbor_mac(n, target, mac));
-            net6_ns_send(n, target, EMBED_FALSE, unicast ? mac : NULL);
-        }
         // RFC 4861 sec 6.3.7 and RFC 7559 sec 2: the schedule of the ND unit asks for a Router Solicitation.
         if (ti->unit == IDEMIP_TICK_UNIT_ND6 && nd->router_solicit)
         {
             net6_rs_send(n);
         }
-        // RFC 2710 sec 4: the delay of a report ran out. RFC 3810 sec 6.1 and sec 6.2: a retransmission or the
-        // response to a Query is due.
-        const Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-        if (ti->unit == IDEMIP_TICK_UNIT_MLD6 && mi->send_report && mi->group != NULL)
-        {
-            uint8_t group[IDEMIP_IP6_ADDR_LEN];
-            net6_copy(group, mi->group);
-            net6_mld_report(n, group);
-        }
-        if (ti->unit == IDEMIP_TICK_UNIT_MLD6 && mi->send_v2)
-        {
-            net6_mld_v2(n);
-        }
-        // RFC 2236 sec 3: the delay of a report ran out. RFC 3376 sec 5.1 and sec 5.2: a retransmission or the response
-        // to a Query is due.
-        if (ti->unit == IDEMIP_TICK_UNIT_IGMP)
-        {
-            net_igmp_owed(n);
-        }
         Tick.service(n->u.tick);
     }
-    // The TCP_ACK step names one connection that owes the aggregate acknowledgment (RFC 9293 MUST-58). A step that
-    // gives the first fragment of a datagram back builds the Time Exceeded.
-    net_flush_step(n);
+    // The TCP_ACK step names one connection that owes the aggregate acknowledgment (RFC 9293 MUST-58). The
+    // scheduler sends each Time Exceeded itself.
+    Tick.flush(n->u.tick);
     while (ti->status == IDEMIP_OK)
     {
         if (ti->unit == IDEMIP_TICK_UNIT_TCP_ACK)
@@ -4623,17 +3574,10 @@ void protocore_net_pass(void)
                                    p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
             }
         }
-        else
-        {
-            net_time_exceeded(n);
-        }
-        net_flush_step(n);
+        Tick.flush(n->u.tick);
     }
-    net_tick_out(n, EMBED_FALSE);
-    net_arp_flush(n);
     net6_pass(n);
     net_tcp_timers(n);
-    net_pmtu4_pass(n);
     net_acd_pass(n);
     net_dhcp_pass(n);
     net_dhcp6_pass(n);
@@ -4681,6 +3625,24 @@ static embed_bool net_ip4_ident_begin(uint8_t *work)
     return (embed_bool)(io->status == IDEMIP_OK);
 }
 
+// RFC 7739: Ip6Ident with a random key of this boot. Thus no host can predict the Identification of the next fragment.
+static embed_bool net_ip6_ident_begin(uint8_t *work)
+{
+    uint8_t *const key =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_PERMUTE_KEY_BYTES, protocore_secure_owner());
+    if (key == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    protocore_platform_rand_fill(key, IDEMIP_PERMUTE_KEY_BYTES);
+    Ip6IdentIo *const io = IDEMIP_IP6_IDENT_IO(work);
+    io->key = key;
+    Ip6Ident.seed(work);
+    io->key = NULL;
+    protocore_secure_guard()->buf_release(key, protocore_secure_owner());
+    return (embed_bool)(io->status == IDEMIP_OK);
+}
+
 // Clears each unit, seeds the initial sequence numbers and binds the units again. Each control block, each binding and
 // the lease go with them. False where a bind refuses.
 static embed_bool net_units_up(struct IdemipNetStorage *n)
@@ -4694,10 +3656,6 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     {
         n->send[i] = (NetSend){0};
     }
-    for (uint16_t i = 0u; i < NET_HOP_WAITS; i++)
-    {
-        n->hop_wait[i] = (NetHopWait){0};
-    }
     for (uint16_t i = 0u; i < IDEMIP_UDP_PCBS; i++)
     {
         n->udp[i] = (protocore_udp_pcb){0};
@@ -4706,7 +3664,7 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     {
         n->pbufs[i].taken = EMBED_FALSE;
     }
-    n->transmit = NULL;
+    n->message = mmgr_pars_storage_net_out_rows + NET_OUT_MESSAGE_AT;
     n->dhcp_udp = NULL;
     n->dhcp_started = EMBED_FALSE;
     n->dhcp6_udp = NULL;
@@ -4727,9 +3685,7 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     n->rx_multicast = EMBED_FALSE;
     n->dhcp_route_count = 0u;
     n->v6_up = EMBED_FALSE;
-    n->hop_limit6 = 0u;
     n->retrans6_ms = 0u;
-    n->router_share_key = protocore_platform_rand_u32();
 #if !PROTOCORE_NET_IID_EUI64
     // The clear above took the keys out of Iid, and the next identifier seeds it again. A key of this boot that no
     // store keeps yet stays in iid_key, and that seed takes it again.
@@ -4753,8 +3709,9 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     isn->seed_args.base = 0u;
     TcpIsn.seed(n->u.tcp_isn);
     mmgr_buf_zero(secret, sizeof(secret));
-    return isn->status == IDEMIP_OK && net_ip4_ident_begin(n->u.ip4_ident) && net_bind_shared(&n->u) &&
-           net_bind_link(&n->u, n->driver) && net_bind_loopback(&n->u);
+    return isn->status == IDEMIP_OK && net_ip4_ident_begin(n->u.ip4_ident) && net_ip6_ident_begin(n->u.ip6_ident) &&
+           net_bind_output(&n->u) && net_bind_shared(&n->u) && net_bind_link(&n->u, n->driver) &&
+           net_bind_loopback(&n->u);
 }
 
 embed_bool protocore_net_reset(void)
@@ -4784,7 +3741,7 @@ embed_bool protocore_net_start(void)
             return EMBED_FALSE;
         }
         mmgr_buf_zero(mmgr_pars_storage_net_rx_frames, net_rx_frames_bytes);
-        mmgr_buf_zero(mmgr_pars_storage_net_hop_frames, net_hop_frames_bytes);
+        mmgr_buf_zero(mmgr_pars_storage_net_out_rows, net_out_rows_bytes);
         mmgr_buf_zero(mmgr_pars_storage_net_send_cells, net_send_cells_bytes);
 #if !PROTOCORE_HAS_DRAM3
         mmgr_buf_zero(mmgr_pars_storage_net_tx_frames, net_tx_frames_bytes);
@@ -4880,6 +3837,11 @@ protocore_net_err protocore_net_call_marshal(protocore_net_err (*fn)(protocore_n
     struct IdemipNetStorage *const n = s_net;
     if (protocore_net_in_stack_context())
     {
+        // With no stack task, a call can come long after the last pass.
+        if (n != NULL)
+        {
+            n->now_ms = protocore_platform_millis();
+        }
         return fn(c);
     }
     c->fn = fn;
@@ -5964,7 +4926,7 @@ protocore_net_err protocore_net_udp_sendto(const protocore_udp_pcb *p, const pro
                    : PROTOCORE_NET_ERR_CONN;
     }
     const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || !net_tx_hold(n))
+    if (ni == NULL)
     {
         return PROTOCORE_NET_ERR_MEM;
     }
@@ -6030,11 +4992,7 @@ protocore_net_err protocore_net_igmp_join(const protocore_net_ip *nif, const pro
     gi->group_args.now_ms = n->now_ms;
     gi->group_args.netif = 0u;
     Igmp.join(n->u.igmp);
-    const protocore_net_err err = gi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
-    // RFC 3376 sec 5.1: a change of the interface state sends a State-Change Report at once. RFC 2236 sec 3 sends an
-    // unsolicited Report at once.
-    net_igmp_owed(n);
-    return err;
+    return gi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
 }
 
 protocore_net_err protocore_net_igmp_leave(const protocore_net_ip *nif, const protocore_net_ip *grp)
@@ -6056,34 +5014,7 @@ protocore_net_err protocore_net_igmp_leave(const protocore_net_ip *nif, const pr
     gi->group_args.now_ms = n->now_ms;
     gi->group_args.netif = 0u;
     Igmp.leave(n->u.igmp);
-    const protocore_net_err err = gi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
-    // RFC 3376 sec 5.1 sends a State-Change Report, and RFC 2236 sec 3 sends a Leave Group where this host sent the
-    // last Report.
-    net_igmp_owed(n);
-    return err;
-}
-
-// RFC 2710 sec 4: a Multicast Listener Done for @p group, to the all-routers group. It has a Hop Limit of 1 and the
-// Router Alert option, and goes from the source of net6_mld_source.
-static void net6_mld_done(struct IdemipNetStorage *n, const uint8_t *group)
-{
-    uint8_t src[IDEMIP_IP6_ADDR_LEN];
-    net6_mld_source(n, src);
-    if (!net_tx_hold(n))
-    {
-        return;
-    }
-    uint8_t *const hbh = n->transmit + NET_IP6_OFF;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbh, .src = s_net6_mld_hbh, .bytes = NET_MLD_HBH_LEN);
-    uint8_t *const msg = hbh + NET_MLD_HBH_LEN;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = msg, .bytes = IDEMIP_ICMP6_MLD_MSG_LEN, .val = 0u);
-    idemip_icmp6_hdr_write(msg, (uint8_t)IDEMIP_ICMP6_MLD_DONE, 0u);
-    net6_copy(msg + 8u, group);
-    net6_cksum_put(msg + 2u, net6_cksum(msg, IDEMIP_ICMP6_MLD_MSG_LEN, src, s_net6_all_routers, IDEMIP_IP6_NH_ICMPV6));
-    uint8_t mac[IDEMIP_MAC_LEN];
-    net6_group_mac(n, s_net6_all_routers, mac);
-    (void)net6_post(n, src, s_net6_all_routers, IDEMIP_IP6_NH_HOPOPT, 1u, 0u,
-                    NET_MLD_HBH_LEN + IDEMIP_ICMP6_MLD_MSG_LEN, mac);
+    return gi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
 }
 
 protocore_net_err protocore_net_mld6_join(const protocore_net_ip *nif, const protocore_net_ip *grp)
@@ -6103,9 +5034,7 @@ protocore_net_err protocore_net_mld6_join(const protocore_net_ip *nif, const pro
     }
     uint8_t group[IDEMIP_IP6_ADDR_LEN];
     net6_copy(group, grp->bytes);
-    const Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-    net6_join(n, group);
-    return mi->status == IDEMIP_OK ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_VAL;
+    return net6_group_set(n, group, EMBED_TRUE);
 }
 
 protocore_net_err protocore_net_mld6_leave(const protocore_net_ip *nif, const protocore_net_ip *grp)
@@ -6125,26 +5054,7 @@ protocore_net_err protocore_net_mld6_leave(const protocore_net_ip *nif, const pr
     }
     uint8_t group[IDEMIP_IP6_ADDR_LEN];
     net6_copy(group, grp->bytes);
-    Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-    mi->group_args = (Mld6GroupArgs){.group = group,
-                                     .now_ms = n->now_ms,
-                                     .rand = protocore_platform_rand_u32(),
-                                     .netif = 0u,
-                                     .done_always = EMBED_FALSE};
-    Mld6.leave(n->u.mld6);
-    if (mi->status != IDEMIP_OK)
-    {
-        return PROTOCORE_NET_ERR_VAL;
-    }
-    if (mi->send_done)
-    {
-        net6_mld_done(n, group);
-    }
-    if (mi->send_v2)
-    {
-        net6_mld_v2(n);
-    }
-    return PROTOCORE_NET_OK;
+    return net6_group_set(n, group, EMBED_FALSE);
 }
 
 // ---------------------------------------------------------------------------

@@ -8,6 +8,24 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A TCP connection over IPv6 stops on a path with a small MTU
+
+- **Status:** FIXED 2026-12-24. A read of the idemIP adapter against RFC 8201 found it.
+- **What happens:** a router drops an IPv6 packet that is larger than the next link takes. It answers with a Packet Too
+  Big. The adapter did not read that message. Thus TCP sent the same large segment again until the connection ended.
+- **Root cause:** the adapter had its own send path, and only the IPv4 part of it had an estimate of the path MTU.
+- **Fix:** the adapter gives each payload to the send path of idemIP, which has the estimate for both IP versions. The MSS
+  of a TCP segment comes from that estimate. `test_a_packet_too_big_lowers_the_segment_size` covers it.
+
+## The QUIC frame parser accepts field values that RFC 9000 names as errors
+
+- **Status:** FIXED 2026-12-24. A read of `quic_frame.c` against RFC 9000 sec 19 found it.
+- **What happens:** the parser accepted a connection ID of 0 bytes or of more than 20, an empty token, and a count of
+  streams above 2^60. It also accepted data that ends above 2^62-1. The server ignored such a frame, and the
+  connection stayed open.
+- **Root cause:** the parser checked only the length of each frame.
+- **Fix:** the parser returns 0 for each of these values, and the connection closes with FRAME_ENCODING_ERROR.
+
 ## An HTTPS, HTTP/2 or HTTP/3 answer with a large body does not get to the client
 
 - **Status:** FIXED 2026-12-24. A read of the response functions against RFC 9113 and RFC 9114 found it.

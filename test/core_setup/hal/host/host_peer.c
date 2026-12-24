@@ -126,6 +126,7 @@ typedef struct
     unsigned igmp_malformed;         ///< the IGMP messages whose IPv4 header or checksum breaks RFC 3376 sec 4
     uint8_t igmp_record;             ///< the Record Type of the last record of the last IGMPv3 Report
     uint32_t igmp_group;             ///< the Multicast Address of that record, in host order
+    embed_bool far;                  ///< each new IPv4 connection of the peer comes from HOST_PEER_FAR_IP
     uint16_t path_mtu;               ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
     uint32_t too_big_seq;            ///< what each Datagram Too Big adds to the quoted sequence number
     HostPeerTooBigForm too_big_form; ///< the RFC 4884 form of each Datagram Too Big
@@ -981,11 +982,39 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
     peer6_udp_put(s_peer_ll6, to, IDEMIP_DHCP6_PORT_SERVER, IDEMIP_DHCP6_PORT_CLIENT, out, put);
 }
 
+// RFC 8201 sec 3 and RFC 4443 sec 3.2: the router drops the packet at @p ip6, which does not fit the path. It answers
+// with a Packet Too Big that has the MTU of the path and quotes the packet.
+static void peer6_too_big(const uint8_t *ip6)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+    const size_t len = icmp6_build.packet_too_big(message, s_peer.path_mtu, ip6,
+                                                  IDEMIP_IPV6_HDR_LEN + (size_t)idemip_ip6_payload_len(ip6));
+    if (idemip_ip6_next_hdr(ip6) == IDEMIP_IP6_NH_TCP)
+    {
+        uint8_t *const quoted = message + IDEMIP_ICMP6_ERR_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+        const uint32_t seq = idemip_tcp_seq(quoted) + s_peer.too_big_seq;
+        for (unsigned i = 0u; i < 4u; i++)
+        {
+            // Explicit cast takes one octet of the sequence number
+            quoted[4u + i] = (uint8_t)(seq >> (24u - 8u * i));
+        }
+    }
+    peer6_icmp_sum(message, len, s_peer_ip6, idemip_ip6_src(ip6));
+    peer6_put(frame, s_peer_ip6, idemip_ip6_src(ip6), IDEMIP_IP6_NH_ICMPV6, 64u, len, protocore_host_link_mac());
+    s_peer.too_bigs++;
+}
+
 // One IPv6 packet from the stack. The peer answers a solicitation for one of its two addresses and, as the router,
 // each Router Solicitation. It takes each UDP datagram, as it takes one over IPv4. A datagram to port 547 goes to
-// the DHCPv6 server of the peer.
+// the DHCPv6 server of the peer. A packet that the path cannot carry stops at the router.
 static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
 {
+    if (s_peer.path_mtu != 0u && IDEMIP_IPV6_HDR_LEN + (size_t)idemip_ip6_payload_len(ip6) > s_peer.path_mtu)
+    {
+        peer6_too_big(ip6);
+        return;
+    }
     uint8_t nh = idemip_ip6_next_hdr(ip6);
     const uint8_t *upper = ip6 + IDEMIP_IPV6_HDR_LEN;
     const uint8_t *const src = idemip_ip6_src(ip6);
@@ -1002,6 +1031,12 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
         uint8_t to[16];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = from, .src = src, .bytes = 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = idemip_ip6_dst(ip6), .bytes = 16u);
+        const size_t text = idemip_ip6_payload_len(ip6) - idemip_tcp_hdr_len(upper);
+        if (text > s_peer.tcp_text_max)
+        {
+            // Explicit cast narrows the length, which the frame holds below IDEMIP_DMA_FRAME_MAX
+            s_peer.tcp_text_max = (uint16_t)text;
+        }
         peer_tcp_seg(upper, idemip_ip6_payload_len(ip6), 0u, from, to);
         return;
     }
@@ -1563,7 +1598,7 @@ static int peer_connect(uint16_t port, const uint8_t *stack6)
         }
         *c = (PeerConn){0};
         c->used = EMBED_TRUE;
-        c->peer_ip = HOST_PEER_IP;
+        c->peer_ip = s_peer.far ? HOST_PEER_FAR_IP : HOST_PEER_IP;
         if (stack6 != NULL)
         {
             static const uint8_t own[16] = HOST_PEER_IP6;
@@ -2114,6 +2149,17 @@ protocore_pcb *host_peer_test_open(void)
     peer_ensure();
     s_peer.accepted = NULL;
     if (host_peer_connect(HOST_PEER_TEST_PORT) < 0)
+    {
+        return NULL;
+    }
+    return s_peer.accepted;
+}
+
+protocore_pcb *host_peer_test_open6(void)
+{
+    peer_ensure();
+    s_peer.accepted = NULL;
+    if (host_peer_connect6(HOST_PEER_TEST_PORT) < 0)
     {
         return NULL;
     }
@@ -2836,6 +2882,12 @@ unsigned host_peer_arp_requests(void)
     peer_ensure();
     host_peer_pump();
     return s_peer.arp_requests;
+}
+
+void host_peer_far(embed_bool on)
+{
+    peer_ensure();
+    s_peer.far = on;
 }
 
 void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift)
