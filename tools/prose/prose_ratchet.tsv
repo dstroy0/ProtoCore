@@ -1134,14 +1134,12 @@ test/unit/src/network_drivers/physical/test_radio_power/test_radio_power.c	16
 test/unit/src/network_drivers/presentation/codec/base64/test_base64/test_base64.c	18
 test/unit/src/network_drivers/presentation/codec/cbor/test_cbor/test_cbor.c	25
 test/unit/src/network_drivers/presentation/codec/deflate/test_deflate/test_deflate.c	25
-test/unit/src/network_drivers/presentation/codec/inflate/test_inflate/test_inflate.c	23
 test/unit/src/network_drivers/presentation/codec/multipart/test_multipart/test_multipart.c	1
 test/unit/src/network_drivers/presentation/http/http2/test_h2_frame/test_h2_frame.c	13
 test/unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server/test_h3_server.c	1
 test/unit/src/network_drivers/presentation/http/http3/test_dtls_tls13/test_dtls_tls13.c	2
 test/unit/src/network_drivers/presentation/http/http3/test_h3_frame/test_h3_frame.c	15
 test/unit/src/network_drivers/presentation/http/http3/test_qpack/test_qpack.c	16
-test/unit/src/network_drivers/presentation/http/http3/test_quic_frame/test_quic_frame.c	25
 test/unit/src/network_drivers/presentation/http/http3/test_quic_packet/test_quic_packet.c	9
 test/unit/src/network_drivers/presentation/http/http3/test_quic_tp/test_quic_tp.c	7
 test/unit/src/network_drivers/presentation/http/http3/test_quic_varint/test_quic_varint.c	10
@@ -1157,7 +1155,6 @@ test/unit/src/network_drivers/tls/test_tls13_rpk/test_tls13_rpk.c	2
 test/unit/src/network_drivers/transport/diffserv/test_diffserv/test_diffserv.c	5
 test/unit/src/network_drivers/transport/happy_eyeballs/test_happy_eyeballs/test_happy_eyeballs.c	22
 test/unit/src/network_drivers/transport/net_addr/test_net_addr/test_net_addr.c	10
-test/unit/src/network_drivers/transport/udp/test_dns_resolver/test_dns_resolver.c	24
 test/unit/src/server/clock/time_source/test_time_source/test_time_source.c	16
 test/unit/src/server/core/guardrails/test_guardrails/test_guardrails.c	17
 test/unit/src/server/core/sleep_sched/test_sleep_sched/test_sleep_sched.c	22

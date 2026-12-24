@@ -3,12 +3,10 @@
 //
 // Host tests for QUIC frame coding (network_drivers/presentation/http/http3/quic_frame.h).
 //
-// RFC 9000 sec 19 prints one figure per frame giving its fields in order, and Table 3 in that
-// section assigns every type value. test_rfc9000_stream_frame_type_bits is the load-bearing case:
-// sec 19.8 makes the three low bits of the STREAM type decide which fields are on the wire at all,
-// so a parser that misreads OFF (0x04), LEN (0x02) or FIN (0x01) reads the following varint as the
-// wrong field and every later frame in the packet lands at the wrong offset. Field values that are
-// varints use the sample sequences RFC 9000 Appendix A.1 publishes. Thus the octets are the RFC's.
+// RFC 9000 sec 19 has one figure for each frame with its fields in order, and Table 3 has each type value. In
+// sec 19.8, the three low bits of the STREAM type give the fields of the frame: OFF (0x04), LEN (0x02) and FIN
+// (0x01). A parser that reads one of them wrong finds each later frame of the packet at a wrong offset. The
+// varint values are the samples of RFC 9000 Appendix A.1. Thus the octets come from the RFC.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
@@ -26,7 +24,7 @@ void tearDown(void)
 
 static uint8_t g_out[64];
 
-// RFC 9000 sec 19 Table 3: the type value each frame is assigned.
+// RFC 9000 sec 19 Table 3: the type value of each frame.
 void test_rfc9000_frame_type_table(void)
 {
     TEST_ASSERT_EQUAL_HEX8(0x00, QUIC_FT_PADDING);
@@ -59,7 +57,7 @@ void test_rfc9000_frame_type_table(void)
     TEST_ASSERT_EQUAL_HEX8(0x04, QUIC_STREAM_OFF);
 }
 
-// sec 19.1 / 19.2 / 19.20: PADDING, PING and HANDSHAKE_DONE are a type varint and nothing else.
+// sec 19.1, sec 19.2 and sec 19.20: PADDING, PING and HANDSHAKE_DONE have a type varint alone.
 void test_rfc9000_single_octet_frames(void)
 {
     QuicFrameHeader f;
@@ -77,7 +75,7 @@ void test_rfc9000_single_octet_frames(void)
     TEST_ASSERT_EQUAL_UINT(1u, quic_frame_n);
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_HANDSHAKE_DONE, f.type);
 
-    // sec 19.1: PADDING has no semantic value; n of them are n zero octets, each parsed on its own
+    // sec 19.1: n PADDING frames are n zero octets, and the parser takes one at a time
     static const uint8_t ZEROS[5] = {0, 0, 0, 0, 0};
     quic_frame_n = QuicFrame.build_padding(quic_frame_work, g_out, sizeof(g_out), 5);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
@@ -88,8 +86,7 @@ void test_rfc9000_single_octet_frames(void)
 }
 
 // sec 19.3 Figure 25: Type 0x02..0x03, Largest Acknowledged, ACK Delay, ACK Range Count, First ACK
-// Range. The values here are RFC 9000 Appendix A.1's samples: 15,293 encodes as 0x7bbd and 37 as
-// 0x25. Thus the whole frame's octets follow from the figure's field order.
+// Range. The values are samples of RFC 9000 Appendix A.1: 15,293 is 0x7bbd, and 37 is 0x25.
 void test_rfc9000_ack_frame_fields(void)
 {
     static const uint8_t WANT[6] = {0x02, 0x7b, 0xbd, 0x25, 0x00, 0x01};
@@ -107,8 +104,8 @@ void test_rfc9000_ack_frame_fields(void)
     TEST_ASSERT_EQUAL_HEX64(1u, f.ack.first_range);
 }
 
-// sec 19.3.1: each of the ACK Range Count entries is a Gap and an ACK Range Length. Thus the frame
-// ends after 2 * count more varints. sec 19.3.2: type 0x03 appends three ECN counts.
+// sec 19.3.1: each ACK Range is a Gap and an ACK Range Length. Thus two varints for each range end the frame. sec
+// 19.3.2: type 0x03 has three ECN counts more.
 void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
 {
     // largest 10, delay 0, range count 2, first range 1, then (gap, len) twice
@@ -126,15 +123,13 @@ void test_rfc9000_ack_ranges_and_ecn_are_consumed(void)
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_ACK_ECN, f.type);
     TEST_ASSERT_EQUAL_HEX64(10u, f.ack.largest);
 
-    // the same field sequence under type 0x02 ends before the ECN counts. Thus the type bit decides
-    // where the next frame begins
+    // The same octets with type 0x02 end before the ECN counts. Thus the type gives the start of the next frame.
     static const uint8_t NO_ECN[8] = {0x02, 0x0a, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00};
     quic_frame_n = QuicFrame.parse(quic_frame_work, NO_ECN, sizeof(NO_ECN), &f);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
 }
 
-// sec 19.6 Figure 30: Type 0x06, Offset, Length, Crypto Data. The data is a view into the caller's
-// packet buffer, not a copy.
+// sec 19.6 Figure 30: Type 0x06, Offset, Length, Crypto Data. The data points into the packet buffer of the caller.
 void test_rfc9000_crypto_frame(void)
 {
     static const uint8_t DATA[3] = {0xAB, 0xCD, 0xEF};
@@ -174,8 +169,7 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0, f.stream.fin);
     TEST_ASSERT_EQUAL_MEMORY("hi", f.stream.data, 2);
 
-    // OFF | LEN | FIN = 0x08 | 0x04 | 0x02 | 0x01 = 0x0f. Thus the Offset varint sits between id and
-    // length
+    // OFF | LEN | FIN = 0x08 | 0x04 | 0x02 | 0x01 = 0x0f. Thus the Offset is between the ID and the Length.
     static const uint8_t ALL_BITS[6] = {0x0f, 0x04, 0x08, 0x02, 'h', 'i'};
     quic_frame_n =
         QuicFrame.build_stream(quic_frame_work, g_out, sizeof(g_out), 4u, 8u, (const uint8_t *)"hi", 2, EMBED_TRUE);
@@ -188,7 +182,7 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_HEX64(2u, f.stream.length);
     TEST_ASSERT_EQUAL_HEX8(1, f.stream.fin);
 
-    // LEN clear: the Stream Data runs to the end of what was handed in
+    // LEN clear: the Stream Data goes to the end of the input
     static const uint8_t NO_LEN[5] = {0x08, 0x04, 'a', 'b', 'c'};
     quic_frame_n = QuicFrame.parse(quic_frame_work, NO_LEN, sizeof(NO_LEN), &f);
     TEST_ASSERT_EQUAL_UINT(5u, quic_frame_n);
@@ -198,7 +192,7 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_HEX8(0, f.stream.fin);
     TEST_ASSERT_EQUAL_MEMORY("abc", f.stream.data, 3);
 
-    // FIN alone, with no data at all: sec 19.8 allows a zero-length frame that only ends the stream
+    // FIN alone, with no data: sec 19.8 has a frame of no length that ends the stream
     static const uint8_t FIN_ONLY[2] = {0x09, 0x04};
     quic_frame_n = QuicFrame.parse(quic_frame_work, FIN_ONLY, sizeof(FIN_ONLY), &f);
     TEST_ASSERT_EQUAL_UINT(2u, quic_frame_n);
@@ -206,8 +200,8 @@ void test_rfc9000_stream_frame_type_bits(void)
     TEST_ASSERT_EQUAL_HEX8(1, f.stream.fin);
 }
 
-// sec 19.9 Figure 33: Type 0x10 then Maximum Data. 1,048,576 needs the 30-bit varint form, whose
-// first byte carries the 0b10 prefix: 0x80 0x10 0x00 0x00.
+// sec 19.9 Figure 33: Type 0x10 then Maximum Data. 1,048,576 needs the 30-bit varint form, and the first two bits
+// of that form are 10. Thus its octets are 0x80 0x10 0x00 0x00.
 void test_rfc9000_max_data(void)
 {
     static const uint8_t WANT[5] = {0x10, 0x80, 0x10, 0x00, 0x00};
@@ -221,15 +215,13 @@ void test_rfc9000_max_data(void)
     TEST_ASSERT_EQUAL_HEX64(1048576u, f.max_data.max);
 }
 
-// sec 19.19 Figure 43: Error Code, [Frame Type], Reason Phrase Length, Reason Phrase - and "The
-// application-specific variant of CONNECTION_CLOSE (type 0x1d) does not include this field",
-// meaning the Frame Type. The two variants therefore differ by one varint at the same offset, which
-// is the whole reason they are tested against each other.
+// sec 19.19 Figure 43: Error Code, [Frame Type], Reason Phrase Length, Reason Phrase. The application form, type
+// 0x1d, has no Frame Type. Thus the two forms differ by one varint at the same offset.
 void test_rfc9000_connection_close_variants(void)
 {
     QuicFrameHeader f;
 
-    // transport variant: 0x1c, error PROTOCOL_VIOLATION (0x0a), triggering frame type CRYPTO (0x06)
+    // The transport form: 0x1c, PROTOCOL_VIOLATION (0x0a), and the type of the frame at fault, CRYPTO (0x06)
     static const uint8_t TRANSPORT[6] = {0x1c, 0x0a, 0x06, 0x02, 'n', 'o'};
     size_t quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, g_out, sizeof(g_out), EMBED_FALSE,
                                                            QUIC_ERR_PROTOCOL_VIOLATION, QUIC_FT_CRYPTO, "no", 2);
@@ -244,8 +236,8 @@ void test_rfc9000_connection_close_variants(void)
     TEST_ASSERT_EQUAL_HEX64(2u, f.close.reason_len);
     TEST_ASSERT_EQUAL_MEMORY("no", f.close.reason, 2);
 
-    // application variant: 0x1d with an application error code. 0x0100 needs the 14-bit varint
-    // form, whose first byte carries the 0b01 prefix: 0x41 0x00. No Frame Type follows it.
+    // The application form: 0x1d, and an application error code. 0x0100 needs the 14-bit varint form, and the first
+    // two bits of that form are 01. Thus its octets are 0x41 0x00.
     static const uint8_t APP[4] = {0x1d, 0x41, 0x00, 0x00};
     quic_frame_n = QuicFrame.build_connection_close(quic_frame_work, g_out, sizeof(g_out), EMBED_TRUE, 0x0100u,
                                                     QUIC_FT_CRYPTO, NULL, 0);
@@ -260,7 +252,7 @@ void test_rfc9000_connection_close_variants(void)
     TEST_ASSERT_EQUAL_HEX64(0u, f.close.reason_len);
 }
 
-// sec 20.1 assigns the transport error codes this module names.
+// sec 20.1: the transport error codes that this module names.
 void test_rfc9000_transport_error_codes(void)
 {
     TEST_ASSERT_EQUAL_HEX64(0x00u, (uint64_t)QUIC_ERR_NO_ERROR);
@@ -270,13 +262,12 @@ void test_rfc9000_transport_error_codes(void)
     TEST_ASSERT_EQUAL_HEX64(0x07u, (uint64_t)QUIC_ERR_FRAME_ENCODING);
     TEST_ASSERT_EQUAL_HEX64(0x0au, (uint64_t)QUIC_ERR_PROTOCOL_VIOLATION);
     TEST_ASSERT_EQUAL_HEX64(0x0cu, (uint64_t)QUIC_ERR_APPLICATION);
-    // RFC 9001 sec 4.8: a TLS alert travels as 0x0100 + the alert description
+    // RFC 9001 sec 4.8: the code of a TLS alert is 0x0100 plus the alert description
     TEST_ASSERT_EQUAL_HEX64(0x0100u, (uint64_t)QUIC_ERR_CRYPTO_BASE);
 }
 
-// sec 12.4: a frame this server does not act on still has to be walked past by its own wire shape,
-// or the frames behind it in the packet are read at the wrong offset. Each length below is the
-// figure's field count, and the parse must consume exactly it.
+// sec 12.4: the parser steps past each frame that the server does not act on, by the fields of that frame. Thus it
+// finds the next frame at the right offset. Each length below is the count of octets in the figure.
 void test_rfc9000_unhandled_frames_consume_their_shape(void)
 {
     struct
@@ -315,9 +306,9 @@ void test_rfc9000_unhandled_frames_consume_their_shape(void)
     }
 }
 
-// sec 19.15 Figure 39: Sequence Number, Retire Prior To, an 8-bit Length, the Connection ID of that
-// length, and a 128-bit Stateless Reset Token - the one frame here whose length field is not a
-// varint. sec 19.17 / 19.18: PATH_CHALLENGE and PATH_RESPONSE carry 64 bits of opaque data.
+// sec 19.15 Figure 39: two varints, a Length of 8 bits, the Connection ID, and a Stateless Reset Token of 128 bits.
+// The Length of this frame is no varint. sec 19.17 and sec 19.18: PATH_CHALLENGE and PATH_RESPONSE have 64 bits of
+// data.
 void test_rfc9000_fixed_width_frames(void)
 {
     uint8_t buf[24];
@@ -325,7 +316,7 @@ void test_rfc9000_fixed_width_frames(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0), .bytes = (sizeof(buf)));
     buf[0] = QUIC_FT_NEW_CONNECTION_ID;
     buf[1] = 0x01; // Sequence Number
-    buf[2] = 0x00; // Retire Prior To
+    buf[2] = 0x00; // the lowest ID that stays
     buf[3] = 0x04; // Length: a 4-octet connection id, then 16 octets of reset token
     size_t quic_frame_n = QuicFrame.parse(quic_frame_work, buf, sizeof(buf), &f);
     TEST_ASSERT_EQUAL_UINT(24u, quic_frame_n);
@@ -343,8 +334,8 @@ void test_rfc9000_fixed_width_frames(void)
     TEST_ASSERT_EQUAL_HEX64(QUIC_FT_PATH_RESPONSE, f.type);
 }
 
-// A frame whose declared payload runs past the packet is refused with 0 consumed. sec 12.4 makes
-// that a FRAME_ENCODING_ERROR for the caller to raise, which it cannot do if the parser guesses.
+// The parser gives 0 for a frame that says it is longer than the packet. sec 12.4: the caller then reports a
+// FRAME_ENCODING_ERROR.
 void test_truncated_frames_are_refused(void)
 {
     QuicFrameHeader f;
@@ -353,16 +344,20 @@ void test_truncated_frames_are_refused(void)
         const uint8_t *buf;
         size_t len;
     } static const BAD[] = {
-        {(const uint8_t *)"\x06\x00\x05\x61", 4},         // CRYPTO length 5, one octet present
-        {(const uint8_t *)"\x0a\x04\x05\x61", 4},         // STREAM length 5, one octet present
-        {(const uint8_t *)"\x1c\x00\x00\x05\x61", 5},     // CONNECTION_CLOSE reason 5, one present
-        {(const uint8_t *)"\x02\x0a", 2},                 // ACK stops after Largest Acknowledged
-        {(const uint8_t *)"\x02\x0a\x00\x01\x01", 5},     // ACK Range Count 1 with no range behind it
-        {(const uint8_t *)"\x07\x04\xaa", 3},             // NEW_TOKEN length 4, one octet present
-        {(const uint8_t *)"\x18\x01\x00\x04\x01\x02", 6}, // NEW_CONNECTION_ID with no reset token
-        {(const uint8_t *)"\x1a\x00\x00\x00", 4},         // PATH_CHALLENGE with 3 of its 8 octets
-        {(const uint8_t *)"\x10", 1},                     // MAX_DATA with no Maximum Data
-        {(const uint8_t *)"\x30", 1},                     // a type this parser does not define
+        // A CRYPTO frame, a STREAM frame and a CONNECTION_CLOSE frame have 1 of the 5 octets that they name.
+        // An ACK frame ends behind its first field, and one names a range that is absent. A NEW_TOKEN frame
+        // has 1 of 4 octets, a NEW_CONNECTION_ID frame has no token, and a PATH_CHALLENGE frame has 3 of 8.
+        // A MAX_DATA frame has no value. The last type is unknown.
+        {(const uint8_t *)"\x06\x00\x05\x61", 4},
+        {(const uint8_t *)"\x0a\x04\x05\x61", 4},
+        {(const uint8_t *)"\x1c\x00\x00\x05\x61", 5},
+        {(const uint8_t *)"\x02\x0a", 2},
+        {(const uint8_t *)"\x02\x0a\x00\x01\x01", 5},
+        {(const uint8_t *)"\x07\x04\xaa", 3},
+        {(const uint8_t *)"\x18\x01\x00\x04\x01\x02", 6},
+        {(const uint8_t *)"\x1a\x00\x00\x00", 4},
+        {(const uint8_t *)"\x10", 1},
+        {(const uint8_t *)"\x30", 1},
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
@@ -373,7 +368,7 @@ void test_truncated_frames_are_refused(void)
     TEST_ASSERT_EQUAL_UINT(0u, quic_frame_n);
 }
 
-// A destination that cannot hold the whole frame yields 0, never a frame that stops mid field.
+// A builder gives 0 where the frame does not fit, and never a part of a frame.
 void test_builders_refuse_a_short_destination(void)
 {
     static const uint8_t DATA[5] = {1, 2, 3, 4, 5};
@@ -485,4 +480,135 @@ void test_stream_control_frames_without_room(void)
         TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_max_streams(quic_frame_work, g_out, cap, EMBED_TRUE, 37u));
     }
     TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_path_response(quic_frame_work, g_out, 8, RESET));
+}
+
+// The frame of @p len octets at @p frame parses whole, and no shorter part of it parses.
+static void expect_whole_only(const uint8_t *frame, size_t len)
+{
+    QuicFrameHeader f;
+    TEST_ASSERT_EQUAL_UINT(len, QuicFrame.parse(quic_frame_work, frame, len, &f));
+    for (size_t cut = 0u; cut < len; cut++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, frame, cut, &f));
+    }
+}
+
+// No part of the @p len octets at @p frame parses as a frame.
+static void expect_refused(const uint8_t *frame, size_t len)
+{
+    QuicFrameHeader f;
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.parse(quic_frame_work, frame, len, &f));
+}
+
+// RFC 9000 sec 12.4: a frame does not go past the end of its packet. Thus a cut at any octet makes it an error.
+void test_each_frame_is_refused_at_each_cut(void)
+{
+    static const uint8_t ack_ecn[] = {0x03, 0x14, 0x00, 0x01, 0x02, 0x01, 0x03, 0x05, 0x06, 0x07};
+    static const uint8_t crypto[] = {0x06, 0x01, 0x02, 0xaa, 0xbb};
+    static const uint8_t stream[] = {0x0f, 0x04, 0x01, 0x02, 0xaa, 0xbb};
+    static const uint8_t max_data[] = {0x10, 0x40, 0x64};
+    static const uint8_t close[] = {0x1c, 0x07, 0x06, 0x02, 'n', 'o'};
+    static const uint8_t close_app[] = {0x1d, 0x07, 0x02, 'n', 'o'};
+    static const uint8_t max_streams[] = {0x12, 0x05};
+    static const uint8_t reset_stream[] = {0x04, 0x04, 0x01, 0x02};
+    static const uint8_t stop_sending[] = {0x05, 0x04, 0x01};
+    static const uint8_t new_token[] = {0x07, 0x02, 0xaa, 0xbb};
+    static const uint8_t new_cid[] = {0x18, 0x02, 0x01, 0x01, 0xaa, 0,  1,  2,  3,  4, 5,
+                                      6,    7,    8,    9,    10,   11, 12, 13, 14, 15};
+    static const uint8_t path[] = {0x1a, 1, 2, 3, 4, 5, 6, 7, 8};
+    expect_whole_only(ack_ecn, sizeof(ack_ecn));
+    expect_whole_only(crypto, sizeof(crypto));
+    expect_whole_only(stream, sizeof(stream));
+    expect_whole_only(max_data, sizeof(max_data));
+    expect_whole_only(close, sizeof(close));
+    expect_whole_only(close_app, sizeof(close_app));
+    expect_whole_only(max_streams, sizeof(max_streams));
+    expect_whole_only(reset_stream, sizeof(reset_stream));
+    expect_whole_only(stop_sending, sizeof(stop_sending));
+    expect_whole_only(new_token, sizeof(new_token));
+    expect_whole_only(new_cid, sizeof(new_cid));
+    expect_whole_only(path, sizeof(path));
+}
+
+// RFC 9000 sec 19.6 and sec 19.8: data does not end above 2^62-1. Sec 19.7: a token is not empty. Sec 19.11 and sec
+// 19.14: a count of streams is 2^60 at most. Each one is a FRAME_ENCODING_ERROR.
+void test_a_value_past_its_limit_is_refused(void)
+{
+    static const uint8_t crypto_end[] = {0x06, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0xaa};
+    static const uint8_t stream_end[] = {0x0e, 0x04, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0xaa};
+    static const uint8_t empty_token[] = {0x07, 0x00, 0xaa};
+    expect_refused(crypto_end, sizeof(crypto_end));
+    expect_refused(stream_end, sizeof(stream_end));
+    expect_refused(empty_token, sizeof(empty_token));
+
+    static const uint8_t counts[] = {QUIC_FT_MAX_STREAMS_BIDI, QUIC_FT_MAX_STREAMS_UNI, QUIC_FT_STREAMS_BLOCKED_BIDI,
+                                     QUIC_FT_STREAMS_BLOCKED_UNI};
+    for (size_t i = 0u; i < sizeof(counts); i++)
+    {
+        // 2^60 as a varint of 8 octets, and then the value above it
+        uint8_t frame[] = {counts[i], 0xd0, 0, 0, 0, 0, 0, 0, 0};
+        expect_whole_only(frame, sizeof(frame));
+        frame[8] = 1u;
+        expect_refused(frame, sizeof(frame));
+    }
+    // DATA_BLOCKED and RETIRE_CONNECTION_ID have no such limit.
+    static const uint8_t data_blocked[] = {0x14, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    static const uint8_t retire[] = {0x19, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    expect_whole_only(data_blocked, sizeof(data_blocked));
+    expect_whole_only(retire, sizeof(retire));
+}
+
+// RFC 9000 sec 19.15: a connection ID has 1 to 20 octets. The second varint, which retires older IDs, is not above the
+// sequence number.
+void test_a_wrong_new_connection_id_is_refused(void)
+{
+    uint8_t frame[4u + 21u + 16u] = {0x18, 0x02, 0x02, 20u};
+    expect_whole_only(frame, sizeof(frame) - 1u);
+    frame[3] = 21u;
+    expect_refused(frame, sizeof(frame));
+    frame[3] = 0u;
+    expect_refused(frame, sizeof(frame));
+    frame[3] = 1u;
+    frame[2] = 0x03;
+    expect_refused(frame, sizeof(frame));
+}
+
+// Each builder writes its frame where the room is exact, and writes no frame where the room is smaller.
+void test_each_builder_is_refused_at_each_smaller_room(void)
+{
+    static const uint8_t data[2] = {0xaa, 0xbb};
+    static const uint8_t path[PROTOCORE_QUIC_PATH_DATA_LEN] = {1, 2, 3, 4, 5, 6, 7, 8};
+    enum
+    {
+        BUILDERS = 14
+    };
+    size_t whole[BUILDERS] = {0};
+    for (size_t room = sizeof(g_out) + 1u; room > 0u; room--)
+    {
+        const size_t cap = room - 1u;
+        const size_t built[BUILDERS] = {
+            QuicFrame.build_ping(quic_frame_work, g_out, cap),
+            QuicFrame.build_handshake_done(quic_frame_work, g_out, cap),
+            QuicFrame.build_ack(quic_frame_work, g_out, cap, 9u, 0u, 1u),
+            QuicFrame.build_ack_ranges(quic_frame_work, g_out, cap, 9u, 0x0du),
+            QuicFrame.build_crypto(quic_frame_work, g_out, cap, 1u, data, sizeof(data)),
+            QuicFrame.build_stream(quic_frame_work, g_out, cap, 4u, 1u, data, sizeof(data), EMBED_TRUE),
+            QuicFrame.build_stream(quic_frame_work, g_out, cap, 4u, 0u, NULL, 0u, EMBED_FALSE),
+            QuicFrame.build_max_data(quic_frame_work, g_out, cap, 100u),
+            QuicFrame.build_max_streams(quic_frame_work, g_out, cap, EMBED_TRUE, 5u),
+            QuicFrame.build_reset_stream(quic_frame_work, g_out, cap, 4u, 1u, 2u),
+            QuicFrame.build_stop_sending(quic_frame_work, g_out, cap, 4u, 1u),
+            QuicFrame.build_path_response(quic_frame_work, g_out, cap, path),
+            QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_FALSE, 7u, 6u, "no", 2u),
+            QuicFrame.build_connection_close(quic_frame_work, g_out, cap, EMBED_TRUE, 7u, 0u, NULL, 0u)};
+        for (size_t i = 0u; i < BUILDERS; i++)
+        {
+            whole[i] = cap == sizeof(g_out) ? built[i] : whole[i];
+            TEST_ASSERT_NOT_EQUAL(0u, whole[i]);
+            TEST_ASSERT_EQUAL_UINT(cap >= whole[i] ? whole[i] : 0u, built[i]);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_padding(quic_frame_work, g_out, 4u, 5u));
+    TEST_ASSERT_EQUAL_UINT(0u, QuicFrame.build_crypto(quic_frame_work, g_out, 2u, 1u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(3u, QuicFrame.build_crypto(quic_frame_work, g_out, 3u, 1u, NULL, 0u));
 }
