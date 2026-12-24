@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,7 +20,7 @@
 
 EMBED_BEGIN_DECLS
 
-#define PROTOCORE_EDGE_SD_VERSION 1
+#define PROTOCORE_EDGE_SD_VERSION 2
 
 static void put_u16(uint8_t *p, uint16_t v)
 {
@@ -43,6 +43,7 @@ static embed_bool put_str(uint8_t *out, size_t cap, size_t *pos, const char *s)
     static_assert(PROTOCORE_EDGE_ETAG_MAX <= 0xFFFFu, "the ETag must fit the 16-bit length prefix");
     static_assert(PROTOCORE_EDGE_LASTMOD_MAX <= 0xFFFFu, "the Last-Modified must fit the 16-bit length prefix");
     static_assert(PROTOCORE_EDGE_CENC_MAX <= 0xFFFFu, "the Content-Encoding must fit the 16-bit length prefix");
+    static_assert(PROTOCORE_EDGE_CCTL_MAX <= 0xFFFFu, "the Cache-Control must fit the 16-bit length prefix");
     size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
     if (*pos + 2 + sl > cap)
     {
@@ -102,7 +103,7 @@ void protocore_edge_cache_sd_serialize(const uint8_t *work)
     if (!put_str(out, cap, &pos, e->key) || !put_str(out, cap, &pos, e->content_type) ||
         !put_str(out, cap, &pos, e->etag) || !put_str(out, cap, &pos, e->last_modified) ||
         !put_str(out, cap, &pos, e->content_encoding) || !put_str(out, cap, &pos, e->vary_names) ||
-        !put_str(out, cap, &pos, e->vary_vals))
+        !put_str(out, cap, &pos, e->vary_vals) || !put_str(out, cap, &pos, e->cache_control))
     {
         EdgeCacheSdV.n = 0;
         return;
@@ -141,7 +142,8 @@ void protocore_edge_cache_sd_deserialize(const uint8_t *work)
         !get_str(buf, len, &pos, e->last_modified, sizeof(e->last_modified)) ||
         !get_str(buf, len, &pos, e->content_encoding, sizeof(e->content_encoding)) ||
         !get_str(buf, len, &pos, e->vary_names, sizeof(e->vary_names)) ||
-        !get_str(buf, len, &pos, e->vary_vals, sizeof(e->vary_vals)))
+        !get_str(buf, len, &pos, e->vary_vals, sizeof(e->vary_vals)) ||
+        !get_str(buf, len, &pos, e->cache_control, sizeof(e->cache_control)))
     {
         EdgeCacheSdV.ok = EMBED_FALSE;
         return;

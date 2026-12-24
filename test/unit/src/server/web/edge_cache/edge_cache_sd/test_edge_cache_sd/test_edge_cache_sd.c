@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -156,6 +156,8 @@ void test_serialize_roundtrip_all_fields(void)
                .cap = (sizeof(in.vary_names)));
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (in.vary_vals), .src = ("Accept-Encoding\x1egzip\x1f"),
                .cap = (sizeof(in.vary_vals)));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = in.cache_control, .src = "public, max-age=600",
+               .cap = sizeof(in.cache_control));
     uint8_t body[300];
     for (int i = 0; i < 300; i++)
     {
@@ -188,9 +190,38 @@ void test_serialize_roundtrip_all_fields(void)
     TEST_ASSERT_EQUAL_STRING(in.content_encoding, out.content_encoding);
     TEST_ASSERT_EQUAL_STRING(in.vary_names, out.vary_names);
     TEST_ASSERT_EQUAL_STRING(in.vary_vals, out.vary_vals);
+    TEST_ASSERT_EQUAL_STRING(in.cache_control, out.cache_control);
     TEST_ASSERT_EQUAL_UINT16(in.body_len, out.body_len);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(in.body, out.body, in.body_len);
     TEST_ASSERT_TRUE(digest_eq(in.digest, out.digest));
+}
+
+// A text of the record longer than its field gets a refusal, and no part of it goes into the entry.
+void test_a_text_past_its_field_is_a_refusal(void)
+{
+    static uint8_t record[PROTOCORE_EDGE_KEY_MAX + 16u];
+    static EdgeEntry entry;
+    static const EdgeEntry EMPTY;
+    EdgeCacheSdV.serialize_args.e = &EMPTY;
+    EdgeCacheSdV.serialize_args.out = record;
+    EdgeCacheSdV.serialize_args.cap = sizeof(record);
+    EdgeCacheSd.serialize(edge_cache_sd_work);
+    TEST_ASSERT_TRUE(EdgeCacheSdV.n > 0u);
+    // The length of the key, in the two octets behind the version and the status, in either order of the octets
+    record[3] = PROTOCORE_EDGE_KEY_MAX;
+    record[4] = 0u;
+    for (uint32_t order = 0u; order < 2u; order++)
+    {
+        EdgeCacheSdV.deserialize_args.entry_buf = tw;
+        EdgeCacheSdV.deserialize_args.buf = record;
+        EdgeCacheSdV.deserialize_args.len = sizeof(record);
+        EdgeCacheSdV.deserialize_args.e = &entry;
+        EdgeCacheSd.deserialize(edge_cache_sd_work);
+        TEST_ASSERT_FALSE(EdgeCacheSdV.ok);
+        TEST_ASSERT_EQUAL_STRING("", entry.key);
+        record[3] = 0u;
+        record[4] = PROTOCORE_EDGE_KEY_MAX;
+    }
 }
 
 void test_serialize_max_body(void)

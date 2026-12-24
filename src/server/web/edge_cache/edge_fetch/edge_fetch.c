@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -140,6 +140,25 @@ static embed_bool chunked_complete(const uint8_t *b, size_t n)
     }
 }
 
+// The octets of a status line up to the end of the status: "HTTP/1.1 304".
+#define EDGE_FETCH_STATUS_AT 8u
+#define EDGE_FETCH_STATUS_LEN 4u
+
+// RFC 9112 sec 6.3: an answer with the status 204 or 304 ends at its header section. The Content-Length of a 304
+// tells of a body that the origin does not send (RFC 9110 sec 8.6).
+static embed_bool has_no_body(const uint8_t *head, size_t len)
+{
+    if (len < EDGE_FETCH_STATUS_AT + EDGE_FETCH_STATUS_LEN)
+    {
+        return EMBED_FALSE;
+    }
+    const uint8_t *const status = head + EDGE_FETCH_STATUS_AT;
+    return (embed_bool)(EMBED_CALL(memor.cmp, MemoriaCfg, .src = status, .other = " 204",
+                                   .bytes = EDGE_FETCH_STATUS_LEN) == 0 ||
+                        EMBED_CALL(memor.cmp, MemoriaCfg, .src = status, .other = " 304",
+                                   .bytes = EDGE_FETCH_STATUS_LEN) == 0);
+}
+
 // The entries that this file calls before their definitions. --- the entries
 // -----------------------------------------------------------
 
@@ -154,6 +173,10 @@ embed_bool protocore_edge_fetcher_edge_resp_complete(const uint8_t *work, const 
     if (h == 0)
     {
         return conn_closed; // no whole header block yet (a closed peer ends the wait)
+    }
+    if (has_no_body(buf, h))
+    {
+        return EMBED_TRUE;
     }
     char v[24];
     EdgeCacheV.header_value_args.hdrs = (const char *)buf;
@@ -278,6 +301,8 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
         f->got = 0; // the buffer now takes the response
     }
 
+    // This test comes before the reads. Thus each octet of an origin that closed is there for them.
+    const embed_bool ended = t->closed(t->ctx, f->cid);
     while (f->got < sizeof(f->buf))
     {
         size_t n = t->read(t->ctx, f->cid, f->buf + f->got, sizeof(f->buf) - f->got);
@@ -287,7 +312,8 @@ EdgeFetchStatus protocore_edge_fetcher_pump(const uint8_t *work, EdgeFetch *f, c
         }
         f->got += n;
     }
-    embed_bool closed = t->closed(t->ctx, f->cid);
+    // More octets can follow a full buffer. Thus the close does not make such an answer whole.
+    const embed_bool closed = (embed_bool)(ended && f->got < sizeof(f->buf));
 
     size_t hl = 0;
     embed_bool edge_fetcher_ok = EdgeFetcher.edge_resp_complete(work, f->buf, f->got, closed, &hl);

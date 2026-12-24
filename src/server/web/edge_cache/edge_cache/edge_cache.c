@@ -122,11 +122,7 @@ static void fold_lower(char *text, size_t n)
 // Append @p s to out[*pos..cap), optionally lowercased. False (and no write) on overflow.
 static embed_bool k_append(char *out, size_t *pos, size_t cap, const char *s, embed_bool lower)
 {
-    const size_t p = *pos;
-    if (p >= cap)
-    {
-        return EMBED_FALSE;
-    }
+    const size_t p = *pos;       // each append leaves room for the terminator, thus p stays below cap
     const size_t room = cap - p; // the bytes of s, and one byte for the terminator
     const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = room);
     if (n >= room)
@@ -261,11 +257,10 @@ void protocore_edge_cache_header_value(const uint8_t *work)
         {
             le = end;
         }
-        const char *lend = le; // the end of the line, past its last byte, with no CR at the end
-        // The test `lend > p` has no false arm. A line that opens with CR or LF is the blank line at the end of the
-        // header block. The loop stops at it above. Thus p is on a content byte, and the line holds one byte or
-        // more. The guard keeps lend[-1] in bounds.
-        if (lend > p && lend[-1] == '\r')
+        const char *lend = le; // One past the last byte of the line, with no CR.
+        // The loop stops above at a line that starts with CR or LF. Thus this line has one byte or more, and lend[-1]
+        // is in it.
+        if (lend[-1] == '\r')
         {
             lend--;
         }
@@ -576,8 +571,10 @@ void protocore_edge_cache_current_age(const uint8_t *work)
     uint32_t insert_ms = EdgeCacheV.current_age_args.insert_ms;
     uint32_t now_ms = EdgeCacheV.current_age_args.now_ms;
 
-    uint32_t resident_ms = now_ms - insert_ms; // unsigned: wrap-safe
-    EdgeCacheV.secs = initial_age + (long)(resident_ms / 1000u);
+    uint32_t resident_ms = now_ms - insert_ms;         // unsigned: wrap-safe
+    const long resident = (long)(resident_ms / 1000u); // Explicit cast: the seconds stay below 2^23
+    // RFC 9111 sec 1.2.2: an age past 2^31 - 1 stays at that value
+    EdgeCacheV.secs = initial_age > INT32_MAX - resident ? INT32_MAX : initial_age + resident;
 }
 
 void protocore_edge_cache_is_fresh_at(const uint8_t *work)
@@ -643,7 +640,7 @@ void protocore_edge_cache_key_digest(const uint8_t *work)
                 digest); // the caller's SHA-256 borrow, PROTOCORE_SHA256_BORROW bytes
 }
 
-// Parse one Vary field-name token at *pp, and step past it. When the token has bytes, emit its "name\x1e value"
+// Parse the Vary field-name token at *pp, which has one byte or more, and step past it. Emit its "name\x1e value"
 // record to out. A \x1f closes the record when the request carried the field, and a \x1d when it did not. Thus two
 // names cannot give the same record, and an empty value differs from no value. Returns false on "Vary: *"
 // (uncacheable) or on overflow.
@@ -653,10 +650,6 @@ static embed_bool vary_emit_one(const char **pp, const char *end, EdgeHdrLookup 
     const char *const p = *pp;
     const size_t nl = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = p, .cap = (size_t)(end - p), .other = ", \t");
     *pp = p + nl;
-    if (nl == 0)
-    {
-        return EMBED_TRUE; // nothing to emit; caller advances
-    }
     if (EMBED_CALL(memor.chr, MemoriaCfg, .src = p, .bytes = nl, .val = '*')) // Vary: * -> uncacheable
     {
         return EMBED_FALSE;
@@ -828,10 +821,12 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     const char *vary_key = EdgeCacheV.store_alloc_args.vary_key;
 
     size_t klen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = canon, .cap = sizeof(s->entries[0].key));
-    if (klen >= sizeof(s->entries[0].key))
+    const char *const vary = vary_key ? vary_key : "";
+    const size_t vl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary, .cap = sizeof(s->entries[0].vary_vals));
+    if (klen >= sizeof(s->entries[0].key) || vl >= sizeof(s->entries[0].vary_vals))
     {
         EdgeCacheV.entry = NULL;
-        return; // key too long -> non-cacheable
+        return; // a part of a key also names other requests, thus the store refuses it
     }
     uint16_t slot = PROTOCORE_EDGE_LRU_NONE;
     for (uint16_t i = 0; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
@@ -875,15 +870,7 @@ void protocore_edge_cache_store_alloc(const uint8_t *work)
     EdgeCacheV.key_digest_args.len = klen;
     EdgeCacheV.key_digest_args.digest = e->digest;
     protocore_edge_cache_key_digest(work);
-    size_t vl = vary_key ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary_key, .cap = sizeof(e->vary_vals)) : 0;
-    if (vl >= sizeof(e->vary_vals))
-    {
-        vl = sizeof(e->vary_vals) - 1;
-    }
-    if (vary_key)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->vary_vals, .src = vary_key, .bytes = vl);
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->vary_vals, .src = vary, .bytes = vl);
     e->vary_vals[vl] = '\0';
     e->date_epoch = -1;
     e->expires_epoch = -1;
@@ -1362,7 +1349,22 @@ void protocore_edge_cache_apply_304(const uint8_t *work)
     protocore_edge_cache_entry_set_freshness(work);
     // RFC 9111 sec 3.2: a field that the 304 does not have stays as the store has it. Thus a 304 with no
     // Cache-Control makes no limit of the stored answer weaker. A lifetime below zero is one that nobody knows.
-    if (!has_control)
+    if (has_control)
+    {
+        EdgeCacheV.header_list_args.hdrs = new_hdrs;
+        EdgeCacheV.header_list_args.len = hdr_len;
+        EdgeCacheV.header_list_args.name = "Cache-Control";
+        EdgeCacheV.header_list_args.out = e->cache_control;
+        EdgeCacheV.header_list_args.out_cap = sizeof(e->cache_control);
+        protocore_edge_cache_header_list(work);
+        if (EdgeCacheV.too_long)
+        {
+            // The client must not miss a directive. This one stands for each limit.
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->cache_control, .src = "no-store",
+                       .cap = sizeof(e->cache_control));
+        }
+    }
+    else
     {
         e->no_stale = kept_no_stale;
         if (kept_lifetime >= 0 && kept_lifetime < e->lifetime_s)
