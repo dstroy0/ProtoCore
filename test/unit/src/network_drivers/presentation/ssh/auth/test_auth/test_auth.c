@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // auth/auth.c (RFC 4252, RFC 4256): the authentication protocol - its request and reply shapes,
@@ -436,6 +436,11 @@ static void test_sec8_change_without_new_password_is_refused(void)
     n = put_cstr(p, n, "oldpass");
 
     TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, n, &req));
+    // The caller drops a refused request, and nothing later wipes it.
+    for (size_t k = 0u; k < sizeof(req.password); k++)
+    {
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(0u, req.password[k], "a refused request keeps the old password");
+    }
 }
 
 static void test_sec8_password_method_without_fields_is_refused(void)
@@ -1295,6 +1300,31 @@ static void test_sec8_the_deferred_reply_carries_the_outcome(void)
     auth_reset(0);
 }
 
+// RFC 4252 sec 8: each change gets one answer. With no memory for the answer, the outcome waits, and the session stays
+// closed. The next pass that has the memory sends the answer.
+static void test_sec8_the_outcome_waits_for_the_memory_of_its_reply(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_reset(0);
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, build_pw_change(p, "oldpass", "newpass"), out, &out_len, sizeof(out));
+    auth_pw_change_report(0, EMBED_TRUE);
+    void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_FALSE_MESSAGE(auth_is_complete(), "the session is open, and the client got no answer");
+    SshAuthV.slot = 0;
+    SshAuth.passwd_change_reply(protocore_ssh_auth_span());
+    TEST_ASSERT_TRUE_MESSAGE(auth_is_complete(), "the outcome of the change is lost");
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
 // RFC 4252 sec 5.1: after SUCCESS the server sends no more replies. A change that waits when another method ends
 // authentication gets no reply, and the module drops its outcome.
 static void test_sec5_1_a_change_after_success_gets_no_reply(void)
@@ -1511,6 +1541,7 @@ int main(void)
     RUN_TEST(test_sec7_a_signature_that_does_not_verify_draws_failure);
     RUN_TEST(test_sec7_a_full_pool_fails_the_signature_closed);
     RUN_TEST(test_sec8_the_deferred_reply_carries_the_outcome);
+    RUN_TEST(test_sec8_the_outcome_waits_for_the_memory_of_its_reply);
     RUN_TEST(test_sec5_1_a_change_after_success_gets_no_reply);
     RUN_TEST(test_dispatch_sec4_too_many_failures_end_the_connection);
     RUN_TEST(test_dispatch_sec5_1_a_request_after_success_is_ignored);

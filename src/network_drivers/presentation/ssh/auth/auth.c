@@ -431,14 +431,13 @@ void protocore_ssh_auth_parse_request(const uint8_t *work)
         }
         req->is_pw_change = payload[off] != 0; // RFC 4252 sec 8: TRUE means old || new
         off++;
-        if (!read_string(payload, len, &off, req->password, sizeof(req->password)))
-        {
-            SshAuthV.i32 = -1;
-            return;
-        }
         // A change request carries the new password too; the handler routes it to the change callback.
-        if (req->is_pw_change && !read_string(payload, len, &off, req->new_password, sizeof(req->new_password)))
+        if (!read_string(payload, len, &off, req->password, sizeof(req->password)) ||
+            (req->is_pw_change && !read_string(payload, len, &off, req->new_password, sizeof(req->new_password))))
         {
+            // The caller drops a refused request. Thus the wipe of the two passwords is here.
+            mmgr_buf_zero(req->password, sizeof(req->password));
+            mmgr_buf_zero(req->new_password, sizeof(req->new_password));
             SshAuthV.i32 = -1;
             return;
         }
@@ -775,10 +774,17 @@ void protocore_ssh_auth_pw_change_clear(const uint8_t *work)
     }
 }
 
+// True when the application reported the outcome of the change of connection @p i, and no reply took it yet.
+static embed_bool pw_change_done(uint8_t i)
+{
+    return (embed_bool)(i < MAX_SSH_CONNS &&
+                        SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] != PROTOCORE_SSH_PW_CHANGE_NONE &&
+                        SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] != PROTOCORE_SSH_PW_CHANGE_BUSY);
+}
+
 SshPwChange protocore_ssh_auth_pw_change_take(uint8_t i)
 {
-    if (i >= MAX_SSH_CONNS || SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] == PROTOCORE_SSH_PW_CHANGE_NONE ||
-        SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] == PROTOCORE_SSH_PW_CHANGE_BUSY)
+    if (!pw_change_done(i))
     {
         return PROTOCORE_SSH_PW_CHANGE_NONE;
     }
@@ -1023,39 +1029,35 @@ void protocore_ssh_auth_passwd_change_reply(const uint8_t *work)
         protocore_ssh_auth_pw_change_clear(work);
         return;
     }
-    SshPwChange pw = protocore_ssh_auth_pw_change_take(i);
-    if (pw == PROTOCORE_SSH_PW_CHANGE_NONE)
+    if (!pw_change_done(i))
     {
         return;
     }
+    // The take opens the session on an OK. Thus the memory of the answer comes first. With none, the outcome waits for
+    // the next poll.
     mmgr_span reply = EMBED_CALL(
         spat.from, SpatiumCfg,
         .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(SSH_PKT_BUF_SIZE, protocore_plain_owner()),
         .cap = SSH_PKT_BUF_SIZE);
-    size_t n = 0;
-    int built = -1;
+    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = reply))
+    {
+        return;
+    }
     SshAuthV.out_args.out = reply.buf;
     SshAuthV.out_args.cap = reply.cap;
-    if (EMBED_CALL(spat.ok, SpatiumCfg, .span = reply) && pw == PROTOCORE_SSH_PW_CHANGE_OK)
+    if (protocore_ssh_auth_pw_change_take(i) == PROTOCORE_SSH_PW_CHANGE_OK)
     {
         protocore_ssh_auth_build_success(work);
-        built = SshAuthV.i32;
-        n = SshAuthV.out_args.out_len;
     }
-    else if (EMBED_CALL(spat.ok, SpatiumCfg, .span = reply))
+    else
     {
         SshAuthV.partial = EMBED_FALSE;
         protocore_ssh_auth_build_failure(work);
-        built = SshAuthV.i32;
-        n = SshAuthV.out_args.out_len;
     }
-    if (built == 0)
-    {
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.msg.payload = reply.buf;
-        SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span());
-    }
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.msg.payload = reply.buf;
+    SshNetworkV.msg.len = SshAuthV.out_args.out_len; // a packet buffer holds each of the two answers
+    SshNetwork.emit(protocore_ssh_network_span());
     protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
 }
 
