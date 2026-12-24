@@ -415,3 +415,19 @@ void test_a_packet_too_big_that_quotes_no_sent_octet_is_ignored(void)
     TEST_ASSERT_EQUAL_UINT(ND6_PATH_WRITE, tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT(ND6_PATH_WRITE, host_peer_tcp_text_max());
 }
+
+// The TTL of a block names IPv4 alone. An IPv6 acknowledgment has the TOS of the block as its Traffic Class, and
+// CurHopLimit (RFC 4861 sec 6.3.2) as its Hop Limit.
+void test_an_acknowledgment_has_the_traffic_class_of_its_connection(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_pcb *const pcb = host_peer_test_open6();
+    TEST_ASSERT_NOT_NULL(pcb);
+    pcb->tos = 0xB8u;
+    pcb->ttl = 33u;
+    TEST_ASSERT_EQUAL_UINT(1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u));
+    TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));
+    const HostPeerMarks marks = host_peer_control_marks();
+    TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);
+    TEST_ASSERT_EQUAL_UINT8(64u, marks.ttl);
+}

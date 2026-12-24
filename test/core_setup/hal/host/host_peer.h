@@ -366,6 +366,16 @@ unsigned host_peer_too_bigs(void);
 /** @brief The longest TCP text of the stack that the path carried since the last call. The call sets it to 0. */
 uint16_t host_peer_tcp_text_max(void);
 
+/** @brief The marks of one TCP segment of the stack in its IP header. */
+typedef struct
+{
+    uint8_t tos; ///< the TOS octet of IPv4, or the Traffic Class of IPv6
+    uint8_t ttl; ///< the TTL of IPv4, or the Hop Limit of IPv6
+} HostPeerMarks;
+
+/** @brief The marks of the last TCP segment of the stack with no data: an acknowledgment, a FIN or a reset. */
+HostPeerMarks host_peer_control_marks(void);
+
 /** @brief The last IPv4 TCP segment of the stack had DF set (RFC 1191 sec 3). */
 embed_bool host_peer_tcp_df(void);
 

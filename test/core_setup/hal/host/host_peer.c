@@ -140,6 +140,7 @@ typedef struct
     uint16_t fragment_id;            ///< the Identification of the last datagram that went out in fragments
     uint16_t tcp_text_max;           ///< the longest TCP text of the stack that the path carried, since the last read
     embed_bool tcp_df;               ///< the last IPv4 TCP segment of the stack had DF set
+    HostPeerMarks control;           ///< the marks of the last TCP segment of the stack with no data
     embed_bool capture_on;
     embed_bool started;
 } Peer;
@@ -1037,6 +1038,10 @@ static void peer6_in(const uint8_t *frame, const uint8_t *ip6)
             // Explicit cast narrows the length, which the frame holds below IDEMIP_DMA_FRAME_MAX
             s_peer.tcp_text_max = (uint16_t)text;
         }
+        if (text == 0u)
+        {
+            s_peer.control = (HostPeerMarks){.tos = idemip_ip6_traffic_class(ip6), .ttl = idemip_ip6_hop_limit(ip6)};
+        }
         peer_tcp_seg(upper, idemip_ip6_payload_len(ip6), 0u, from, to);
         return;
     }
@@ -1428,6 +1433,10 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
         {
             // Explicit cast narrows the length, which the frame holds below IDEMIP_DMA_FRAME_MAX
             s_peer.tcp_text_max = (uint16_t)text;
+        }
+        if (text == 0u)
+        {
+            s_peer.control = (HostPeerMarks){.tos = idemip_ip4_tos(payload), .ttl = idemip_ip4_ttl(payload)};
         }
         peer_tcp_seg(seg, ip_len - ihl, idemip_ip4_dst(payload), NULL, NULL);
     }
@@ -2937,6 +2946,13 @@ uint16_t host_peer_tcp_text_max(void)
     const uint16_t longest = s_peer.tcp_text_max;
     s_peer.tcp_text_max = 0u;
     return longest;
+}
+
+HostPeerMarks host_peer_control_marks(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.control;
 }
 
 embed_bool host_peer_tcp_df(void)

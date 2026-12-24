@@ -8,6 +8,15 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A single TCP segment gets no acknowledgment
+
+- **Status:** FIXED 2026-12-24. A test of the TOS of an acknowledgment found it.
+- **What happens:** a peer sends one segment, and the application does not read it or answer it at once. No
+  acknowledgment goes out. Thus the peer sends the segment again until the application does so.
+- **Root cause:** idemIP gives the time at which a delayed acknowledgment must go, and the adapter did not read it.
+- **Fix:** the adapter sets the delay to 0, and the acknowledgment goes in the pass that takes the segment. RFC 9293 sec
+  3.8.6.3 has a limit of 0.5 seconds. `test_a_segment_with_no_data_has_the_marks_of_its_connection` covers it.
+
 ## A TCP connection over IPv6 stops on a path with a small MTU
 
 - **Status:** FIXED 2026-12-24. A read of the idemIP adapter against RFC 8201 found it.
