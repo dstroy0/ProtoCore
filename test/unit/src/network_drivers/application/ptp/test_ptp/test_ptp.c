@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the PTPv2 message codec (network_drivers/application/ptp/ptp.h).
@@ -41,8 +41,6 @@
 // Scope note: the module implements plain IEEE 1588-2008, and not the gPTP profile. Thus the test
 // does not assert the profile-only additions of 802.1AS: minorVersionPTP = 1, the 32-octet Follow_Up
 // information TLV, the path trace TLV, and majorSdoId = 0x1.
-//
-// test_pdelay_req_frame_is_fifty_four_octets FAILS. See its comment.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ptp/ptp.h"
@@ -747,16 +745,8 @@ void test_peer_delay_messages(void)
     TEST_ASSERT_FALSE(PtpV.ok);
 }
 
-// FAILING, and the failure is the finding.
-// 802.1AS-2020 Table 11-12 sets the Pdelay_Req message at header(34) + reserved(10) at 34 +
-// reserved(10) at 44. Thus the message is 54 octets, and a 53-octet frame is short. The header
-// ptp.h says that protocore_ptp_parse_pdelay_req returns "False on a short / wrong-type frame".
-// Also, protocore_ptp_build_pdelay_req refuses a capacity below 54.
-//
-// But ptp.c line 358 tests only len < PROTOCORE_PTP_HEADER_LEN + PROTOCORE_PTP_TS_LEN, that is 44.
-// Thus it accepts a frame without part or all of the second reserved field. Its two siblings,
-// parse_pdelay_resp and parse_pdelay_resp_follow_up, require the full 54 for a message of the same
-// size.
+// 802.1AS-2020 Table 11-12 sets the Pdelay_Req message at header(34) + reserved(10) at 34 + reserved(10) at 44. Thus
+// the message is 54 octets, and the parser refuses a frame of 53.
 void test_pdelay_req_frame_is_fifty_four_octets(void)
 {
     protocore_ptp_header h;
@@ -1290,4 +1280,172 @@ void test_transport_ports(void)
 {
     TEST_ASSERT_EQUAL_UINT16(319, PROTOCORE_PTP_EVENT_PORT);
     TEST_ASSERT_EQUAL_UINT16(320, PROTOCORE_PTP_GENERAL_PORT);
+}
+
+/** @brief The octets of the longest message, an Announce. */
+#define PTP_LONGEST (PROTOCORE_PTP_HEADER_LEN + 30u)
+
+/** @brief The values of the messageType field, which has four bits. */
+#define PTP_MESSAGE_TYPES 16u
+
+/** @brief The entries that build a message, in the order of build_one. */
+#define PTP_BUILDERS 8u
+
+/** @brief The entries that parse a message, in the order of parse_one. */
+#define PTP_PARSERS 6u
+
+// Builds message @p kind and returns its length. @p body is the timestamp, or the body of the Announce for kind 7.
+static size_t build_one(unsigned kind, uint8_t *buf, const protocore_ptp_header *h, const void *body, const uint8_t *id)
+{
+    PtpV.n = PTP_LONGEST + 1u;
+    switch (kind)
+    {
+    case 0u:
+        PtpV.build_sync_args = (PtpBuildSyncArgs){.buf = buf, .cap = PTP_LONGEST, .h = h, .origin = body};
+        Ptp.build_sync(ptp_work);
+        break;
+    case 1u:
+        PtpV.build_delay_req_args = (PtpBuildDelayReqArgs){.buf = buf, .cap = PTP_LONGEST, .h = h, .origin = body};
+        Ptp.build_delay_req(ptp_work);
+        break;
+    case 2u:
+        PtpV.build_follow_up_args = (PtpBuildFollowUpArgs){.buf = buf, .cap = PTP_LONGEST, .h = h, .precise = body};
+        Ptp.build_follow_up(ptp_work);
+        break;
+    case 3u:
+        PtpV.build_pdelay_req_args = (PtpBuildPdelayReqArgs){.buf = buf, .cap = PTP_LONGEST, .h = h, .origin = body};
+        Ptp.build_pdelay_req(ptp_work);
+        break;
+    case 4u:
+        PtpV.build_delay_resp_args = (PtpBuildDelayRespArgs){
+            .buf = buf, .cap = PTP_LONGEST, .h = h, .recv = body, .req_clock_id = id, .req_port = 1u};
+        Ptp.build_delay_resp(ptp_work);
+        break;
+    case 5u:
+        PtpV.build_pdelay_resp_args = (PtpBuildPdelayRespArgs){
+            .buf = buf, .cap = PTP_LONGEST, .h = h, .recv = body, .req_clock_id = id, .req_port = 1u};
+        Ptp.build_pdelay_resp(ptp_work);
+        break;
+    case 6u:
+        PtpV.build_pdelay_resp_follow_up_args = (PtpBuildPdelayRespFollowUpArgs){
+            .buf = buf, .cap = PTP_LONGEST, .h = h, .origin = body, .req_clock_id = id, .req_port = 1u};
+        Ptp.build_pdelay_resp_follow_up(ptp_work);
+        break;
+    default:
+        PtpV.build_announce_args = (PtpBuildAnnounceArgs){.buf = buf, .cap = PTP_LONGEST, .h = h, .a = body};
+        Ptp.build_announce(ptp_work);
+        break;
+    }
+    return PtpV.n;
+}
+
+// Parses @p len octets of @p s with entry @p kind. A clear @p out gives the entry no place for the body.
+static embed_bool parse_one(unsigned kind, const uint8_t *s, size_t len, protocore_ptp_header *h, embed_bool out)
+{
+    static protocore_ptp_timestamp ts;
+    static protocore_ptp_delay_resp delay;
+    static protocore_ptp_pdelay_resp pdelay;
+    static protocore_ptp_announce announce;
+    PtpV.ok = EMBED_TRUE;
+    switch (kind)
+    {
+    case 0u:
+        PtpV.parse_timestamp_msg_args = (PtpParseTimestampMsgArgs){.s = s, .len = len, .h = h, .ts = out ? &ts : NULL};
+        Ptp.parse_timestamp_msg(ptp_work);
+        break;
+    case 1u:
+        PtpV.parse_delay_resp_args = (PtpParseDelayRespArgs){.s = s, .len = len, .h = h, .out = out ? &delay : NULL};
+        Ptp.parse_delay_resp(ptp_work);
+        break;
+    case 2u:
+        PtpV.parse_pdelay_req_args = (PtpParsePdelayReqArgs){.s = s, .len = len, .h = h, .ts = out ? &ts : NULL};
+        Ptp.parse_pdelay_req(ptp_work);
+        break;
+    case 3u:
+        PtpV.parse_pdelay_resp_args = (PtpParsePdelayRespArgs){.s = s, .len = len, .h = h, .out = out ? &pdelay : NULL};
+        Ptp.parse_pdelay_resp(ptp_work);
+        break;
+    case 4u:
+        PtpV.parse_pdelay_resp_follow_up_args =
+            (PtpParsePdelayRespFollowUpArgs){.s = s, .len = len, .h = h, .out = out ? &pdelay : NULL};
+        Ptp.parse_pdelay_resp_follow_up(ptp_work);
+        break;
+    default:
+        PtpV.parse_announce_args = (PtpParseAnnounceArgs){.s = s, .len = len, .h = h, .out = out ? &announce : NULL};
+        Ptp.parse_announce(ptp_work);
+        break;
+    }
+    return PtpV.ok;
+}
+
+// A builder with no buffer, no header or no body gives no message. A header with version 0 gives a message of
+// version 2. Kinds 4 to 6 name the port that asked, and need its clock identity.
+void test_each_builder_refuses_an_absent_operand(void)
+{
+    protocore_ptp_header h;
+    base_header(&h);
+    const protocore_ptp_timestamp ts = {.seconds = 1u, .nanoseconds = 2u};
+    const protocore_ptp_announce announce = {.gm_priority1 = 1u};
+    uint8_t buf[PTP_LONGEST];
+    for (unsigned kind = 0u; kind < PTP_BUILDERS; kind++)
+    {
+        const void *const body = kind == PTP_BUILDERS - 1u ? (const void *)&announce : (const void *)&ts;
+        h.version = 0u;
+        const size_t length = build_one(kind, buf, &h, body, REQ_ID);
+        TEST_ASSERT_EQUAL_size_t(be16(buf + 2), length);
+        TEST_ASSERT_EQUAL_HEX8(2u, buf[1]);
+        h.version = 3u;
+        TEST_ASSERT_EQUAL_size_t(length, build_one(kind, buf, &h, body, REQ_ID));
+        TEST_ASSERT_EQUAL_HEX8(3u, buf[1]);
+        TEST_ASSERT_EQUAL_size_t(0u, build_one(kind, NULL, &h, body, REQ_ID));
+        TEST_ASSERT_EQUAL_size_t(0u, build_one(kind, buf, NULL, body, REQ_ID));
+        TEST_ASSERT_EQUAL_size_t(0u, build_one(kind, buf, &h, NULL, REQ_ID));
+        const embed_bool names_port = (embed_bool)(kind >= 4u && kind <= 6u);
+        TEST_ASSERT_EQUAL_size_t(names_port ? 0u : length, build_one(kind, buf, &h, body, NULL));
+    }
+}
+
+// Each parser takes its own message types and no other one. It refuses each length below its message, an absent
+// message, an absent header and an absent place for the body.
+void test_each_parser_refuses_other_types_and_short_messages(void)
+{
+    static const uint16_t TYPES[PTP_PARSERS] = {(1u << PROTOCORE_PTP_SYNC) | (1u << PROTOCORE_PTP_DELAY_REQ) |
+                                                    (1u << PROTOCORE_PTP_FOLLOW_UP),
+                                                1u << PROTOCORE_PTP_DELAY_RESP,
+                                                1u << PROTOCORE_PTP_PDELAY_REQ,
+                                                1u << PROTOCORE_PTP_PDELAY_RESP,
+                                                1u << PROTOCORE_PTP_PDELAY_RESP_FOLLOW_UP,
+                                                1u << PROTOCORE_PTP_ANNOUNCE};
+    static const size_t LENGTHS[PTP_PARSERS] = {44u, 54u, 54u, 54u, 54u, 64u};
+    uint8_t buf[PTP_LONGEST] = {0u, 2u};
+    protocore_ptp_header h;
+    for (unsigned kind = 0u; kind < PTP_PARSERS; kind++)
+    {
+        for (unsigned type = 0u; type < PTP_MESSAGE_TYPES; type++)
+        {
+            // Explicit cast narrows a type below 16
+            buf[0] = (uint8_t)type;
+            const embed_bool own = (embed_bool)(((TYPES[kind] >> type) & 1u) != 0u);
+            TEST_ASSERT_EQUAL(own, parse_one(kind, buf, sizeof(buf), &h, EMBED_TRUE));
+            for (size_t len = 0u; own && len < sizeof(buf); len++)
+            {
+                TEST_ASSERT_EQUAL(len >= LENGTHS[kind], parse_one(kind, buf, len, &h, EMBED_TRUE));
+            }
+            TEST_ASSERT_FALSE(parse_one(kind, buf, sizeof(buf), &h, EMBED_FALSE));
+            TEST_ASSERT_FALSE(parse_one(kind, buf, sizeof(buf), NULL, EMBED_TRUE));
+            TEST_ASSERT_FALSE(parse_one(kind, NULL, sizeof(buf), &h, EMBED_TRUE));
+        }
+    }
+}
+
+// The slave math with no place for the result does nothing.
+void test_the_slave_math_needs_a_place_for_its_result(void)
+{
+    PtpV.compute_args = (PtpComputeArgs){.t1 = 1, .t2 = 2, .t3 = 3, .t4 = 4, .out = NULL};
+    Ptp.compute(ptp_work);
+    protocore_ptp_sync out = {.offset_ns = 7, .delay_ns = 7};
+    PtpV.compute_args.out = &out;
+    Ptp.compute(ptp_work);
+    TEST_ASSERT_EQUAL_INT64(0, out.offset_ns);
+    TEST_ASSERT_EQUAL_INT64(1, out.delay_ns);
 }
