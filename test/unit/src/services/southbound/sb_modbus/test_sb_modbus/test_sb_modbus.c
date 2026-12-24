@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "services/fieldbus/modbus/modbus/modbus.h"
@@ -279,4 +279,97 @@ void test_txid_increments()
     TEST_ASSERT_EQUAL_UINT16(1, g_ctx.txid);
     sb_read("plc", 0, &v);
     TEST_ASSERT_EQUAL_UINT16(2, g_ctx.txid);
+}
+
+// What the slave below changes in the reply of the loopback.
+typedef struct
+{
+    size_t at;    ///< the octet that changes
+    uint8_t bits; ///< the bits that change in it
+    int length;   ///< the length that the transport reports, or 0 for the length of the reply
+} ReplyFault;
+
+static int faulty_txn(void *io, const uint8_t *req, size_t req_len, uint8_t *resp, size_t resp_cap)
+{
+    const ReplyFault *const fault = (const ReplyFault *)io;
+    const int pn = loopback_txn(NULL, req, req_len, resp, resp_cap);
+    TEST_ASSERT_TRUE(pn > 0);
+    resp[fault->at] ^= fault->bits;
+    return fault->length ? fault->length : pn;
+}
+
+// The octets of an ADU: the transaction id at 0, the unit at 6, the function at 7, and the byte count or the address at
+// 8. A reply with another value in one of them belongs to another request. The driver gives no value for it.
+void test_a_reply_to_another_request_is_refused()
+{
+    static const ReplyFault READ_FAULTS[] = {
+        {0, 0x01, 0}, {1, 0x01, 0}, {6, 0x02, 0}, {7, 0x07, 0}, {2, 0x01, 0},
+        {8, 0x02, 0}, {0, 0x00, 8}, {0, 0x00, 5}, {0, 0x00, 9}, {0, 0x00, MODBUS_ADU_MAX + 1}};
+    int32_t v[2] = {-7, -7};
+    for (size_t i = 0; i < sizeof(READ_FAULTS) / sizeof(READ_FAULTS[0]); i++)
+    {
+        Southbound.clear(protocore_southbound_span());
+        sbm_init(&g_ctx, faulty_txn, (void *)&READ_FAULTS[i], MODBUS_FC_READ_HOLDING_REGS, 1);
+        sbm_driver(&g_drv, "plc", &g_ctx);
+        sb_add(&g_drv);
+        TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read("plc", 0, v));
+        TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_read_block("plc", 0, v, 2));
+        TEST_ASSERT_EQUAL_INT32(-7, v[0]);
+        TEST_ASSERT_EQUAL_INT32(-7, v[1]);
+    }
+
+    // A write reply repeats the address at 8 and the value, or the count, at 10.
+    static const ReplyFault WRITE_FAULTS[] = {{0, 0x01, 0}, {6, 0x02, 0}, {9, 0x01, 0}, {11, 0x01, 0}, {0, 0x00, 11}};
+    const int32_t in[2] = {1, 2};
+    for (size_t i = 0; i < sizeof(WRITE_FAULTS) / sizeof(WRITE_FAULTS[0]); i++)
+    {
+        Southbound.clear(protocore_southbound_span());
+        sbm_init(&g_ctx, faulty_txn, (void *)&WRITE_FAULTS[i], MODBUS_FC_READ_HOLDING_REGS, 1);
+        sbm_driver(&g_drv, "plc", &g_ctx);
+        sb_add(&g_drv);
+        TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write("plc", 0, 1));
+        TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sb_write_block("plc", 0, in, 2));
+    }
+}
+
+// The error of the transport and the exception of the slave get to the caller, for the writes also.
+void test_a_write_reports_the_transport_and_the_exception()
+{
+    const int32_t in[2] = {1, 2};
+    sbm_init(&g_ctx, fail_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    sbm_driver(&g_drv, "plc", &g_ctx);
+    sb_add(&g_drv);
+    TEST_ASSERT_EQUAL_INT(-42, sb_write("plc", 0, 1));
+    TEST_ASSERT_EQUAL_INT(-42, sb_write_block("plc", 0, in, 2));
+
+    g_ctx.txn = loopback_txn;
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SB_MODBUS_EXCEPTION, sb_write("plc", 0xFFFF, 1));
+    TEST_ASSERT_EQUAL_UINT8(2, g_ctx.last_exception); // ILLEGAL DATA ADDRESS
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SB_MODBUS_EXCEPTION, sb_write_block("plc", 0xFFFE, in, 2));
+    TEST_ASSERT_EQUAL_INT(SB_OK, sb_write("plc", 0, 1));
+    TEST_ASSERT_EQUAL_UINT8(0, g_ctx.last_exception);
+}
+
+// The driver refuses each argument out of its range. It needs an instance with a transport, a name and an output.
+void test_each_argument_out_of_range()
+{
+    const int32_t in[2] = {1, -2};
+    int32_t v[2];
+    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_INPUT_REGS, 1);
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(NULL, "plc", &g_ctx));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, NULL, &g_ctx));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, "plc", NULL));
+    g_ctx.txn = NULL;
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, sbm_driver(&g_drv, "plc", &g_ctx));
+
+    sbm_init(&g_ctx, loopback_txn, NULL, MODBUS_FC_READ_HOLDING_REGS, 1);
+    TEST_ASSERT_EQUAL_INT(SB_OK, sbm_driver(&g_drv, "plc", &g_ctx));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write(&g_ctx, 0x10000u, 1));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write_block(&g_ctx, 0, in, 0));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write_block(&g_ctx, 0x10000u, in, 1));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write_block(&g_ctx, 0xFFFFu, in, 2));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.write_block(&g_ctx, 0, in, 2));
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.read_block(&g_ctx, 0, v, 0));
+    g_ctx.fc = MODBUS_FC_WRITE_SINGLE_REG; // a function that is no read
+    TEST_ASSERT_EQUAL_INT(SB_ERR_ARG, g_drv.read(&g_ctx, 0, v));
 }
