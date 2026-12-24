@@ -249,6 +249,7 @@ void setup()
 
 void loop()
 {
+    handle(); // the service step of the library: it gives each datagram to its handler
     static bool done = false;
     if (!done && millis() > 2000)
     {

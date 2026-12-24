@@ -73,5 +73,5 @@ void setup()
 
 void loop()
 {
-    delay(1000);
+    handle(); // the service step of the library: it gives each datagram to its handler
 }

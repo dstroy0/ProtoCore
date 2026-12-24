@@ -185,6 +185,7 @@ void setup()
 
 void loop()
 {
+    handle(); // the service step of the library: it gives each datagram to its handler
     gps_poll();
 
     static uint32_t last = 0;

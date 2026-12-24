@@ -23,9 +23,11 @@ protocore_coap_server_begin(5683);
 
 ```cpp
 void loop() {
+    handle(); // the service step of the library: it gives each datagram to its handler
     if (/* once a second */) {
         g_count++;
-        protocore_coap_notify("/count"); // push the new value to every observer
+        CoapV.observe.path = "/count";
+        Coap.notify(protocore_coap_span()); // push the new value to every observer
     }
 }
 ```
@@ -123,6 +125,8 @@ void setup()
 
 void loop()
 {
+    handle(); // the service step of the library: it gives each datagram to its handler
+
     static uint32_t last = 0;
     if (millis() - last >= 1000)
     {
