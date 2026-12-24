@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`a406538`](https://github.com/dstroy0/ProtoCore/commit/a40653884b7e223b39e2a6419fc0b7e11625f1b1))
 - update CHANGELOG.md [skip ci] ([`4155967`](https://github.com/dstroy0/ProtoCore/commit/4155967ec251e9aa18a708aad54d98f27dec7e3b))
 - update CHANGELOG.md [skip ci] ([`f1f3540`](https://github.com/dstroy0/ProtoCore/commit/f1f3540a0cb0f190aff156a0c7f898bdc86451e9))
 - update CHANGELOG.md [skip ci] ([`cbdabba`](https://github.com/dstroy0/ProtoCore/commit/cbdabba00f472d4d3669b7c61483fb2526110cef))
@@ -45,6 +46,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- An HTTPS, HTTP/2 or HTTP/3 answer gets to the client with each header and its whole body. ([`2ba8987`](https://github.com/dstroy0/ProtoCore/commit/2ba8987c349735e5404198210d690028acb60c1d))
+- The tests of ML-DSA, ECDSA, WAMP, the SMB client and the OPC UA server cover more branches. ([`f704534`](https://github.com/dstroy0/ProtoCore/commit/f7045348fdde28972c2bf3ca21f26e1c373a424a))
+- The MQTT client takes its storage in one place, and its tests cover the full queue. ([`18d1c0c`](https://github.com/dstroy0/ProtoCore/commit/18d1c0ce876f21cd8316d170586093a187151b22))
+- The dependency idemIP is at 3d55753. ([`c5014d4`](https://github.com/dstroy0/ProtoCore/commit/c5014d4364600ad570f20b526055bf61536eaaea))
 - The UTF-8 module includes the header of the read bound that it uses, and thus the ESP32 builds compile again. ([`dc68530`](https://github.com/dstroy0/ProtoCore/commit/dc68530d6657bfaedf3e36a6acd03de4edf4a1e8))
 - The dependency idemIP is at 7c28d00. ([`c60115d`](https://github.com/dstroy0/ProtoCore/commit/c60115d95195ad3c574ad12e441a94a107f29e35))
 - The tests of the file server and the OPC UA server cover their last branches, and the code has no open analyzer finding. ([`9aadeaf`](https://github.com/dstroy0/ProtoCore/commit/9aadeaf409350d3d5c4378d67a7163f59a7783b7))
@@ -142,6 +147,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`962fc97`](https://github.com/dstroy0/ProtoCore/commit/962fc9780c6a1de78af72d65b3c95117c4fac70f))
 - update the ESP32 build footprint table [skip ci] ([`2e444ed`](https://github.com/dstroy0/ProtoCore/commit/2e444ed9317d2598f042a90a696882993b071b0c))
 - update the ESP32 build footprint table [skip ci] ([`a07dc8d`](https://github.com/dstroy0/ProtoCore/commit/a07dc8dd49868466c3e702c7ca80c7fe0a44a01d))
 - update the ESP32 build footprint table [skip ci] ([`c1c016b`](https://github.com/dstroy0/ProtoCore/commit/c1c016b0286f71b217325e8fa79fbd5be0c1c239))
