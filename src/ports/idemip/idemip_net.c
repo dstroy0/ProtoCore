@@ -1207,8 +1207,8 @@ static void net_igmp_owed(struct IdemipNetStorage *n)
 static embed_bool net6_post(struct IdemipNetStorage *n, const uint8_t *src, const uint8_t *dst, uint8_t nh,
                             uint8_t hop_limit, uint8_t tclass, size_t payload_len, const uint8_t *mac);
 
-// Sends the ARP or ICMP reply that the last Dispatch.input built at the start of the kept buffer. An ICMP reply
-// is a message there, and it moves behind the room of its two headers.
+// Sends what the last Dispatch.input built at the start of the kept buffer. That is an ARP reply, an ICMP reply, or
+// the ICMP error of a drop. An ICMP message moves behind the room of its two headers.
 static void net_answer(struct IdemipNetStorage *n, const uint8_t *request)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
@@ -1221,12 +1221,14 @@ static void net_answer(struct IdemipNetStorage *n, const uint8_t *request)
         (void)net_tx_post(n, di->out_len);
         return;
     }
-    if (di->pcb_kind == IDEMIP_DISPATCH_PCB_ICMP && di->ip_version == 6u)
+    const embed_bool error = (embed_bool)((di->act & IDEMIP_DISPATCH_ACT_DROP) != 0u);
+    const embed_bool icmp = (embed_bool)(error || di->pcb_kind == IDEMIP_DISPATCH_PCB_ICMP);
+    if (icmp && di->ip_version == 6u)
     {
         // RFC 4443 sec 4.2: the reply is a message at the start of the kept buffer. It moves behind the room of the
         // IPv6 header, and goes to the link source of the request.
         const Icmp6InIo *const ic6 = IDEMIP_ICMP6_IN_IO(n->u.icmp6_in);
-        if ((ic6->act & IDEMIP_ICMP6_IN_ACT_REPLY) == 0u)
+        if (!error && (ic6->act & IDEMIP_ICMP6_IN_ACT_REPLY) == 0u)
         {
             return;
         }
@@ -1240,7 +1242,7 @@ static void net_answer(struct IdemipNetStorage *n, const uint8_t *request)
                         ic6->out_len, mac);
         return;
     }
-    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_ICMP || di->ip_version != 4u)
+    if (!icmp || di->ip_version != 4u)
     {
         return;
     }
@@ -2227,53 +2229,6 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     n->rx = (protocore_pbuf){
         .next = NULL, .payload = (void *)(uintptr_t)(dgram + IDEMIP_UDP_HDR_LEN), .tot_len = len, .len = len};
     p->on_recv(p->arg, p, &n->rx, &src, idemip_udp_src_port(dgram));
-}
-
-static void net6_error(struct IdemipNetStorage *n, const uint8_t *ip6, IdemIpIcmp6Type type, uint8_t code);
-
-// Sends the ICMP error @p type and @p code about the datagram @p ip, which came to the address of interface 0. IcmpIn
-// builds the message. It refuses the datagrams that draw no error (RFC 1122 sec 3.2.2), and it limits the rate (RFC
-// 1812 sec 4.3.2.8).
-static void net_ip4_error(struct IdemipNetStorage *n, const uint8_t *ip, IdemIpIcmpType type, uint8_t code)
-{
-    const NetifIo *const ni = net_netif(n);
-    if (ni == NULL || idemip_ip4_dst(ip) != ni->addr)
-    {
-        return;
-    }
-    IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
-    ic->err_args = (IcmpInErrArgs){.datagram = ip,
-                                   .len = idemip_ip4_total_len(ip),
-                                   .out = n->transmit + NET_IP4_OFF,
-                                   .out_cap = (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF),
-                                   .if_mask = ni->mask,
-                                   .now_ms = n->now_ms,
-                                   .type = (uint8_t)type, // explicit cast: the field of the message is an octet
-                                   .code = code};
-    IcmpIn.error(n->u.icmp_in);
-    if (ic->status == IDEMIP_OK)
-    {
-        (void)net_ip4_send(n, ic->src, ic->dst, IDEMIP_IP4_PROTO_ICMP, ic->tos, IDEMIP_IP_DEFAULT_TTL, ic->out_len);
-    }
-}
-
-// RFC 1122 sec 4.1.3.1 and RFC 4443 sec 3.1: a datagram to a port with no binding draws Port Unreachable.
-static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame)
-{
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    // The two protocol numbers of UDP are the same (IDEMIP_IP4_PROTO_UDP, IDEMIP_IP6_NH_UDP). A link-layer multicast or
-    // broadcast draws no error (RFC 1122 sec 3.2.2, RFC 4443 sec 2.4 (e)).
-    if (di->drop != IDEMIP_DISPATCH_DROP_NO_PCB || di->proto != IDEMIP_IP4_PROTO_UDP || (frame[0] & 1u) != 0u ||
-        !net_tx_hold(n))
-    {
-        return;
-    }
-    if (di->ip_version == 6u)
-    {
-        net6_error(n, frame + di->ip_off, IDEMIP_ICMP6_DEST_UNREACHABLE, IDEMIP_ICMP6_DU_PORT_UNREACH);
-        return;
-    }
-    net_ip4_error(n, frame + di->ip_off, IDEMIP_ICMP_DEST_UNREACHABLE, IDEMIP_ICMP_DU_PORT);
 }
 
 // Builds one UDP datagram of @p len octets into the transmit buffer that interface 0 holds, and sends it with the TTL
@@ -4420,35 +4375,6 @@ static void net_dhcp6_pass(struct IdemipNetStorage *n)
     net_dhcp6_send(n);
 }
 
-// Sends the ICMPv6 error @p type and @p code about the packet @p ip6, which came to an address of this node. Icmp6In
-// builds the message. It refuses the packets that draw no error (RFC 4443 sec 2.4 (e)), and it limits the rate (sec 2.4
-// (f)). The caller left out a link-layer multicast. The error quotes as much of the packet as fits the minimum MTU of
-// IPv6 (sec 2.4 (c)).
-static void net6_error(struct IdemipNetStorage *n, const uint8_t *ip6, IdemIpIcmp6Type type, uint8_t code)
-{
-    const uint8_t *const dst = idemip_ip6_dst(ip6);
-    if (!net6_ours(n, dst))
-    {
-        return;
-    }
-    Icmp6InIo *const ic = IDEMIP_ICMP6_IN_IO(n->u.icmp6_in);
-    // The packet lies in a receive buffer, and the message goes into the transmit buffer.
-    ic->err_args = (Icmp6InErrArgs){.invoking = ip6,
-                                    .len = IDEMIP_IPV6_HDR_LEN + (size_t)idemip_ip6_payload_len(ip6),
-                                    .out = n->transmit + NET_IP6_OFF,
-                                    .out_cap = (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP6_OFF),
-                                    .if_addr = dst,
-                                    .now_ms = n->now_ms,
-                                    .type = (uint8_t)type, // explicit cast: the field of the message is an octet
-                                    .code = code,
-                                    .dst_local_unicast = EMBED_TRUE};
-    Icmp6In.error(n->u.icmp6_in);
-    if (ic->status == IDEMIP_OK)
-    {
-        (void)net6_send(n, ic->src, ic->dst, IDEMIP_IP6_NH_ICMPV6, 0u, ic->out_len);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // The pass
 // ---------------------------------------------------------------------------
@@ -4480,8 +4406,49 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     net_tcp_act(n, frame);
     net_pmtu4_act(n, frame);
     net_udp_act(n, frame);
-    net_udp_unreachable(n, frame);
     net_acd_arp(n, request, request_len);
+}
+
+// Gives the scheduler the kept transmit buffer where @p held is EMBED_TRUE, or no buffer. A send takes the buffer. Thus
+// each step that can build an ICMP message gets it again.
+static void net_tick_out(struct IdemipNetStorage *n, embed_bool held)
+{
+    TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
+    ti->if_args = (TickIfArgs){.dma = n->u.dma[0],
+                               .nd6 = n->u.nd6[0],
+                               .out = held ? n->transmit : NULL,
+                               .out_cap = held ? (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP6_OFF) : 0u,
+                               .index = 0u};
+    Tick.if_bind(n->u.tick);
+}
+
+// Runs one flush step of the scheduler, with the kept transmit buffer.
+static void net_flush_step(struct IdemipNetStorage *n)
+{
+    net_tick_out(n, net_tx_hold(n));
+    Tick.flush(n->u.tick);
+}
+
+// Sends the ICMP Time Exceeded that the last flush step built at the start of the kept buffer (RFC 1122 sec 3.3.2, RFC
+// 8200 sec 4.5). The message moves behind the room of its two headers.
+static void net_time_exceeded(struct IdemipNetStorage *n)
+{
+    const TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
+    const size_t len = ti->out_len;
+    if (len == 0u)
+    {
+        return;
+    }
+    if (ti->unit == IDEMIP_TICK_UNIT_IP6_DROP)
+    {
+        const Icmp6InIo *const ic6 = IDEMIP_ICMP6_IN_IO(n->u.icmp6_in);
+        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = n->transmit + NET_IP6_OFF, .src = n->transmit, .bytes = len);
+        (void)net6_send(n, ic6->src, ic6->dst, IDEMIP_IP6_NH_ICMPV6, 0u, len);
+        return;
+    }
+    const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
+    EMBED_CALL(memor.move_up, MemoriaCfg, .dst = n->transmit + NET_IP4_OFF, .src = n->transmit, .bytes = len);
+    (void)net_ip4_send(n, ic->src, ic->dst, IDEMIP_IP4_PROTO_ICMP, ic->tos, IDEMIP_IP_DEFAULT_TTL, len);
 }
 
 // Drains the receive ring of interface 0. Each frame goes through Dispatch, and this file acts on what it decided
@@ -4639,8 +4606,9 @@ void protocore_net_pass(void)
         }
         Tick.service(n->u.tick);
     }
-    // The TCP_ACK step names one connection that owes the aggregate acknowledgment (RFC 9293 MUST-58).
-    Tick.flush(n->u.tick);
+    // The TCP_ACK step names one connection that owes the aggregate acknowledgment (RFC 9293 MUST-58). A step that
+    // gives the first fragment of a datagram back builds the Time Exceeded.
+    net_flush_step(n);
     while (ti->status == IDEMIP_OK)
     {
         if (ti->unit == IDEMIP_TICK_UNIT_TCP_ACK)
@@ -4653,8 +4621,13 @@ void protocore_net_pass(void)
                                    p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
             }
         }
-        Tick.flush(n->u.tick);
+        else
+        {
+            net_time_exceeded(n);
+        }
+        net_flush_step(n);
     }
+    net_tick_out(n, EMBED_FALSE);
     net_arp_flush(n);
     net6_pass(n);
     net_tcp_timers(n);

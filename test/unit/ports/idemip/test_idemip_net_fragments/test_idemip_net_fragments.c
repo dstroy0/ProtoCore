@@ -6,7 +6,8 @@
 // The RFC anchors:
 //
 // ```
-//   RFC 1122 sec 3.3.2  "The IP layer MUST implement reassembly of IP datagrams."
+//   RFC 1122 sec 3.3.2  "The IP layer MUST implement reassembly of IP datagrams." A timeout discards the fragments, and
+//                       an ICMP Time Exceeded goes to the source where fragment zero came.
 //   RFC 8200 sec 4.5    A node must accept a fragmented packet of 1500 octets. The Fragment header goes.
 //   RFC 3168 sec 5.3    "Reassembly of a fragmented packet MUST NOT lose indications of congestion."
 //   RFC 4443 sec 2.4    (f) "an IPv6 node MUST limit the rate of ICMPv6 error messages it originates."
@@ -197,6 +198,27 @@ void test_the_whole_datagram_keeps_the_congestion_mark(void)
         send_parts(both[i], CLOSED_PORT, 1008u, MIXED, 2u);
         TEST_ASSERT_EQUAL_UINT(before + 1u, host_peer_ip_error().count);
     }
+}
+
+// Time Exceeded has the type 11 and the code 1 (RFC 792), and the type 3 and the code 1 over IPv6 (RFC 4443 sec 3.3).
+void test_a_timeout_answers_the_source_of_the_first_fragment(void)
+{
+    const uint8_t *const both[2] = {NULL, s_own6.bytes};
+    const uint8_t type[2] = {11u, 3u};
+    for (unsigned i = 0u; i < 2u; i++)
+    {
+        const unsigned before = host_peer_ip_error().count;
+        send_parts(both[i], FRAGMENT_PORT, 1008u, &HALVES4[BACKWARD], 1u);
+        host_peer_advance(KEPT_MS + 1000u);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(before, host_peer_ip_error().count, "no first fragment came");
+        send_parts(both[i], FRAGMENT_PORT, 1008u, &HALVES4[FORWARD], 1u);
+        host_peer_advance(KEPT_MS + 1000u);
+        const HostPeerIpError error = host_peer_ip_error();
+        TEST_ASSERT_EQUAL_UINT(before + 1u, error.count);
+        TEST_ASSERT_EQUAL_UINT8(type[i], error.type);
+        TEST_ASSERT_EQUAL_UINT8(1u, error.code);
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, s_heard);
 }
 
 // The errors of both versions have a rate limit. A flood of datagrams to a closed port gets few answers, and one second
