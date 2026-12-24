@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -12,6 +12,7 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlmssp/ntlmssp.h"
+#include "shared/utf8/utf8.h" // Utf8.to_utf16le: the form of each name
 
 #include "endian/endian.h"
 
@@ -82,31 +83,17 @@ embed_bool protocore_ntlmssp_parse_challenge(const uint8_t *work, const uint8_t 
     return EMBED_TRUE;
 }
 
-// Append the UTF-16LE encoding of @p s to buf[at..]; returns the byte count (2 * strlen).
-static size_t put_utf16le(uint8_t *buf, const char *s)
+// Give the UTF-16LE form of @p text to the @p cap octets at @p out, and its length to @p length. With NULL for @p out,
+// the call counts only. EMBED_FALSE when the text is not UTF-8.
+static embed_bool put_utf16le(const uint8_t *work, const char *text, uint8_t *out, size_t cap, size_t *length)
 {
-    size_t n = 0;
-    if (s)
-    {
-        for (const char *p = s; *p; p++)
-        {
-            buf[n++] = (uint8_t)*p;
-            buf[n++] = 0;
-        }
-    }
-    return n;
-}
-static size_t utf16_len(const char *s)
-{
-    size_t n = 0;
-    if (s)
-    {
-        while (s[n])
-        {
-            n++;
-        }
-    }
-    return n * 2;
+    Utf8V.utf16_args.text = text;
+    Utf8V.utf16_args.out = out;
+    Utf8V.utf16_args.cap = cap;
+    Utf8V.utf16_args.upper = EMBED_FALSE;
+    Utf8.to_utf16le(work);
+    *length = Utf8V.n;
+    return Utf8V.ok;
 }
 
 size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, size_t cap, const uint8_t *lm_resp,
@@ -114,8 +101,6 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
                                             const char *user, const char *workstation, uint32_t flags,
                                             embed_bool with_mic)
 {
-    (void)work;
-
     // With a MIC, the fixed part carries an 8-byte Version and a 16-byte MIC before the payload (MS-NLMP
     // §2.2.1.3). The flags then include NTLMSSP_NEGOTIATE_VERSION. Thus the server knows of the Version.
     const size_t HDR = with_mic ? 88 : 64;
@@ -123,9 +108,14 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
     {
         flags |= NTLMSSP_NEGOTIATE_VERSION;
     }
-    size_t dlen = utf16_len(domain);
-    size_t ulen = utf16_len(user);
-    size_t wlen = utf16_len(workstation);
+    size_t dlen = 0;
+    size_t ulen = 0;
+    size_t wlen = 0;
+    if (!put_utf16le(work, domain, NULL, 0, &dlen) || !put_utf16le(work, user, NULL, 0, &ulen) ||
+        !put_utf16le(work, workstation, NULL, 0, &wlen))
+    {
+        return 0;
+    }
     size_t total = HDR + lm_len + nt_len + dlen + ulen + wlen; // session key empty
     // A response length without a response has no octets to copy. Thus the call refuses it, and the message
     // carries no octets that the call did not write.
@@ -164,11 +154,14 @@ size_t protocore_ntlmssp_build_authenticate(const uint8_t *work, uint8_t *buf, s
     }
     off += nt_len;
     size_t dom_off = off;
-    off += put_utf16le(buf + off, domain);
+    (void)put_utf16le(work, domain, buf + off, dlen, &dlen); // the count above gave its length
+    off += dlen;
     size_t usr_off = off;
-    off += put_utf16le(buf + off, user);
+    (void)put_utf16le(work, user, buf + off, ulen, &ulen); // the count above gave its length
+    off += ulen;
     size_t wks_off = off;
-    off += put_utf16le(buf + off, workstation);
+    (void)put_utf16le(work, workstation, buf + off, wlen, &wlen); // the count above gave its length
+    off += wlen;
     size_t key_off = off; // EncryptedRandomSessionKey empty
 
     wr_field(buf + 12, (uint16_t)lm_len, (uint32_t)lm_off); // LmChallengeResponseFields

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_NTLM_H
@@ -12,18 +12,17 @@ EMBED_BEGIN_DECLS
  * @file ntlm.h
  * @brief NTLMv2 response computation (MS-NLMP §3.3.2) for the SMB2 client (PROTOCORE_ENABLE_SMB).
  *
- * The auth core: from the user's password and the server's CHALLENGE (the 8-byte server challenge
- * + the target-info AV_PAIR blob), compute the NtChallengeResponse and the session base key that
- * seed SESSION_SETUP. Built on the KAT-verified MD4 / MD5 / HMAC-MD5 (crypto/hash/md.h). Pure, zero heap.
+ * The module takes the password of the user and the CHALLENGE of the server. It computes the NtChallengeResponse and
+ * the session base key of the SESSION_SETUP. The suite test_ntlm has the worked example of MS-NLMP sec 4.2.
  *
- * NThash        = MD4(UTF-16LE(password))
- * NTOWFv2       = HMAC-MD5(NThash, UTF-16LE(Uppercase(user) + domain))
- * temp          = 0x01 0x01 Z(6) Time(8) ClientChallenge(8) Z(4) TargetInfo Z(4)
- * NTProofStr    = HMAC-MD5(NTOWFv2, ServerChallenge(8) + temp)
+ * @code
+ * NThash              = MD4(UTF-16LE(password))
+ * NTOWFv2             = HMAC-MD5(NThash, UTF-16LE(Uppercase(user) + domain))
+ * temp                = 0x01 0x01 Z(6) Time(8) ClientChallenge(8) Z(4) TargetInfo Z(4)
+ * NTProofStr          = HMAC-MD5(NTOWFv2, ServerChallenge(8) + temp)
  * NtChallengeResponse = NTProofStr(16) + temp
- * SessionBaseKey = HMAC-MD5(NTOWFv2, NTProofStr)
- *
- * Verified against the MS-NLMP §4.2 worked example (test_ntlm).
+ * SessionBaseKey      = HMAC-MD5(NTOWFv2, NTProofStr)
+ * @endcode
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -32,14 +31,10 @@ EMBED_BEGIN_DECLS
  * @date    2026
  */
 
-// PROTOCORE_NTLM_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
-
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
 typedef struct
 {
-    void (*nt_hash)(const uint8_t *, const char *, uint8_t *);
+    embed_bool (*nt_hash)(const uint8_t *, const char *, uint8_t *);
     embed_bool (*ntowfv2)(const uint8_t *, const uint8_t *, const char *, const char *, uint8_t *);
     size_t (*v2_response)(const uint8_t *, const uint8_t *, const uint8_t *, const uint8_t *, const uint8_t *,
                           const uint8_t *, size_t, uint8_t *, size_t, uint8_t *);
@@ -50,20 +45,23 @@ typedef struct
 PROTOCORE_NS_LAYOUT(NtlmNs, nt_hash, ntowfv2, v2_response, set_mic_flag, mic);
 
 /**
- * @brief The NT hash: MD4 of the UTF-16LE password (password is ASCII/UTF-8, .
+ * @brief The NT hash: MD4 of the password in UTF-16LE (MS-NLMP sec 3.3.1).
  * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
- * @param password Password
+ * @param password the password in UTF-8
  * @param nt_hash 16 bytes
+ * @return EMBED_TRUE with the hash at @p nt_hash. EMBED_FALSE, with no octet written, for a password that is not UTF-8
+ *         and for a full secure pool. The UTF-16LE form has PROTOCORE_NTLM_TEXT_MAX octets at most.
  */
-void protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *nt_hash);
+embed_bool protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uint8_t *nt_hash);
 /**
  * @brief NTOWFv2 = HMAC-MD5(NThash, UTF-16LE(Uppercase(user) + domain)).
  * @param work PROTOCORE_NTLM_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param nt_hash 16 bytes
- * @param user User
- * @param domain Domain
+ * @param user the account name in UTF-8. The call takes its capital letters, as Utf8.to_utf16le gives them.
+ * @param domain the domain in UTF-8, with its letters as they are
  * @param owf 16 bytes
- * @return EMBED_TRUE on success.
+ * @return EMBED_TRUE with the key at @p owf. EMBED_FALSE, with no octet written, for a name that is not UTF-8 and for a
+ *         full secure pool. The UTF-16LE form of the two names has PROTOCORE_NTLM_TEXT_MAX octets at most.
  */
 embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, const char *user, const char *domain,
                                   uint8_t *owf);
@@ -92,7 +90,8 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
  * @param out Out
  * @param out_cap Out cap
  * @return the new target-info length in @p out: @p ti_len, or @p ti_len + 8 when the call adds the pair.
- *         0 on a null pointer, an overflow or a malformed (unterminated) list.
+ *         0 on a null pointer, an overflow, a pair that ends past the list, or an MsvAvFlags pair that does not have
+ *         four octets (MS-NLMP sec 2.2.2.1).
  */
 size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_info, size_t ti_len, uint8_t *out,
                                    size_t out_cap);

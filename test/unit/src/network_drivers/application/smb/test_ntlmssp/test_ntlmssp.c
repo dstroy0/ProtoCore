@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NTLMSSP message codec (network_drivers/application/smb/ntlmssp.h).
@@ -244,6 +244,32 @@ void test_authenticate_with_mic_reserves_version_and_mic(void)
         TEST_ASSERT_TRUE(le32(buf + at + 4) >= 64);
     }
     TEST_ASSERT_TRUE((le32(buf + 60) & NTLMSSP_NEGOTIATE_VERSION) == 0);
+}
+
+// MS-NLMP sec 2.2.1.3: the names are in UTF-16LE when the flags have NTLMSSP_NEGOTIATE_UNICODE. A name that is not
+// UTF-8 has no such form.
+void test_the_names_go_out_as_characters(void)
+{
+    static const uint8_t NT_RESP[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const uint8_t USER_UNITS[4] = {0x4Au, 0x00u, 0xFCu, 0x00u};
+    static const uint8_t DOMAIN_UNITS[4] = {0x3Cu, 0xD8u, 0x89u, 0xDFu}; // U+1F389
+    static const uint8_t STATION_UNITS[2] = {0xACu, 0x20u};
+    static const char *const NAMES[3] = {"\xF0\x9F\x8E\x89", "J\xC3\xBC", "\xE2\x82\xAC"};
+    uint8_t buf[256];
+    const size_t length =
+        Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), NULL, 0, NT_RESP, sizeof(NT_RESP), NAMES[0],
+                                   NAMES[1], NAMES[2], NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE);
+    TEST_ASSERT_EQUAL_size_t(64u + 8u + 4u + 4u + 2u, length);
+    assert_field(buf, length, 28, DOMAIN_UNITS, sizeof(DOMAIN_UNITS));
+    assert_field(buf, length, 36, USER_UNITS, sizeof(USER_UNITS));
+    assert_field(buf, length, 44, STATION_UNITS, sizeof(STATION_UNITS));
+    for (size_t bad = 0u; bad < 3u; bad++)
+    {
+        TEST_ASSERT_EQUAL_size_t(
+            0u, Ntlmssp.build_authenticate(ntlmssp_work, buf, sizeof(buf), NULL, 0, NT_RESP, sizeof(NT_RESP),
+                                           bad == 0u ? "\xFC" : NAMES[0], bad == 1u ? "\xFC" : NAMES[1],
+                                           bad == 2u ? "\xFC" : NAMES[2], NTLMSSP_CLIENT_DEFAULT_FLAGS, EMBED_FALSE));
+    }
 }
 
 // The CHALLENGE arrives from the network. Thus each fault must be a refusal. The faults are a bad

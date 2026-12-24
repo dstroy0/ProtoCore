@@ -31,7 +31,7 @@ codecs through a real session to open a file on a Windows share.
 
 /** @brief Result of an SMB client operation. 0 is success; each failure is a distinct code. */
 EMBED_ENUM_BYTE(SmbResult, SMB_OK = 0,
-                SMB_ERR_ARG = -1,      ///< a required field was null/empty
+                SMB_ERR_ARG = -1,      ///< a required field is null, or a text of the SmbConfig is not UTF-8
                 SMB_ERR_IO = -2,       ///< a send/recv failed, timed out, or the peer closed mid-message
                 SMB_ERR_PROTOCOL = -3, ///< a malformed response, or an unexpected NT status
                 SMB_ERR_AUTH = -4,     ///< the server refuses the SESSION_SETUP (bad user/password/domain)
@@ -48,7 +48,7 @@ typedef int (*SmbSendFn)(void *ctx, const uint8_t *data, size_t len);
 
 typedef int (*SmbRecvFn)(void *ctx, uint8_t *buf, size_t cap);
 
-/** @brief Server credentials + the file to open. Strings are ASCII/UTF-8 (encoded UTF-16LE for you). */
+/** @brief Server credentials + the file to open. Each text is UTF-8. The messages have it in UTF-16LE. */
 typedef struct
 {
     const char *user;        ///< account name
