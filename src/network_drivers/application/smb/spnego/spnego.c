@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -13,6 +13,9 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/spnego/spnego.h"
+
+// The SecurityBufferLength of SMB2 SESSION_SETUP has 16 bits (MS-SMB2 sec 2.2.5). A longer token does not fit there.
+#define SPNEGO_TOKEN_MAX 0xFFFFu
 
 // OID TLVs (tag + length + content).
 static const uint8_t SPNEGO_OID[] = {0x06, 0x06, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x02}; // 1.3.6.1.5.5.2
@@ -79,7 +82,7 @@ static embed_bool der_read(const uint8_t *buf, size_t len, size_t *pos, uint8_t 
             l = (l << 8) | buf[p++];
         }
     }
-    if (p + l > len)
+    if (l > len - p) // the server gives the length. A sum with it can wrap where size_t has 32 bits
     {
         return EMBED_FALSE;
     }
@@ -99,7 +102,7 @@ size_t protocore_spnego_wrap_negotiate(const uint8_t *work, const uint8_t *ntlm,
 {
     (void)work;
 
-    if (!ntlm)
+    if (!ntlm || protocore_ntlm_len > SPNEGO_TOKEN_MAX)
     {
         return 0;
     }
@@ -138,7 +141,7 @@ size_t protocore_spnego_wrap_authenticate(const uint8_t *work, const uint8_t *nt
 {
     (void)work;
 
-    if (!ntlm)
+    if (!ntlm || protocore_ntlm_len > SPNEGO_TOKEN_MAX)
     {
         return 0;
     }
