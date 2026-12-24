@@ -326,6 +326,23 @@ void host_peer_ping(uint8_t tos, size_t len);
 /** @brief The ICMPv4 messages of the stack. */
 HostPeerIcmp4 host_peer_icmp4(void);
 
+/**
+ * @brief Sends the stack an ICMP Redirect for the host @p dst (RFC 792).
+ * @param src     The source of the message. The stack takes one from the first hop of @p dst only.
+ * @param dst     The destination that the message quotes.
+ * @param gateway The better gateway for it.
+ */
+void host_peer_redirect(uint32_t src, uint32_t dst, uint32_t gateway);
+
+/** @brief With EMBED_TRUE, no host on the link answers an ICMP Echo Request of the stack. */
+void host_peer_echo_mute(embed_bool mute);
+
+/** @brief The ICMP Echo Requests that the stack sent, and the address of the last one in @p target. */
+unsigned host_peer_echo_requests(uint32_t *target);
+
+/** @brief No host on the link answers an ARP REQUEST for @p address. 0 ends that. */
+void host_peer_arp_mute(uint32_t address);
+
 /** @brief The Datagram Too Big and Packet Too Big messages that the gateway sent (RFC 1191 sec 2, RFC 8201 sec 4). */
 unsigned host_peer_too_bigs(void);
 

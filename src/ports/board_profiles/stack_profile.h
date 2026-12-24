@@ -73,14 +73,16 @@
 #endif
 
 /**
- * @brief The rows of the IPv4 route table: the connected network, the default gateway, and a per-host row for each
- *        TCB.
+ * @brief The rows of the IPv4 route table.
+ *
+ * One row is for the connected network, one for the default gateway, and one for each TCB. One more row is for a
+ * Redirect about a destination with no TCB.
  *
  * RFC 1191 sec 6.2 keeps the path MTU of a destination on its per-host row. The adapter removes that row when the last
  * TCB to the destination closes. Thus each open connection has a row for its estimate.
  */
 #ifndef IDEMIP_IP4_ROUTES
-#define IDEMIP_IP4_ROUTES (2u + IDEMIP_TCP_PCBS)
+#define IDEMIP_IP4_ROUTES (3u + IDEMIP_TCP_PCBS)
 #endif
 
 /**

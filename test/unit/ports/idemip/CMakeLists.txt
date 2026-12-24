@@ -7,6 +7,7 @@
 add_subdirectory(test_idemip_net_congestion)
 add_subdirectory(test_idemip_net_dhcp4)
 add_subdirectory(test_idemip_net_dhcp6)
+add_subdirectory(test_idemip_net_gateway4)
 add_subdirectory(test_idemip_net_iid)
 add_subdirectory(test_idemip_net_iid_eui64)
 add_subdirectory(test_idemip_net_ip4)

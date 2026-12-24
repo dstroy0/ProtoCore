@@ -187,6 +187,9 @@ typedef struct
     uint8_t hop6[IDEMIP_IP6_ADDR_LEN]; ///< the IPv6 next hop that the frame waits on
 } NetHopWait;
 
+/** @brief The shortest time between two reports of one connection that its IPv4 gateway works. */
+#define NET_GATEWAY_ADVICE_MS 1000u
+
 /** @brief The send storage of one TCB. The segments of its queue name octets in it. */
 typedef struct
 {
@@ -202,6 +205,7 @@ typedef struct
     uint16_t unread;        ///< RCV.USER: the octets that the user got and did not take yet (RFC 9293 sec 3.8.6.2.2)
     uint16_t path_mtu6;     ///< the estimate of the IPv6 path (RFC 8201 sec 4), 0 for the MTU of the link
     uint32_t path_mtu6_ms;  ///< the time that a Packet Too Big set it
+    uint32_t gateway_ms;    ///< the last time that an ACK showed that the IPv4 gateway works
 } NetSend;
 
 /** @brief One buffer that protocore_net_pbuf_alloc gave out. */
@@ -301,9 +305,13 @@ struct IdemipNetStorage
     uint16_t link_mtu6;                         ///< LinkMTU (RFC 4861 sec 6.3.4), 0 for the Ethernet payload
     uint8_t router_probe6[IDEMIP_IP6_ADDR_LEN]; ///< the router that RFC 4191 sec 3.5 probes in the next pass
     embed_bool router_probe6_due;               ///< router_probe6 holds a router to probe
-    uint32_t router_share_key;                  ///< the random word of the router choice (RFC 4311 sec 2)
-    embed_bool v6_up;                           ///< interface 0 formed its link-local address for this link
-    embed_word call_read;                       ///< the ticket of the next call that the stack task runs
+    uint32_t gateway_probe4;    ///< the IPv4 gateway that the next pass probes, 0 for none (RFC 1122 sec 3.3.1.4)
+    uint32_t gateway_probed4;   ///< the gateway of the last probe, 0 for none
+    uint16_t gateway_probe4_id; ///< the Identifier of that probe
+    uint32_t redirect4;         ///< the destination of the last Redirect that has a row, 0 for none
+    uint32_t router_share_key;  ///< the random word of the router choice (RFC 4311 sec 2)
+    embed_bool v6_up;           ///< interface 0 formed its link-local address for this link
+    embed_word call_read;       ///< the ticket of the next call that the stack task runs
     protocore_platform_task task;
     const IdemIpPhyDriver *driver;           ///< the link driver of interface 0
     IdemIpDhcp4Cfg dhcp_cfg;                 ///< the configuration that Dhcp4.bind takes
@@ -777,6 +785,31 @@ static NetHopWait *net_arp_park(struct IdemipNetStorage *n, uint32_t hop, size_t
     return slot;
 }
 
+// Gives the route table advice about the IPv4 gateway @p gateway of interface 0 (RFC 1122 sec 3.3.1.4). The table
+// ignores an address that is no gateway of a row.
+static void net_gateway_advise(struct IdemipNetStorage *n, uint32_t gateway, IdemIpIp4Advice advice)
+{
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    ri->now_ms = n->now_ms;
+    ri->advise_args = (Ip4RouteAdviseArgs){.gw = gateway, .netif = 0u, .advice = advice};
+    Ip4Route.advise(n->u.ip4_route);
+}
+
+// Looks up the route to @p dst, and gives the operand block of the table with the result. The table can ask for a probe
+// of a gateway. The next pass sends it.
+static Ip4RouteIo *net_ip4_route_to(struct IdemipNetStorage *n, uint32_t dst)
+{
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    ri->now_ms = n->now_ms;
+    ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
+    Ip4Route.lookup(n->u.ip4_route);
+    if (ri->status == IDEMIP_OK && ri->probe != 0u)
+    {
+        n->gateway_probe4 = ri->probe;
+    }
+    return ri;
+}
+
 // Sends each frame whose hop ARP resolved, and drops each one past its deadline. No row only means that the REPLY
 // did not come yet, since the REPLY adds the row. The frame goes back into the kept buffer to go out.
 static void net_arp_flush(struct IdemipNetStorage *n)
@@ -807,6 +840,10 @@ static void net_arp_flush(struct IdemipNetStorage *n)
         else if ((int32_t)(n->now_ms - slot->deadline) >= 0)
         {
             slot->waiting = EMBED_FALSE;
+            if (ar->status != IDEMIP_OK)
+            {
+                net_gateway_advise(n, slot->hop, IDEMIP_IP4_ADVICE_BAD); // no host answered for the hop
+            }
         }
         else if (ar->status == IDEMIP_ERR && (n->now_ms - slot->asked) >= IDEMIP_ARP_TMR_INTERVAL_MS)
         {
@@ -869,8 +906,9 @@ static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, ui
     Ip4Route.add(n->u.ip4_route);
     if (gateway != 0u)
     {
+        // RFC 1122 sec 3.2.2.2: a Redirect can name a better gateway for a destination.
         ri->add_args =
-            (Ip4RouteAddArgs){.gw = gateway, .flags = IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_STATIC};
+            (Ip4RouteAddArgs){.gw = gateway, .flags = IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_REDIRECT_OK};
         Ip4Route.add(n->u.ip4_route);
     }
     return EMBED_TRUE;
@@ -941,10 +979,7 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
     // table holds the RFC 3442 routes of the lease, and the default gateway where no other row matches.
     if (hop != dst)
     {
-        Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-        ri->now_ms = n->now_ms;
-        ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
-        Ip4Route.lookup(n->u.ip4_route);
+        const Ip4RouteIo *const ri = net_ip4_route_to(n, dst);
         if (ri->status == IDEMIP_OK && ri->next_hop != 0u)
         {
             hop = ri->next_hop;
@@ -979,9 +1014,7 @@ static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
 // RFC 1191 sec 6.2: the estimate of the path to @p dst on its per-host row. With no estimate, the MTU of the first hop.
 static size_t net_ip4_path_mtu(struct IdemipNetStorage *n, uint32_t dst)
 {
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
-    Ip4Route.lookup(n->u.ip4_route);
+    const Ip4RouteIo *const ri = net_ip4_route_to(n, dst);
     return (ri->status == IDEMIP_OK && ri->pmtu != 0u) ? (size_t)ri->pmtu : (size_t)IDEMIP_ETH_MAX_PAYLOAD;
 }
 
@@ -1357,9 +1390,7 @@ static uint16_t net_mss(const struct IdemipNetStorage *n)
     }
     else
     {
-        Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-        ri->lookup_args = (Ip4RouteLookupArgs){.dst = net_ip4_word(tp->info.remote_ip)};
-        Ip4Route.lookup(n->u.ip4_route);
+        const Ip4RouteIo *const ri = net_ip4_route_to(n, net_ip4_word(tp->info.remote_ip));
         const uint16_t headers = (uint16_t)(IDEMIP_IPV4_HDR_LEN + IDEMIP_TCP_HDR_LEN);
         if (ri->status == IDEMIP_OK && ri->pmtu > headers && (uint16_t)(ri->pmtu - headers) < own)
         {
@@ -1509,6 +1540,22 @@ static void net_pmtu4_release(struct IdemipNetStorage *n, uint32_t remote)
     Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
     ri->remove_args = (Ip4RouteRemoveArgs){.dst = remote, .mask = 0xFFFFFFFFu};
     Ip4Route.remove(n->u.ip4_route);
+}
+
+// Gives the route table advice about the IPv4 gateway of TCB @p tcb (RFC 1122 sec 3.3.1.4). A peer on the link has
+// none.
+static void net_tcp_gateway_advise(struct IdemipNetStorage *n, uint16_t tcb, IdemIpIp4Advice advice)
+{
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    if (!net_tcb_load(n, tcb) || tp->info.ip_version != 4u)
+    {
+        return;
+    }
+    const Ip4RouteIo *const ri = net_ip4_route_to(n, net_ip4_word(tp->info.remote_ip));
+    if (ri->status == IDEMIP_OK && !ri->direct)
+    {
+        net_gateway_advise(n, ri->next_hop, advice);
+    }
 }
 
 // Frees control block @p p. The TCB that it named goes back to TcpPcb when @p release is true.
@@ -1737,9 +1784,7 @@ static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
     // follow it. The quote reads stay inside the field.
     const size_t len = IDEMIP_ICMP_ERR_HDR_LEN + ic->quote_len;
     const uint8_t *const quoted = message + IDEMIP_ICMP_ERR_HDR_LEN;
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->lookup_args = (Ip4RouteLookupArgs){.dst = idemip_ip4_dst(quoted)};
-    Ip4Route.lookup(n->u.ip4_route);
+    Ip4RouteIo *const ri = net_ip4_route_to(n, idemip_ip4_dst(quoted));
     if (ri->status != IDEMIP_OK)
     {
         return;
@@ -1971,6 +2016,10 @@ static embed_bool net_tcp_persist(struct IdemipNetStorage *n, protocore_pcb *p, 
     }
     net_out_keep(n);
     net_tcb_store(n, tcb);
+    if (res.r1)
+    {
+        net_tcp_gateway_advise(n, tcb, IDEMIP_IP4_ADVICE_BAD); // RFC 9293 sec 3.8.3 (b)
+    }
     if (res.window_probe && !res.seg_new)
     {
         net_tcp_resend(n, p, tcb);
@@ -2169,6 +2218,13 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     }
     if ((act & IDEMIP_TCP_IN_ACT_ACKED) != 0u && acked != 0u)
     {
+        // An ACK of new data shows that the gateway works. One in each second is enough for the table.
+        NetSend *const s = &n->send[tcb];
+        if (n->now_ms - s->gateway_ms >= NET_GATEWAY_ADVICE_MS)
+        {
+            s->gateway_ms = n->now_ms;
+            net_tcp_gateway_advise(n, tcb, IDEMIP_IP4_ADVICE_GOOD);
+        }
         const uint16_t freed = net_tcp_acked(n, tcb);
         if (net_tcb_load(n, tcb))
         {
@@ -2343,8 +2399,13 @@ static void net_tcp_timers(struct IdemipNetStorage *n)
             net_tcp_gone(n, p, PROTOCORE_NET_ERR_ABRT, EMBED_TRUE);
             continue;
         }
+        const embed_bool r1 = to->res.r1;
         net_out_keep(n);
         net_tcb_store(n, tcb);
+        if (r1)
+        {
+            net_tcp_gateway_advise(n, tcb, IDEMIP_IP4_ADVICE_BAD); // RFC 9293 sec 3.8.3 (b)
+        }
         if (!net_tcb_load(n, tcb))
         {
             continue;
@@ -2459,6 +2520,90 @@ static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame
     }
 }
 
+// RFC 1122 sec 3.2.2.2: the gateway @p src says that @p gateway is the better first hop to @p dst. The table refuses a
+// message from another host than the first hop. A destination with a TCB keeps its row until the TCB closes. One more
+// destination has a row, and the next one takes its place.
+static void net_redirect4(struct IdemipNetStorage *n, uint32_t src, uint32_t dst, uint32_t gateway)
+{
+    if (dst == 0u)
+    {
+        return; // the message quotes no whole header
+    }
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    const Ip4RouteRedirectArgs redirect = {.dst = dst, .gw = gateway, .src = src};
+    const uint32_t last = n->redirect4;
+    ri->now_ms = n->now_ms;
+    ri->redirect_args = redirect;
+    Ip4Route.redirect(n->u.ip4_route);
+    if (ri->status == IDEMIP_BUSY && last != 0u && last != dst)
+    {
+        net_pmtu4_release(n, last);
+        n->redirect4 = 0u;
+        ri->redirect_args = redirect;
+        Ip4Route.redirect(n->u.ip4_route);
+    }
+    if (ri->status != IDEMIP_OK)
+    {
+        return;
+    }
+    if (n->redirect4 != dst)
+    {
+        net_pmtu4_release(n, n->redirect4);
+        n->redirect4 = dst;
+    }
+}
+
+// Acts on the ICMPv4 message that the last Dispatch.input took. The frame is at @p frame. The message is a Redirect, or
+// the answer to a probe of a gateway.
+static void net_icmp4_act(struct IdemipNetStorage *n, const uint8_t *frame)
+{
+    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
+    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_ICMP || di->ip_version != 4u)
+    {
+        return;
+    }
+    const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
+    const uint32_t src = idemip_ip4_src(frame + di->ip_off);
+    if ((ic->act & IDEMIP_ICMP_IN_ACT_ROUTE) != 0u)
+    {
+        net_redirect4(n, src, ic->quoted_dst, ic->gateway);
+    }
+    else if ((ic->act & IDEMIP_ICMP_IN_ACT_USER) != 0u && ic->type == (uint8_t)IDEMIP_ICMP_ECHO_REPLY &&
+             n->gateway_probed4 != 0u && src == n->gateway_probed4 && ic->id == n->gateway_probe4_id)
+    {
+        n->gateway_probed4 = 0u;
+        net_gateway_advise(n, src, IDEMIP_IP4_ADVICE_GOOD);
+    }
+}
+
+// The work that each pass owes the IPv4 gateways. RFC 1812 sec 5.3.12.3: the table takes no route through an interface
+// that is down. RFC 1122 sec 3.3.1.4: a gateway with no sign of life gets one ICMP Echo Request. Its Identifier is
+// random, thus a remote host cannot forge the answer.
+static void net_gateway_pass(struct IdemipNetStorage *n)
+{
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    ri->now_ms = n->now_ms;
+    ri->link_args = (Ip4RouteLinkArgs){
+        .netif = 0u, .up = (embed_bool)(n->driver != NULL && n->driver->link != NULL && n->driver->link().up)};
+    Ip4Route.set_link(n->u.ip4_route);
+
+    const NetifIo *const ni = net_netif(n);
+    const uint32_t gateway = n->gateway_probe4;
+    if (gateway == 0u || ni == NULL || !net_tx_hold(n))
+    {
+        return;
+    }
+    n->gateway_probe4 = 0u;
+    n->gateway_probed4 = gateway;
+    // Explicit cast takes the low half of the random word
+    n->gateway_probe4_id = (uint16_t)protocore_platform_rand_u32();
+    icmp_build.echo(n->transmit + NET_IP4_OFF, (uint8_t)IDEMIP_ICMP_ECHO, n->gateway_probe4_id, 0u,
+                    IDEMIP_ICMP_ECHO_HDR_LEN);
+    net_gateway_advise(n, gateway, IDEMIP_IP4_ADVICE_PROBED);
+    (void)net_ip4_send(n, ni->addr, gateway, IDEMIP_IP4_PROTO_ICMP, 0u, IDEMIP_IP_DEFAULT_TTL,
+                       IDEMIP_ICMP_ECHO_HDR_LEN);
+}
+
 // Builds one UDP datagram of @p len octets into the transmit buffer that interface 0 holds, and sends it with the TTL
 // @p ttl. RFC 2131 sec 4.1: a client with no address yet sends from 0.0.0.0, and @p src then holds 0.0.0.0. False
 // where it did not go.
@@ -2544,8 +2689,9 @@ static void net_dhcp_routes_add(struct IdemipNetStorage *n)
             continue;
         }
         // Explicit casts keep the flag bits in the octet of the row
-        const uint8_t flags = route->router != 0u ? (uint8_t)(IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_STATIC)
-                                                  : (uint8_t)IDEMIP_IP4_ROUTE_F_STATIC;
+        const uint8_t flags = route->router != 0u
+                                  ? (uint8_t)(IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_REDIRECT_OK)
+                                  : (uint8_t)IDEMIP_IP4_ROUTE_F_STATIC;
         ri->now_ms = n->now_ms;
         ri->add_args = (Ip4RouteAddArgs){.dst = route->dest, .mask = route->mask, .gw = route->router, .flags = flags};
         Ip4Route.add(n->u.ip4_route);
@@ -4659,6 +4805,7 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     di->input_args.again = EMBED_FALSE; // each frame goes to Dispatch one time
     Dispatch.input(n->u.dispatch);
     net_answer(n, request);
+    net_icmp4_act(n, request);
     net6_nd_act(n, request);
     net_tcp_reopened(n);
     net_tcp_act(n, request);
@@ -4841,6 +4988,7 @@ void protocore_net_pass(void)
         Tick.flush(n->u.tick);
     }
     net_arp_flush(n);
+    net_gateway_pass(n);
     net6_pass(n);
     net_tcp_timers(n);
     net_pmtu4_pass(n);
