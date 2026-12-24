@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the standalone HTTP/1.1 request parser
@@ -231,6 +231,62 @@ void test_rfc9112_5_1_space_before_colon_is_rejected(void)
 
 // RFC 9112 sec 3.2: "A server MUST respond with a 400 (Bad Request) status code ... to any request
 // message that contains more than one Host header field line".
+// Feed a GET of @p target with three headers, and give the request back.
+static HttpReq *feed_target(const char *target)
+{
+    static const char TAIL[] = " HTTP/1.1\r\nAccept: a\r\nHost: other\r\nX-Last: z\r\n\r\n";
+    char raw[160];
+    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw, .src = "GET ", .cap = sizeof(raw));
+    at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw + at, .src = target, .cap = sizeof(raw) - at);
+    TEST_ASSERT_TRUE(at + sizeof(TAIL) <= sizeof(raw));
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = raw + at, .src = TAIL, .cap = sizeof(raw) - at);
+    return feed(raw);
+}
+
+// Sec 3.2.2: a server accepts the absolute-form. The host of the target replaces the value of the Host header.
+void test_rfc9112_3_2_2_absolute_form(void)
+{
+    static const struct
+    {
+        const char *target;
+        const char *host;
+        const char *path;
+        const char *query;
+    } ROWS[] = {
+        {"http://a.example/x/y?k=v", "a.example", "/x/y", "k=v"},
+        {"HTTPS://a.example:8443/x", "a.example:8443", "/x", ""},
+        {"http://a.example", "a.example", "/", ""}, // RFC 9110 sec 4.2.3: no path is "/"
+        {"http://a.example?k=v", "a.example", "/", "k=v"},
+        {"http://[::1]/x", "[::1]", "/x", ""},
+        {"http://a.example/http://b/", "a.example", "/http://b/", ""},
+        {"/http://b/", "other", "/http://b/", ""}, // the origin-form
+        {"*", "other", "*", ""},
+    };
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        const HttpReq *const r = feed_target(ROWS[row].target);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_COMPLETE, r->parse_state, ROWS[row].target);
+        TEST_ASSERT_EQUAL_STRING(ROWS[row].path, r->path);
+        TEST_ASSERT_EQUAL_STRING(ROWS[row].query, r->query);
+        TEST_ASSERT_EQUAL_UINT(3u, (unsigned)r->header_count);
+        TEST_ASSERT_EQUAL_STRING(ROWS[row].host, HttpParser.get_header(protocore_http_parser_span(), r, "Host"));
+        TEST_ASSERT_EQUAL_STRING("a", HttpParser.get_header(protocore_http_parser_span(), r, "Accept"));
+        TEST_ASSERT_EQUAL_STRING("z", HttpParser.get_header(protocore_http_parser_span(), r, "X-Last"));
+    }
+}
+
+// Sec 3.2: a target that has none of the forms is malformed. RFC 9110 sec 4.2.1 and 4.2.4: an authority has a host, and
+// no user information.
+void test_rfc9112_3_2_a_target_with_no_path_is_refused(void)
+{
+    static const char *const TARGETS[] = {
+        "?x", "", "x", "ftp://h/x", "http:///x", "http://", "http://u@h/", "http://h\tx", "http:/h"};
+    for (size_t row = 0u; row < sizeof(TARGETS) / sizeof(TARGETS[0]); row++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(PARSE_ERROR, feed_target(TARGETS[row])->parse_state, TARGETS[row]);
+    }
+}
+
 void test_rfc9112_3_2_duplicate_host_is_rejected(void)
 {
     HttpReq *r = feed("GET / HTTP/1.1\r\nHost: a.example\r\n\r\n");

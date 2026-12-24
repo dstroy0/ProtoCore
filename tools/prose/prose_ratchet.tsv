@@ -7,7 +7,6 @@ cmake/ProtoCoreModule.cmake	30
 cmake/ProtoCoreSuite.cmake	19
 docs/ARCHITECTURE.md	31
 docs/AUDIT.md	1
-docs/RFC.md	2
 docs/SECURITY.md	2
 docs/SONARQUBE.md	1
 docs/SRCBANNED.md	2
@@ -198,7 +197,6 @@ src/network_drivers/presentation/http/http3/quic_server/quic_server.h	14
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.c	4
 src/network_drivers/presentation/http/http3/quic_tp/quic_tp.h	7
 src/network_drivers/presentation/http/http3/quic_varint/quic_varint.h	4
-src/network_drivers/presentation/http/http_parser/http_parser.h	3
 src/network_drivers/presentation/http/httpcache/httpcache.c	9
 src/network_drivers/presentation/http/httpcache/httpcache.h	13
 src/network_drivers/presentation/http/route/http_route/http_route.c	5

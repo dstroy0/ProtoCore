@@ -42,11 +42,16 @@ static void rearm()
     tcp_capture_reset();
 }
 
-// Move the clock of the server to @p ms.
+// Move the clock of the server to @p ms. Each connection of the suite has the same block. Thus the idle sweep of one
+// ends the others too, and the jump leaves none of them idle.
 static void clock_to(uint32_t ms)
 {
     set_millis(ms);
     Clock.millis(Clock.internal);
+    for (size_t conn = 0u; conn < MAX_CONNS; conn++)
+    {
+        conn_pool[conn].last_activity_ms = Clock.ms;
+    }
 }
 
 static void tree_put(const char *path, const char *content)
@@ -271,6 +276,12 @@ void test_a_name_that_differs_in_case_loses_no_file()
     TEST_ASSERT_TRUE(protocore_resp_status(403));
     TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
     TEST_ASSERT_TRUE(tree_content_eq("/dav/src/A.TXT", "alpha"));
+    // With both names there, the MOVE replaces the destination.
+    rearm();
+    feed_and_handle(0, "MOVE /dav/src/A.TXT HTTP/1.1\r\nHost: x\r\nDestination: /dav/src/a.txt\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+    TEST_ASSERT_FALSE(tree_has("/dav/src/A.TXT"));
 }
 
 void test_delete_collection_recursive()
@@ -582,7 +593,7 @@ void test_lock_enforcement()
     "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:exclusive/></D:lockscope><D:owner>shared-pc</D:owner></D:lockinfo>"
 #define BODY_SHARED "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:shared/></D:lockscope></D:lockinfo>"
 
-static char s_ask[600];
+static char s_ask[BODY_BUF_SIZE + 600];
 
 // Send the request that the texts of @p parts make, up to a NULL, on a connection that is ready for one.
 static void ask(const char *const *parts)
@@ -1005,6 +1016,154 @@ void test_webdav_propfind_limit_and_proppatch()
     rearm();
     feed_and_handle(0, "PROPPATCH /dav/nope HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
     TEST_ASSERT_TRUE(protocore_resp_status(404));
+}
+
+// The count of @p text in the last answer.
+static unsigned answer_count(const char *text)
+{
+    const size_t step = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX);
+    const char *at = tcp_captured();
+    unsigned count = 0u;
+    while (at != NULL)
+    {
+        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = PROTOCORE_NET_HOST_TXCAP, .other = text,
+                        .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE);
+        if (at != NULL)
+        {
+            count++;
+            at += step;
+        }
+    }
+    return count;
+}
+
+// Makes @p files files in @p dir. Each name is the letter of the file, @p width times.
+static void populate_letters(const char *dir, unsigned files, size_t width)
+{
+    char path[160];
+    const size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = dir, .cap = sizeof(path));
+    TEST_ASSERT_TRUE(at + width + 1u < sizeof(path));
+    path[at] = '/';
+    path[at + 1u + width] = '\0';
+    for (unsigned file = 0u; file < files; file++)
+    {
+        // Explicit cast narrows a letter
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = path + at + 1u, .val = (uint8_t)('a' + file), .bytes = width);
+        tree_put(path, "x");
+    }
+}
+
+// A list has PROTOCORE_WEBDAV_MAX_ENTRIES members at most. With long names, the buffer is the limit, and the document
+// is still whole.
+void test_a_list_ends_at_its_limits()
+{
+    tree_mkdir("/dav/short");
+    populate_letters("/dav/short", PROTOCORE_WEBDAV_MAX_ENTRIES + 2u, 1u);
+    ask((const char *const[]){"PROPFIND /dav/short HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(207));
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"));
+
+    tree_mkdir("/dav/long");
+    populate_letters("/dav/long", PROTOCORE_WEBDAV_MAX_ENTRIES, 120u);
+    ask((const char *const[]){"PROPFIND /dav/long HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(207));
+    TEST_ASSERT_GREATER_THAN_UINT(1u, answer_count("<D:href>"));
+    TEST_ASSERT_LESS_THAN_UINT(PROTOCORE_WEBDAV_MAX_ENTRIES + 1u, answer_count("<D:href>"));
+    TEST_ASSERT_EQUAL_UINT(answer_count("<D:href>"), answer_count("</D:response>"));
+    TEST_ASSERT_TRUE(answer_has("</D:multistatus>"));
+}
+
+// A collection that the file system cannot open now is still there. Thus the answer is not a 404.
+void test_a_collection_that_does_not_open_gets_a_503()
+{
+    populate_src();
+    lfsm_hold_all_handles();
+    ask((const char *const[]){"PROPFIND /dav/src HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(503));
+    lfsm_release_handles();
+    ask((const char *const[]){"PROPFIND /dav/src HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(207));
+}
+
+// A PROPPATCH whose properties do not fit in the answer changes nothing, and gets a 507.
+void test_a_proppatch_with_too_many_properties_gets_a_507()
+{
+    static char body[BODY_BUF_SIZE];
+    char length[24];
+    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = sizeof(body));
+    const size_t width = (sizeof(body) - 32u) / PROTOCORE_WEBDAV_MAX_PROPS;
+    for (unsigned prop = 0u; prop < PROTOCORE_WEBDAV_MAX_PROPS; prop++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = body + at, .val = 'p', .bytes = width);
+        body[at] = '<';
+        body[at + width - 2u] = '/';
+        body[at + width - 1u] = '>';
+        at += width;
+    }
+    at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body + at, .src = "</D:prop>", .cap = sizeof(body) - at);
+    EMBED_CALL(numer.build, NumerosCfg, .out = length, .cap = sizeof(length),
+               .spec = (const mmgr_field[]){MMGR_I64, MMGR_END}, .vals = (const mmgr_fval[]){MMGR_VI64((int64_t)at)},
+               .nvals = 1u);
+    tree_put("/dav/file.txt", "data");
+    ask((const char *const[]){"PROPPATCH /dav/file.txt HTTP/1.1\r\nHost: x\r\nContent-Length: ", length, "\r\n\r\n",
+                              body, NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(507));
+}
+
+// A mount with an interface filter answers only on that interface, also for a PUT whose body streams.
+void test_a_mount_of_one_interface_answers_there_only()
+{
+    static const uint8_t BODY[] = "abc";
+    HttpRoutes.at(protocore_http_route_span(), 0)->iface_filter = PROTOCORE_IF_WIFI_AP;
+    tree_put("/dav/f.txt", "data");
+    rearm();
+    conn_pool[0].iface = PROTOCORE_IF_WIFI_STA;
+    feed_and_handle(0, "GET /dav/f.txt HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(protocore_resp_status(404));
+    rearm();
+    conn_pool[0].iface = PROTOCORE_IF_WIFI_STA;
+    feed_put(0, "/dav/new.txt", BODY, sizeof(BODY) - 1u);
+    TEST_ASSERT_TRUE(protocore_resp_status(404));
+    TEST_ASSERT_FALSE(tree_has("/dav/new.txt"));
+    rearm();
+    conn_pool[0].iface = PROTOCORE_IF_WIFI_AP;
+    feed_put(0, "/dav/new.txt", BODY, sizeof(BODY) - 1u);
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/new.txt", "abc"));
+}
+
+// A mount prefix past the longest path takes no route. The mounts after it work.
+void test_a_prefix_past_the_longest_path_takes_no_route()
+{
+    static char prefix[MAX_PATH_LEN + 1u];
+    const uint8_t before = HttpRoutes.count(protocore_http_route_span());
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = prefix, .val = 'p', .bytes = MAX_PATH_LEN);
+    prefix[0] = '/';
+    dav(prefix, davfs, "/dav");
+    prefix[MAX_PATH_LEN - 1u] = '\0'; // it fits, but its '*' does not
+    dav(prefix, davfs, "/dav");
+    TEST_ASSERT_EQUAL_UINT8(before, HttpRoutes.count(protocore_http_route_span()));
+    dav("/after", davfs, "/dav");
+    tree_put("/dav/f.txt", "data");
+    ask((const char *const[]){"GET /after/f.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+}
+
+// A request target with no path at all is malformed, also on a mount at the root.
+void test_a_target_with_no_path_gets_a_400()
+{
+    dav("", davfs, "/dav");
+    ask((const char *const[]){"PROPFIND ?x HTTP/1.1\r\nHost: x\r\nDepth: 0\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(400));
+}
+
+// A name with a '.' at its end is not the name of its collection.
+void test_a_name_can_end_with_a_dot()
+{
+    tree_put("/dav/end.", "dot");
+    ask((const char *const[]){"GET /dav/end. HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    TEST_ASSERT_TRUE(answer_has("dot"));
 }
 
 void test_webdav_copy_fs_table_full()

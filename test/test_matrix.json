@@ -10108,7 +10108,6 @@
     "native_webdav_handler": {
       "desc": "WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE)",
       "flags": [
-        "-DBODY_BUF_SIZE=512",
         "-DPROTOCORE_ENFORCE_HOST_HEADER=0",
         "-DPROTOCORE_ENABLE_WEBDAV=1",
         "-DPROTOCORE_ENABLE_FILE_SERVING=1",
@@ -10121,7 +10120,11 @@
         "-DPROTOCORE_ENABLE_HTTP_ROUTE=1",
         "-DPROTOCORE_ENABLE_JSON=1",
         "-DPROTOCORE_ENABLE_DNS=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DBODY_BUF_SIZE=2048",
+        "-DMAX_VAL_LEN=64",
+        "-DRX_BUF_SIZE=8192",
+        "-DPROTOCORE_WEBDAV_MAX_ENTRIES=4"
       ],
       "src": [
         "+<shared/ip/ip.c>",

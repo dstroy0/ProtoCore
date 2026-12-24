@@ -414,8 +414,9 @@ static inline void header_line_end(HttpReq *p)
     // Host / Content-Length detection works off the scratch copies. Thus
     // it is correct even for headers past MAX_HEADERS (RFC 7230 sec 5.4,
     // sec 3.3.2).
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Host", .cap = MAX_KEY_LEN,
-                   .ci = EMBED_TRUE))
+    const embed_bool is_host = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Host",
+                                          .cap = MAX_KEY_LEN, .ci = EMBED_TRUE);
+    if (is_host)
     {
         p->host_count++;
     }
@@ -448,7 +449,8 @@ static inline void header_line_end(HttpReq *p)
         return;
     }
 
-    if (h < MAX_HEADERS)
+    // RFC 9112 sec 3.2.2: the host of the target replaces the value of this line.
+    if (h < MAX_HEADERS && !(is_host && p->target_host))
     {
         p->header_count++;
     }
@@ -486,6 +488,78 @@ static inline void body_stream_byte(const uint8_t *work, HttpReq *p, uint8_t byt
 }
 #endif
 
+// Goes to the part of the request line after a path or an authority, which @p end ends.
+static inline void target_part_end(HttpReq *p, char end)
+{
+    p->parse_state = end == '?' ? PARSE_QUERY : PARSE_VERSION;
+}
+
+// True when the path so far is @p want, with no case.
+static embed_bool path_so_far_is(const HttpReq *p, const char *want, size_t len)
+{
+    return (embed_bool)(p->path_idx == len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = p->path, .other = want,
+                                                         .cap = len, .ci = EMBED_TRUE) == len);
+}
+
+// Takes one byte of the path of a request target. RFC 9112 sec 3.2: a target starts with a '/', or it is a "*", or it
+// is the absolute-form with a scheme and an authority before the path.
+static void target_path_byte(HttpReq *p, char c)
+{
+    if (c == ' ' || c == '?')
+    {
+        if (p->path[0] != '/' && p->path[0] != '*')
+        {
+            p->parse_state = PARSE_ERROR; // no path, or a form that is not one of the three
+            return;
+        }
+        target_part_end(p, c);
+        return;
+    }
+    if (c == '/' && p->path[0] != '/' && (path_so_far_is(p, "http:/", 6u) || path_so_far_is(p, "https:/", 7u)))
+    {
+        // The authority goes into the Host header, and the path starts again behind it.
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p->headers[0].key, .src = "Host", .bytes = sizeof("Host"));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = p->path, .val = 0u, .bytes = p->path_idx);
+        p->path_idx = 0u;
+        p->target_host = EMBED_TRUE;
+        p->parse_state = PARSE_AUTHORITY;
+        return;
+    }
+    if (p->path_idx < MAX_PATH_LEN - 1)
+    {
+        p->path[p->path_idx++] = c;
+        return;
+    }
+    p->parse_state = PARSE_URI_TOO_LONG;
+}
+
+// Takes one byte of the authority of a target in absolute-form. RFC 9110 sec 4.2.1 refuses an empty host, and
+// sec 4.2.4 makes user information an error. A target with no path asks for "/" (sec 4.2.3).
+static void target_authority_byte(HttpReq *p, char c)
+{
+    if (c != '/' && c != '?' && c != ' ' && c != '@')
+    {
+        header_val_store(p, c);
+        return;
+    }
+    if (c == '@' || p->current_token_idx == 0u)
+    {
+        p->parse_state = PARSE_ERROR;
+        return;
+    }
+    p->headers[0].val[p->current_token_idx] = '\0';
+    p->header_count = 1u;
+    p->current_token_idx = 0u;
+    p->path[0] = '/';
+    p->path_idx = 1u;
+    if (c == '/')
+    {
+        p->parse_state = PARSE_PATH;
+        return;
+    }
+    target_part_end(p, c);
+}
+
 void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
 {
     (void)work;
@@ -519,26 +593,19 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
         break;
 
     case PARSE_PATH:
-        if (c == ' ')
+    case PARSE_AUTHORITY:
+        if (c != ' ' && !is_vchar(byte))
         {
-            p->parse_state = PARSE_VERSION;
-        }
-        else if (c == '?')
-        {
-            p->parse_state = PARSE_QUERY;
-        }
-        else if (!is_vchar(byte))
-        {
-            // RFC 3986 §3.3: path chars must be visible ASCII (or pct-encoded)
+            // RFC 3986 sec 3.3: each character is visible ASCII, or a percent escape has it.
             p->parse_state = PARSE_ERROR;
         }
-        else if (p->path_idx < MAX_PATH_LEN - 1)
+        else if (p->parse_state == PARSE_AUTHORITY)
         {
-            p->path[p->path_idx++] = c;
+            target_authority_byte(p, c);
         }
         else
         {
-            p->parse_state = PARSE_URI_TOO_LONG;
+            target_path_byte(p, c);
         }
         break;
 

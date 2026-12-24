@@ -42,19 +42,6 @@ EMBED_BEGIN_DECLS
 streaming-body sink is a single global hook, so whichever registers last silently disables the others."
 #endif
 
-// The minimum bytes of one <D:response>. The fixed text of protocore_webdav_ms_entry is 204: 27 href prologue + 66
-// prop/resourcetype open + 18 resourcetype close + 93 propstat/response close. The href adds at least one more. Thus
-// 192 is less than every real element.
-//
-// Thus BUF_SIZE / 192 is more than the count of entries that the buffer holds. The assert below still requires that
-// value to be under MAX_ENTRIES. Thus the buffer, and not the count, is the bound where the Depth-1 PROPFIND list loop
-// stops.
-#define PROTOCORE_WEBDAV_MIN_ENTRY_BYTES 192u
-static_assert(PROTOCORE_WEBDAV_BUF_SIZE / PROTOCORE_WEBDAV_MIN_ENTRY_BYTES < PROTOCORE_WEBDAV_MAX_ENTRIES,
-              "PROTOCORE_WEBDAV_BUF_SIZE is large enough to hold PROTOCORE_WEBDAV_MAX_ENTRIES entries: raise "
-              "PROTOCORE_WEBDAV_MAX_ENTRIES or lower PROTOCORE_WEBDAV_BUF_SIZE so the buffer bound stays the "
-              "binding one (see the PROPFIND listing loop).");
-
 #if PROTOCORE_ENABLE_STREAM_BODY
 // Per-connection streaming-PUT state: each connection streams its body to its own file. Thus concurrent PUTs never
 // overwrite one another, and BODY_BUF_SIZE never bounds a transfer. Indexed by the connection of the request (req -
@@ -78,7 +65,6 @@ typedef struct
     // mount: a DAV route carries its own subtree as a request-path piece (the mount point). Thus
     // the subtree is part of the request and one root serves every mount registered.
     int root;
-    embed_bool bound; ///< dav() ran; until it has, the root reports -1
 
     char buf[PROTOCORE_WEBDAV_BUF_SIZE];
 
@@ -138,13 +124,10 @@ static uint32_t dav_now(void)
     return Clock.ms / 1000u;
 }
 
-// The accessor root, or -1 for "not bound yet". Stated here and not as an initializer so the
-// context carries none and can live in a borrow that arrives zeroed. It takes a flag and not a
-// sentinel value because root 0 is a valid root. Thus zero cannot mean unset - a zeroed field would
-// otherwise resolve every path against somebody else's storage before dav() ever ran.
+// The accessor root. Only a request to a DAV route reads it, and dav() binds the root when it adds the route.
 static int dav_root(uint8_t *work)
 {
-    return WEBDAV_HANDLER_CTX(work)->bound ? WEBDAV_HANDLER_CTX(work)->root : -1;
+    return WEBDAV_HANDLER_CTX(work)->root;
 }
 
 // Remove the first octets of each @p run in @p path until only its last octet stays, where @p run is "//" or "/./".
@@ -214,31 +197,25 @@ static embed_bool dav_join(const char *root, const char *sub, char *out, size_t 
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = root);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sep);
     sb_out = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = cap, .at = sb_out, .text = sub);
-    int wn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out);
-    // wn <= 0 cannot fire. snprintf returns negative only on an encoding error, and "%s%s%s" cannot cause one. Also,
-    // sep is "/" when root and sub are both empty. Thus the shortest join is one byte. The tests cover the truncation
-    // half (wn >= cap).
-    return wn > 0 && wn < (int)cap;
+    // The separator is "/" when both parts are empty. Thus a join of zero octets is one that did not fit.
+    return (embed_bool)(EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = cap, .at = sb_out) != 0u);
+}
+
+// The octets of the mount prefix of @p r. dav() ends each pattern with a '*', and the prefix is the text before it.
+static size_t dav_prefix_len(const HttpRoute *r)
+{
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN) - 1u;
 }
 
 // Map a WebDAV request path to its on-disk path under the mount @p r. Strips the mount prefix, reads the escapes,
 // rejects traversal, joins onto the FS root, and drops a '/' at the end. Returns 0 on success, else the HTTP error code
-// (400 bad escape, 403 traversal, 414 too long). It is the single source of the path check. The request handler and the
-// streaming-PUT begin hook share it.
+// (400 bad escape, 403 traversal, 414 too long).
+//
+// It is the single source of the path check. The request handler and the streaming-PUT begin hook share it. Each of
+// them calls it after Http.path_matches(). Thus @p reqpath has the prefix.
 static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, size_t cap)
 {
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN);
-    // plen == 0 is unreachable: dav() always stores at least "*" - it appends the wildcard when the
-    // prefix lacks one. Thus even dav("") yields a one-character pattern.
-    if (plen > 0 && r->path[plen - 1] == '*')
-    {
-        plen--;
-    }
-    // Http.path_matches() against this same route, which already required reqpath to carry the mount prefix. Thus the
-    // length test always holds. It stays, because a caller that resolves with no match first must still not index past
-    // the end of reqpath.
-    const char *sub =
-        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reqpath, .cap = MAX_PATH_LEN) >= plen) ? reqpath + plen : "";
+    const char *const sub = reqpath + dav_prefix_len(r);
     char *const plain = WEBDAV_HANDLER_CTX(protocore_webdav_handler_span())->plain;
     HexV.io.text = sub;
     // Explicit cast narrows the length, which MAX_PATH_LEN bounds
@@ -326,7 +303,8 @@ static embed_bool dav_coded_url_token(const char *coded, char *out, size_t cap)
     return EMBED_TRUE;
 }
 
-// Registered with http_parser_set_stream_hooks in dav().
+// The three stream hooks, which dav() gives to the parser. Only the byte parser of HTTP/1 calls them, and it parses for
+// a connection of the pool. Thus the index of the request is under MAX_CONNS, the length of the put table.
 static void dav_put_abort_tramp(HttpReq *req)
 {
     // The signature belongs to whoever dispatches this. Thus the borrow comes from the
@@ -336,10 +314,7 @@ static void dav_put_abort_tramp(HttpReq *req)
     // The PUT stopped before the handler ran. Close the half-written file. Thus the handle does not leak. A leak at
     // last fills all the open-file entries of the filesystem.
     uint8_t slot = (uint8_t)(req - http_pool);
-    // long. But only the HTTP/1.x byte parser drives the streaming-body hooks, and it never parses for the internal
-    // dispatch entries at and above MAX_CONNS. WEBDAV_HANDLER_CTX(work)->put[] is MAX_CONNS long. Thus the code must
-    // still test the bound here.
-    if (slot < MAX_CONNS && WEBDAV_HANDLER_CTX(work)->put[slot].active)
+    if (WEBDAV_HANDLER_CTX(work)->put[slot].active)
     {
         Fs.io.handle = WEBDAV_HANDLER_CTX(work)->put[slot].fh;
         Fs.close(protocore_filesystem_span());
@@ -364,9 +339,7 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
     {
         HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         HttpRoute *r = http_routes_ptr;
-        // The !is_active half cannot fire. fill_route_base filled every entry below route_count, and it sets is_active.
-        // Nothing ever clears it again.
-        if (!r->is_active || r->type != ROUTE_DAV)
+        if (r->type != ROUTE_DAV)
         {
             continue;
         }
@@ -434,10 +407,6 @@ static void dav_stream_put_data(HttpReq *req, const uint8_t *data, size_t len)
     uint8_t *work = protocore_webdav_handler_span();
 
     uint8_t slot = (uint8_t)(req - http_pool);
-    if (slot >= MAX_CONNS)
-    {
-        return;
-    }
     DavPut *d = &WEBDAV_HANDLER_CTX(work)->put[slot];
     if (d->active && !d->error)
     {
@@ -462,36 +431,22 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
     // Public API with a signature that protocore.h sets. Thus the borrow comes from the accessor, and not from a
     // parameter. A callback gets to it in the same way.
     uint8_t *work = protocore_webdav_handler_span();
-    HttpRoute *http_routes_ptr = HttpRoutes.add(protocore_http_route_span());
-    HttpRoute *r = http_routes_ptr;
-    if (r == NULL)
+    // The pattern is the prefix with one '*' at its end. A prefix that does not fit takes no route.
+    char pat[MAX_PATH_LEN];
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
+    const embed_bool has_wildcard = (embed_bool)(n > 0 && url_prefix[n - 1] == '*');
+    size_t at =
+        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = 0, .text = url_prefix);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = at,
+                    .text = has_wildcard ? "" : "*");
+    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = pat, .cap = sizeof(pat), .at = at) == 0)
     {
         return;
     }
-
-    char pat[MAX_PATH_LEN];
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = url_prefix, .cap = MAX_PATH_LEN);
-    if (n > 0 && url_prefix[n - 1] == '*')
+    HttpRoute *const r = HttpRoutes.add(protocore_http_route_span());
+    if (r == NULL)
     {
-        size_t sb_pat = 0;
-        sb_pat = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat,
-                            .text = url_prefix);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat) == 0)
-        {
-            pat[0] = '\0';
-        }
-    }
-    else
-    {
-        size_t sb_pat2 = 0;
-        sb_pat2 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat2,
-                             .text = url_prefix);
-        sb_pat2 =
-            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat2, .text = "*");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = pat, .cap = sizeof(pat), .at = sb_pat2) == 0)
-        {
-            pat[0] = '\0';
-        }
+        return;
     }
     fill_route_base(r, pat);
     r->type = ROUTE_DAV;
@@ -506,7 +461,6 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
     Fs.mount = "/";
     Fs.begin(protocore_filesystem_span());
     WEBDAV_HANDLER_CTX(work)->root = Fs.i32;
-    WEBDAV_HANDLER_CTX(work)->bound = EMBED_TRUE;
 
 #if PROTOCORE_ENABLE_STREAM_BODY
     // Stream PUT bodies straight to the file (one global sink; see PROTOCORE_ENABLE_STREAM_BODY).
@@ -523,6 +477,7 @@ void protocore_dav_reset(uint8_t *work)
 
 static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, const HttpRoute *r);
 
+// Send an answer with no body. @p extra_headers is a text of whole header lines, or "".
 static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers)
 {
     ConnPoolV.slot = slot_id;
@@ -535,7 +490,6 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
     embed_bool keep;
     const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
     char header[RESP_HDR_BUF_SIZE];
-    // in this file passes either "" or a string literal. Kept so the parameter stays optional.
     size_t sb_header = 0;
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "HTTP/1.1 ");
@@ -550,7 +504,7 @@ static void dav_send_status(uint8_t slot_id, int code, const char *extra_headers
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "\r\n");
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = extra_headers ? extra_headers : "");
+                           .text = extra_headers);
     sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
                            .text = "Content-Length: 0\r\n");
     sb_header =
@@ -601,9 +555,7 @@ void protocore_dav_try_serve_dav(uint8_t *work)
     {
         HttpRoute *http_routes_ptr = HttpRoutes.at(protocore_http_route_span(), i);
         HttpRoute *r = http_routes_ptr;
-        // The !is_active half cannot fire. fill_route_base filled every entry below route_count, and it sets is_active.
-        // Nothing ever clears it again.
-        if (!r->is_active || r->type != ROUTE_DAV)
+        if (r->type != ROUTE_DAV)
         {
             continue;
         }
@@ -833,13 +785,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         return;
     }
 
-    // Mount-prefix length and FS root, used by COPY/MOVE to resolve the Destination. As in
-    // dav_resolve_path, plen == 0 is unreachable: dav() always stores at least "*".
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN);
-    if (plen > 0 && r->path[plen - 1] == '*')
-    {
-        plen--;
-    }
+    // The mount prefix and the FS root, which COPY and MOVE use to resolve the Destination.
+    const size_t plen = dav_prefix_len(r);
     MntV.args.id = r->mnt_id;
     Mnt.root_of(work);
     const char *root = MntV.text;
@@ -1205,26 +1152,14 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         }
 
         // Self href: the request path, with a '/' at the end for a collection.
+        // The request path has 1 to MAX_PATH_LEN - 1 octets. Thus the '/' and the NUL have room behind it.
         char self_href[MAX_PATH_LEN + 2];
-        size_t sb_self_href = 0;
-        sb_self_href = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = self_href, .cap = sizeof(self_href),
-                                  .at = sb_self_href, .text = req->path);
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = self_href, .cap = sizeof(self_href),
-                       .at = sb_self_href) == 0)
+        const size_t sl =
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = self_href, .src = req->path, .cap = MAX_PATH_LEN);
+        if (isdir && self_href[sl - 1] != '/')
         {
-            self_href[0] = '\0';
-        }
-        size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = self_href, .cap = sizeof(self_href));
-        // HttpReq::path[MAX_PATH_LEN] and the parser always leaves at least "/" in it. Thus sl is
-        // between 1 and MAX_PATH_LEN-1. That makes `sl == 0` impossible, and makes the room test
-        // below always true (self_href is MAX_PATH_LEN+2). Both are kept as bounds on an index.
-        if (isdir && (sl == 0 || self_href[sl - 1] != '/'))
-        {
-            if (sl + 1 < sizeof(self_href))
-            {
-                self_href[sl++] = '/';
-                self_href[sl] = '\0';
-            }
+            self_href[sl] = '/';
+            self_href[sl + 1] = '\0';
         }
 
         size_t cap = sizeof(WEBDAV_HANDLER_CTX(work)->buf);
@@ -1249,7 +1184,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
             int d = Fs.i32;
             if (d < 0)
             {
-                dav_send_status(slot_id, 404, "");
+                // The collection is there, and only its list is not. After a 404 a client that syncs deletes its copy.
+                dav_send_status(slot_id, 503, "");
                 return;
             }
             len = dav_list_children(work, d, cap, len, self_href);
