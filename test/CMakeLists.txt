@@ -4613,6 +4613,29 @@ protocore_env(native_hkdf_sha384_kat
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The error state of HMAC_DRBG (SP 800-90A sec 11.4.2).
+protocore_env(native_hmac_drbg_error
+  SUITE unit/src/crypto/test_hmac_drbg_error
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/hmac_drbg/hmac_drbg.c"
+    "${PROTOCORE_ROOT}/src/crypto/entropy_source/entropy_source.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_noise_source.c"
+  DEFINES
+    "PROTOCORE_ENABLE_HMAC_DRBG=1"
+    "PROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4"
+    "PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors.
 protocore_env(native_hmac_drbg_vectors
   SUITE unit/src/crypto/test_hmac_drbg_vectors
@@ -6971,8 +6994,10 @@ protocore_env(native_mtconnect
     "${PROTOCORE_ROOT}/src/shared/time_compat/time_compat.c"
     "${PROTOCORE_ROOT}/src/server/clock/clock.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/server/clock/time_source/time_source.c"
   DEFINES
     "PROTOCORE_ENABLE_MTCONNECT=1"
+    "PROTOCORE_ENABLE_TIME_SOURCE=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -11215,6 +11240,40 @@ protocore_env(native_snmp_notify
     "PROTOCORE_ENABLE_SNMP=1"
     "PROTOCORE_ENABLE_SNMP_TRAP=1"
     "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The send calls of the SNMP notification originator.
+protocore_env(native_snmp_notify_send
+  SUITE unit/src/services/net/snmp/test_snmp_notify_send
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/services/net/snmp/snmp_notify/snmp_notify.c"
+    "${PROTOCORE_ROOT}/src/services/net/snmp/snmp_ber/snmp_ber.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_SNMP=1"
+    "PROTOCORE_ENABLE_SNMP_TRAP=1"
   LIBS
     pc_idemip
   INCLUDES
