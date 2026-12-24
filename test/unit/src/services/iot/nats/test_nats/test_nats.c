@@ -1,17 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NATS client protocol codec (services/iot/nats/nats.h).
 //
-// NATS carries no RFC. The governing document is the NATS project's client protocol reference
-// ("NATS Protocol", docs.nats.io Reference > Protocols > Client), which prints a syntax line and
-// worked examples for each operation. Every expected string below is one of those examples copied
-// character for character, with the printed byte counts left as the document states them.
+// NATS has no RFC. The source is the client protocol reference of the NATS project ("NATS Protocol", docs.nats.io). It
+// prints a syntax line and examples for each operation. Each text of these cases is one of those examples, with the
+// byte counts of the document.
 //
-// test_published_pub_examples and test_published_hpub_examples are load-bearing: the reference's
-// `PUB FOO 11` / `HPUB FOO 22 33` examples pin the #bytes and the #header bytes / #total bytes
-// arithmetic, and those counts are what frames one message off a byte stream. A count off by one
-// desynchronizes the connection and not corrupting a single message.
+// The cases test_published_pub_examples and test_published_hpub_examples check the counts #bytes, #header bytes and
+// #total bytes. A reader finds the end of a message with these counts. Thus a count that is off by one puts the whole
+// connection out of step.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -56,10 +54,13 @@ static embed_bool parse(const char *wire, size_t len)
     return NatsV.ok;
 }
 
-// NATS Protocol, PUB: `PUB <subject> [reply-to] <#bytes><CRLF>[payload]<CRLF>`, with the examples
+// NATS Protocol, PUB: `PUB <subject> [reply-to] <#bytes><CRLF>[payload]<CRLF>`. The document has these examples:
+//
+// ```
 //   PUB FOO 11\r\nHello NATS!\r\n
 //   PUB FRONT.DOOR JOKE.22 11\r\nKnock Knock\r\n
 //   PUB NOTIFY 0\r\n\r\n
+// ```
 void test_published_pub_examples(void)
 {
     bind_out();
@@ -88,11 +89,14 @@ void test_published_pub_examples(void)
 }
 
 // NATS Protocol, HPUB: `HPUB <subject> [reply-to] <#header bytes> <#total bytes><CRLF>[headers]
-// <CRLF><CRLF>[payload]<CRLF>`. #header bytes counts the section through its terminating CR LF CR LF
-// and #total bytes counts that plus the payload, which is why the examples read 22 33 and 45 56.
+// <CRLF><CRLF>[payload]<CRLF>`. The count #header bytes has the header section with the CR LF CR LF at its
+// end. The count #total bytes also has the payload. Thus the examples have 22 33 and 45 56:
+//
+// ```
 //   HPUB FOO 22 33\r\nNATS/1.0\r\nBar: Baz\r\n\r\nHello NATS!\r\n
 //   HPUB FRONT.DOOR JOKE.22 45 56\r\nNATS/1.0\r\nBREAKFAST: donut\r\nLUNCH: burger\r\n\r\nKnock Knock\r\n
 //   HPUB NOTIFY 22 22\r\nNATS/1.0\r\nBar: Baz\r\n\r\n\r\n
+// ```
 void test_published_hpub_examples(void)
 {
     static const char H1[] = "NATS/1.0\r\nBar: Baz\r\n\r\n";
@@ -222,10 +226,13 @@ void test_published_msg_examples(void)
 }
 
 // NATS Protocol, HMSG: `HMSG <subject> <sid> [reply-to] <#header bytes> <#total bytes><CRLF>
-// [headers]<CRLF><CRLF>[payload]<CRLF>`, with the example
+// [headers]<CRLF><CRLF>[payload]<CRLF>`. The document has this example:
+//
+// ```
 //   HMSG FOO.BAR 9 BAZ.69 34 45\r\nNATS/1.0\r\nFoodGroup: vegetable\r\n\r\nHello World\r\n
-// where the header section is 8+2 + 20+2 + 2 = 34 octets and the payload is the 45 - 34 = 11 that
-// follow it.
+// ```
+//
+// Its header section has 8+2 + 20+2 + 2 = 34 octets, and the payload has 45 - 34 = 11.
 void test_published_hmsg_example(void)
 {
     static const char WIRE[] = "HMSG FOO.BAR 9 BAZ.69 34 45\r\nNATS/1.0\r\nFoodGroup: vegetable\r\n\r\nHello World\r\n";
@@ -249,7 +256,7 @@ void test_published_hmsg_example(void)
     TEST_ASSERT_EQUAL_UINT(11u, NatsV.msg.payload_len);
 }
 
-// The server-to-client operations that carry no payload, plus the argument-bearing INFO and -ERR.
+// The operations of the server that have no payload, and INFO and -ERR with their arguments.
 void test_control_line_only_operations(void)
 {
     TEST_ASSERT_TRUE(parse("PING\r\n", 6));
@@ -277,15 +284,15 @@ void test_control_line_only_operations(void)
     TEST_ASSERT_EQUAL_UINT(35u, NatsV.msg.arg_len);
     TEST_ASSERT_EQUAL_MEMORY("{\"server_id\":\"x\",\"version\":\"2.9.0\"}", NatsV.msg.arg, 35);
 
-    // An operation name this decoder does not carry consumes its control line and says so, which is
-    // what lets the caller answer with -ERR 'Unknown Protocol Operation'.
+    // The decoder takes the whole control line of an operation that it does not know, and reports it. Thus the caller
+    // can answer with -ERR 'Unknown Protocol Operation'.
     TEST_ASSERT_TRUE(parse("FOOBAR baz\r\n", 12));
     TEST_ASSERT_EQUAL_INT(NATS_OP_UNKNOWN, NatsV.msg.op);
     TEST_ASSERT_EQUAL_UINT(12u, NatsV.consumed);
 }
 
 // Protocol conventions, Field Delimiter: "a space or a tab" delimits fields and "repeated whitespace"
-// counts as one delimiter. Thus these spellings name the same message.
+// counts as one delimiter. Thus these lines name the same message.
 void test_repeated_whitespace_is_one_delimiter(void)
 {
     static const char TABS[] = "MSG\tFOO.BAR \t 9   11\r\nHello World\r\n";
@@ -298,8 +305,8 @@ void test_repeated_whitespace_is_one_delimiter(void)
     TEST_ASSERT_EQUAL_MEMORY("Hello World", NatsV.msg.payload, 11);
 }
 
-// A parse reports true only once the whole operation is buffered: the control line for every
-// operation, and the payload plus its trailing CR LF for a MSG.
+// A parse gives true only when the buffer has the whole operation. That is the control line, and for a MSG also the
+// payload and the CR LF after it.
 void test_parse_waits_for_the_whole_operation(void)
 {
     static const char WIRE[] = "MSG FOO.BAR 9 11\r\nHello World\r\n";
@@ -328,7 +335,7 @@ void test_parse_waits_for_the_whole_operation(void)
     TEST_ASSERT_FALSE(parse(NULL, 8));
 }
 
-// A control line whose fields do not fit the grammar is refused and not half decoded.
+// The parse refuses a control line whose fields do not fit the grammar, and it gives no part of it.
 void test_malformed_control_lines_are_refused(void)
 {
     static const char *const BAD[] = {
@@ -348,8 +355,7 @@ void test_malformed_control_lines_are_refused(void)
     }
 }
 
-// A builder that cannot fit the whole operation reports 0 octets and not half an operation, and
-// an absent argument it needs is refused.
+// An operation that does not fit gives 0 octets. An operation with no value for a necessary argument gives 0 also.
 void test_builders_fail_closed(void)
 {
     char small[8];
@@ -426,13 +432,13 @@ void test_byte_counts_render_and_read_as_decimal(void)
     NatsV.publish.payload_len = sizeof(payload);
     Nats.pub(nats_work);
     TEST_ASSERT_TRUE(NatsV.ok);
-    // "PUB FOO 1234\r\n" is 14 octets ahead of the payload, and the trailing CR LF is 2 behind it.
+    // "PUB FOO 1234\r\n" has 14 octets in front of the payload, and the CR LF after it has 2.
     TEST_ASSERT_EQUAL_UINT(14u + 1234u + 2u, NatsV.n);
     TEST_ASSERT_EQUAL_MEMORY("PUB FOO 1234\r\n", wire, 14);
     TEST_ASSERT_EQUAL_MEMORY(payload, wire + 14, sizeof(payload));
     TEST_ASSERT_EQUAL_MEMORY("\r\n", wire + 14 + sizeof(payload), 2);
 
-    // The same count read back off a MSG carrying it.
+    // The parse of a MSG gives the same count.
     static char msg[2048];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg), .src = ("MSG FOO 9 1234\r\n"), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (msg + 16), .src = (payload), .bytes = (sizeof(payload)));
@@ -441,4 +447,144 @@ void test_byte_counts_render_and_read_as_decimal(void)
     TEST_ASSERT_EQUAL_UINT(1234u, NatsV.msg.payload_len);
     TEST_ASSERT_EQUAL_MEMORY(payload, NatsV.msg.payload, sizeof(payload));
     TEST_ASSERT_EQUAL_UINT(16u + 1234u + 2u, NatsV.consumed);
+}
+
+// Protocol conventions: the names of the operations have no case.
+void test_an_operation_name_has_no_case(void)
+{
+    static const char MSG[] = "msg a 1 2\r\nhi\r\n";
+    static const char PING[] = "Ping\r\n";
+    TEST_ASSERT_TRUE(parse(MSG, sizeof(MSG) - 1));
+    TEST_ASSERT_EQUAL_INT(NATS_OP_MSG, NatsV.msg.op);
+    TEST_ASSERT_TRUE(parse(PING, sizeof(PING) - 1));
+    TEST_ASSERT_EQUAL_INT(NATS_OP_PING, NatsV.msg.op);
+    // A name that only starts as an operation is another name.
+    TEST_ASSERT_TRUE(parse("PINGS\r\n", 7u));
+    TEST_ASSERT_EQUAL_INT(NATS_OP_UNKNOWN, NatsV.msg.op);
+    TEST_ASSERT_TRUE(parse("PING \r\n", 7u));
+    TEST_ASSERT_EQUAL_INT(NATS_OP_PING, NatsV.msg.op);
+    TEST_ASSERT_TRUE(parse("INFO\t{}\r\n", 9u));
+    TEST_ASSERT_EQUAL_INT(NATS_OP_INFO, NatsV.msg.op);
+    TEST_ASSERT_EQUAL_UINT(2u, NatsV.msg.arg_len);
+}
+
+// A count that wraps in 64 bits or in 32 bits gives a small number, and the reader must not take that number. A count
+// that does not agree with the CR LF behind the octets is wrong too.
+void test_a_count_that_does_not_agree_is_refused(void)
+{
+    static const char *const BAD[] = {
+        "MSG a 1 18446744073709551618\r\nhi\r\n",
+        "MSG a 1 99999999999999999999999\r\nhi\r\n",
+        "MSG a 1 /\r\nhi\r\n",
+        "MSG a 1 1\r\nhi\r\n",
+        "MSG a 1 1\r\nh\rx\r\n",
+        "HMSG a 1 x 2\r\nhi\r\n",
+        "HMSG a 1 0 x\r\nhi\r\n",
+        "HMSG a 1 0 1\r\nhi\r\n",
+        "HMSG a 1 0 2\r\nhi",
+        "HMSG a 1 0 2\r\n",
+        "HMSG a 1 r 0 2 9\r\nhi\r\n",
+        "MSG \r\n",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(
+            parse(BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (BAD[i]), .cap = MMGR_CARCER_MAX)), BAD[i]);
+        TEST_ASSERT_EQUAL_UINT(0u, NatsV.consumed);
+    }
+}
+
+// Each builder, with the text of the caller in each field that takes one.
+#define BUILDERS 7
+static embed_bool build_one(size_t which, const char *field, size_t cap)
+{
+    bind_out();
+    NatsV.out.cap = cap;
+    NatsV.client.options = "{}";
+    NatsV.publish =
+        (NatsPublishArgs){.subject = "s", .reply_to = "r", .payload = (const uint8_t *)"p", .payload_len = 1u};
+    NatsV.headers = (NatsHeadersArgs){.block = "NATS/1.0\r\n\r\n", .bytes = 12u};
+    NatsV.subscription =
+        (NatsSubscriptionArgs){.subject = "s", .queue_group = "q", .sid = "1", .max_msgs = 5u, .with_max = EMBED_TRUE};
+    switch (which)
+    {
+    case 0:
+        NatsV.publish.subject = field;
+        Nats.pub(nats_work);
+        break;
+    case 1:
+        NatsV.publish.reply_to = field;
+        Nats.pub(nats_work);
+        break;
+    case 2:
+        NatsV.publish.subject = field;
+        Nats.hpub(nats_work);
+        break;
+    case 3:
+        NatsV.publish.reply_to = field;
+        Nats.hpub(nats_work);
+        break;
+    case 4:
+        NatsV.subscription.subject = field;
+        Nats.sub(nats_work);
+        break;
+    case 5:
+        NatsV.subscription.queue_group = field;
+        Nats.sub(nats_work);
+        break;
+    default:
+        NatsV.subscription.sid = field;
+        Nats.unsub(nats_work);
+        break;
+    }
+    return NatsV.ok;
+}
+
+// A field with a delimiter moves the fields behind it, and a field with CR LF puts a second operation on the wire. Each
+// builder refuses such a field, an empty field, and each buffer that is too small.
+void test_builders_refuse_a_field_that_breaks_the_line(void)
+{
+    static const char *const BAD[] = {"", "a b", "a\tb", "a\rb", "a\nb", "a 0\r\n\r\nPUB x"};
+    for (size_t which = 0u; which < BUILDERS; which++)
+    {
+        for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+        {
+            TEST_ASSERT_FALSE_MESSAGE(build_one(which, BAD[i], sizeof(g_out)), BAD[i]);
+            TEST_ASSERT_EQUAL_UINT(0u, NatsV.n);
+        }
+        TEST_ASSERT_TRUE(build_one(which, "ok", sizeof(g_out)));
+        const size_t need = NatsV.n;
+        for (size_t cap = 0u; cap <= need; cap++)
+        {
+            TEST_ASSERT_EQUAL(cap == need, build_one(which, "ok", cap));
+        }
+    }
+    bind_out();
+    NatsV.client.options = "{}\r\nPUB x 0";
+    Nats.connect(nats_work);
+    TEST_ASSERT_FALSE(NatsV.ok);
+}
+
+// Each builder refuses an absent operand that it needs.
+void test_builders_refuse_each_absent_operand(void)
+{
+    for (size_t which = 0u; which < BUILDERS; which++)
+    {
+        // The optional fields of a PUB, an HPUB and a SUB can be absent.
+        const embed_bool optional = which == 1u || which == 3u || which == 5u;
+        TEST_ASSERT_EQUAL(optional, build_one(which, NULL, sizeof(g_out)));
+    }
+    void (*const EACH[])(const uint8_t *) = {Nats.connect, Nats.pub,  Nats.hpub, Nats.sub,
+                                             Nats.unsub,   Nats.ping, Nats.pong};
+    for (size_t i = 0; i < sizeof(EACH) / sizeof(EACH[0]); i++)
+    {
+        TEST_ASSERT_TRUE(build_one(0u, "ok", sizeof(g_out)));
+        NatsV.out.buf = NULL;
+        EACH[i](nats_work);
+        TEST_ASSERT_FALSE(NatsV.ok);
+    }
+    TEST_ASSERT_TRUE(build_one(2u, "ok", sizeof(g_out)));
+    NatsV.publish.payload = NULL;
+    Nats.hpub(nats_work);
+    TEST_ASSERT_FALSE(NatsV.ok);
 }
