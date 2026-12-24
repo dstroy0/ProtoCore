@@ -99,6 +99,22 @@ function(protocore_env name)
   # Every env links MMgr and the host hooks of its turnstiles itself. The objects of an OBJECT
   # library reach only the target that names it, and never pass through protocore_env_base.
   target_link_libraries(${name} PRIVATE pc_mmgr pc_mmgr_host_hooks)
+  # The table sizes of idemIP set the layout of its memory, and the port computes that layout too. Thus an
+  # env that gives a size builds idemIP again with it, and does not link pc_idemip.
+  set(_sizes ${E_DEFINES})
+  list(FILTER _sizes INCLUDE REGEX "^(IDEMIP_|PROTOCORE_RX_BUFFERS=)")
+  if(_sizes)
+    get_target_property(_idemip_files pc_idemip SOURCES)
+    add_library(${name}_idemip OBJECT ${_idemip_files})
+    target_compile_definitions(${name}_idemip PRIVATE ${_sizes})
+    target_include_directories(${name}_idemip PUBLIC "${PROTOCORE_ROOT}/src")
+    target_link_libraries(${name}_idemip PUBLIC pc_deps)
+    if(MINGW)
+      target_compile_options(${name}_idemip PRIVATE -ffunction-sections -fdata-sections)
+    endif()
+    list(REMOVE_ITEM E_LIBS pc_idemip)
+    list(APPEND E_LIBS ${name}_idemip)
+  endif()
   # An env with the stack links pc_idemip. Its PUBLIC defines and include roots come with it.
   target_link_libraries(${name} PRIVATE ${E_LIBS})
   # The files and the include path of the suite arrive through its target. They compile here, under the

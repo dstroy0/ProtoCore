@@ -914,14 +914,11 @@ src/
 │   │   │   │   └── raw_pcb.c
 │   │   │   ├── tcp/
 │   │   │   │   ├── tcp.c
-│   │   │   │   ├── tcp_accecn.c
 │   │   │   │   ├── tcp_ao.c
-│   │   │   │   ├── tcp_icmp.c
 │   │   │   │   ├── tcp_in.c
 │   │   │   │   ├── tcp_isn.c
 │   │   │   │   ├── tcp_out.c
-│   │   │   │   ├── tcp_pcb.c
-│   │   │   │   └── tcp_time_wait.c
+│   │   │   │   └── tcp_pcb.c
 │   │   │   ├── udp/
 │   │   │   │   ├── udp.c
 │   │   │   │   ├── udp_options.c
@@ -2197,15 +2194,12 @@ src/
 │   │   └── raw_pcb.h
 │   ├── tcp/
 │   │   ├── tcp.h
-│   │   ├── tcp_accecn.h
 │   │   ├── tcp_ao.h
 │   │   ├── tcp_defines.h
-│   │   ├── tcp_icmp.h
 │   │   ├── tcp_in.h
 │   │   ├── tcp_isn.h
 │   │   ├── tcp_out.h
-│   │   ├── tcp_pcb.h
-│   │   └── tcp_time_wait.h
+│   │   └── tcp_pcb.h
 │   ├── udp/
 │   │   ├── udp.h
 │   │   ├── udp_defines.h

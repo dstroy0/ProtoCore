@@ -99,6 +99,22 @@ function(protocore_env name)
   # Every env links MMgr and the host hooks of its turnstiles itself. The objects of an OBJECT
   # library reach only the target that names it, and never pass through protocore_env_base.
   target_link_libraries(${name} PRIVATE pc_mmgr pc_mmgr_host_hooks)
+  # The table sizes of idemIP set the layout of its memory, and the port computes that layout too. Thus an
+  # env that gives a size builds idemIP again with it, and does not link pc_idemip.
+  set(_sizes ${E_DEFINES})
+  list(FILTER _sizes INCLUDE REGEX "^(IDEMIP_|PROTOCORE_RX_BUFFERS=)")
+  if(_sizes)
+    get_target_property(_idemip_files pc_idemip SOURCES)
+    add_library(${name}_idemip OBJECT ${_idemip_files})
+    target_compile_definitions(${name}_idemip PRIVATE ${_sizes})
+    target_include_directories(${name}_idemip PUBLIC "${PROTOCORE_ROOT}/src")
+    target_link_libraries(${name}_idemip PUBLIC pc_deps)
+    if(MINGW)
+      target_compile_options(${name}_idemip PRIVATE -ffunction-sections -fdata-sections)
+    endif()
+    list(REMOVE_ITEM E_LIBS pc_idemip)
+    list(APPEND E_LIBS ${name}_idemip)
+  endif()
   # An env with the stack links pc_idemip. Its PUBLIC defines and include roots come with it.
   target_link_libraries(${name} PRIVATE ${E_LIBS})
   # The files and the include path of the suite arrive through its target. They compile here, under the
@@ -5106,6 +5122,66 @@ protocore_env(native_idemip_net_dhcp4
 # The DHCPv6 client of the idemIP adapter on the host, against the peer.
 protocore_env(native_idemip_net_dhcp6
   SUITE unit/ports/idemip/test_idemip_net_dhcp6
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h).
+protocore_env(native_idemip_net_frag_small
+  SUITE unit/ports/idemip/test_idemip_net_fragments
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+  DEFINES
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_RX_BUFFERS=8"
+    "IDEMIP_TX_DESCRIPTORS=2"
+    "IDEMIP_TCP_PCBS=2"
+    "IDEMIP_IP4_REASS_FRAGS=2"
+    "IDEMIP_IP6_REASS_FRAGS=2"
+    "IDEMIP_TCP_OOSEQ_SEGS=1"
+    "IDEMIP_ARP_PENDING=1"
+    "IDEMIP_ND6_PENDING=0"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
+# The fragments that idemIP puts together, through the adapter on the host, over IPv4 and IPv6.
+protocore_env(native_idemip_net_fragments
+  SUITE unit/ports/idemip/test_idemip_net_fragments
   SOURCES
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"

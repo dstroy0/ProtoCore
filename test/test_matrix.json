@@ -9806,6 +9806,58 @@
         "unit/ports/idemip/test_idemip_net_pmtu4"
       ]
     },
+    
+    "native_idemip_net_fragments": {
+      "desc": "The fragments that idemIP puts together, through the adapter on the host, over IPv4 and IPv6. A datagram arrives whole in each order of its fragments (RFC 1122 sec 3.3.2, RFC 8200 sec 4.5), keeps the congestion mark of a fragment (RFC 3168 sec 5.3), and gives its buffers back. The ICMP errors have a rate limit (RFC 4443 sec 2.4 (f)).",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_fragments"
+      ]
+    },
+    
+    "native_idemip_net_frag_small": {
+      "desc": "The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). It has 8 receive buffers and 2 fragments of each IP version. No frame that waits on ND stays in a receive buffer.",
+      "flags": [
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_RX_BUFFERS=8",
+        "-DIDEMIP_TX_DESCRIPTORS=2",
+        "-DIDEMIP_TCP_PCBS=2",
+        "-DIDEMIP_IP4_REASS_FRAGS=2",
+        "-DIDEMIP_IP6_REASS_FRAGS=2",
+        "-DIDEMIP_TCP_OOSEQ_SEGS=1",
+        "-DIDEMIP_ARP_PENDING=1",
+        "-DIDEMIP_ND6_PENDING=0"
+      ],
+      "src": [
+        "+<ports/idemip/idemip_net.c>",
+        "+<src/server/core/worker/worker.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/ports/idemip/test_idemip_net_fragments"
+      ]
+    },
 
     "native_idemip_net_refusals": {
       "desc": "The errors of the idemIP adapter. Each public call runs before the stack starts, with a NULL argument, on a block of another kind, and with a full table.",

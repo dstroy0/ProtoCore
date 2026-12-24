@@ -4471,13 +4471,16 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     di->input_args.netif = netif;
     di->input_args.again = EMBED_FALSE; // each frame goes to Dispatch one time
     Dispatch.input(n->u.dispatch);
-    net_answer(n, request);
-    net6_nd_act(n, request);
+    // Each offset of the result counts from this frame. It is the request, or the whole datagram in the borrow of
+    // Dispatch where the request was the last fragment. The next input writes over that borrow.
+    const uint8_t *const frame = di->frame;
+    net_answer(n, frame);
+    net6_nd_act(n, frame);
     net_tcp_reopened(n);
-    net_tcp_act(n, request);
-    net_pmtu4_act(n, request);
-    net_udp_act(n, request);
-    net_udp_unreachable(n, request);
+    net_tcp_act(n, frame);
+    net_pmtu4_act(n, frame);
+    net_udp_act(n, frame);
+    net_udp_unreachable(n, frame);
     net_acd_arp(n, request, request_len);
 }
 
