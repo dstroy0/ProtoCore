@@ -148,8 +148,6 @@ src/network_drivers/application/smb/spnego/spnego.h	2
 src/network_drivers/application/upload_service/upload_service.c	5
 src/network_drivers/application/upload_service/upload_service.h	5
 src/network_drivers/application/web_assets/web_assets.h	1
-src/network_drivers/application/webdav/webdav.c	20
-src/network_drivers/application/webdav/webdav.h	17
 src/network_drivers/datalink/datalink/datalink.h	5
 src/network_drivers/datalink/promisc/promisc.c	1
 src/network_drivers/datalink/promisc/promisc.h	11

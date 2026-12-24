@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -10,6 +10,8 @@
  */
 
 #include "shared/hex/hex.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 const HexStorage PROTOCORE_HEX = {"0123456789abcdef", "0123456789ABCDEF"};
 
@@ -105,6 +107,106 @@ void protocore_hex_decode(const uint8_t *work)
         out[i / 2] = (uint8_t)((hi << 4) | lo);
     }
     HexV.i32 = (int32_t)(hexlen / 2);
+}
+
+// Copy the @p run characters at @p from to offset @p at of HexV.io.out. False when they and a NUL do not fit.
+static embed_bool uri_copy(uint32_t at, const char *from, uint32_t run)
+{
+    if (run >= HexV.io.cap - at)
+    {
+        return EMBED_FALSE;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = HexV.io.out + at, .src = from, .bytes = run);
+    return EMBED_TRUE;
+}
+
+void protocore_hex_uri_decode(const uint8_t *work)
+{
+    (void)work;
+    const char *const in = HexV.io.text;
+    const uint32_t n = HexV.io.n;
+    uint32_t at = 0u;
+    uint32_t len = 0u;
+
+    HexV.i32 = -1;
+    if (HexV.io.cap == 0u)
+    {
+        return;
+    }
+    while (at < n)
+    {
+        const char *const escape =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = in + at, .cap = n - at, .byte = (uint8_t)'%');
+        // Explicit cast narrows the distance, which n bounds
+        const uint32_t run = escape != NULL ? (uint32_t)(escape - (in + at)) : n - at;
+        if (!uri_copy(len, in + at, run))
+        {
+            return;
+        }
+        at += run;
+        len += run;
+        if (at < n)
+        {
+            const int8_t hi = n - at > 2u ? hex_value(in[at + 1u]) : (int8_t)-1;
+            const int8_t lo = hi >= 0 ? hex_value(in[at + 2u]) : (int8_t)-1;
+            // Explicit cast keeps the octet of the two digits
+            const char octet = lo >= 0 ? (char)((hi << 4) | lo) : '\0';
+            if (octet == '\0' || !uri_copy(len, &octet, 1u))
+            {
+                return;
+            }
+            at += 3u;
+            len++;
+        }
+    }
+    HexV.io.out[len] = '\0';
+    HexV.i32 = (int32_t)len; // Explicit cast gives the length, which the buffer bounds
+}
+
+// The characters that a path has with no escape: the unreserved ones of RFC 3986 sec 2.3, and the '/'.
+static const char URI_PLAIN[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~/";
+
+void protocore_hex_uri_encode(const uint8_t *work)
+{
+    (void)work;
+    const char *const in = HexV.io.text;
+    const uint32_t n = HexV.io.n;
+    uint32_t at = 0u;
+    uint32_t len = 0u;
+
+    HexV.i32 = -1;
+    if (HexV.io.cap == 0u)
+    {
+        return;
+    }
+    while (at < n)
+    {
+        // Explicit cast narrows the run, which n bounds
+        const uint32_t run =
+            (uint32_t)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = in + at, .cap = n - at, .other = URI_PLAIN);
+        if (!uri_copy(len, in + at, run))
+        {
+            return;
+        }
+        at += run;
+        len += run;
+        if (at < n)
+        {
+            const uint8_t octet = (uint8_t)in[at]; // Explicit cast reads the character as an octet
+            // The three characters of the escape and a NUL must fit.
+            if (HexV.io.cap - len <= 3u)
+            {
+                return;
+            }
+            HexV.io.out[len] = '%';
+            HexV.io.out[len + 1u] = PROTOCORE_HEX.upper[octet >> 4];
+            HexV.io.out[len + 2u] = PROTOCORE_HEX.upper[octet & 0x0Fu];
+            at++;
+            len += 3u;
+        }
+    }
+    HexV.io.out[len] = '\0';
+    HexV.i32 = (int32_t)len; // Explicit cast gives the length, which the buffer bounds
 }
 
 // Designated. Thus a member's position in the struct does not decide what it binds to.

@@ -877,6 +877,46 @@ void test_a_long_if_header_gives_each_token()
     TEST_ASSERT_FALSE(tree_has("/dav/src"));
 }
 
+// RFC 4918 sec 8.3: a URL has the escape of each octet that a path cannot have. Each method reads one name from it, and
+// the list gives a URL that names the same file.
+void test_a_name_with_escapes_is_one_file()
+{
+    rearm();
+    feed_put(0, "/dav/my%20file.txt", (const uint8_t *)"text", 4);
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/my file.txt", "text"));
+    ask((const char *const[]){"MOVE /dav/my%20file.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/50%25%20off\r\n\r\n",
+                              NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/50% off", "text"));
+    ask((const char *const[]){"GET /dav/50%25%20off HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    ask((const char *const[]){"MKCOL /dav/a%20b HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    ask((const char *const[]){"PROPFIND /dav HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(answer_has("<D:href>/dav/50%25%20off</D:href>"));
+    TEST_ASSERT_TRUE(answer_has("<D:href>/dav/a%20b/</D:href>"));
+
+    static const char *const BAD[][2] = {{"%zz", "400"}, {"a%00b", "400"}, {"a%", "400"}, {"%2e%2E/secret", "403"}};
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        ask((const char *const[]){"DELETE /dav/", BAD[k][0], " HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+        TEST_ASSERT_TRUE_MESSAGE(answer_has(BAD[k][1]), BAD[k][0]);
+    }
+}
+
+// The list leaves out a name whose URL is longer than its buffer. It still has the other names.
+void test_a_list_leaves_out_a_name_past_the_url()
+{
+    static const char LONG[] = "/dav/%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%";
+    tree_put(LONG, "x");
+    tree_put("/dav/z.txt", "x");
+    ask((const char *const[]){"PROPFIND /dav HTTP/1.1\r\nHost: x\r\nDepth: 1\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(207));
+    TEST_ASSERT_TRUE(answer_has("<D:href>/dav/z.txt</D:href>"));
+    TEST_ASSERT_FALSE(answer_has("%25"));
+}
+
 void test_webdav_error_paths()
 {
     feed_and_handle(0, "DELETE /dav/nope HTTP/1.1\r\nHost: x\r\n\r\n");
