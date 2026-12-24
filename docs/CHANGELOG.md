@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`048732a`](https://github.com/dstroy0/ProtoCore/commit/048732a420ee632857a4cfaa015dc4ab6a43eab7))
 - update CHANGELOG.md [skip ci] ([`3aff6f7`](https://github.com/dstroy0/ProtoCore/commit/3aff6f7380b38dbd41e0565e4862d92e90a537c2))
 - update CHANGELOG.md [skip ci] ([`9409f22`](https://github.com/dstroy0/ProtoCore/commit/9409f22f86025b7975accb356a320cfc398e6a9e))
 - update CHANGELOG.md [skip ci] ([`5f3f79c`](https://github.com/dstroy0/ProtoCore/commit/5f3f79cfb1a60b43948f4d51c78c93d8971e7370))
@@ -38,6 +39,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSH connection suite reads each branch of the channel code. ([`d149023`](https://github.com/dstroy0/ProtoCore/commit/d149023461ff86496bd335b8ffbcc2fe855ce8a9))
+- The port takes idemIP main, and idemIP builds each ICMP error of the receive path. ([`3e9a9ac`](https://github.com/dstroy0/ProtoCore/commit/3e9a9ac4da016674a784c4c2b6e5fe184f63eb4d))
 - The port takes idemIP main, and idemIP gives each datagram that came in fragments to its socket whole. ([`8c71175`](https://github.com/dstroy0/ProtoCore/commit/8c71175cb0fea7fce9c8a258d91658af74ce10ee))
 - One module owns each state machine: the end of a TCP connection, the SSH key exchange window, the HTTP/2 and HTTP/3 request, the TLS handshake. ([`70ade4e`](https://github.com/dstroy0/ProtoCore/commit/70ade4e4f171766b4befd88fb6214156b8355399))
 - The idemIP port holds no part of five state machines of the stack, and quic_conn.c holds its packet number spaces. ([`c474d40`](https://github.com/dstroy0/ProtoCore/commit/c474d407289ed04036f10087e2428e65f3844a10))
