@@ -15,6 +15,18 @@
 
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 
+/** @brief RFC 9000 sec 16: the largest value of a varint, which bounds the end of a stream too (sec 19.8). */
+#define QUIC_VALUE_MAX ((UINT64_C(1) << 62) - 1u)
+
+/** @brief RFC 9000 sec 19.11 and sec 19.14: the largest count of streams. */
+#define QUIC_STREAMS_MAX (UINT64_C(1) << 60)
+
+/** @brief RFC 9000 sec 19.15: the longest connection ID. */
+#define QUIC_CID_MAX 20u
+
+/** @brief RFC 9000 sec 19.15: the octets of a stateless reset token. */
+#define QUIC_RESET_TOKEN_LEN 16u
+
 // Decode a varint at buf[*pos], and step *pos past it. Returns false when the buffer ends before the varint.
 static embed_bool rd(const uint8_t *work, const uint8_t *buf, size_t len, size_t *pos, uint64_t *v)
 {
@@ -93,7 +105,8 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
         {
             return 0;
         }
-        if (pos + out->crypto.length > len)
+        // Sec 19.6: the end of the data is a varint value at most.
+        if (pos + out->crypto.length > len || out->crypto.offset > QUIC_VALUE_MAX - out->crypto.length)
         {
             return 0;
         }
@@ -124,7 +137,8 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
         {
             out->stream.length = len - pos; // absent Length -> Stream Data runs to the packet end
         }
-        if (pos + out->stream.length > len)
+        // Sec 19.8: the end of the data is a varint value at most.
+        if (pos + out->stream.length > len || out->stream.offset > QUIC_VALUE_MAX - out->stream.length)
         {
             return 0;
         }
@@ -176,7 +190,8 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
         type == QUIC_FT_RETIRE_CONNECTION_ID)
     {
         uint64_t v = 0; // one varint
-        if (!rd(work, buf, len, &pos, &v))
+        const embed_bool counts = (embed_bool)(type != QUIC_FT_DATA_BLOCKED && type != QUIC_FT_RETIRE_CONNECTION_ID);
+        if (!rd(work, buf, len, &pos, &v) || (counts && v > QUIC_STREAMS_MAX))
         {
             return 0;
         }
@@ -199,7 +214,8 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
     if (type == QUIC_FT_NEW_TOKEN)
     {
         uint64_t tlen = 0; // token length + token bytes
-        if (!rd(work, buf, len, &pos, &tlen) || pos + tlen > len)
+        // Sec 19.7: a token is not empty.
+        if (!rd(work, buf, len, &pos, &tlen) || tlen == 0u || pos + tlen > len)
         {
             return 0;
         }
@@ -214,12 +230,13 @@ size_t protocore_quic_frame_parse(const uint8_t *work, const uint8_t *buf, size_
         {
             return 0;
         }
-        uint8_t cidlen = buf[pos++];
-        if (pos + (size_t)cidlen + 16 > len) // connection id + 16-byte stateless reset token
+        const size_t cidlen = buf[pos++];
+        // Sec 19.15: a connection ID has 1 to 20 octets, and the second varint is not above the sequence number.
+        if (cidlen == 0u || cidlen > QUIC_CID_MAX || retire > seq || pos + cidlen + QUIC_RESET_TOKEN_LEN > len)
         {
             return 0;
         }
-        pos += (size_t)cidlen + 16;
+        pos += cidlen + QUIC_RESET_TOKEN_LEN;
         return pos;
     }
     if (type == QUIC_FT_PATH_CHALLENGE || type == QUIC_FT_PATH_RESPONSE)
