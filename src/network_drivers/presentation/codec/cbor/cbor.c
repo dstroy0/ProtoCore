@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -110,6 +110,14 @@ static void protocore_cbor_float(mmgr_span *w, float f)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &f, .bytes = sizeof(bits));
     put(w, 0xfa); // major 7, single-precision
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = bits, .bytes = 4);
+}
+
+static void protocore_cbor_double(mmgr_span *w, double d)
+{
+    uint64_t bits;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &d, .bytes = sizeof(bits));
+    put(w, 0xfb); // major 7, double-precision
+    EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = w, .value = bits, .bytes = 8);
 }
 
 static void protocore_cbor_array(mmgr_span *w, size_t count)
@@ -241,19 +249,14 @@ static embed_bool protocore_cbor_read_int(mmgr_cspan *r, int64_t *out)
     {
         return EMBED_FALSE;
     }
-    if (m == 0)
-    {
-        *out = (int64_t)v;
-    }
-    else if (m == 1)
-    {
-        *out = -1 - (int64_t)v;
-    }
-    else
+    // Each major type has 64 bits of its own (RFC 8949 sec 3.1). A larger value does not fit in an int64_t.
+    if (m > 1 || v > (uint64_t)INT64_MAX)
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
     }
+    const int64_t value = (int64_t)v; // cast: the test above bounds the value
+    *out = m == 0 ? value : -1 - value;
     return EMBED_TRUE;
 }
 
@@ -339,7 +342,8 @@ static embed_bool read_str(mmgr_cspan *r, uint8_t want_major, const uint8_t **ou
     {
         return EMBED_FALSE;
     }
-    if (m != want_major || r->pos + v > r->len)
+    // The peer gives the length. A sum with it can wrap, and the difference cannot.
+    if (m != want_major || v > r->len - r->pos)
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
@@ -368,7 +372,7 @@ static embed_bool protocore_cbor_read_array(mmgr_cspan *r, size_t *count)
     {
         return EMBED_FALSE;
     }
-    if (m != 4)
+    if (m != 4 || v > r->len - r->pos) // each item of an array has one octet at least
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
@@ -385,7 +389,7 @@ static embed_bool protocore_cbor_read_map(mmgr_cspan *r, size_t *count)
     {
         return EMBED_FALSE;
     }
-    if (m != 5)
+    if (m != 5 || v > (r->len - r->pos) / 2u) // each pair of a map has two octets at least
     {
         r->err = EMBED_TRUE;
         return EMBED_FALSE;
@@ -396,12 +400,12 @@ static embed_bool protocore_cbor_read_map(mmgr_cspan *r, size_t *count)
 
 /** @brief CBOR (RFC 8949) as an instance of the codec interface. */
 const protocore_codec Cbor = {
-    protocore_cbor_uint,       protocore_cbor_int,      protocore_cbor_bytes,      protocore_cbor_str,
-    protocore_cbor_str_n,      protocore_cbor_bool,     protocore_cbor_null,       protocore_cbor_float,
-    protocore_cbor_array,      protocore_cbor_map,      protocore_cbor_label,      protocore_cbor_peek,
-    protocore_cbor_read_uint,  protocore_cbor_read_int, protocore_cbor_read_bytes, protocore_cbor_read_str,
-    protocore_cbor_read_array, protocore_cbor_read_map, protocore_cbor_read_bool,  protocore_cbor_read_null,
-    protocore_cbor_read_float,
+    protocore_cbor_uint,      protocore_cbor_int,        protocore_cbor_bytes,    protocore_cbor_str,
+    protocore_cbor_str_n,     protocore_cbor_bool,       protocore_cbor_null,     protocore_cbor_float,
+    protocore_cbor_double,    protocore_cbor_array,      protocore_cbor_map,      protocore_cbor_label,
+    protocore_cbor_peek,      protocore_cbor_read_uint,  protocore_cbor_read_int, protocore_cbor_read_bytes,
+    protocore_cbor_read_str,  protocore_cbor_read_array, protocore_cbor_read_map, protocore_cbor_read_bool,
+    protocore_cbor_read_null, protocore_cbor_read_float,
 };
 
 EMBED_END_DECLS

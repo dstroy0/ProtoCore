@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -142,13 +142,15 @@ typedef struct
  *                               the bytes a build wrote, excluding the NUL, or the Records a resolve
  *                             produced; 0 when the call failed
  * @var SenmlNs::json_build
- *                             encode @c pack into @c json as application/senml+json (sec 5)
+ *                             encode @c pack into @c json as application/senml+json (sec 5). A Number
+ *                             that is not finite fails the call, here and in @c binary_build
  * @var SenmlNs::binary_build
  *                             encode @c pack into @c binary through its codec, with the sec 6
  *                             Table 4 integer labels
  * @var SenmlNs::resolve
  *                             carry the Base Name and Base Time across @c pack and fold them into
- *                             each Record, into @c resolved (sec 4.6)
+ *                             each Record, into @c resolved (sec 4.6). A Name that does not fit in
+ *                             PROTOCORE_SENML_RESOLVED_NAME_MAX fails the call
  */
 typedef struct
 {

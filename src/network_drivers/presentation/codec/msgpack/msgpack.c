@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -167,6 +167,14 @@ static void protocore_msgpack_float(mmgr_span *w, float f)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &f, .bytes = sizeof(bits));
     put(w, 0xca); // float32
     put_be(w, bits, 4);
+}
+
+static void protocore_msgpack_double(mmgr_span *w, double d)
+{
+    uint64_t bits;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &d, .bytes = sizeof(bits));
+    put(w, 0xcb); // float64
+    put_be(w, bits, 8);
 }
 
 static void protocore_msgpack_array(mmgr_span *w, size_t count)
@@ -387,7 +395,18 @@ static embed_bool protocore_msgpack_read_int(mmgr_cspan *r, int64_t *out)
         }
         *out = (int64_t)v;
         return EMBED_TRUE;
-    case 0xcf: // uint64 (may exceed int64 range; wraps as two's-complement)
+    case 0xcf: // uint64
+        if (!take_be(r, 8, &v))
+        {
+            return EMBED_FALSE;
+        }
+        if (v > (uint64_t)INT64_MAX) // the value does not fit in an int64_t
+        {
+            r->err = EMBED_TRUE;
+            return EMBED_FALSE;
+        }
+        *out = (int64_t)v; // cast: the test above bounds the value
+        return EMBED_TRUE;
     case 0xd3: // int64
         if (!take_be(r, 8, &v))
         {
@@ -620,12 +639,12 @@ static embed_bool protocore_msgpack_read_map(mmgr_cspan *r, size_t *count)
 
 /** @brief MessagePack as an instance of the codec interface. */
 const protocore_codec MsgPack = {
-    protocore_msgpack_uint,       protocore_msgpack_int,      protocore_msgpack_bytes,      protocore_msgpack_str,
-    protocore_msgpack_str_n,      protocore_msgpack_bool,     protocore_msgpack_null,       protocore_msgpack_float,
-    protocore_msgpack_array,      protocore_msgpack_map,      protocore_msgpack_label,      protocore_msgpack_peek,
-    protocore_msgpack_read_uint,  protocore_msgpack_read_int, protocore_msgpack_read_bytes, protocore_msgpack_read_str,
-    protocore_msgpack_read_array, protocore_msgpack_read_map, protocore_msgpack_read_bool,  protocore_msgpack_read_null,
-    protocore_msgpack_read_float,
+    protocore_msgpack_uint,      protocore_msgpack_int,        protocore_msgpack_bytes,    protocore_msgpack_str,
+    protocore_msgpack_str_n,     protocore_msgpack_bool,       protocore_msgpack_null,     protocore_msgpack_float,
+    protocore_msgpack_double,    protocore_msgpack_array,      protocore_msgpack_map,      protocore_msgpack_label,
+    protocore_msgpack_peek,      protocore_msgpack_read_uint,  protocore_msgpack_read_int, protocore_msgpack_read_bytes,
+    protocore_msgpack_read_str,  protocore_msgpack_read_array, protocore_msgpack_read_map, protocore_msgpack_read_bool,
+    protocore_msgpack_read_null, protocore_msgpack_read_float,
 };
 
 EMBED_END_DECLS

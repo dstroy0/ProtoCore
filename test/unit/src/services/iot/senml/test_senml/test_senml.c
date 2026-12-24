@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SenML Pack builders and the Record resolver (services/iot/senml/senml.h).
@@ -7,15 +7,14 @@
 // JSON Packs verbatim, sec 4.3 Table 1 and sec 6 Table 4 give the labels and their CBOR integer map
 // keys, and sec 4.6 defines what resolving a Record means.
 //
-// test_rfc8428_section_5_1_1_example is load-bearing: sec 5.1.1 prints
-// [{"n":"urn:dev:ow:10e2073a01080063","u":"Cel","v":23.1}] as a complete Pack. Thus reproducing it
-// character for character pins the array, the object, the label spelling, the member order and the
-// Number rendering all at once.
+// Sec 5.1.1 prints [{"n":"urn:dev:ow:10e2073a01080063","u":"Cel","v":23.1}] as a complete Pack. The case
+// test_rfc8428_section_5_1_1_example compares each character of it.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "services/iot/senml/senml.h"
 
+#include <math.h>
 #include <unity.h>
 
 static uint8_t senml_work[16]; // the borrow an entry takes; Senml never reads it
@@ -275,7 +274,12 @@ void test_resolve_overrides_and_absent_time(void)
 {
     static const SenmlRecord PACK[4] = {
         {.name = "a", .value_kind = SENML_VALUE_NUMBER, .value = 1},
-        {.base_name = "x/", .name = "b", .value_kind = SENML_VALUE_NUMBER, .value = 2},
+        {.base_name = "x/",
+         .name = "b",
+         .value_kind = SENML_VALUE_NUMBER,
+         .value = 2,
+         .has_time = EMBED_TRUE,
+         .time = 5},
         {.base_name = "y/",
          .has_base_time = EMBED_TRUE,
          .base_time = 100.0,
@@ -288,7 +292,8 @@ void test_resolve_overrides_and_absent_time(void)
     TEST_ASSERT_EQUAL_STRING("a", g_resolved[0].name);
     TEST_ASSERT_FALSE(g_resolved[0].has_time);
     TEST_ASSERT_EQUAL_STRING("x/b", g_resolved[1].name);
-    TEST_ASSERT_FALSE(g_resolved[1].has_time);
+    TEST_ASSERT_TRUE(g_resolved[1].has_time); // a Time of its own, with no Base Time
+    assert_near(5.0, g_resolved[1].time, 1e-9, "g_resolved[1].time");
     TEST_ASSERT_EQUAL_STRING("y/c", g_resolved[2].name);
     TEST_ASSERT_TRUE(g_resolved[2].has_time);
     assert_near(100.0, g_resolved[2].time, 1e-9, "g_resolved[2].time");
@@ -305,16 +310,21 @@ void test_resolve_overrides_and_absent_time(void)
     TEST_ASSERT_EQUAL_UINT(2u, SenmlV.n);
 }
 
-// A resolved Name longer than the array it lands in leaves an empty Name and not a truncated one,
-// which would name a different resource.
+// A resolved Name that is longer than its array fails the resolve. A cut Name is the name of another resource, and a
+// Record with no Name is not valid (RFC 8428 sec 4.5.1).
 void test_resolve_refuses_to_truncate_a_name(void)
 {
-    static char long_base[PROTOCORE_SENML_RESOLVED_NAME_MAX + 8];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_base), .val = (uint8_t)('a'), .bytes = (sizeof(long_base) - 1));
-    long_base[sizeof(long_base) - 1] = '\0';
-    const SenmlRecord PACK[1] = {{.base_name = long_base, .name = "x", .value_kind = SENML_VALUE_NUMBER, .value = 1}};
-    TEST_ASSERT_EQUAL_UINT(1u, resolve(PACK, 1));
-    TEST_ASSERT_EQUAL_STRING("", g_resolved[0].name);
+    static char long_base[PROTOCORE_SENML_RESOLVED_NAME_MAX];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = long_base, .val = (uint8_t)'a', .bytes = sizeof(long_base) - 1u);
+    const SenmlRecord PACK[2] = {{.name = "a", .value_kind = SENML_VALUE_NUMBER, .value = 1},
+                                 {.base_name = long_base, .name = "x", .value_kind = SENML_VALUE_NUMBER, .value = 1}};
+    TEST_ASSERT_EQUAL_UINT(0u, resolve(PACK, 2));
+    TEST_ASSERT_FALSE(SenmlV.ok);
+    TEST_ASSERT_EQUAL_STRING("", g_resolved[1].name);
+    long_base[sizeof(long_base) - 2u] = '\0'; // one character less, and the Name fills its array
+    TEST_ASSERT_EQUAL_UINT(2u, resolve(PACK, 2));
+    TEST_ASSERT_TRUE(SenmlV.ok);
+    TEST_ASSERT_EQUAL_CHAR('x', g_resolved[1].name[PROTOCORE_SENML_RESOLVED_NAME_MAX - 2u]);
 }
 
 // Both builders report 0 bytes when the caller's buffer will not hold the whole Pack. Thus a consumer
@@ -386,4 +396,96 @@ void test_missing_arguments_are_refused(void)
     SenmlV.resolved.out = NULL;
     Senml.resolve(senml_work);
     TEST_ASSERT_FALSE(SenmlV.ok);
+}
+
+// The third example of RFC 8428 sec 5.1.2 has the Base Time 1.276020076001e+09. Its last digit is a millisecond. The
+// JSON text keeps each digit, and the CBOR item is a double, because a 32-bit float has steps of 128 seconds there.
+void test_a_time_keeps_its_milliseconds(void)
+{
+    static const SenmlRecord PACK[1] = {{.has_base_time = EMBED_TRUE,
+                                         .base_time = 1.276020076001e+09,
+                                         .name = "v",
+                                         .value_kind = SENML_VALUE_NUMBER,
+                                         .value = 0.1,
+                                         .has_time = EMBED_TRUE,
+                                         .time = -0.5}};
+    TEST_ASSERT_TRUE(json_build(PACK, 1, sizeof(g_json)) > 0u);
+    TEST_ASSERT_EQUAL_STRING("[{\"bt\":1276020076.001,\"n\":\"v\",\"v\":0.1,\"t\":-0.5}]", g_json);
+
+    double time = PACK[0].base_time;
+    uint64_t bits;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bits, .src = &time, .bytes = sizeof(bits));
+    TEST_ASSERT_TRUE(binary_build(PACK, 1, sizeof(g_bin)) > 0u);
+    TEST_ASSERT_EQUAL_HEX8(0x22, g_bin[2]); // -3 (bt)
+    TEST_ASSERT_EQUAL_HEX8(0xFB, g_bin[3]); // a double
+    uint64_t wire = 0u;
+    for (size_t i = 0u; i < 8u; i++)
+    {
+        wire = (wire << 8) | g_bin[4u + i];
+    }
+    TEST_ASSERT_EQUAL_HEX64(bits, wire);
+}
+
+// A value past the range of a 32-bit float is a double also.
+void test_a_large_value_is_a_double(void)
+{
+    static const SenmlRecord PACK[1] = {{.name = "n", .value_kind = SENML_VALUE_NUMBER, .value = 1.0e+300}};
+    static const uint8_t WANT[] = {0x81, 0xA2, 0x00, 0x61, 'n',  0x02, 0xFB, 0x7E,
+                                   0x37, 0xE4, 0x3C, 0x88, 0x00, 0x75, 0x9C};
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), binary_build(PACK, 1, sizeof(g_bin)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_bin, sizeof(WANT));
+    static const SenmlRecord NEGATIVE[1] = {{.name = "n", .value_kind = SENML_VALUE_NUMBER, .value = -1.0e+300}};
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), binary_build(NEGATIVE, 1, sizeof(g_bin)));
+    TEST_ASSERT_EQUAL_HEX8(0xFE, g_bin[7]);
+}
+
+// RFC 8259 sec 6: JSON has no NaN and no infinity. Each of the three number fields refuses them.
+void test_a_number_that_is_not_finite_is_refused(void)
+{
+    const double EACH[3] = {NAN, INFINITY, -INFINITY};
+    for (size_t i = 0u; i < 3u; i++)
+    {
+        const SenmlRecord PACKS[3] = {
+            {.name = "a", .value_kind = SENML_VALUE_NUMBER, .value = EACH[i]},
+            {.name = "a", .has_base_time = EMBED_TRUE, .base_time = EACH[i]},
+            {.name = "a", .has_time = EMBED_TRUE, .time = EACH[i]},
+        };
+        for (size_t k = 0u; k < 3u; k++)
+        {
+            TEST_ASSERT_EQUAL_UINT(0u, json_build(&PACKS[k], 1, sizeof(g_json)));
+            TEST_ASSERT_FALSE(SenmlV.ok);
+            TEST_ASSERT_EQUAL_UINT(0u, binary_build(&PACKS[k], 1, sizeof(g_bin)));
+            TEST_ASSERT_FALSE(SenmlV.ok);
+        }
+    }
+    // The field is not in use here. Thus its content does not count.
+    const SenmlRecord UNUSED = {.name = "a", .value = NAN, .time = NAN, .base_time = NAN};
+    TEST_ASSERT_TRUE(json_build(&UNUSED, 1, sizeof(g_json)) > 0u);
+}
+
+// An empty Pack is an empty array. A Record with no Name, with a string value of NULL, or with no value has no pair for
+// it, and the length of its map agrees.
+void test_absent_fields_have_no_pair(void)
+{
+    TEST_ASSERT_EQUAL_UINT(2u, json_build(NULL, 0, sizeof(g_json)));
+    TEST_ASSERT_EQUAL_STRING("[]", g_json);
+    TEST_ASSERT_EQUAL_UINT(1u, binary_build(NULL, 0, sizeof(g_bin)));
+    TEST_ASSERT_EQUAL_HEX8(0x80, g_bin[0]);
+
+    static const SenmlRecord PACK[2] = {{.base_name = "b", .value_kind = SENML_VALUE_STRING},
+                                        {.unit = "V", .value_kind = SENML_VALUE_NONE}};
+    TEST_ASSERT_TRUE(json_build(PACK, 2, sizeof(g_json)) > 0u);
+    TEST_ASSERT_EQUAL_STRING("[{\"bn\":\"b\"},{\"u\":\"V\"}]", g_json);
+    static const uint8_t WANT[] = {0x82, 0xA1, 0x21, 0x61, 'b', 0xA1, 0x01, 0x61, 'V'};
+    TEST_ASSERT_EQUAL_UINT(sizeof(WANT), binary_build(PACK, 2, sizeof(g_bin)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(WANT, g_bin, sizeof(WANT));
+
+    SenmlV.pack.count = 1u;
+    SenmlV.pack.records = NULL;
+    SenmlV.binary.codec = &Cbor;
+    SenmlV.binary.buf = g_bin;
+    Senml.binary_build(senml_work);
+    TEST_ASSERT_FALSE(SenmlV.ok);
+    TEST_ASSERT_EQUAL_UINT(2u, resolve(PACK, 2));
+    TEST_ASSERT_EQUAL_STRING("b", g_resolved[0].name);
 }
