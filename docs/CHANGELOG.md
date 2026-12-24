@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`94cd43a`](https://github.com/dstroy0/ProtoCore/commit/94cd43a09b2164779983a480fcec2c54c435eb30))
 - update test report + coverage [skip ci] ([`e67e847`](https://github.com/dstroy0/ProtoCore/commit/e67e8471b0dd4e0efe609ddbe181b9f44cfa9b38))
 - update CHANGELOG.md [skip ci] ([`82e8580`](https://github.com/dstroy0/ProtoCore/commit/82e85804dcfeb6648153d3fda525554d7fcc4807))
 - update CHANGELOG.md [skip ci] ([`048732a`](https://github.com/dstroy0/ProtoCore/commit/048732a420ee632857a4cfaa015dc4ab6a43eab7))
@@ -41,6 +42,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The TLS client cuts no server name and no protocol name, and a client with no TLS 1.3 gets a protocol_version alert. ([`fb78abf`](https://github.com/dstroy0/ProtoCore/commit/fb78abf96f5afc6670203d9980a91a160851f45c))
+- The dependency idemIP is at 1285023. ([`c12251f`](https://github.com/dstroy0/ProtoCore/commit/c12251f58909cd6dfcbb68fd2f08dbaf280b01e7))
 - The SMB client signs each SMB 3.1.1 session, sends no data in the clear when the caller wants encryption, and reads the answer behind STATUS_PENDING. ([`2073912`](https://github.com/dstroy0/ProtoCore/commit/2073912f63f3ccfa72ae81468540374817def60c))
 - The port names the interface in each ARP call of idemIP 0d3bf99, and its send path stays out of the build. ([`48572cc`](https://github.com/dstroy0/ProtoCore/commit/48572cc84805166d890ce3879592d4ae5f8d1407))
 - The edge cache suite sends a request before the cache starts. ([`0e7365e`](https://github.com/dstroy0/ProtoCore/commit/0e7365ed71dc0a61f1f65aa3af40771a849a6704))
@@ -126,6 +129,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`c1c016b`](https://github.com/dstroy0/ProtoCore/commit/c1c016b0286f71b217325e8fa79fbd5be0c1c239))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ba6c065`](https://github.com/dstroy0/ProtoCore/commit/ba6c0654e85f8ff281a61c8003dc1a169bf144d5))
 - update the ESP32 build footprint table [skip ci] ([`1c9254c`](https://github.com/dstroy0/ProtoCore/commit/1c9254c4932be495da3052f35a48a6d358525706))
 - update the ESP32 build footprint table [skip ci] ([`ca48edf`](https://github.com/dstroy0/ProtoCore/commit/ca48edf27613a6583b86dfe8f83437ee4e734024))
 - update the ESP32 build footprint table [skip ci] ([`17d2dee`](https://github.com/dstroy0/ProtoCore/commit/17d2deeb938449452a73303d32df81e75bdd4731))
