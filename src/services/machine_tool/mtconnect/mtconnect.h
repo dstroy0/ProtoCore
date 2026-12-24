@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -226,7 +226,8 @@ typedef struct
  * @var MtConnectNs::ring_init
  *                                  empty the observation ring and seat its first sequence
  * @var MtConnectNs::ring_add
- *                                  record one observation, assigning it the next sequence
+ *                                  record one observation and give it the next sequence. A text that does not fit
+ *                                  in its field, or that has a control character, sets ok to false and records nothing
  * @var MtConnectNs::ring_query
  *                                  replay a window of the ring as a streams document
  *
