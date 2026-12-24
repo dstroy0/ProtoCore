@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SCPI / IEEE 488.2 codec (services/instrumentation/scpi/scpi.h).
@@ -604,4 +604,177 @@ void test_status_calls_tolerate_null(void)
 
     TEST_ASSERT_FALSE(protocore_scpi_match(NULL, 4, "*IDN?"));
     TEST_ASSERT_FALSE(protocore_scpi_match("*IDN?", 5, NULL));
+}
+
+static embed_bool number_of(const char *text, double *out)
+{
+    return protocore_scpi_parse_number(
+        text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = MMGR_CARCER_MAX), out);
+}
+
+// A number with more digits than 64 bits have rounds, and an exponent of any length ends. The value is the nearest
+// double, and the compiler gives the same one for the same digits.
+void test_a_number_past_the_mantissa_and_the_exponent(void)
+{
+    static const struct
+    {
+        const char *s;
+        double want;
+    } CASES[] = {
+        {"123456789012345678901234567890", 123456789012345678901234567890.0},
+        {"100000000000000000000000000000", 100000000000000000000000000000.0},
+        {"0.123456789012345678901234567890", 0.123456789012345678901234567890},
+        {"0.1", 0.1},
+        {"1e-3", 1e-3},
+        {"0E99999999999", 0.0},
+        {"1E-99999999999", 0.0},
+    };
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    {
+        double v = 12345.0;
+        TEST_ASSERT_TRUE_MESSAGE(number_of(CASES[i].s, &v), CASES[i].s);
+        TEST_ASSERT_TRUE_MESSAGE(CASES[i].want == v, CASES[i].s);
+    }
+    double v = 0.0;
+    TEST_ASSERT_TRUE(number_of("1E99999999999", &v));
+    TEST_ASSERT_TRUE(v > 1e308);
+    TEST_ASSERT_FALSE(number_of("1E-", &v));
+    TEST_ASSERT_FALSE(number_of("1:", &v));
+    TEST_ASSERT_FALSE(protocore_scpi_parse_number("1", 0, &v));
+}
+
+// The builder refuses a list with an absent argument, and each buffer that is one octet short.
+void test_build_refuses_each_short_buffer(void)
+{
+    static const char *const ARGS[2] = {"1.5", "MAX"};
+    static const char *const HOLE[2] = {"1.5", NULL};
+    static const char WANT[] = "VOLT 1.5,MAX\n";
+    char buf[sizeof(WANT)];
+    for (size_t cap = 0u; cap <= sizeof(buf); cap++)
+    {
+        TEST_ASSERT_EQUAL_UINT(cap == sizeof(buf) ? sizeof(WANT) - 1u : 0u,
+                               protocore_scpi_build(buf, cap, "VOLT", ARGS, 2u));
+    }
+    TEST_ASSERT_EQUAL_STRING(WANT, buf);
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, sizeof(buf), "VOLT", HOLE, 2u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, sizeof(buf), "VOLT", NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(NULL, sizeof(buf), "VOLT", NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_build(buf, 5u, "VOLT", NULL, 0u)); // no room for the newline and the NUL
+}
+
+// A quote inside a string is two quotes. One alone ends the string too early.
+void test_a_single_quote_inside_a_string_is_refused(void)
+{
+    char out[8];
+    TEST_ASSERT_EQUAL_UINT(3u, protocore_scpi_parse_string("\"a\"\"b\"", 6u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("a\"b", out);
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"a\"b\"", 5u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"a\"\"", 4u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"a'", 3u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("xax", 3u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, out, 3u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, out, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string("\"abc\"", 5u, NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_scpi_parse_string(NULL, 5u, out, sizeof(out)));
+}
+
+// Text of the length of each boolean form that is none of them.
+void test_a_text_that_is_no_boolean_is_refused(void)
+{
+    static const char *const BAD[] = {"2", "x", "NO", "OF", "ONE", "ON "};
+    embed_bool v = EMBED_FALSE;
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(
+            protocore_scpi_parse_bool(
+                BAD[i], EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = MMGR_CARCER_MAX), &v),
+            BAD[i]);
+    }
+    TEST_ASSERT_FALSE(protocore_scpi_parse_bool("1", 0u, &v));
+}
+
+// SCPI-99 Vol 2 sec 21.8: the classes -500 to -899 report the events of the ESR, and no class is below them.
+void test_scpi99_event_classes_set_their_esr_bits(void)
+{
+    static const struct
+    {
+        int16_t number;
+        uint8_t bit;
+    } CASES[] = {
+        {-500, SCPI_ESR_PON}, {-599, SCPI_ESR_PON}, {-600, SCPI_ESR_URQ}, {-699, SCPI_ESR_URQ}, {-700, SCPI_ESR_RQC},
+        {-799, SCPI_ESR_RQC}, {-800, SCPI_ESR_OPC}, {-899, SCPI_ESR_OPC}, {-900, 0u},           {-32768, 0u},
+    };
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    {
+        ScpiStatus s;
+        protocore_scpi_status_init(&s);
+        protocore_scpi_push_error(&s, CASES[i].number, NULL);
+        TEST_ASSERT_EQUAL_HEX8(CASES[i].bit, s.esr);
+        TEST_ASSERT_EQUAL_UINT8(1u, s.count);
+    }
+}
+
+static embed_bool matches(const char *input, const char *pattern)
+{
+    return protocore_scpi_match(input, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = input, .cap = MMGR_CARCER_MAX),
+                                pattern);
+}
+
+// An empty node, a suffix with a letter, and a suffix that has no place in an int each match nothing.
+void test_a_node_that_is_no_mnemonic_matches_nothing(void)
+{
+    TEST_ASSERT_TRUE(matches("OUTP2:STAT", "OUTPut2:STATe"));
+    TEST_ASSERT_TRUE(matches("OUTP65535", "OUTPut65535"));
+    static const char *const BAD[] = {"",
+                                      ":",
+                                      "2:STAT",
+                                      "OUTP2:",
+                                      "OUTP2::STAT",
+                                      "OUTP2x:STAT",
+                                      "OUT_P2:STAT",
+                                      "OUTP4294967298:STAT",
+                                      "OUTP65538:STAT",
+                                      "?"};
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(matches(BAD[i], "OUTPut2:STATe"), BAD[i]);
+    }
+    TEST_ASSERT_FALSE(matches("OUTP", ""));
+    TEST_ASSERT_FALSE(matches("OUTP", "OUTPut99999999999"));
+    TEST_ASSERT_FALSE(matches("*RS", "*RST"));
+    TEST_ASSERT_FALSE(protocore_scpi_match(NULL, 0u, "OUTPut"));
+    TEST_ASSERT_FALSE(protocore_scpi_match("OUTP", 4u, NULL));
+}
+
+// A command that the enumeration does not have gives an empty text.
+void test_a_common_command_that_is_not_there(void)
+{
+    TEST_ASSERT_EQUAL_STRING("", protocore_scpi_common((ScpiCommon)0x7F));
+}
+
+// An exponent ends at the first octet that is no digit, and the rest makes the number wrong.
+void test_an_exponent_with_another_octet_is_refused(void)
+{
+    static const char *const BAD[] = {"1e5.", "1e5x", "1e+", "1e", "1e-."};
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
+        double value = 7.0;
+        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_number(BAD[i], len, &value), BAD[i]);
+    }
+}
+
+// The octet behind '#' is a digit. An indefinite block has its line feed at least.
+void test_a_block_with_a_wrong_second_octet_is_refused(void)
+{
+    static const char *const BAD[] = {"#0", "#/1a", "#:1a", "#A1a"};
+    const uint8_t *data = NULL;
+    size_t dlen = 0u;
+    size_t consumed = 0u;
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[i], .cap = 16u);
+        TEST_ASSERT_FALSE_MESSAGE(protocore_scpi_parse_block((const uint8_t *)BAD[i], len, &data, &dlen, &consumed),
+                                  BAD[i]);
+    }
 }

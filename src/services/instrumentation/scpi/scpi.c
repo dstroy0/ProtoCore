@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -14,6 +14,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h" // the one frame engine
 #include "services/instrumentation/scpi/scpi.h"
+#include "transformo/transformo.h" // muto: decimal digits to a double
 
 EMBED_BEGIN_DECLS
 
@@ -22,36 +23,16 @@ static const mmgr_field SCPI_REAL[] = {{MMGR_FK_G, 10, 0, NULL}, MMGR_END};
 
 // ── small helpers ──────────────────────────────────────────────────────────────────────────────
 
-static char lower(char c)
-{
-    return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
-}
-
-// Case-insensitive equality of two byte ranges.
+// Case-insensitive equality of two byte ranges, where b is not empty.
 static embed_bool ieq(const char *a, size_t alen, const char *b, size_t blen)
 {
-    if (alen != blen)
-    {
-        return EMBED_FALSE;
-    }
-    for (size_t i = 0; i < alen; i++)
-    {
-        if (lower(a[i]) != lower(b[i]))
-        {
-            return EMBED_FALSE;
-        }
-    }
-    return EMBED_TRUE;
+    return alen == blen &&
+           EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = a, .other = b, .cap = blen, .ci = EMBED_TRUE);
 }
 
 static embed_bool is_digit(char c)
 {
     return c >= '0' && c <= '9';
-}
-
-static embed_bool is_alpha(char c)
-{
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
 // ── common commands ────────────────────────────────────────────────────────────────────────────
@@ -115,7 +96,7 @@ size_t protocore_scpi_build(char *buf, size_t cap, const char *header, const cha
         }
         char sep = (i == 0) ? ' ' : ',';
         size_t alen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args[i], .cap = cap);
-        if (p + 1 + alen + 1 >= cap) // sep + arg + the trailing '\n' + NUL
+        if (p + 1 + alen + 1 >= cap) // sep + arg + the '\n' at the end + NUL
         {
             return 0;
         }
@@ -138,7 +119,7 @@ size_t protocore_scpi_fmt_real(char *buf, size_t cap, double v)
     {
         return 0;
     }
-    // %g renders NR2 (fixed) or NR3 (scientific) and trims trailing zeros - exactly the SCPI forms.
+    // %g renders NR2 (fixed) or NR3 (scientific) and drops each 0 at the end. SCPI has the same forms.
     // The frame's own contract is this function's contract: bytes written, or 0 with buf emptied.
     return EMBED_CALL(numer.build, NumerosCfg, .out = buf, .cap = cap, .spec = SCPI_REAL,
                       .vals = (const mmgr_fval[]){MMGR_VG(v)}, .nvals = 1);
@@ -146,23 +127,39 @@ size_t protocore_scpi_fmt_real(char *buf, size_t cap, double v)
 
 // ── response parsers ───────────────────────────────────────────────────────────────────────────
 
-// Fold the digit run at s[*i] into *acc, advancing *i past it. Returns how many digits were consumed.
-static int scan_digits(const char *s, size_t len, size_t *i, double *acc)
+// A number while its digits come in: the mantissa, its decimal exponent, and what no longer fits the mantissa.
+typedef struct
 {
-    int n = 0;
+    embed_u64 mant;   ///< the digits that fit 64 bits
+    embed_iword ex;   ///< decimal places that the mantissa is away from the value
+    embed_iword lost; ///< not 0 when a dropped digit was not 0, and the conversion then rounds it
+    embed_bool any;   ///< the number has a digit
+} ScpiDecimal;
+
+// Take the digit run at s[*i] into the number, and move *i past it. A digit of the fraction moves the exponent down.
+static void scan_digits(const char *s, size_t len, size_t *i, ScpiDecimal *number, embed_bool fraction)
+{
     while (*i < len && is_digit(s[*i]))
     {
-        *acc = *acc * 10.0 + (s[*i] - '0');
-        n++;
+        const embed_bool taken = EMBED_CALL(muto.take, TransformoCfg, .mant = &number->mant, .digit = s[*i]);
+        if (taken && fraction)
+        {
+            number->ex--;
+        }
+        if (!taken)
+        {
+            number->ex += fraction ? 0 : 1;
+            number->lost |= s[*i] - '0';
+        }
+        number->any = EMBED_TRUE;
         (*i)++;
     }
-    return n;
 }
 
-// Optional E[+-]ddd suffix. Absent is not an error (*exp stays 0); false only for an E with no digits.
-static embed_bool scan_exponent(const char *s, size_t len, size_t *i, int *exp)
+// Optional E[+-]ddd suffix. Absent is not an error; false only for an E with no digits. The value stops to grow at
+// MMGR_MUTO_EXP_LIMIT, where each double is 0 or infinity already.
+static embed_bool scan_exponent(const char *s, size_t len, size_t *i, ScpiDecimal *number)
 {
-    *exp = 0;
     if (*i >= len || (s[*i] != 'e' && s[*i] != 'E'))
     {
         return EMBED_TRUE;
@@ -174,36 +171,18 @@ static embed_bool scan_exponent(const char *s, size_t len, size_t *i, int *exp)
         neg = (s[*i] == '-');
         (*i)++;
     }
-    int digits = 0;
+    const size_t first = *i;
+    embed_iword exp = 0;
     while (*i < len && is_digit(s[*i]))
     {
-        *exp = *exp * 10 + (s[*i] - '0');
-        digits++;
+        if (exp < MMGR_MUTO_EXP_LIMIT)
+        {
+            exp = exp * 10 + (s[*i] - '0');
+        }
         (*i)++;
     }
-    if (digits == 0)
-    {
-        return EMBED_FALSE;
-    }
-    if (neg)
-    {
-        *exp = -*exp;
-    }
-    return EMBED_TRUE;
-}
-
-// Repeated multiply/divide and not pow(): no libm dependency, and the digit counts here are small.
-static double apply_scale(double v, int scale)
-{
-    for (int k = 0; k < scale; k++)
-    {
-        v *= 10.0;
-    }
-    for (int k = 0; k < -scale; k++)
-    {
-        v /= 10.0;
-    }
-    return v;
+    number->ex += neg ? -exp : exp;
+    return *i != first;
 }
 
 embed_bool protocore_scpi_parse_number(const char *s, size_t len, double *out)
@@ -219,31 +198,25 @@ embed_bool protocore_scpi_parse_number(const char *s, size_t len, double *out)
         neg = (s[i] == '-');
         i++;
     }
-    double mant = 0.0;
-    int digits = scan_digits(s, len, &i, &mant);
-    int frac = 0; // number of fractional digits accumulated
+    ScpiDecimal number = {0};
+    scan_digits(s, len, &i, &number, EMBED_FALSE);
     if (i < len && s[i] == '.')
     {
         i++;
-        frac = scan_digits(s, len, &i, &mant);
-        digits += frac;
+        scan_digits(s, len, &i, &number, EMBED_TRUE);
     }
-    if (digits == 0) // no mantissa digit on either side of the point
+    // A number has a digit on one side of the point.
+    if (!number.any || !scan_exponent(s, len, &i, &number))
     {
         return EMBED_FALSE;
     }
-    int exp = 0;
-    if (!scan_exponent(s, len, &i, &exp))
-    {
-        return EMBED_FALSE;
-    }
-    if (i != len) // trailing junk -> not a clean numeric field
+    if (i != len) // text after the number: the field is no number
     {
         return EMBED_FALSE;
     }
 
-    double val = apply_scale(mant, exp - frac); // decimal point and exponent applied together
-    *out = neg ? -val : val;
+    *out =
+        EMBED_CALL(muto.scale, TransformoCfg, .mant = &number.mant, .ex = number.ex, .rest = number.lost, .neg = neg);
     return EMBED_TRUE;
 }
 
@@ -297,7 +270,7 @@ size_t protocore_scpi_parse_string(const char *s, size_t len, char *out, size_t 
             // a doubled quote inside is one literal quote; anything else is a malformed close
             if (i + 2 < len && s[i + 1] == q)
             {
-                adv = 2; // step over the pair, emitting the single quote below
+                adv = 2; // step over the pair, and write one quote below
             }
             else
             {
@@ -330,11 +303,11 @@ embed_bool protocore_scpi_parse_block(const uint8_t *buf, size_t len, const uint
             return EMBED_FALSE;
         }
         *data = buf + 2;
-        *data_len = len - 3; // drop the leading "#0" and the trailing NL
+        *data_len = len - 3; // drop the "#0" in front and the NL at the end
         *consumed = len;
         return EMBED_TRUE;
     }
-    if (n < '1' || n > '9') // definite: one nonzero digit giving the length-field width
+    if (n < '1' || n > '9') // definite: one digit from 1 to 9 gives the width of the length
     {
         return EMBED_FALSE;
     }
@@ -366,8 +339,8 @@ embed_bool protocore_scpi_parse_block(const uint8_t *buf, size_t len, const uint
 
 // ── IEEE 488.2 / SCPI status model ─────────────────────────────────────────────────────────────
 
-// The standard SCPI error/event messages (SCPI-99 Vol 2, "Error and Event Handling"). Only the
-// common standard numbers are tabled; an unknown number yields "" (the app supplies its own text).
+// The standard SCPI error/event messages (SCPI-99 Vol 2, "Error and Event Handling"). The table has
+// the common standard numbers only. Another number gives "", and the application supplies its text.
 typedef struct
 {
     int16_t number;
@@ -453,15 +426,18 @@ void protocore_scpi_event(ScpiStatus *s, uint8_t esr_bits)
     }
 }
 
-// Map an error/event number to the ESR bit it latches, per SCPI-99 Vol 2 §21.8 class ranges:
-// -1xx CME, -2xx EXE, -3xx (and positive device-specific) DDE, -4xx QYE, -5xx PON, -6xx URQ,
-// -7xx RQC, -8xx OPC. 0 = No error latches nothing.
+// Give the ESR bit that an error/event number latches. SCPI-99 Vol 2 sec 21.8 gives the ranges of the classes:
+//
+// ```
+//   -1xx CME   -2xx EXE   -3xx DDE   -4xx QYE   -5xx PON   -6xx URQ   -7xx RQC   -8xx OPC
+// ```
+//
+// A positive number belongs to the device, and it is DDE. The caller takes 0, the number of no error, before this.
 static uint8_t esr_bit_for(int16_t number)
 {
-    if (number >= 0)
+    if (number > 0)
     {
-        return number == 0 ? 0 : SCPI_ESR_DDE;
-        // caller) already returns on number==0 before calling this
+        return SCPI_ESR_DDE;
     }
     if (number > -200)
     {
@@ -578,14 +554,18 @@ void protocore_scpi_cls(ScpiStatus *s)
 
 // ── SCPI short/long-form header matcher ────────────────────────────────────────────────────────
 
-// Parse a decimal numeric suffix; empty defaults to 1 (SCPI numeric-suffix rule). -1 on a non-digit.
-static int suffix_val(const char *s, size_t len)
+// The most that a numeric suffix can be. No instrument has a channel past it, and the value stays inside an int.
+#define SCPI_SUFFIX_MAX 65535
+
+// Parse a decimal numeric suffix; empty defaults to 1 (SCPI numeric-suffix rule). -1 on a non-digit, and on a suffix
+// past SCPI_SUFFIX_MAX.
+static int32_t suffix_val(const char *s, size_t len)
 {
     if (len == 0)
     {
         return 1;
     }
-    int v = 0;
+    int32_t v = 0;
     for (size_t i = 0; i < len; i++)
     {
         if (!is_digit(s[i]))
@@ -593,47 +573,35 @@ static int suffix_val(const char *s, size_t len)
             return -1;
         }
         v = v * 10 + (s[i] - '0');
+        if (v > SCPI_SUFFIX_MAX)
+        {
+            return -1;
+        }
     }
     return v;
+}
+
+// The octets of a node in front of its numeric suffix.
+static size_t mnemonic_len(const char *node, size_t len)
+{
+    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = node, .cap = len, .other = "0123456789");
 }
 
 // Match one header node: input [i,ilen) vs pattern [p,plen) (uppercase run = short form).
 static embed_bool match_node(const char *i, size_t ilen, const char *p, size_t plen)
 {
-    if (ilen == 0 || plen == 0)
+    const size_t palpha = mnemonic_len(p, plen);
+    const size_t pshort =
+        EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = p, .cap = palpha, .other = "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    const size_t ialpha = mnemonic_len(i, ilen);
+    // The input must equal the short form OR the whole long form (case-insensitive). An empty node equals neither.
+    if (ialpha == 0 || (!ieq(i, ialpha, p, pshort) && !ieq(i, ialpha, p, palpha)))
     {
         return EMBED_FALSE;
     }
-    // pattern alpha length + short-form (uppercase-prefix) length
-    size_t palpha = 0;
-    while (palpha < plen && is_alpha(p[palpha]))
-    {
-        palpha++;
-    }
-    size_t pshort = 0;
-    // ">= 'A'" false is unreachable: every byte here already passed is_alpha() in the palpha loop above,
-    // and both alpha ranges ('A'-'Z', 'a'-'z') satisfy >= 'A'; the branch data for a multi-line "&&" chain
-    // lands on the line each sub-test's operator sits on. Thus the marker must sit on this line, not the
-    // "<= 'Z'" continuation below, to actually take effect.
-    while (pshort < palpha && p[pshort] >= 'A' && p[pshort] <= 'Z')
-    {
-        pshort++;
-    }
-    // input alpha length
-    size_t ialpha = 0;
-    while (ialpha < ilen && is_alpha(i[ialpha]))
-    {
-        ialpha++;
-    }
-    // the input alpha must equal the short form OR the whole long form (case-insensitive)
-    if (!ieq(i, ialpha, p, pshort) && !ieq(i, ialpha, p, palpha))
-    {
-        return EMBED_FALSE;
-    }
-    // numeric suffix (rest of each node) - omitted defaults to 1
-    int pv = suffix_val(p + palpha, plen - palpha);
-    int iv = suffix_val(i + ialpha, ilen - ialpha);
-    return pv >= 0 && iv >= 0 && pv == iv;
+    // The numeric suffix is the rest of each node, and an omitted one is 1.
+    const int32_t iv = suffix_val(i + ialpha, ilen - ialpha);
+    return iv >= 0 && iv == suffix_val(p + palpha, plen - palpha);
 }
 
 embed_bool protocore_scpi_match(const char *input, size_t input_len, const char *pattern)
@@ -643,13 +611,8 @@ embed_bool protocore_scpi_match(const char *input, size_t input_len, const char 
         return EMBED_FALSE;
     }
     // clip the input to its header (everything before the first space)
-    size_t hlen = 0;
-    while (hlen < input_len && input[hlen] != ' ')
-    {
-        hlen++;
-    }
     const char *ip = input;
-    size_t irem = hlen;
+    size_t irem = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = input, .cap = input_len, .other = " ");
 
     // common command: match the whole token case-insensitively
     if (pattern[0] == '*')
@@ -677,25 +640,14 @@ embed_bool protocore_scpi_match(const char *input, size_t input_len, const char 
     if (pq)
     {
         prem--;
-    }
-    if (iq)
-    {
         irem--;
     }
 
     // walk the ':'-separated nodes in lockstep
     while (EMBED_TRUE)
     {
-        size_t pn = 0;
-        while (pn < prem && pp[pn] != ':')
-        {
-            pn++;
-        }
-        size_t in = 0;
-        while (in < irem && ip[in] != ':')
-        {
-            in++;
-        }
+        const size_t pn = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = pp, .cap = prem, .other = ":");
+        const size_t in = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = ip, .cap = irem, .other = ":");
         if (!match_node(ip, in, pp, pn))
         {
             return EMBED_FALSE;
