@@ -123,7 +123,6 @@ src/crypto/x509/x509_verify/x509_verify.c	18
 src/crypto/x509/x509_verify/x509_verify.h	22
 src/derived_sizing.h	16
 src/network_drivers/application/dns/dns_resolver/dns_resolver.c	1
-src/network_drivers/application/file_serving/file_serving.h	22
 src/network_drivers/application/http_range/http_range.c	4
 src/network_drivers/application/http_range/http_range.h	3
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.h	13
@@ -164,8 +163,6 @@ src/network_drivers/presentation/codec/hpack_prim/hpack_prim.c	5
 src/network_drivers/presentation/codec/hpack_prim/hpack_prim.h	6
 src/network_drivers/presentation/codec/inflate/inflate.c	2
 src/network_drivers/presentation/codec/inflate/inflate.h	3
-src/network_drivers/presentation/codec/json/json.c	9
-src/network_drivers/presentation/codec/json/json.h	10
 src/network_drivers/presentation/codec/msgpack/msgpack.c	1
 src/network_drivers/presentation/codec/msgpack/msgpack.h	7
 src/network_drivers/presentation/codec/multipart/multipart.c	9
@@ -581,8 +578,6 @@ src/shared/der/der.c	5
 src/shared/der/der.h	11
 src/shared/hex/hex.c	7
 src/shared/hex/hex.h	7
-src/shared/http_date/http_date.c	7
-src/shared/http_date/http_date.h	9
 src/shared/ip/ip.c	14
 src/shared/ip/ip.h	7
 src/shared/log/log.c	10
@@ -631,7 +626,6 @@ test/core_setup/hal/host/protocore_dma_host.h	14
 test/core_setup/hal/host/protocore_net_pcap.h	6
 test/env/application/test_response_headers/test_response_headers.c	5
 test/env/http/test_h3_e2e/test_h3_e2e.c	2
-test/env/server/test_range/test_range.c	2
 test/env/transport/test_client/test_client.c	4
 test/harness_test.py	3
 test/interop/h3/h3_server.cpp	2
@@ -1153,7 +1147,6 @@ test/unit/src/network_drivers/presentation/codec/base64/test_base64/test_base64.
 test/unit/src/network_drivers/presentation/codec/cbor/test_cbor/test_cbor.c	25
 test/unit/src/network_drivers/presentation/codec/deflate/test_deflate/test_deflate.c	25
 test/unit/src/network_drivers/presentation/codec/inflate/test_inflate/test_inflate.c	23
-test/unit/src/network_drivers/presentation/codec/json/test_json/test_json.c	20
 test/unit/src/network_drivers/presentation/codec/multipart/test_multipart/test_multipart.c	1
 test/unit/src/network_drivers/presentation/http/http2/test_h2_frame/test_h2_frame.c	13
 test/unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn/test_h3_conn.c	1
@@ -1271,7 +1264,6 @@ test/unit/src/services/transportation/nema_ts2/test_nema_ts2/test_nema_ts2.c	10
 test/unit/src/services/transportation/ntcip/test_ntcip/test_ntcip.c	12
 test/unit/src/shared/crc/test_crc/test_crc.c	21
 test/unit/src/shared/hex/test_hex/test_hex.c	12
-test/unit/src/shared/http_date/test_http_date/test_http_date.c	16
 test/unit/src/shared/ip/test_ip/test_ip.c	16
 test/unit/src/shared/log/test_log/test_log.c	26
 test/unit/src/shared/pcap/test_pcap/test_pcap.c	8

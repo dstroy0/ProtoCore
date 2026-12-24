@@ -1,39 +1,46 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file json.h
  * @brief Layer 6 (Presentation) - zero-heap JSON: a bounded writer and top-level reader.
  *
- * A deliberately small JSON helper for the common IoT shapes (a flat-ish object
- * of strings / numbers / booleans, with bounded nesting). It allocates nothing:
- * the writer formats into a caller-provided buffer, and the reader scans a
- * NUL-terminated body in place. ArduinoJson remains the option when you need a
- * full DOM - it heap-allocates, which this library avoids.
+ * A small JSON helper for the usual IoT shapes: an object of strings, numbers and booleans, with a bounded count of
+ * open containers. It allocates nothing. The writer formats into a buffer of the caller, and the reader scans a
+ * document in place. For a full DOM use ArduinoJson, which allocates on the heap.
  *
  * ## Writing
  * @code
  *   char buf[128];
  *   protocore_json_writer w;
- *   Json.init(&w, buf, sizeof(buf));
- *   Json.begin_object(&w);
- *     Json.kv_str(&w, "status", "ok");
- *     Json.kv_int(&w, "count", 3);
- *     Json.key(&w, "items"); Json.begin_array(&w);
- *       Json.put_str(&w, "a"); Json.put_str(&w, "b");
- *     Json.end_array(&w);
- *   Json.end_object(&w);
- *   if (protocore_json_ok(&w)) server.send(slot, 200, "application/json", protocore_json_c_str(&w));
- *   // -> {"status":"ok","count":3,"items":["a","b"]}
+ *   JsonV.init_args.w = &w;
+ *   JsonV.init_args.buf = buf;
+ *   JsonV.init_args.cap = sizeof(buf);
+ *   Json.init(work);
+ *   JsonV.begin_object_args.w = &w;
+ *   Json.begin_object(work);
+ *   JsonV.kv_int_args.w = &w;
+ *   JsonV.kv_int_args.k = "count";
+ *   JsonV.kv_int_args.v = 3;
+ *   Json.kv_int(work);
+ *   JsonV.end_object_args.w = &w;
+ *   Json.end_object(work);
+ *   if (protocore_json_ok(&w)) send_text(conn, 200, "application/json", protocore_json_c_str(&w)); // {"count":3}
  * @endcode
  *
- * ## Reading (top-level keys of an object body)
+ * ## Reading (the members of the outer object)
  * @code
  *   char ssid[33];
- *   if (Json.get_str(req->body, "ssid", ssid, sizeof(ssid))) { ... }
- *   long port;
- *   if (Json.get_int(req->body, "port", &port)) { ... }
+ *   JsonV.get_str_args.json = body;
+ *   JsonV.get_str_args.key = "ssid";
+ *   JsonV.get_str_args.out = ssid;
+ *   JsonV.get_str_args.out_cap = sizeof(ssid);
+ *   Json.get_str(work);
+ *   if (JsonV.ok) { ... }
  * @endcode
+ *
+ * The reader gives a value whole or not at all. A string that does not fit, or that has no closing quote, gives an
+ * empty text and ok false. A number with a fraction, with an exponent or past a long gives ok false.
  */
 
 #ifndef PROTOCORE_JSON_H
@@ -51,14 +58,11 @@ EMBED_BEGIN_DECLS
 /**
  * @brief Builds a JSON document into a fixed caller buffer, no heap.
  *
- * Commas, key quoting, and string escaping are emitted automatically. On buffer
- * overflow or a structural error (nesting past JSON_MAX_DEPTH), writing stops
- * and protocore_json_ok() returns false; protocore_json_c_str() still yields a NUL-terminated
- * (truncated) string so a partial result never runs off the end.
+ * The writer puts the commas, the quotes and the escapes. A piece that does not fit ends the document. More open
+ * containers than JSON_MAX_DEPTH end it too. The call protocore_json_ok() is then false. The call
+ * protocore_json_c_str() gives the pieces before that one, with a NUL at their end.
  *
- * The caller owns the struct as well as the buffer. Thus the whole writer is one
- * local with no allocation behind it. Its fields are the writer's business:
- * reach them through the calls below, never directly.
+ * The caller owns the struct and the buffer. Its members are for the writer alone: a caller uses the calls below.
  */
 typedef struct
 {
@@ -66,9 +70,9 @@ typedef struct
     size_t cap;
     size_t len;
     embed_bool ok;
-    embed_bool after_key;                  // next value follows a key(): suppress its comma
+    embed_bool after_key;                  // a key is in front of the next value, which has no comma
     uint8_t depth;                         // open containers
-    embed_bool need_comma[JSON_MAX_DEPTH]; // per-level: has a prior item been emitted?
+    embed_bool need_comma[JSON_MAX_DEPTH]; // for each open container: it has an item
 } protocore_json_writer;
 
 /** @brief False after any overflow / structural error. */
@@ -244,13 +248,13 @@ typedef struct
 /**
  * @brief Layer 6 (Presentation) - zero-heap JSON: a bounded writer and top-level reader.
  *
- * A caller sets the members a call takes, invokes it through ::Json with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes. It then calls through ::Json with a borrow, and reads the outcome off
+ * ::JsonV.
  *
  * @code{.c}
- *   Json.init_args.w = ...;
- *   Json.init_args.buf = ...;
- *   Json.init_args.cap = ...;
+ *   JsonV.init_args.w = ...;
+ *   JsonV.init_args.buf = ...;
+ *   JsonV.init_args.cap = ...;
  *   Json.init(work);
  * @endcode
  *
@@ -299,7 +303,7 @@ typedef struct
  * @var JsonVars::ok
  *                    a call's true/false outcome
  * @var JsonNs::init
- *                    bind the writer to a caller buffer, capacity including the NUL
+ *                    bind the writer to a buffer of the caller. The capacity has room for the NUL
  * @var JsonNs::begin_object
  *                            open `{`, as a value or an element where that applies
  * @var JsonNs::end_object

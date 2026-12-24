@@ -1,14 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the zero-heap JSON writer and top-level reader
 // (network_drivers/presentation/codec/json/json.h).
 //
-// RFC 8259 sec 7 publishes one worked example of the hardest thing a JSON string carries: the G
-// clef U+1D11E written as the UTF-16 surrogate pair "\uD834\uDD1E". test_rfc8259_g_clef_surrogate
-// is the load-bearing case - a reader that combines the pair and re-encodes it as UTF-8 gets the
-// four octets RFC 3629 defines for that code point, and one that treats each half as a code point
-// of its own does not. The writer's anchor is the object printed verbatim in RFC 8259 sec 13.
+// RFC 8259 sec 7 gives the G clef U+1D11E as the surrogate pair "\uD834\uDD1E". The case test_rfc8259_g_clef_surrogate
+// reads it: a correct reader gives the four octets of RFC 3629 for that code point. The writer builds the object that
+// RFC 8259 sec 13 prints.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -136,9 +134,8 @@ void test_rfc8259_section_13_example_document(void)
         protocore_json_length(w));
 }
 
-// RFC 8259 sec 7: quotation mark, reverse solidus and U+0000..U+001F MUST be escaped. The grammar
-// gives two-character forms for %x22 %x5C %x62 %x66 %x6E %x72 %x74 and \uXXXX for the rest; solidus
-// is in `unescaped` (%x2F is inside %x23-5B) so it travels as itself.
+// RFC 8259 sec 7: a string escapes the quotation mark, the reverse solidus and U+0000 to U+001F. The grammar has
+// escapes of two characters for %x22 %x5C %x62 %x66 %x6E %x72 %x74, and \uXXXX for the rest. A solidus needs no escape.
 void test_rfc8259_mandatory_escapes(void)
 {
     static const char V[] = {'q', '"', '\\', 0x01, 0x1f, '\b', '\f', '\n', '\r', '\t', '/', '\0'};
@@ -155,7 +152,7 @@ void test_rfc8259_mandatory_escapes(void)
     TEST_ASSERT_EQUAL_STRING("{\"k\":\"q\\\"\\\\\\u0001\\u001f\\b\\f\\n\\r\\t/\"}", protocore_json_c_str(w));
 }
 
-// A member name is a string too. Thus the same escaping applies to it.
+// A member name is a string too. Thus it has the same escapes.
 void test_member_name_is_escaped(void)
 {
     protocore_json_writer *w = wr();
@@ -170,7 +167,7 @@ void test_member_name_is_escaped(void)
     TEST_ASSERT_EQUAL_STRING("{\"a\\\"b\":1}", protocore_json_c_str(w));
 }
 
-// RFC 8259 sec 3: the three literal names are false / null / true, lowercase, and nothing else.
+// RFC 8259 sec 3: the three literal names are false / null / true, in lower case.
 void test_rfc8259_literal_names(void)
 {
     protocore_json_writer *w = wr();
@@ -222,7 +219,8 @@ void test_rfc8259_g_clef_surrogate(void)
 }
 
 // The three shorter UTF-8 widths, each derived from RFC 3629's pattern the same way.
-//   U+005C  -> 0x5C                      (RFC 8259 sec 7's own single-reverse-solidus example)
+// RFC 8259 sec 7 has the first one as an example.
+//   U+005C  -> 0x5C
 //   U+00E9  -> C0|(E9>>6)=C3, 80|(E9&3F)=A9
 //   U+20AC  -> E0|(20AC>>12)=E2, 80|((20AC>>6)&3F)=82, 80|(20AC&3F)=AC
 void test_rfc3629_escape_widths(void)
@@ -240,8 +238,8 @@ void test_rfc3629_escape_widths(void)
     TEST_ASSERT_EQUAL_MEMORY("\xE2\x82\xAC", out, 3);
 }
 
-// RFC 8259 sec 8.2 names "\uDEAD" as a single unpaired UTF-16 surrogate that the grammar admits but
-// that encodes no character. It is replaced with U+FFFD, whose UTF-8 form is
+// RFC 8259 sec 8.2 names "\uDEAD" as one UTF-16 surrogate with no partner. The grammar admits it, and it encodes no
+// character. The reader gives U+FFFD for it. Its UTF-8 form is
 //   E0|(FFFD>>12)=EF, 80|((FFFD>>6)&3F)=BF, 80|(FFFD&3F)=BD.
 void test_rfc8259_unpaired_surrogate(void)
 {
@@ -250,7 +248,7 @@ void test_rfc8259_unpaired_surrogate(void)
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xEF\xBF\xBD", out, 3);
 
-    // a high surrogate whose partner is not a low surrogate is unpaired too
+    // A high surrogate in front of another character has no partner too
     TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\u0041\"}", "k", out, sizeof(out)));
     TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (out), .cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_MEMORY("\xEF\xBF\xBD"
@@ -268,9 +266,8 @@ void test_rfc8259_two_character_escapes(void)
     TEST_ASSERT_EQUAL_STRING(WANT, out);
 }
 
-// The reader walks members of the top-level object only. In the sec 13 document the sole top-level
-// member is Image. Thus Width - which appears twice, nested - is not found, and Image itself is an
-// object and not a string.
+// The reader walks the members of the outer object only. The document of sec 13 has one: Image. Thus the reader does
+// not find Width, which is inside it two times. Image is an object, and get_str does not give an object.
 void test_reader_matches_only_top_level_members(void)
 {
     char out[64];
@@ -303,8 +300,8 @@ void test_reader_matches_only_top_level_members(void)
     TEST_ASSERT_FALSE(JsonV.ok);
 }
 
-// Whitespace between tokens carries no meaning (RFC 8259 sec 2). Thus a member found in the RFC's own
-// laid-out text is found in the compact form too.
+// RFC 8259 sec 2: the whitespace between tokens is insignificant. Thus the reader finds a member with it and without
+// it.
 void test_reader_skips_insignificant_whitespace(void)
 {
     char out[32];
@@ -389,8 +386,7 @@ void test_write_read_round_trip(void)
     TEST_ASSERT_FALSE(b);
 }
 
-// A value of the wrong shape is refused and not coerced: a quoted number is not an integer and a
-// quoted "true" is not a boolean.
+// The reader converts no type. A number in quotes is a string, and "true" in quotes is a string.
 void test_reader_refuses_a_mismatched_type(void)
 {
     long n = 0;
@@ -422,7 +418,7 @@ void test_reader_refuses_a_mismatched_type(void)
     TEST_ASSERT_FALSE(JsonV.ok);
 }
 
-// A missing member, a non-object body and a null argument are all reported, never guessed at.
+// An absent member, a document that is no object, and a NULL argument each give ok false.
 void test_reader_guards(void)
 {
     char out[8];
@@ -492,18 +488,202 @@ void test_reader_guards(void)
     TEST_ASSERT_FALSE(JsonV.ok);
 }
 
-// A destination shorter than the value truncates to capacity and still terminates, and not
-// running past the buffer.
-void test_reader_truncates_to_capacity(void)
+// A part of a string is another string. A value that does not fit gives no text and no success.
+void test_a_string_that_does_not_fit_is_refused(void)
 {
     char out[4];
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"abcdefgh\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"abc\"}", "k", out, sizeof(out)));
     TEST_ASSERT_EQUAL_STRING("abc", out);
+    TEST_ASSERT_FALSE(get_str("{\"k\":\"abcd\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("", out);
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"a\\u00e9\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("a\xC3\xA9", out);
+    TEST_ASSERT_FALSE(get_str("{\"k\":\"ab\\u00e9\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("", out);
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\"}", "k", out, 1u));
+}
 
-    // a multi-byte escape is emitted whole or not at all: two bytes do not fit in the one left here
-    char tight[3];
-    TEST_ASSERT_TRUE(get_str("{\"k\":\"a\\u00e9\"}", "k", tight, sizeof(tight)));
-    TEST_ASSERT_EQUAL_STRING("a", tight);
+// RFC 8259 sec 7 has eight escapes of one character and the \u form with four digits. U+0000 ends a C text, thus
+// the reader refuses it. A string has a closing quote.
+void test_rfc8259_s7_a_malformed_string_is_refused(void)
+{
+    static const char *const ROWS[] = {
+        "{\"k\":\"a\\x\"}",        "{\"k\":\"a\\u12\"}", "{\"k\":\"a\\uzzzz\"}", "{\"k\":\"a\\u0000b\"}",
+        "{\"k\":\"a\\u12",         "{\"k\":\"a\\u",      "{\"k\":\"a\\",         "{\"k\":\"a",
+        "{\"j\\x\":1,\"k\":\"\"}", "{\"j\":\"a\\",       "{\"j\":\"a",           "{\"j",
+    };
+    char out[16];
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(get_str(ROWS[row], "k", out, sizeof(out)), ROWS[row]);
+    }
+    // Each surrogate with no partner gives U+FFFD, and the text behind it stays
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834x\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBDx", out);
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\n\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBD\n", out);
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uD834\\uE000\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBD\xEE\x80\x80", out);
+    TEST_ASSERT_FALSE(get_str("{\"k\":\"\\uD834\\uXX\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\":\"\\uFFFF\"}", "k", out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING("\xEF\xBF\xBF", out);
+}
+
+// RFC 8259 sec 8.3: a name with an escape is equal to the name that it decodes to. A name that only starts as the key
+// is another name.
+void test_rfc8259_s8_3_a_name_compares_with_its_escapes_decoded(void)
+{
+    char out[8];
+    TEST_ASSERT_TRUE(get_str("{\"\\u006bey\":\"v\"}", "key", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"k\\\"y\":\"v\"}", "k\"y", out, sizeof(out)));
+    TEST_ASSERT_FALSE(get_str("{\"keys\":\"v\"}", "key", out, sizeof(out)));
+    TEST_ASSERT_FALSE(get_str("{\"ke\":\"v\"}", "key", out, sizeof(out)));
+    TEST_ASSERT_FALSE(get_str("{\"kay\":\"v\"}", "key", out, sizeof(out)));
+    TEST_ASSERT_TRUE(get_str("{\"\":\"v\"}", "", out, sizeof(out)));
+}
+
+// The reader steps past each value in front of the member. A value with no end, and a text that is no JSON, end the
+// walk.
+void test_the_reader_steps_past_each_value(void)
+{
+    static const char *const FOUND[] = {
+        "{\"a\":1,\"k\":\"v\"}",
+        "{\"a\":\"\\\"k\\\":\\\\\",\"k\":\"v\"}",
+        "{\"a\":[1,{\"k\":\"}]\"},[]],\"k\":\"v\"}",
+        "{\"a\":{\"k\":\"w\"} ,\"k\":\"v\"}",
+        "\t{\r\n\"a\":null\t,\n\"k\"\r:\t\"v\"",
+    };
+    static const char *const LOST[] = {
+        "{\"a\":[1,\"k\":\"v\"}",
+        "{\"a\":[\"x,\"k\":\"v\"}",
+        "{\"a\":},\"k\":\"v\"}",
+        "{\"a\":],\"k\":\"v\"}",
+        "{\"a\":",
+        "{\"a\":1 \"k\":\"v\"}",
+        "{\"a\":1,k:\"v\"}",
+        "{\"a\":1,",
+        "{",
+        "\"k\":\"v\"",
+    };
+    char out[8];
+    for (size_t row = 0u; row < sizeof(FOUND) / sizeof(FOUND[0]); row++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(get_str(FOUND[row], "k", out, sizeof(out)), FOUND[row]);
+        TEST_ASSERT_EQUAL_STRING("v", out);
+    }
+    for (size_t row = 0u; row < sizeof(LOST) / sizeof(LOST[0]); row++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(get_str(LOST[row], "k", out, sizeof(out)), LOST[row]);
+    }
+}
+
+static embed_bool get_int(const char *doc, long *out)
+{
+    JsonV.get_int_args.json = doc;
+    JsonV.get_int_args.key = "n";
+    JsonV.get_int_args.out = out;
+    Json.get_int(json_work);
+    return JsonV.ok;
+}
+
+static embed_bool get_bool(const char *doc, embed_bool *out)
+{
+    JsonV.get_bool_args.json = doc;
+    JsonV.get_bool_args.key = "b";
+    JsonV.get_bool_args.out = out;
+    Json.get_bool(json_work);
+    return JsonV.ok;
+}
+
+// RFC 8259 sec 6: a number has no plus, and no zero in front of its digits. A number with a fraction, with an exponent,
+// or past a long is not an integer of the caller. A document that ends behind the digits can have more digits.
+void test_rfc8259_s6_get_int_takes_a_whole_integer_only(void)
+{
+    static const char *const REFUSED[] = {
+        "{\"n\":1.5}",   "{\"n\":1e3}",
+        "{\"n\":12abc}", "{\"n\":+1}",
+        "{\"n\":-}",     "{\"n\":01}",
+        "{\"n\":}",      "{\"n\":12",
+        "{\"n\":-12",    "{\"n\":99999999999999999999}",
+        "{\"n\":0x10}",  "{\"n\":-99999999999999999999}",
+    };
+    long n = 7;
+    for (size_t row = 0u; row < sizeof(REFUSED) / sizeof(REFUSED[0]); row++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(get_int(REFUSED[row], &n), REFUSED[row]);
+        TEST_ASSERT_EQUAL_INT64(7, n);
+    }
+    TEST_ASSERT_TRUE(get_int("{\"n\":0}", &n));
+    TEST_ASSERT_EQUAL_INT64(0, n);
+    TEST_ASSERT_TRUE(get_int("{\"n\":-0,\"m\":1}", &n));
+    TEST_ASSERT_EQUAL_INT64(0, n);
+    TEST_ASSERT_TRUE(get_int("{\"n\":2147483647\n}", &n));
+    TEST_ASSERT_EQUAL_INT64(2147483647, n);
+}
+
+void test_get_bool_takes_a_whole_name_only(void)
+{
+    embed_bool b = EMBED_TRUE;
+    TEST_ASSERT_TRUE(get_bool("{\"b\":false,\"c\":1}", &b));
+    TEST_ASSERT_FALSE(b);
+    TEST_ASSERT_TRUE(get_bool("{\"b\":true}", &b));
+    TEST_ASSERT_TRUE(b);
+    TEST_ASSERT_FALSE(get_bool("{\"b\":trues}", &b));
+    TEST_ASSERT_FALSE(get_bool("{\"b\":fals}", &b));
+    TEST_ASSERT_FALSE(get_bool("{\"b\":fail5}", &b));
+    TEST_ASSERT_FALSE(get_bool("{\"b\":true", &b));
+}
+
+// A value takes its whole width. After a piece that does not fit, the document ends at the piece before it. A raw value
+// of no text is a structural error.
+void test_a_writer_keeps_whole_pieces(void)
+{
+    char buffer[32];
+    protocore_json_writer w;
+    static const unsigned long LARGEST = ~0ul;
+    for (size_t cap = 2u; cap < sizeof(buffer); cap++)
+    {
+        JsonV.init_args.w = &w;
+        JsonV.init_args.buf = buffer;
+        JsonV.init_args.cap = cap;
+        Json.init(json_work);
+        JsonV.begin_array_args.w = &w;
+        Json.begin_array(json_work);
+        JsonV.put_uint_args.w = &w;
+        JsonV.put_uint_args.v = LARGEST;
+        Json.put_uint(json_work);
+        const embed_bool fits = protocore_json_ok(&w);
+        TEST_ASSERT_EQUAL_UINT(
+            protocore_json_length(&w),
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = protocore_json_c_str(&w), .cap = sizeof(buffer)));
+        TEST_ASSERT_EQUAL(cap > 1u + (sizeof(long) == 8u ? 20u : 10u), fits);
+        if (!fits)
+        {
+            // Nothing goes out after the first piece that did not fit
+            JsonV.put_int_args.w = &w;
+            JsonV.put_int_args.v = 1;
+            Json.put_int(json_work);
+            JsonV.put_uint_args.w = &w;
+            Json.put_uint(json_work);
+            TEST_ASSERT_EQUAL_STRING("[", protocore_json_c_str(&w));
+        }
+    }
+    TEST_ASSERT_EQUAL_STRING(sizeof(long) == 8u ? "[18446744073709551615" : "[4294967295", buffer);
+    static const char *const NONE[2] = {NULL, ""};
+    for (size_t row = 0u; row < 2u; row++)
+    {
+        protocore_json_writer *raw = wr();
+        JsonV.put_raw_args.w = raw;
+        JsonV.put_raw_args.literal = NONE[row];
+        Json.put_raw(json_work);
+        TEST_ASSERT_FALSE(protocore_json_ok(raw));
+    }
+    // A NULL text is an empty string
+    protocore_json_writer *empty = wr();
+    JsonV.put_str_args.w = empty;
+    JsonV.put_str_args.v = NULL;
+    Json.put_str(json_work);
+    TEST_ASSERT_EQUAL_STRING("\"\"", protocore_json_c_str(empty));
 }
 
 // An output buffer that runs out latches ok false and leaves a terminated prefix behind. Thus a
@@ -530,7 +710,7 @@ void test_writer_overflow_latches_and_terminates(void)
     TEST_ASSERT_TRUE(protocore_json_length(&w) < sizeof(small));
 }
 
-// Nesting past JSON_MAX_DEPTH is a structural error, not a silent flattening.
+// More open containers than JSON_MAX_DEPTH are a structural error.
 void test_writer_depth_limit(void)
 {
     protocore_json_writer *w = wr();
@@ -581,8 +761,7 @@ void test_writer_without_storage(void)
     TEST_ASSERT_EQUAL_UINT(0u, protocore_json_length(&w));
 }
 
-// put_raw copies a pre-formatted literal through untouched, which is how a number the writer has no
-// form for reaches the document.
+// put_raw copies a literal as it is. Thus a caller can write a number that the writer has no form for.
 void test_writer_raw_literal(void)
 {
     protocore_json_writer *w = wr();
