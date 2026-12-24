@@ -1,17 +1,16 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file ip.c
- * @brief protocore_ip implementation: RFC 4291 text parsing, RFC 5952 canonical formatting, scope
- *        classification. Pure, hand-rolled (no stdlib parsing), host-identical.
+ * @brief The IP address module: the text parser of RFC 4291, the text form of RFC 5952 and the scope of an address.
  *
- * The public entry points (protocore_ip_parse / protocore_ip_format / protocore_ip_classify) are thin: the work is
- * split into single-purpose static helpers below - one per concern (parse a hextet, assemble the
- * 16 bytes, find the zero run to compress, classify one family).
+ * Each public call is short. The static functions below do one step each: they read a hextet, put the 16 octets
+ * together, find the zero run and classify one family.
  */
 
 #include "shared/ip/ip.h"
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length of a text
 #include "memoria_operor/memoria_operor.h"
 #include "shared/hex/hex.h" // PROTOCORE_HEX: the shared digit tables
 
@@ -37,7 +36,11 @@ static int hexval(char c)
     return -1;
 }
 
-/** Parse the dotted-quad in s[0, len) into out[4]. Rejects empty octets, > 3 digits, or > 255. */
+/**
+ * Parse the dotted-quad in s[0, len) into out[4]. False for an octet with no digit, for one above 255, and for one with
+ * a zero in front. RFC 3986 sec 3.2.2 (dec-octet) has no such form, and RFC 6943 sec 3.1.1 tells that some readers take
+ * it as octal. Thus one text could name two addresses.
+ */
 static embed_bool parse_v4(const char *s, size_t len, uint8_t out[4])
 {
     int oct = 0;
@@ -58,7 +61,7 @@ static embed_bool parse_v4(const char *s, size_t len, uint8_t out[4])
         }
         else if (c >= '0' && c <= '9')
         {
-            if (digits >= 3)
+            if (val == 0) // a digit behind a zero in front
             {
                 return EMBED_FALSE;
             }
@@ -104,9 +107,9 @@ static embed_bool parse_hextet(const char *s, size_t len, uint16_t *out)
 }
 
 /**
- * Place the @p nhead hextets that preceded "::" and the @p ntail that followed it into the 16
- * output bytes (big-endian), zero-filling the gap the "::" stands for: head fills from the left,
- * tail from the right.
+ * Put the hextets of an address into the 16 octets at @p out, the high octet first. The @p nhead hextets in front of
+ * the
+ * "::" start at the left. The @p ntail hextets behind it end at the right. The fields between them are zero.
  */
 static void assemble_v6(const uint16_t *head, int nhead, const uint16_t *tail, int ntail, uint8_t out[16])
 {
@@ -130,10 +133,9 @@ static void assemble_v6(const uint16_t *head, int nhead, const uint16_t *tail, i
 /**
  * Parse an IPv6 text address (RFC 4291 §2.2) into out[16].
  *
- * The address is up to eight 16-bit hextets separated by ':'. A single "::" may stand in for one
- * or more all-zero hextets: the groups before it fill a head list from the left, those after fill
- * a tail list from the right, and assemble_v6() zero-fills the middle. The last token may be a
- * dotted-quad (an embedded IPv4 tail such as ::ffff:1.2.3.4), which expands to two hextets.
+ * An address has eight hextets with a ':' between them. One "::" can stand for one or more hextets of zero. The
+ * hextets in front of it go to a head list, and the ones behind it go to a tail list. The last token can be an IPv4
+ * address, as in ::ffff:1.2.3.4, and gives two hextets.
  */
 static embed_bool parse_v6(const char *s, size_t len, uint8_t out[16])
 {
@@ -141,14 +143,12 @@ static embed_bool parse_v6(const char *s, size_t len, uint8_t out[16])
     uint16_t tail[8];
     int nhead = 0;
     int ntail = 0;
-    embed_bool seen_dc = EMBED_FALSE; // have we passed the "::" yet?
-    uint16_t *cur = head;             // the list currently being filled (head, then tail after "::")
+    embed_bool seen_dc = EMBED_FALSE; // the "::" came
+    uint16_t *cur = head;             // the list that takes the next hextet
     int *ncur = &nhead;
 
     size_t i = 0;
-    // len >= 1 is never false here: the only caller (protocore_ip_parse) rejects an empty string before
-    // calling parse_v6, and colon (which gates this call) requires at least one ':' character.
-    if (len >= 1 && s[0] == ':')
+    if (s[0] == ':') // the caller found a ':' in the text, and thus the text has one octet or more
     {
         if (len < 2 || s[1] != ':')
         {
@@ -193,25 +193,25 @@ static embed_bool parse_v6(const char *s, size_t len, uint8_t out[16])
         cur[(*ncur)++] = hx;
         i = j;
 
-        // Consume the separator: "::" switches us to the tail list, a single ":" just continues.
+        // Step past the separator. Behind a "::", the hextets go to the tail list.
         const embed_bool double_colon = i + 1 < len && s[i + 1] == ':';
         if (double_colon && seen_dc)
         {
-            return EMBED_FALSE; // only one "::" is allowed
+            return EMBED_FALSE; // a second "::"
         }
         if (double_colon)
         {
             seen_dc = EMBED_TRUE;
             cur = tail;
             ncur = &ntail;
-            i += 2; // at a trailing "::" this reaches len, and the loop stops
+            i += 2; // a "::" at the end reaches len, and the loop stops
         }
         else if (i < len) // single ':'
         {
             i += 1;
             if (i == len)
             {
-                return EMBED_FALSE; // a trailing lone ':' is illegal
+                return EMBED_FALSE; // one ':' at the end
             }
         }
     }
@@ -431,56 +431,28 @@ void protocore_ip_parse(const uint8_t *work)
         IpV.ok = EMBED_FALSE;
         return;
     }
-    // A ':' means it is v6; a '.' (and no ':') means v4. Bound the scan to a legal length.
-    size_t len = 0;
-    embed_bool colon = EMBED_FALSE;
-    embed_bool dot = EMBED_FALSE;
-    while (s[len])
-    {
-        if (s[len] == ':')
-        {
-            colon = EMBED_TRUE;
-        }
-        else if (s[len] == '.')
-        {
-            dot = EMBED_TRUE;
-        }
-        if (++len > 45)
-        {
-            IpV.ok = EMBED_FALSE;
-            return; // longer than any legal textual address
-        }
-    }
-    if (len == 0)
-    {
-        IpV.ok = EMBED_FALSE;
-        return;
-    }
-
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out->bytes, .val = 0, .bytes = 16);
-    if (colon)
-    {
-        if (!parse_v6(s, len, out->bytes))
-        {
-            IpV.ok = EMBED_FALSE;
-            return;
-        }
-        out->family = PROTOCORE_IP_V6;
-        IpV.ok = EMBED_TRUE;
-        return;
-    }
-    if (dot)
-    {
-        if (!parse_v4(s, len, out->bytes))
-        {
-            IpV.ok = EMBED_FALSE;
-            return;
-        }
-        out->family = PROTOCORE_IP_V4;
-        IpV.ok = EMBED_TRUE;
-        return;
-    }
     IpV.ok = EMBED_FALSE;
+    const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = PROTOCORE_IP_STR_MAX);
+    if (len == 0u || len >= PROTOCORE_IP_STR_MAX)
+    {
+        return; // no text, or a text longer than each address
+    }
+    // A ':' is in each IPv6 text and in no IPv4 text. The result goes to the caller only when the whole text is right.
+    protocore_ip parsed = {PROTOCORE_IP_NONE, {0}};
+    if (EMBED_CALL(memor.chr, MemoriaCfg, .src = s, .bytes = len, .val = ':') != NULL)
+    {
+        parsed.family = PROTOCORE_IP_V6;
+        IpV.ok = parse_v6(s, len, parsed.bytes);
+    }
+    else
+    {
+        parsed.family = PROTOCORE_IP_V4;
+        IpV.ok = parse_v4(s, len, parsed.bytes);
+    }
+    if (IpV.ok)
+    {
+        *out = parsed;
+    }
 }
 
 void protocore_ip_format(const uint8_t *work)
@@ -511,9 +483,7 @@ void protocore_ip_format(const uint8_t *work)
     {
         char tail[16];
         size_t tn = format_v4(ip->bytes + 12, tail, sizeof(tail));
-        // tn == 0 is never true here: tail is a fixed 16 bytes, and the longest possible v4 text
-        // ("255.255.255.255", 15 chars + NUL) always fits. Thus format_v4 can't fail on this call.
-        if (tn == 0 || 7 + tn + 1 > cap)
+        if (7 + tn + 1 > cap)
         {
             IpV.n = 0;
             return;
@@ -535,7 +505,7 @@ void protocore_ip_format(const uint8_t *work)
     int zl;
     longest_zero_run(g, &zs, &zl);
 
-    // Emit the hextets, replacing the [zs, zs+zl) run with "::" (inet_ntop6-style colon placement).
+    // Write the hextets, with "::" in the place of the run that starts at zs
     char tmp[PROTOCORE_IP_STR_MAX];
     size_t n = 0;
     for (int k = 0; k < 8; k++)
@@ -556,7 +526,7 @@ void protocore_ip_format(const uint8_t *work)
     }
     if (zs != -1 && zs + zl == 8)
     {
-        tmp[n++] = ':'; // the run reached the end: close the trailing "::"
+        tmp[n++] = ':'; // the run ends the address: this is the second colon of the "::"
     }
 
     if (n + 1 > cap)

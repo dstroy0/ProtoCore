@@ -1,17 +1,14 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IP address core (shared/ip/ip.h).
 //
-// Two specifications carry this module. RFC 4291 sec 2.2 gives the text forms an IPv6 address may
-// be written in, and RFC 5952 sec 4 fixes the ONE form an implementation must produce: lowercase
-// hex, no leading zeros in a field, "::" compressing the longest run of zero fields (and never a
-// single field), leftmost run on a tie. A parser that accepts every input form but emits a
-// non-canonical one breaks every consumer that compares addresses as text.
+// RFC 4291 sec 2.2 gives the text forms of an IPv6 address. RFC 5952 sec 4 gives the one form that a program writes. It
+// has small letters and no zero in front of a field. A "::" stands for the longest run of zero fields, and for the
+// first one of two equal runs. It never stands for one field.
 //
-// test_rfc5952_canonical_output is therefore the load-bearing case: each input below is a legal
-// spelling from RFC 4291 and each expected output is the canonical spelling RFC 5952 requires,
-// taken from the rules and not from what this formatter happens to emit.
+// Some callers compare addresses as text. Thus test_rfc5952_canonical_output gives each input in a form of RFC 4291,
+// and its result from the rules of RFC 5952.
 
 #include "shared/ip/ip.h"
 
@@ -78,11 +75,11 @@ void test_rfc5952_canonical_output(void)
         const char *in;
         const char *want;
     } static const CASES[] = {
-        // sec 4.1: leading zeros in a field are suppressed
+        // sec 4.1: a field has no zero in front
         {"2001:0db8:0000:0000:0000:0000:0000:0001", "2001:db8::1"},
         // sec 4.2.1: "::" must compress a run, and sec 4.2.2 forbids it for a single field
         {"2001:db8:0:1:1:1:1:1", "2001:db8:0:1:1:1:1:1"},
-        // sec 4.2.3: on a tie the leftmost run is compressed
+        // sec 4.2.3: the first one of two equal runs becomes "::"
         {"2001:0:0:1:0:0:0:1", "2001:0:0:1::1"},
         // sec 4.3: hex is lowercase
         {"2001:DB8::AB", "2001:db8::ab"},
@@ -101,7 +98,7 @@ void test_rfc5952_canonical_output(void)
     }
 }
 
-// RFC 5952 sec 5: an IPv4-mapped address keeps its dotted tail and not becoming hex.
+// RFC 5952 sec 5: the text of a mapped address ends with the IPv4 form.
 void test_v4_mapped(void)
 {
     protocore_ip ip;
@@ -117,12 +114,12 @@ void test_v4_mapped(void)
     TEST_ASSERT_FALSE(protocore_ip_is_v4_mapped(&v4));
 }
 
-// Malformed text is refused and not partially accepted.
+// The parser refuses a malformed text.
 void test_malformed_text_is_refused(void)
 {
     static const char *const BAD[] = {
         "",         "1.2.3",      "1.2.3.4.5", "256.0.0.1",
-        "1.2.3.-1", "...",        ":",         "1::2::3", // sec 4.2: only one "::" is allowed
+        "1.2.3.-1", "...",        ":",         "1::2::3", // sec 2.2: one "::" at most
         "12345::",                                        // a field wider than four hex digits
         "0xg::",    "1.2.3.4:80", "unknown",
     };
@@ -131,6 +128,114 @@ void test_malformed_text_is_refused(void)
         protocore_ip ip;
         TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
     }
+}
+
+// RFC 4291 sec 2.2: an address has eight fields of one to four hex digits. One "::" stands for one or more of them. The
+// last two fields can have the form of an IPv4 address.
+void test_a_wrong_count_of_fields_is_refused(void)
+{
+    static const char *const BAD[] = {
+        ":1",
+        "1:",
+        "1:2:",
+        "1:2:3:4:5:6:7",
+        "1:2:3:4:5:6:7:8:9",
+        "::1:2:3:4:5:6:7:8",
+        "1:2:3:4::5:6:7:8",
+        "::1.2.3",
+        "::1.2.3.4:5",
+        "1:2:3:4:5:6:7:1.2.3.4",
+        "1:2:3:4:5:1.2.3.4",
+        "::g",
+        "::G",
+        "::/",
+        "::@",
+        "::`",
+        "1.2.3.",
+        "1..2.3",
+        "1.2.3./",
+        "1.2.3.x",
+        "1234.1.1.1",
+        "1.2.3.4.",
+        "0000:0000:0000:0000:0000:0000:0000:0000:000000",
+    };
+    static const char *const GOOD[] = {"1:2:3:4:5:6:7:8", "1::", "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8", "1::8"};
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        protocore_ip ip;
+        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
+    }
+    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++)
+    {
+        protocore_ip ip;
+        TEST_ASSERT_TRUE_MESSAGE(parse(GOOD[i], &ip), GOOD[i]);
+    }
+    protocore_ip six;
+    protocore_ip dotted;
+    TEST_ASSERT_TRUE(parse("1:2:3:4:5:6:102:304", &six));
+    TEST_ASSERT_TRUE(parse("1:2:3:4:5:6:1.2.3.4", &dotted));
+    TEST_ASSERT_TRUE(protocore_ip_equal_at(&six, &dotted));
+}
+
+// RFC 6943 sec 3.1.1: some readers take an octet with a zero in front as octal. Thus "010.0.0.1" would name two hosts.
+void test_an_octet_has_no_zero_in_front(void)
+{
+    static const char *const BAD[] = {"010.0.0.1", "10.00.0.1", "10.0.0.01", "::ffff:1.2.3.04"};
+    protocore_ip ip;
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
+    }
+    TEST_ASSERT_TRUE(parse("10.0.0.100", &ip));
+}
+
+// A refused text changes no address. A caller can thus keep the value that it has.
+void test_a_refused_text_leaves_the_address(void)
+{
+    static const char *const BAD[] = {"9.9.9.300", "9::x", "", "nine"};
+    const protocore_ip before = protocore_ip_from_v4_octets(192, 0, 2, 1);
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        protocore_ip ip = before;
+        TEST_ASSERT_FALSE_MESSAGE(parse(BAD[i], &ip), BAD[i]);
+        TEST_ASSERT_TRUE_MESSAGE(protocore_ip_equal_at(&before, &ip), BAD[i]);
+    }
+    protocore_ip ip = before;
+    TEST_ASSERT_FALSE(parse(NULL, &ip));
+    TEST_ASSERT_FALSE(parse("1.2.3.4", NULL));
+}
+
+// An address with no family has no text, no scope above "unspecified" and no block. A NULL address gives the same.
+void test_an_empty_address(void)
+{
+    const protocore_ip none = {PROTOCORE_IP_NONE, {0}};
+    const protocore_ip four = protocore_ip_from_v4_octets(192, 0, 2, 1);
+    char out[PROTOCORE_IP_STR_MAX] = "x";
+    (void)format(&none, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
+    (void)format(NULL, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
+    (void)format(&four, NULL, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
+    (void)format(&four, out, 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, IpV.n);
+    IpV.args.ip = &none;
+    Ip.classify(ip_work);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_UNSPECIFIED, IpV.scope);
+    IpV.args.ip = NULL;
+    Ip.classify(ip_work);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_UNSPECIFIED, IpV.scope);
+    TEST_ASSERT_TRUE(protocore_ip_equal_at(&none, &none));
+    TEST_ASSERT_FALSE(protocore_ip_equal_at(NULL, &none));
+    TEST_ASSERT_FALSE(protocore_ip_equal_at(&none, NULL));
+    TEST_ASSERT_TRUE(protocore_ip_unspecified_at(&none));
+    TEST_ASSERT_TRUE(protocore_ip_unspecified_at(NULL));
+    TEST_ASSERT_FALSE(protocore_ip_is_v4_mapped(NULL));
+    TEST_ASSERT_EQUAL_HEX32(0u, protocore_ip_to_v4_be(NULL));
+    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(NULL, &four, 0u));
+    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&four, NULL, 0u));
+    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&four, &none, 0u));
+    TEST_ASSERT_FALSE(protocore_ip_prefix_match_at(&none, &none, 0u));
 }
 
 // The constructors build the same value the parser does.
@@ -166,7 +271,7 @@ void test_to_v4_be(void)
     TEST_ASSERT_TRUE(parse("::ffff:1.2.3.4", &ip));
     TEST_ASSERT_EQUAL_HEX32(0x01020304u, protocore_ip_to_v4_be(&ip));
 
-    // a v6 address that is not v4-mapped has no v4 form
+    // an IPv6 address has no IPv4 form, unless it is a mapped address
     TEST_ASSERT_TRUE(parse("2001:db8::1", &ip));
     TEST_ASSERT_EQUAL_HEX32(0u, protocore_ip_to_v4_be(&ip));
 }
@@ -218,6 +323,14 @@ void test_classify_v4(void)
     // 172.15 and 172.32 sit either side of the RFC 1918 /12. Thus they are global
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("172.15.255.255"));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("172.32.0.0"));
+    // Each block ends where its last fixed octet ends
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("169.253.0.1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("192.167.0.1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_MULTICAST, scope_of("239.255.255.255"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("240.0.0.1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("0.1.0.0"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("0.0.1.0"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("0.0.0.1"));
 }
 
 // RFC 4291 sec 2.4 / RFC 4193 ULA / RFC 4291 sec 2.5.6 link-local.
@@ -230,6 +343,13 @@ void test_classify_v6(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_PRIVATE, scope_of("fd00::1"));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_MULTICAST, scope_of("ff02::1"));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("2001:db8::1"));
+    // fe80::/10 ends at febf. A mapped address has the scope of its IPv4 address
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_LINK_LOCAL, scope_of("febf::1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("fec0::1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_PRIVATE, scope_of("::ffff:10.0.0.1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_LOOPBACK, scope_of("::ffff:127.0.0.1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("::ff00:0:1"));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_IP_SCOPE_GLOBAL, scope_of("::ff:0:2"));
 }
 
 // RFC 4632 CIDR containment, at and either side of the prefix boundary.
@@ -261,7 +381,52 @@ void test_prefix_match(void)
     TEST_ASSERT_TRUE(IpV.ok);
 }
 
-// A buffer too small for the canonical text reports 0 and not writing a truncated address.
+// The prefix can end inside an octet. RFC 4632 sec 3.1: a prefix length is 32 at most for IPv4, and RFC 4291 sec 2.3
+// has 128 for IPv6.
+void test_a_prefix_ends_inside_an_octet(void)
+{
+    static const struct
+    {
+        const char *address;
+        const char *block;
+        uint8_t length;
+        embed_bool inside;
+    } ROWS[] = {{"172.31.255.255", "172.16.0.0", 12u, EMBED_TRUE}, {"172.32.0.0", "172.16.0.0", 12u, EMBED_FALSE},
+                {"10.1.2.3", "10.1.2.3", 32u, EMBED_TRUE},         {"10.1.2.3", "10.1.2.2", 32u, EMBED_FALSE},
+                {"10.1.2.3", "10.1.2.3", 33u, EMBED_FALSE},        {"febf::1", "fe80::", 10u, EMBED_TRUE},
+                {"fec0::1", "fe80::", 10u, EMBED_FALSE},           {"2001:db8::1", "2001:db8::1", 128u, EMBED_TRUE},
+                {"2001:db8::1", "2001:db8::1", 129u, EMBED_FALSE}, {"10.1.2.3", "::", 0u, EMBED_FALSE}};
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        protocore_ip address;
+        protocore_ip block;
+        TEST_ASSERT_TRUE(parse(ROWS[row].address, &address));
+        TEST_ASSERT_TRUE(parse(ROWS[row].block, &block));
+        TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].inside, protocore_ip_prefix_match_at(&address, &block, ROWS[row].length),
+                                  ROWS[row].address);
+    }
+}
+
+// Each form of the text needs its length and one octet for the terminator. A buffer with less gets no text.
+void test_format_needs_the_whole_text(void)
+{
+    static const char *const TEXTS[] = {"203.0.113.254", "::ffff:203.0.113.254", "2001:db8::a", "::", "1::"};
+    for (size_t row = 0u; row < sizeof(TEXTS) / sizeof(TEXTS[0]); row++)
+    {
+        protocore_ip ip;
+        char out[PROTOCORE_IP_STR_MAX];
+        TEST_ASSERT_TRUE(parse(TEXTS[row], &ip));
+        (void)format(&ip, out, sizeof(out));
+        const size_t length = IpV.n;
+        TEST_ASSERT_EQUAL_STRING(TEXTS[row], out);
+        (void)format(&ip, out, length + 1u);
+        TEST_ASSERT_EQUAL_size_t(length, IpV.n);
+        (void)format(&ip, out, length);
+        TEST_ASSERT_EQUAL_size_t(0u, IpV.n);
+    }
+}
+
+// A buffer that is too small for the text gets length 0.
 void test_format_refuses_a_short_buffer(void)
 {
     protocore_ip ip;
