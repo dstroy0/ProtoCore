@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,6 +20,10 @@
 #include "memoria_operor/memoria_operor.h"       // memor.cpy: the payload octets and the float bit patterns
 
 EMBED_BEGIN_DECLS
+
+// The largest field number (Protocol Buffers language guide, field numbers). The smallest one is 1. A tag
+// with it fits 32 bits.
+#define PROTOBUF_FIELD_MAX 0x1FFFFFFFu
 
 // One encoder row: the caller buffer it appends into, how far it appended, and the sticky flag
 // an overflow sets.
@@ -64,7 +68,7 @@ static_assert(PROTOBUF_OFF_CTX + sizeof(struct ProtobufStorage) <= PROTOCORE_PRO
         const uint8_t *: (const struct ProtobufStorage *)(const void *)((w) + PROTOBUF_OFF_CTX),                       \
         default: (struct ProtobufStorage *)(void *)((w) + PROTOBUF_OFF_CTX))
 
-// The encoder row ns->slot names, or NULL when the slot is past the pool.
+// The encoder row that the call names, or NULL when its index is past the pool.
 static ProtobufWriterRow *writer_row(uint8_t *work)
 {
     if (ProtobufV.slot >= PROTOCORE_PROTOBUF_SLOTS)
@@ -74,7 +78,7 @@ static ProtobufWriterRow *writer_row(uint8_t *work)
     return &PROTOBUF_CTX(work)->writers[ProtobufV.slot];
 }
 
-// The decoder row ns->slot names, or NULL when the slot is past the pool.
+// The decoder row that the call names, or NULL when its index is past the pool.
 static ProtobufReaderRow *reader_row(uint8_t *work)
 {
     if (ProtobufV.slot >= PROTOCORE_PROTOBUF_SLOTS)
@@ -115,15 +119,12 @@ static embed_bool writer_varint(uint8_t *work, uint64_t v)
     return EMBED_TRUE;
 }
 
-// Append the low n octets of v, least significant first, the layout I32 and I64 payloads take.
+// Append the low n octets of v, least significant first, the layout I32 and I64 payloads take. The tag of the record
+// went before it. Thus the row is there and has no error.
 static embed_bool writer_le(uint8_t *work, uint64_t v, size_t n)
 {
     ProtobufWriterRow *w = writer_row(work);
-    if (!w || w->error)
-    {
-        return EMBED_FALSE;
-    }
-    if (w->pos + n > w->cap)
+    if (n > w->cap - w->pos)
     {
         w->error = EMBED_TRUE;
         return EMBED_FALSE;
@@ -135,9 +136,15 @@ static embed_bool writer_le(uint8_t *work, uint64_t v, size_t n)
     return EMBED_TRUE;
 }
 
-// Append the tag (field_number << 3) | wire_type, the field number coming off ns->tag.
+// Append the tag (field_number << 3) | wire_type. The field number comes from ns->tag. A field number out of its range
+// sets the error of the row, because no reader takes the message.
 static embed_bool writer_tag(uint8_t *work, uint8_t wire_type)
 {
+    ProtobufWriterRow *w = writer_row(work);
+    if (w != NULL && (ProtobufV.tag.field_number == 0 || ProtobufV.tag.field_number > PROTOBUF_FIELD_MAX))
+    {
+        w->error = EMBED_TRUE;
+    }
     return writer_varint(work, ((uint64_t)ProtobufV.tag.field_number << 3) | (uint64_t)(wire_type & 0x07u));
 }
 
@@ -148,16 +155,13 @@ static embed_bool writer_len(uint8_t *work, const uint8_t *data, size_t len)
     {
         return EMBED_FALSE;
     }
-    ProtobufWriterRow *w = writer_row(work);
-    if (!w || w->error)
-    {
-        return EMBED_FALSE;
-    }
+    ProtobufWriterRow *w = writer_row(work); // it took the tag, and so it is there and has no error
     if (len == 0)
     {
         return EMBED_TRUE;
     }
-    if (!data || w->pos + len > w->cap)
+    // The caller gives the length. A sum with it can wrap, and the difference cannot.
+    if (!data || len > w->cap - w->pos)
     {
         w->error = EMBED_TRUE;
         return EMBED_FALSE;
@@ -198,11 +202,12 @@ static embed_bool reader_varint(uint8_t *work, uint64_t *out)
     return EMBED_FALSE;
 }
 
-// Take n little-endian octets at the row's cursor into *out and advance the cursor past them.
+// Take n little-endian octets at the row's cursor into *out and advance the cursor past them. The tag of the record
+// came off the same row. Thus the row is there and has octets.
 static embed_bool reader_le(uint8_t *work, size_t n, uint64_t *out)
 {
     ProtobufReaderRow *r = reader_row(work);
-    if (!r || !r->buf || n > r->len - r->pos)
+    if (n > r->len - r->pos)
     {
         return EMBED_FALSE;
     }
@@ -269,19 +274,19 @@ void protocore_protobuf_write_tag(uint8_t *work)
     ProtobufV.ok = writer_tag(work, ProtobufV.tag.wire_type);
 }
 
-// Append a VARINT record carrying ns->value.u64.
+// Append a VARINT record with ns->value.u64.
 void protocore_protobuf_write_uint64(uint8_t *work)
 {
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_VARINT) && writer_varint(work, ProtobufV.value.u64);
 }
 
-// Append a VARINT record carrying ns->value.i64 in two's complement, ten octets when negative.
+// Append a VARINT record with ns->value.i64 in two's complement. A negative value takes ten octets.
 void protocore_protobuf_write_int64(uint8_t *work)
 {
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_VARINT) && writer_varint(work, (uint64_t)ProtobufV.value.i64);
 }
 
-// Append a VARINT record carrying ns->value.i64 as ZigZag: (n << 1) ^ (n >> 63).
+// Append a VARINT record with ns->value.i64 as ZigZag: (n << 1) ^ (n >> 63).
 void protocore_protobuf_write_sint64(uint8_t *work)
 {
     const int64_t v = ProtobufV.value.i64;
@@ -289,26 +294,26 @@ void protocore_protobuf_write_sint64(uint8_t *work)
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_VARINT) && writer_varint(work, zz);
 }
 
-// Append a VARINT record carrying ns->value.flag as 0 or 1.
+// Append a VARINT record with ns->value.flag as 0 or 1.
 void protocore_protobuf_write_bool(uint8_t *work)
 {
     ProtobufV.ok =
         writer_tag(work, PROTOCORE_PROTOBUF_WT_VARINT) && writer_varint(work, ProtobufV.value.flag ? 1u : 0u);
 }
 
-// Append an I32 record carrying ns->value.u32 in four little-endian octets.
+// Append an I32 record with ns->value.u32 in four little-endian octets.
 void protocore_protobuf_write_fixed32(uint8_t *work)
 {
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I32) && writer_le(work, (uint64_t)ProtobufV.value.u32, 4);
 }
 
-// Append an I64 record carrying ns->value.u64 in eight little-endian octets.
+// Append an I64 record with ns->value.u64 in eight little-endian octets.
 void protocore_protobuf_write_fixed64(uint8_t *work)
 {
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I64) && writer_le(work, ProtobufV.value.u64, 8);
 }
 
-// Append an I32 record carrying the four bits-as-octets of ns->value.f32.
+// Append an I32 record with the four octets of ns->value.f32.
 void protocore_protobuf_write_float(uint8_t *work)
 {
     uint32_t bits = 0;
@@ -317,7 +322,7 @@ void protocore_protobuf_write_float(uint8_t *work)
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I32) && writer_le(work, (uint64_t)bits, 4);
 }
 
-// Append an I64 record carrying the eight bits-as-octets of ns->value.f64.
+// Append an I64 record with the eight octets of ns->value.f64.
 void protocore_protobuf_write_double(uint8_t *work)
 {
     uint64_t bits = 0;
@@ -326,13 +331,13 @@ void protocore_protobuf_write_double(uint8_t *work)
     ProtobufV.ok = writer_tag(work, PROTOCORE_PROTOBUF_WT_I64) && writer_le(work, bits, 8);
 }
 
-// Append a LEN record carrying ns->value.data for ns->value.len octets.
+// Append a LEN record with ns->value.len octets of ns->value.data.
 void protocore_protobuf_write_bytes(uint8_t *work)
 {
     ProtobufV.ok = writer_len(work, ProtobufV.value.data, ProtobufV.value.len);
 }
 
-// Append a LEN record carrying ns->value.text up to its NUL, bounded by the row's capacity.
+// Append a LEN record with ns->value.text up to its NUL. The capacity of the row is the bound.
 void protocore_protobuf_write_string(uint8_t *work)
 {
     ProtobufWriterRow *w = writer_row(work);
@@ -403,12 +408,12 @@ void protocore_protobuf_read_record(uint8_t *work)
         return;
     }
     uint64_t tag = 0;
-    if (!reader_varint(work, &tag))
+    if (!reader_varint(work, &tag) || (tag >> 3) == 0u || (tag >> 3) > PROTOBUF_FIELD_MAX)
     {
         ProtobufV.n = r->pos;
         return;
     }
-    ProtobufV.record.field_number = (uint32_t)(tag >> 3);
+    ProtobufV.record.field_number = (uint32_t)(tag >> 3); // PROTOBUF_FIELD_MAX bounds it
     ProtobufV.record.wire_type = (uint8_t)(tag & 0x07u);
 
     switch (ProtobufV.record.wire_type)
@@ -452,7 +457,7 @@ void protocore_protobuf_read_record(uint8_t *work)
         break;
     }
     default:
-        break; // SGROUP and EGROUP are deprecated; the two remaining IDs name nothing
+        break; // this decoder does not take SGROUP and EGROUP, and the last two IDs name nothing
     }
     ProtobufV.n = r->pos;
 }
