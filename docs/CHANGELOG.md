@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`93e8cb4`](https://github.com/dstroy0/ProtoCore/commit/93e8cb4a038b300fd73b7a175196c10ea2780762))
 - update CHANGELOG.md [skip ci] ([`721d661`](https://github.com/dstroy0/ProtoCore/commit/721d66111fb6ba73722d14a8dce41b64d2d5012a))
 - update CHANGELOG.md [skip ci] ([`ed128f7`](https://github.com/dstroy0/ProtoCore/commit/ed128f7ec6d6ef9a9ba3b25e2278e8c2324e7e64))
 - update CHANGELOG.md [skip ci] ([`df647b0`](https://github.com/dstroy0/ProtoCore/commit/df647b0d39d3a0467b6936a517afe16f96cd4744))
@@ -34,6 +35,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- After the login timeout, the SSH server removes the keys of the client and gives its entry to the next client. ([`be8abf2`](https://github.com/dstroy0/ProtoCore/commit/be8abf22d0d4a5787c414245894eee791bdaad3d))
+- The SSH login rejects an unknown algorithm and an invalid key before it asks the application, and cases prove it. ([`d25df79`](https://github.com/dstroy0/ProtoCore/commit/d25df792940caf2f6a5f223c6ac59858956e2694))
+- An SSH login request that is longer than a packet fails at once, and each branch of the login has a case. ([`7e051b3`](https://github.com/dstroy0/ProtoCore/commit/7e051b36597f6796dcfab0e66fa3d40869533cbe))
+- The server starts the first SSH password change after a boot at once, and a build with public keys only takes no password. ([`fb26b33`](https://github.com/dstroy0/ProtoCore/commit/fb26b333b7105a8409b7960a2a7b3f32d2208917))
 - An SSH password change always gets its answer, and a change request that is not complete leaves no password in memory. ([`7bf9485`](https://github.com/dstroy0/ProtoCore/commit/7bf94850d0f9c37ae7305f73bb105a1a78137352))
 - The claim of an SSH connection refuses an entry with no storage, and no later step tests for it again. ([`e750844`](https://github.com/dstroy0/ProtoCore/commit/e750844ece2ddcebb7fe602ad3368a8160aa336c))
 - A second begin of the SSH forward closes each listener and each socket of the open forwards. ([`7a158ee`](https://github.com/dstroy0/ProtoCore/commit/7a158ee7b142a1088170b0557a8a4521f68453dc))
@@ -99,6 +104,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`743a8d8`](https://github.com/dstroy0/ProtoCore/commit/743a8d824465098e7c6cbc049243d3adeba0ee85))
 - update the ESP32 build footprint table [skip ci] ([`498c13c`](https://github.com/dstroy0/ProtoCore/commit/498c13ce5907bac456fd04628d74b867adbb365a))
 - update the ESP32 build footprint table [skip ci] ([`313c8f4`](https://github.com/dstroy0/ProtoCore/commit/313c8f473189f531621c9a5d063ec7398ed16702))
 - update the ESP32 build footprint table [skip ci] ([`21c77a4`](https://github.com/dstroy0/ProtoCore/commit/21c77a4c328a4c45d2ea8f940d896d70c8ada686))
