@@ -1061,6 +1061,7 @@ void test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it(void)
         {"gzip;q=0, *", EMBED_FALSE},
         {"gzipp", EMBED_FALSE},
         {"gzi", EMBED_FALSE},
+        {"zstd", EMBED_FALSE},
         {"br, , ;q=1, ", EMBED_FALSE},
     };
     mock_mnt_add_text("/www/app.js", "the plain text", CHANGE_TIME);

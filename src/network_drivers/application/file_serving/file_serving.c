@@ -509,7 +509,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
     }
 #endif
 
-    const embed_bool last = (embed_bool)(head_only || head.body_len == 0u);
+    const embed_bool last = head_only ? EMBED_TRUE : (embed_bool)(head.body_len == 0u);
     const embed_bool sent = file_head_send(texts->lines, slot_id, &head, connection, last);
     if (!sent || last)
     {
@@ -778,14 +778,9 @@ static void serve_static_plain(uint8_t *work, char *plain)
     // mount". A 404 on it refuses every request of a caller that names no backend. That caller has no way to choose
     // one.
 
-    // Request path after the mount prefix (the route path minus its last '*'). The code never gets to plen == 0.
-    // serve_static() always stores at least "*", because it appends the wildcard when the prefix has none. Thus the
-    // pattern is never empty.
-    size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN);
-    if (plen > 0 && r->path[plen - 1] == '*')
-    {
-        plen--;
-    }
+    // The path of the request behind the mount prefix. The prefix is the pattern with no '*', and serve_static() ends
+    // each pattern with one. Thus the pattern has one octet or more.
+    const size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN) - 1u;
     const char *sub = (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = req->path, .cap = MAX_PATH_LEN) >= plen)
                           ? req->path + plen
                           : "";

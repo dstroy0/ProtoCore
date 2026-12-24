@@ -145,7 +145,8 @@ static_assert(COAPS_SERVER_OFF_CTX + sizeof(struct CoapsServerStorage) <= PROTOC
 // Write the address and the port of a peer into out: 4 or 16 octets, then 2. The HelloRetryRequest cookie holds them.
 // Thus a cookie for one peer has no value for another (RFC 9147 sec 5.1). Returns the count, or 0 when the text is no
 // address.
-static size_t serialize_peer(uint8_t *work, const char *ip, uint16_t port, uint8_t out[PROTOCORE_DTLS_PEER_ADDR_MAX])
+static size_t serialize_peer(const uint8_t *work, const char *ip, uint16_t port,
+                             uint8_t out[PROTOCORE_DTLS_PEER_ADDR_MAX])
 {
     protocore_ip addr = {PROTOCORE_IP_NONE, {0}};
     IpV.args.text = ip;

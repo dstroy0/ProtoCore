@@ -434,7 +434,7 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
 
 // Read the list field @p name of the answer of the origin into @p out. False when the field does not fit. An answer
 // with no such field gives an empty text.
-static embed_bool field_read(uint8_t *work, const EdgeFetch *f, const char *name, char *out, size_t cap)
+static embed_bool field_read(const uint8_t *work, const EdgeFetch *f, const char *name, char *out, size_t cap)
 {
     EdgeCacheV.header_list_args.hdrs = (const char *)f->buf;
     EdgeCacheV.header_list_args.len = f->head_len;
