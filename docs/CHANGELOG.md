@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`0a8cee0`](https://github.com/dstroy0/ProtoCore/commit/0a8cee0aa4adce28534adee2110aa6ca3694b42f))
+- update CHANGELOG.md [skip ci] ([`8521aa0`](https://github.com/dstroy0/ProtoCore/commit/8521aa08c1057ee1d5943783c0fcb97b388429cb))
 - update CHANGELOG.md [skip ci] ([`a406538`](https://github.com/dstroy0/ProtoCore/commit/a40653884b7e223b39e2a6419fc0b7e11625f1b1))
 - update CHANGELOG.md [skip ci] ([`4155967`](https://github.com/dstroy0/ProtoCore/commit/4155967ec251e9aa18a708aad54d98f27dec7e3b))
 - update CHANGELOG.md [skip ci] ([`f1f3540`](https://github.com/dstroy0/ProtoCore/commit/f1f3540a0cb0f190aff156a0c7f898bdc86451e9))
@@ -46,6 +48,13 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The dependency idemIP is at 2d52b6a, and it sends each acknowledgment and each reset of a TCP connection. ([`5f9ec11`](https://github.com/dstroy0/ProtoCore/commit/5f9ec11110e978322ded82ea042f72ce86e689c6))
+- The inflate decoder refuses a block that names more codes than RFC 1951 has. ([`1c9bc95`](https://github.com/dstroy0/ProtoCore/commit/1c9bc95853f61ad6fb931e8e3dc263820469f986))
+- The tests of RSA, ECDSA and ML-DSA cover each branch of the sign and verify code. ([`d7219b2`](https://github.com/dstroy0/ProtoCore/commit/d7219b2fd16475600a5143d5b99c2edddd447ef8))
+- The tests of the PTP codec cover each message type and each short message. ([`d61b463`](https://github.com/dstroy0/ProtoCore/commit/d61b4632e6e62477afc6b59438620c6c341f7c6a))
+- The dependency idemIP is at 18a1365, and its send path sends each IP packet of the port. ([`bb47f13`](https://github.com/dstroy0/ProtoCore/commit/bb47f138abe12ba31e99851f7d5d27f918016126))
+- The tests of the inflate decoder cover each error of a bad stream. ([`c66ece6`](https://github.com/dstroy0/ProtoCore/commit/c66ece6bc3e48e081c020607bc34d090a0377ec2))
+- The QUIC frame parser refuses each field value that RFC 9000 names as an error. ([`2c91607`](https://github.com/dstroy0/ProtoCore/commit/2c9160705b8bc1c910ce8e8fa237df9d1b57ea22))
 - An HTTPS, HTTP/2 or HTTP/3 answer gets to the client with each header and its whole body. ([`2ba8987`](https://github.com/dstroy0/ProtoCore/commit/2ba8987c349735e5404198210d690028acb60c1d))
 - The tests of ML-DSA, ECDSA, WAMP, the SMB client and the OPC UA server cover more branches. ([`f704534`](https://github.com/dstroy0/ProtoCore/commit/f7045348fdde28972c2bf3ca21f26e1c373a424a))
 - The MQTT client takes its storage in one place, and its tests cover the full queue. ([`18d1c0c`](https://github.com/dstroy0/ProtoCore/commit/18d1c0ce876f21cd8316d170586093a187151b22))
@@ -147,6 +156,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`edbc098`](https://github.com/dstroy0/ProtoCore/commit/edbc098218198f66886a6e5da1c59ad85be32c3d))
 - update the ESP32 build footprint table [skip ci] ([`962fc97`](https://github.com/dstroy0/ProtoCore/commit/962fc9780c6a1de78af72d65b3c95117c4fac70f))
 - update the ESP32 build footprint table [skip ci] ([`2e444ed`](https://github.com/dstroy0/ProtoCore/commit/2e444ed9317d2598f042a90a696882993b071b0c))
 - update the ESP32 build footprint table [skip ci] ([`a07dc8d`](https://github.com/dstroy0/ProtoCore/commit/a07dc8dd49868466c3e702c7ca80c7fe0a44a01d))
