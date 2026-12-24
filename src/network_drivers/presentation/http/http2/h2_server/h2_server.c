@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -382,6 +382,11 @@ static void cb_header(void *app, uint32_t stream_id, const char *n, size_t nl, c
         Header *h = &r->headers[r->header_count++];
         header_field(h->key, sizeof h->key, n, nl);
         header_field(h->val, sizeof h->val, v, vl);
+    }
+    // The HTTP/1.1 parser gives 400 for a value that does not fit the buffer of its header.
+    if (!HttpParser.keep_header(protocore_http_parser_span(), r, n, nl, v, vl))
+    {
+        refuse(r, PARSE_ERROR);
     }
     if (nl == 14 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = n, .other = "content-length", .bytes = 14) == 0)
     {

@@ -2524,6 +2524,33 @@
 #define PROTOCORE_AUTH_HDR_CAP                                                                                         \
     (PROTOCORE_AUTH_HDR_CAP_OIDC > PROTOCORE_AUTH_HDR_CAP_M1 ? PROTOCORE_AUTH_HDR_CAP_OIDC : PROTOCORE_AUTH_HDR_CAP_M1)
 
+// ---------------------------------------------------------------------------
+// Full Destination and If header capture (internal)
+// ---------------------------------------------------------------------------
+// A WebDAV client sends a URL in Destination and lock tokens in If. Both are longer than MAX_VAL_LEN. A cut Destination
+// names another file. Thus the parser keeps the two values whole, and it refuses a request with a value that does not
+// fit.
+
+/** @brief True when the parser must capture the full Destination and If header values. */
+#if PROTOCORE_ENABLE_WEBDAV
+#define PROTOCORE_CAPTURE_DAV_HEADERS 1
+#else
+#define PROTOCORE_CAPTURE_DAV_HEADERS 0
+#endif
+
+/** @brief True when the parser captures one header or more past MAX_VAL_LEN. */
+#define PROTOCORE_CAPTURE_LONG_HEADERS (PROTOCORE_CAPTURE_AUTH_HEADER || PROTOCORE_CAPTURE_DAV_HEADERS)
+
+/** @brief Capacity of HttpReq::destination, the URL of a COPY or MOVE target (RFC 4918 sec 10.3), with the NUL. */
+#ifndef PROTOCORE_DAV_DESTINATION_CAP
+#define PROTOCORE_DAV_DESTINATION_CAP 256
+#endif
+
+/** @brief Capacity of HttpReq::if_header, the lock tokens of a WebDAV request (RFC 4918 sec 10.4), with the NUL. */
+#ifndef PROTOCORE_DAV_IF_CAP
+#define PROTOCORE_DAV_IF_CAP 256
+#endif
+
 /**
  * @brief Stack scratch for the line build of protocore_web_terminal_println().
  *

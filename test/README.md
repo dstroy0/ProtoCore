@@ -217,7 +217,7 @@ The native test matrix has **451 environments**, one for each feature. [`harness
 | `native_guardrails` | `PROTOCORE_ENABLE_GUARDRAILS=1` | `unit/src/server/core/guardrails/test_guardrails` | Heap/stack guardrails (server/core/guardrails): threshold evaluator + JSON, host-tested. |
 | `native_h2_frame_rfc` | `PROTOCORE_ENABLE_HTTP2=1` | `unit/src/network_drivers/presentation/http/http2/test_h2_frame` | HTTP/2 binary framing (network_drivers/presentation/http/http2/h2_frame, RFC 9113). |
 | `native_h2conn` | `PROTOCORE_ENABLE_HTTP2=1` | `unit/src/network_drivers/presentation/http/http2/h2_conn/test_h2_conn` | HTTP/2 connection engine (network_drivers/presentation/http/http2/h2_conn, RFC 9113). |
-| `native_h2server` | `PROTOCORE_ENABLE_HTTP2=1`, `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server` | HTTP/2 -> request-pipeline bridge (network_drivers/presentation/http/http2/h2_server). |
+| `native_h2server` | `PROTOCORE_ENABLE_HTTP2=1`, `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_JWT=1`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1` | `unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server` | HTTP/2 -> request-pipeline bridge (network_drivers/presentation/http/http2/h2_server). |
 | `native_h3_conn` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn` | HTTP/3 application engine (network_drivers/presentation/http/http3/h3_conn, RFC 9114). |
 | `native_h3_e2e` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/http/test_h3_e2e` | End-to-end HTTP/3 capstone (network_drivers/presentation/http/http3). |
 | `native_h3_frame_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_h3_frame` | HTTP/3 framing (network_drivers/presentation/http/http3/h3_frame, RFC 9114 sec 7). |
@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6623 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6626 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -22794,7 +22794,7 @@ A full directory of all **6623 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h2_server (25 tests)</b></summary>
+<summary><b>test_h2_server (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_h2s_minimal_request_is_accepted</b> &mdash; <i>RFC 9113 sec 5.1.1: a client MUST use odd-numbered stream identifiers and 0 cannot establish a stream.</i></summary>
@@ -22891,6 +22891,15 @@ A full directory of all **6623 test cases**, in **390** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32(MAX_PATH_LEN - 1, (uint32_t)http_pool[0].path_idx);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h2s_the_long_headers_are_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (TOKEN, http_pool[0].authorization)`
+      * `Assert equal string (TARGET, HttpParser.get_header(protocore_http_parser_span(), &http_pool[0], "Destination"))`
+      * `Assert equal string (LOCKS, HttpParser.get_header(protocore_http_parser_span(), &http_pool[0], "If"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -73145,7 +73154,7 @@ A full directory of all **6623 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (55 tests)</b></summary>
+<summary><b>test_webdav_handler (57 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -73478,6 +73487,30 @@ A full directory of all **6623 test cases**, in **390** test suite directories. 
       * `Assert true message (protocore_resp_status(400), BAD[k])`
       * `Assert true (protocore_resp_status(409))`
       * `Assert true (protocore_resp_status(423))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_destination_names_its_whole_path</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq(LONG, "alpha"))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert true (tree_content_eq(LONG, "bravo"))`
+      * `Assert true (protocore_resp_status(400))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+      * `Assert true (protocore_resp_status(400))`
+      * `Assert true (tree_content_eq("/dav/src/a.txt", "alpha"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_if_header_gives_each_token</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(204))`
+      * `Assert false (tree_has("/dav/src"))`
   </details>
 
   <details style="margin-left: 20px;">

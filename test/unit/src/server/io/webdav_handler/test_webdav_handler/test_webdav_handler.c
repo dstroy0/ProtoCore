@@ -829,6 +829,54 @@ void test_an_unlock_needs_the_token_of_the_resource()
     TEST_ASSERT_TRUE(protocore_resp_status(423));
 }
 
+// Sec 10.3: the Destination is a whole URL, and it is longer than the value field of a header. The server takes each
+// character of it, also when the header table is full. A value past its buffer gets a 400, and changes nothing.
+void test_a_long_destination_names_its_whole_path()
+{
+    static const char LONG[] = "/dav/a-name-with-more-characters-than-a-header-value-field-of-the-parser.txt";
+    static char past[PROTOCORE_DAV_DESTINATION_CAP + 1u];
+    populate_src();
+    ask((const char *const[]){"COPY /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: http://device.example:8080",
+                              LONG, " \t\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_TRUE(tree_content_eq(LONG, "alpha"));
+
+    ask((const char *const[]){
+        "MOVE /dav/src/b.txt HTTP/1.1\r\nHost: x\r\n1: 1\r\n2: 2\r\n3: 3\r\n4: 4\r\n5: 5\r\n6: 6\r\n",
+        "7: 7\r\n8: 8\r\ndestination: ", LONG, "\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    TEST_ASSERT_TRUE(tree_content_eq(LONG, "bravo"));
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = past, .val = (uint8_t)'n', .bytes = sizeof(past) - 1u);
+    past[sizeof(past) - 1u] = '\0';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = past, .src = "/dav/", .bytes = 5u);
+    ask((const char *const[]){"MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: ", past, "\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(400));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+
+    ask((const char *const[]){"MOVE /dav/src/a.txt HTTP/1.1\r\nHost: x\r\nDestination: /dav/x%00y\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(400));
+    TEST_ASSERT_TRUE(tree_content_eq("/dav/src/a.txt", "alpha"));
+}
+
+// Sec 10.4: an If header can have the URL of the resource before its list, and more tokens than one. A DELETE of a
+// collection needs the token of each lock in it.
+void test_a_long_if_header_gives_each_token()
+{
+    char first[48];
+    char second[48];
+    populate_src();
+    lock_path("/dav/src/sub/c.txt", "", BODY_EXCLUSIVE, first, sizeof(first));
+    lock_path("/dav/src/a.txt", "", BODY_EXCLUSIVE, second, sizeof(second));
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    ask((const char *const[]){"DELETE /dav/src HTTP/1.1\r\nHost: x\r\nIf: (<", first, ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    ask((const char *const[]){"DELETE /dav/src HTTP/1.1\r\nHost: x\r\nIf: <http://device.example/dav/src/sub/c.txt> (<",
+                              first, ">) <http://device.example/dav/src/a.txt> (<", second, ">)\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+    TEST_ASSERT_FALSE(tree_has("/dav/src"));
+}
+
 void test_webdav_error_paths()
 {
     feed_and_handle(0, "DELETE /dav/nope HTTP/1.1\r\nHost: x\r\n\r\n");

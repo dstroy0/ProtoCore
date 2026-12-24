@@ -2909,6 +2909,8 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_CRYPTO_BORROW_MAX` | `PROTOCORE_HMAC_SHA512_BORROW` | The largest working set any single crypto operation takes. |
 | `PROTOCORE_DASHBOARD_JSON_BUF` | `1024` | Stack buffer for the dashboard layout / values JSON (bytes). |
 | `PROTOCORE_DASHBOARD_MAX_WIDGETS` | `16` | Maximum widgets in the dashboard table (BSS value array). |
+| `PROTOCORE_DAV_DESTINATION_CAP` | `256` | Capacity of HttpReq::destination, the URL of a COPY or MOVE target (RFC 4918 sec 10.3), with the NUL. |
+| `PROTOCORE_DAV_IF_CAP` | `256` | Capacity of HttpReq::if_header, the lock tokens of a WebDAV request (RFC 4918 sec 10.4), with the NUL. |
 | `PROTOCORE_DAV_MAX_DEPTH` | `8` | Deepest tree that a WebDAV DELETE / COPY walks before it refuses (see PROTOCORE_ENABLE_WEBDAV). |
 | `PROTOCORE_DEBUG_CHECKS` | `0` | Compile the library's internal debug checks (default 0 = off). |
 | `PROTOCORE_DEFER_QUEUE_DEPTH` | `8` | Depth of each worker's deferred-callback queue. |

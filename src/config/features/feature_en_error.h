@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -129,6 +129,7 @@
 //   STREAM_BODY         = OTA || UPLOAD
 //   CLIENT_TLS          = HTTP_CLIENT_TLS || MQTT_TLS || WS_CLIENT_TLS
 //   CAPTURE_AUTH_HEADER = AUTH || JWT || OIDC
+//   CAPTURE_DAV_HEADERS = WEBDAV
 // ```
 //
 // The same tree appears in README.md and examples/Foundation/Configuration.

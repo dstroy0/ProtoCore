@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -256,15 +256,109 @@ static inline void header_key_store(HttpReq *p, char c)
     p->current_token_idx++;
 }
 
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+// True when the name of @p len characters at @p name is @p want. RFC 9110 sec 5.1: a field name has no case.
+static embed_bool header_name_is(const char *name, size_t len, const char *want, size_t want_len)
+{
+    return (embed_bool)(len == want_len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = want,
+                                                      .cap = len, .ci = EMBED_TRUE) == len);
+}
+
+// Point the capture at the buffer of the header @p name, or at no buffer.
+static void long_header_begin(HttpReq *p, const char *name, size_t len)
+{
+    p->long_at = NULL;
+    p->long_cap = 0u;
+    p->long_idx = 0u;
+#if PROTOCORE_CAPTURE_AUTH_HEADER
+    if (header_name_is(name, len, "Authorization", sizeof("Authorization") - 1u))
+    {
+        p->long_at = p->authorization;
+        p->long_cap = sizeof(p->authorization);
+    }
+#endif
+#if PROTOCORE_CAPTURE_DAV_HEADERS
+    if (header_name_is(name, len, "Destination", sizeof("Destination") - 1u))
+    {
+        p->long_at = p->destination;
+        p->long_cap = sizeof(p->destination);
+    }
+    if (header_name_is(name, len, "If", sizeof("If") - 1u))
+    {
+        p->long_at = p->if_header;
+        p->long_cap = sizeof(p->if_header);
+    }
+#endif
+}
+
+// Store @p len bytes of the value. False when they do not fit. An Authorization value is an exception. The parser cuts
+// it, and the credential then fails its check.
+static embed_bool long_header_store(HttpReq *p, const char *value, size_t len)
+{
+    if (p->long_at == NULL)
+    {
+        return EMBED_TRUE;
+    }
+    const size_t room = (size_t)p->long_cap - 1u - p->long_idx;
+    const size_t take = len < room ? len : room;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = p->long_at + p->long_idx, .src = value, .bytes = take);
+    // Explicit cast narrows the sum, which the capacity holds within 16 bits
+    p->long_idx = (uint16_t)(p->long_idx + take);
+    p->long_at[p->long_idx] = '\0';
+#if PROTOCORE_CAPTURE_AUTH_HEADER
+    if (p->long_at == p->authorization)
+    {
+        return EMBED_TRUE;
+    }
+#endif
+    return (embed_bool)(take == len);
+}
+
+// End the value at its last character that is not white space (RFC 9112 sec 5.1).
+static void long_header_end(HttpReq *p)
+{
+    if (p->long_at == NULL)
+    {
+        return;
+    }
+    while (p->long_idx > 0u && (p->long_at[p->long_idx - 1u] == ' ' || p->long_at[p->long_idx - 1u] == '\t'))
+    {
+        p->long_idx--;
+    }
+    p->long_at[p->long_idx] = '\0';
+    p->long_at = NULL;
+}
+#endif // PROTOCORE_CAPTURE_LONG_HEADERS
+
+embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, size_t name_len,
+                                             const char *value, size_t value_len)
+{
+    (void)work;
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+    long_header_begin(req, name, name_len);
+    const embed_bool kept = long_header_store(req, value, value_len);
+    long_header_end(req);
+    return kept;
+#else
+    (void)req;
+    (void)name;
+    (void)name_len;
+    (void)value;
+    (void)value_len;
+    return EMBED_TRUE;
+#endif
+}
+
 // Stores one byte of a header value. The scratch value always takes it, and the header entry takes it while one is
-// free. The parser truncates an over-long value with no error. That is a capacity limit, and not an error.
+// free. The parser truncates an over-long value with no error. That is a capacity limit, and not an error. A header
+// with a buffer of its own is the exception, and a value that does not fit there refuses the request.
 static inline void header_val_store(HttpReq *p, char c)
 {
-#if PROTOCORE_CAPTURE_AUTH_HEADER
-    // Capture the full Authorization value (Digest / JWT) past MAX_VAL_LEN.
-    if (p->cur_is_auth && p->auth_idx < PROTOCORE_AUTH_HDR_CAP - 1)
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+    if (!long_header_store(p, &c, 1u))
     {
-        p->authorization[p->auth_idx++] = c;
+        p->parse_state = PARSE_ERROR;
+        return;
     }
 #endif
     if (p->current_token_idx >= MAX_VAL_LEN - 1)
@@ -322,17 +416,8 @@ static inline void header_line_end(HttpReq *p)
     {
         p->headers[h].val[vlen] = '\0';
     }
-#if PROTOCORE_CAPTURE_AUTH_HEADER
-    if (p->cur_is_auth)
-    {
-        while (p->auth_idx > 0 &&
-               (p->authorization[p->auth_idx - 1] == ' ' || p->authorization[p->auth_idx - 1] == '\t'))
-        {
-            p->auth_idx--;
-        }
-        p->authorization[p->auth_idx] = '\0';
-        p->cur_is_auth = EMBED_FALSE;
-    }
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+    long_header_end(p);
 #endif
 
     // Host / Content-Length detection works off the scratch copies. Thus
@@ -541,15 +626,9 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
             p->cur_key[k] = '\0';
             p->parse_state = PARSE_HEADER_VAL;
             p->current_token_idx = 0;
-#if PROTOCORE_CAPTURE_AUTH_HEADER
-            // The Authorization value (Digest / JWT bearer) is longer than MAX_VAL_LEN. Thus capture it whole into a
-            // dedicated buffer, separate from scratch.
-            p->cur_is_auth = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = p->cur_key, .other = "Authorization",
-                                         .cap = MAX_KEY_LEN, .ci = EMBED_TRUE));
-            if (p->cur_is_auth)
-            {
-                p->auth_idx = 0;
-            }
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+            // Some values are longer than MAX_VAL_LEN. Each of them goes whole into a buffer of its own.
+            long_header_begin(p, p->cur_key, k);
 #endif
         }
         else if (!is_tchar(byte))
@@ -669,6 +748,19 @@ const char *protocore_http_parser_get_header(const uint8_t *work, const HttpReq 
 {
     (void)work;
 
+#if PROTOCORE_CAPTURE_DAV_HEADERS
+    // The entry of the table below has the first MAX_VAL_LEN - 1 characters of these two. The buffer has the whole
+    // value, also when the table was full.
+    const size_t key_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = MAX_KEY_LEN);
+    if (req->destination[0] != '\0' && header_name_is(key, key_len, "Destination", sizeof("Destination") - 1u))
+    {
+        return req->destination;
+    }
+    if (req->if_header[0] != '\0' && header_name_is(key, key_len, "If", sizeof("If") - 1u))
+    {
+        return req->if_header;
+    }
+#endif
     for (uint8_t i = 0; i < req->header_count; i++)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->headers[i].key, .other = key, .cap = MAX_KEY_LEN,

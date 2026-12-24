@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/presentation/http/http2/h2_server/h2_server.h"
@@ -413,6 +413,37 @@ void test_h2s_fields_past_their_bound_are_refused(void)
     const Hdr long_method[] = {{":method", method}, {":scheme", "https"}, {":path", "/"}};
     feed_request(long_method, 3);
     assert_refused(PARSE_ERROR);
+}
+
+// The credential of a Digest or JWT login is longer than the value field of a header. The URL of a WebDAV target and a
+// list of lock tokens are too. The handler reads each one whole, as it does with HTTP/1.1. A Destination or an If that
+// does not fit its buffer gives the 400 of the HTTP/1.1 parser.
+void test_h2s_the_long_headers_are_whole(void)
+{
+    static const char TOKEN[] = "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZXZpY2UifQ.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    static const char TARGET[] = "https://device.example/dav/a-name-with-more-characters-than-a-value-field.txt";
+    static const char LOCKS[] = "(<opaquelocktoken:01234567-pc>) (<opaquelocktoken:89abcdef-pc>)";
+    const Hdr f[] = {BASE3, {"authorization", TOKEN}, {"destination", TARGET}, {"if", LOCKS}};
+    feed_request(f, 6);
+    assert_accepted();
+    TEST_ASSERT_EQUAL_STRING(TOKEN, http_pool[0].authorization);
+    TEST_ASSERT_EQUAL_STRING(TARGET, HttpParser.get_header(protocore_http_parser_span(), &http_pool[0], "Destination"));
+    TEST_ASSERT_EQUAL_STRING(LOCKS, HttpParser.get_header(protocore_http_parser_span(), &http_pool[0], "If"));
+
+    static char past[PROTOCORE_DAV_DESTINATION_CAP + 1u];
+    static const char *const NAMES[] = {"destination", "if"};
+    static_assert(PROTOCORE_DAV_DESTINATION_CAP == PROTOCORE_DAV_IF_CAP, "one text is past both bounds");
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = past, .val = 'x', .bytes = PROTOCORE_DAV_DESTINATION_CAP);
+    past[PROTOCORE_DAV_DESTINATION_CAP] = 0;
+    for (size_t i = 0u; i < sizeof NAMES / sizeof NAMES[0]; i++)
+    {
+        const Hdr large[] = {BASE3, {NAMES[i], past}};
+        feed_request(large, 4);
+        assert_refused(PARSE_ERROR);
+        const Hdr fits[] = {BASE3, {NAMES[i], past + 1}};
+        feed_request(fits, 4);
+        assert_accepted();
+    }
 }
 
 // RFC 9113 sec 8.1.1: a Content-Length that is not 1*DIGIT, a second one, or one that does not fit 32 bits makes the

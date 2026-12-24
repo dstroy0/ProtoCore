@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HTTP_PARSER_H
@@ -56,8 +56,15 @@ typedef struct HttpReq
 
 #if PROTOCORE_CAPTURE_AUTH_HEADER
     char authorization[PROTOCORE_AUTH_HDR_CAP];
-    uint16_t auth_idx;
-    embed_bool cur_is_auth;
+#endif
+#if PROTOCORE_CAPTURE_DAV_HEADERS
+    char destination[PROTOCORE_DAV_DESTINATION_CAP]; ///< The whole Destination value (RFC 4918 sec 10.3).
+    char if_header[PROTOCORE_DAV_IF_CAP];            ///< The whole If value (RFC 4918 sec 10.4).
+#endif
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+    char *long_at;     ///< The buffer above that the current header value goes to, or NULL.
+    uint16_t long_cap; ///< The bytes of that buffer.
+    uint16_t long_idx; ///< The bytes of the value in it.
 #endif
 
     Header headers[MAX_HEADERS];
@@ -100,6 +107,7 @@ typedef struct
     void (*set_stream_hooks)(uint8_t *, HttpStreamBeginCb, HttpStreamDataCb, HttpStreamAbortCb);
     void (*reset)(const uint8_t *, HttpReq *);
     void (*feed)(const uint8_t *, HttpReq *, uint8_t);
+    embed_bool (*keep_header)(const uint8_t *, HttpReq *, const char *, size_t, const char *, size_t);
     const char *(*get_header)(const uint8_t *, const HttpReq *, const char *);
     embed_bool (*get_cookie)(const uint8_t *, const HttpReq *, const char *, char *, size_t);
     embed_bool (*forwarded_client)(const uint8_t *, const HttpReq *, char *, size_t, embed_bool *);
@@ -107,8 +115,8 @@ typedef struct
     embed_bool (*get_form)(const uint8_t *, const HttpReq *, const char *, char *, size_t);
     const char *(*get_param)(const uint8_t *, const HttpReq *, const char *);
 } HttpParserNs;
-PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, get_header, get_cookie, forwarded_client, get_query,
-                    get_form, get_param);
+PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, keep_header, get_header, get_cookie, forwarded_client,
+                    get_query, get_form, get_param);
 
 /**
  * @brief Set_stream_hooks.
@@ -132,6 +140,22 @@ void protocore_http_parser_reset(const uint8_t *work, HttpReq *req);
  * @param byte Byte
  */
 void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte);
+/**
+ * @brief Keep the whole value of a header that has a buffer of its own in the request.
+ *
+ * HTTP/2 gives each header whole. This entry stores it as the HTTP/1.1 parser does. It does nothing for a header with
+ * no such buffer.
+ *
+ * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param req The request.
+ * @param name The name of the header, of @p name_len characters, in upper or lower case.
+ * @param name_len The length of the name.
+ * @param value The value of the header, of @p value_len characters.
+ * @param value_len The length of the value.
+ * @return EMBED_FALSE when the value does not fit, and the caller must refuse the request.
+ */
+embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, size_t name_len,
+                                             const char *value, size_t value_len);
 /**
  * @brief Get_header.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -207,6 +231,7 @@ uint8_t *protocore_http_parser_span(void);
 PROTOCORE_NS HttpParserNs HttpParser PROTOCORE_UNUSED = {.set_stream_hooks = protocore_http_parser_set_stream_hooks,
                                                          .reset = protocore_http_parser_reset,
                                                          .feed = protocore_http_parser_feed,
+                                                         .keep_header = protocore_http_parser_keep_header,
                                                          .get_header = protocore_http_parser_get_header,
                                                          .get_cookie = protocore_http_parser_get_cookie,
                                                          .forwarded_client = protocore_http_parser_forwarded_client,
