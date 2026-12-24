@@ -20,5 +20,4 @@ protocore_add_module(network_drivers/application/file_serving
     shared/hex
     shared/http_date
     shared/mime
-    shared/time_compat
 )

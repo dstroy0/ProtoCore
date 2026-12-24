@@ -3545,6 +3545,7 @@ protocore_env(native_file_serving
     "PROTOCORE_ENABLE_FILE_SERVING=1"
     "PROTOCORE_ENABLE_WEBSOCKET=1"
     "PROTOCORE_ENABLE_SSE=1"
+    "PROTOCORE_ENABLE_RANGE=1"
   LIBS
     pc_idemip
   INCLUDES

@@ -573,6 +573,15 @@ const char *protocore_resp_conn_hdr(uint8_t slot_id, embed_bool *keep_out);
  */
 int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, const char *cl);
 
+/**
+ * @brief Answer a request whose own headers do not fit RESP_HDR_BUF_SIZE.
+ *
+ * The fixed reply 500 of PROTOCORE_RESP_HDR_OVERFLOW goes out, and the connection closes.
+ *
+ * @param slot_id Connection index.
+ */
+void protocore_resp_head_refuse(uint8_t slot_id);
+
 /// @brief Resume a pending chunked response: pull + frame chunks until the send window is full, finish when
 /// drained.
 void chunk_send_pump(uint8_t slot_id);

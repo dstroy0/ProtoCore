@@ -1,14 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file file_serving.h
- * @brief Layer 7 static file responses: open a path on a mount and page it out over a slot.
+ * @brief Layer 7 static file responses: open a path on a mount and page it out over a connection.
  *
- * serve_file_internal() opens the file and writes the response head; file_send_pump() writes one
- * send-buffer window per call until the file is drained. Thus a response larger than the buffer is
- * spread across dispatches instead of held in one. protocore_file_holds_slot() reports whether a slot is
- * mid-paging.
+ * The entry serve_file_internal opens the file and writes the response head. The entry file_send_pump writes one
+ * window of the send buffer in each call, until the file is at its end. Thus a response larger than the buffer goes
+ * out over several dispatches. The entry holds_slot tells whether a transfer of a connection is in progress.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -21,21 +20,16 @@
 
 #if PROTOCORE_ENABLE_FILE_SERVING
 
-#include "network_drivers/presentation/http/http_parser/http_parser.h" // the complete type a public struct below holds by value
-#include "network_drivers/presentation/http/route/http_route/http_route.h" // the complete type a public struct below holds by value
-#include "server/storage/mnt/mnt.h" // the complete type a public struct below holds by value
+// The complete types that the public structs below have as members.
+#include "network_drivers/presentation/http/http_parser/http_parser.h"
+#include "network_drivers/presentation/http/route/http_route/http_route.h"
+#include "server/storage/mnt/mnt.h"
 
 EMBED_BEGIN_DECLS
 
 // PROTOCORE_FILE_SERVING_BORROW, the bytes of this module, is in protocore_config.h, which adds it to its
 // arena. A caller takes them once, and passes the pointer to every call. This module alone sets their layout,
 // and this file never names it.
-
-#include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq: the type a parameter points at
-
-#include "network_drivers/presentation/http/route/http_route/http_route.h" // HttpRoute: the type a parameter points at
-
-#include "server/storage/mnt/mnt.h" // protocore_mnt_backend: the type a parameter points at
 
 /** @brief What http_rfc1123 takes: epoch, out, cap. */
 typedef struct
@@ -62,6 +56,7 @@ typedef struct
     const char *fs_path;
     const char *content_type;
     const char *content_encoding;
+    embed_bool negotiated; ///< the Accept-Encoding of a request selects between the forms of this file
 } FileServingServeFileInternalArgs;
 
 /** @brief What file_send_pump takes: slot_id. */
@@ -70,7 +65,7 @@ typedef struct
     uint8_t slot_id;
 } FileServingFileSendPumpArgs;
 
-/** @brief What holds_slot takes: slot. */
+/** @brief What holds_slot takes: the connection index. */
 typedef struct
 {
     uint8_t slot;
@@ -79,8 +74,8 @@ typedef struct
 /** @brief What serve_file takes: slot_id, file_sys, fs_path, ... */
 typedef struct
 {
-    uint8_t slot_id;                       ///< Connection slot index
-    const protocore_mnt_backend *file_sys; ///< Backend to read from; NULL uses whatever is mounted (the board's)
+    uint8_t slot_id;                       ///< Connection index
+    const protocore_mnt_backend *file_sys; ///< Backend to read from; NULL uses the current mount (that of the board)
     const char *fs_path;                   ///< Request path to the file, resolved against the mount root
     const char *content_type;              ///< MIME type string, e.g. "text/html"
 } FileServingServeFileArgs;
@@ -88,24 +83,21 @@ typedef struct
 /** @brief What serve_static takes: url_prefix, file_sys, fs_root. */
 typedef struct
 {
-    const char *url_prefix;                ///< URL prefix to mount (with or without a trailing `*`)
-    const protocore_mnt_backend *file_sys; ///< Backend to serve from; NULL uses whatever is mounted (the board's)
+    const char *url_prefix;                ///< URL prefix to mount (with or without a `*` at its end)
+    const protocore_mnt_backend *file_sys; ///< Backend to serve from; NULL uses the current mount (that of the board)
     const char *fs_root;                   ///< Subtree on that backend (persistent string)
 } FileServingServeStaticArgs;
 
 /**
- * @brief Layer 7 static file responses: open a path on a mount and page it out over a slot. serve_file_internal() opens
- * the file and writes the response head; file_send_pump() writes one send-buffer window per call until the file is
- * drained. Thus a response larger than the buffer is spread across dispatches instead of held in one.
- * protocore_file_holds_slot() reports whether a slot is mid-paging.
+ * @brief Layer 7 static file responses: open a path on a mount and page it out over a connection.
  *
- * A caller sets the members a call takes, invokes it through ::FileServing with the bytes it runs
- * out of, and reads the outcome off the same handle.
+ * A caller sets the members that a call takes. It then calls through ::FileServing with the borrow of the module, and
+ * reads the outcome off ::FileServingV.
  *
  * @code{.c}
- *   FileServing.http_rfc1123_args.epoch = ...;
- *   FileServing.http_rfc1123_args.out = ...;
- *   FileServing.http_rfc1123_args.cap = ...;
+ *   FileServingV.http_rfc1123_args.epoch = ...;
+ *   FileServingV.http_rfc1123_args.out = ...;
+ *   FileServingV.http_rfc1123_args.cap = ...;
  *   FileServing.http_rfc1123(work);
  * @endcode
  *
@@ -118,7 +110,7 @@ typedef struct
  * @var FileServingVars::file_send_pump_args
  *                                            what file_send_pump takes: slot_id
  * @var FileServingVars::holds_slot_args
- *                                        what holds_slot takes: slot
+ *                                        what holds_slot takes: the connection index
  * @var FileServingVars::serve_file_args
  *                                        what serve_file takes: slot_id, file_sys, fs_path,
  * @var FileServingVars::serve_static_args
@@ -132,9 +124,9 @@ typedef struct
  * @var FileServingNs::serve_file_internal
  *                                          open fs_path on file_sys and stream it as 200 with the given type ...
  * @var FileServingNs::file_send_pump
- *                                     resume a pending file response: page out one send-buffer window, ...
+ *                                     continue a file response: page out one window of the send buffer, ...
  * @var FileServingNs::holds_slot
- *                                 true while a file response is paging out on slot
+ *                                 true while a file response goes out on the connection
  * @var FileServingNs::serve_file
  *                                 serve a file from the mounted volume. Opens fs_path through the ...
  * @var FileServingNs::serve_static

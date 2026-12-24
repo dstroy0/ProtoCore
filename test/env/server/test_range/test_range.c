@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -294,22 +294,20 @@ void test_range_suffix_zero_unsatisfiable()
                                     .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-void test_head_with_range_no_body()
+// RFC 9110 sec 14.2: GET is the only method that has a Range. A HEAD tells of the whole file.
+void test_rfc9110_s14_2_a_head_ignores_a_range()
 {
     push_str(0, "HEAD /data HTTP/1.1\r\nRange: bytes=0-3\r\n\r\n");
     HttpConnV.slot = 0;
     HttpConn.parse(protocore_http_conn_span());
     handle();
     const char *r = tcp_captured();
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("206 Partial Content"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Content-Range: bytes 0-3/20"), .other_cap = MMGR_CARCER_MAX)));
-    TEST_ASSERT_NOT_NULL(
-        ((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (r), .cap = PROTOCORE_NET_HOST_TXCAP,
-                                    .other = ("Content-Length: 4"), .other_cap = MMGR_CARCER_MAX)));
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r, .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "200 OK", .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r, .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "Content-Length: 20\r\n", .other_cap = MMGR_CARCER_MAX));
+    TEST_ASSERT_FALSE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = r, .cap = PROTOCORE_NET_HOST_TXCAP,
+                                 .other = "Content-Range", .other_cap = MMGR_CARCER_MAX));
     TEST_ASSERT_EQUAL_UINT(0, body_len());
 }
 
@@ -383,6 +381,9 @@ void test_file_send_short_read_stops()
                                     .other = ("Content-Length: 20"), .other_cap = MMGR_CARCER_MAX)));
     TEST_ASSERT_EQUAL_UINT(8, body_len());
     TEST_ASSERT_EQUAL_MEMORY(FILE_DATA, body_ptr(), 8);
+    // The Content-Length told of 20 octets. The close tells the client that the rest does not come (RFC 9112 sec 6.3).
+    TEST_ASSERT_NOT_EQUAL(CONN_ACTIVE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                                             .word = &conn_pool[0].state));
 }
 
 void test_range_trailing_garbage_ignored()
@@ -410,11 +411,9 @@ void test_range_start_after_end_unsatisfiable()
                                     .other = ("206"), .other_cap = MMGR_CARCER_MAX)));
 }
 
-// RFC 9110 sec 14.1.2: "When a selected representation has zero length, the only satisfiable form
-// of range-spec in a GET request is a suffix-range with a non-zero suffix-length." So a 416 here
-// would refuse a range the standard calls satisfiable. It covers zero bytes, which no inclusive
-// byte range names. Thus the server serves the whole (empty) representation - sec 14.2 lets a server
-// ignore a Range it does not act on, and a 200 with an empty body is that.
+// RFC 9110 sec 14.1.2: a suffix-range with a length above zero is satisfiable for a file of no octets. Thus a 416 is
+// wrong here. No byte range names zero octets, and sec 14.2 lets a server ignore a Range. Thus the whole empty file
+// goes out with a 200.
 void test_range_suffix_on_empty_file()
 {
     TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", ""));

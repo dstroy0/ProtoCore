@@ -31,7 +31,6 @@
 #include "shared/hex/hex.h"                       // Hex.uri_decode: the escapes of a request path.
 #include "shared/http_date/http_date.h"           // HttpDate.format: the IMF-fixdate of a file.
 #include "shared/mime/mime.h"                     // The mime_type call, and PROTOCORE_MIME_*.
-#include "shared/time_compat/time_compat.h"       // TimeCompat.gmtime: the UTC fields of the date of a file.
 #include "verba_scribo/verba_scribo.h"            // The verba_scribo frame builder.
 
 // ---------------------------------------------------------------------------
@@ -129,6 +128,33 @@ static int file_root(uint8_t *work)
     return FILE_SERVING_CTX(work)->root;
 }
 
+// The longest entity-tag of a file and its terminator: two quotes, the size and the time in 16 hexadecimal digits each,
+// one '-' between them, and "-gz".
+#define FILE_ETAG_MAX 40u
+
+// What the head of an answer tells of a file. A line with an empty text does not go out.
+typedef struct
+{
+    int status;                   ///< 200, 206, 304 or 416
+    size_t file_size;             ///< the length of the whole file
+    size_t body_len;              ///< the length of the body, which the Content-Length gives
+    size_t range_start;           ///< the first octet of a 206
+    size_t range_end;             ///< the last octet of a 206
+    const char *content_type;     ///< the media type
+    const char *content_encoding; ///< the content coding, or NULL
+    const char *etag;             ///< the entity-tag with its quotes, or ""
+    const char *date;             ///< the time of change as an IMF-fixdate, or ""
+    embed_bool negotiated;        ///< the Accept-Encoding of a request selects between the forms of this file
+} FileHead;
+
+// The texts of one answer. A cell of the pool has them until the answer is out.
+typedef struct
+{
+    char etag[FILE_ETAG_MAX];           ///< the entity-tag of the file
+    char date[PROTOCORE_HTTP_DATE_MAX]; ///< its time of change
+    char lines[RESP_HDR_BUF_SIZE];      ///< the head of the answer
+} FileTexts;
+
 // The entries that this file calls before their definitions.
 void protocore_file_serving_file_send_pump(const uint8_t *work);
 void protocore_file_serving_http_rfc1123(const uint8_t *work);
@@ -166,154 +192,20 @@ void protocore_file_serving_http_rfc1123(const uint8_t *work)
     HttpDate.format(work);
 }
 
-// The unsigned decimal at @p text, after the spaces before it, as sscanf reads "%d". The cursor moves past it.
-static embed_bool http_date_number(const char **text, int *out)
+#if PROTOCORE_ENABLE_ETAG
+// True when a file with the time of change @p mtime is not newer than the If-Modified-Since date @p ims. Then a
+// conditional GET answers 304 (RFC 9110 sec 13.1.3). A file with no time, no date, and a text that is no date give
+// false, and the whole file goes out.
+static embed_bool http_not_modified_since(const uint8_t *work, int64_t mtime, const char *ims)
 {
-    const char *at = *text;
-    while (*at == ' ')
-    {
-        at++;
-    }
-    if (*at < '0' || *at > '9')
+    if (mtime <= 0 || ims == NULL)
     {
         return EMBED_FALSE;
     }
-    int value = 0;
-    while (*at >= '0' && *at <= '9' && value <= 99999)
-    {
-        value = (value * 10) + (*at - '0');
-        at++;
-    }
-    *out = value;
-    *text = at;
-    return EMBED_TRUE;
-}
-
-// One literal character at @p text, as sscanf matches a character of its format. The cursor moves past it.
-static embed_bool http_date_literal(const char **text, char literal)
-{
-    if (literal == ' ')
-    {
-        while (**text == ' ')
-        {
-            (*text)++;
-        }
-        return EMBED_TRUE;
-    }
-    if (**text != literal)
-    {
-        return EMBED_FALSE;
-    }
-    (*text)++;
-    return EMBED_TRUE;
-}
-
-// The run of at most @p cap characters at @p text that are not spaces, after the spaces before it. The call sscanf
-// reads the same run for "%3s". @p out takes the run when it is not NULL.
-static embed_bool http_date_word(const char **text, char *out, size_t cap)
-{
-    const char *at = *text;
-    while (*at == ' ')
-    {
-        at++;
-    }
-    size_t taken = 0;
-    while (taken < cap && at[taken] != '\0' && at[taken] != ' ')
-    {
-        if (out != NULL)
-        {
-            out[taken] = at[taken];
-        }
-        taken++;
-    }
-    if (taken == 0)
-    {
-        return EMBED_FALSE;
-    }
-    if (out != NULL)
-    {
-        out[taken] = '\0';
-    }
-    *text = at + taken;
-    return EMBED_TRUE;
-}
-
-// The time of day of an RFC 9110 sec 5.6.7 IMF-fixdate, "08:49:37": the hour, a colon, the minute, a colon,
-// the second.
-static embed_bool http_date_clock(const char **text, int *hour, int *minute, int *second)
-{
-    if (!http_date_number(text, hour) || !http_date_literal(text, ':') || !http_date_number(text, minute))
-    {
-        return EMBED_FALSE;
-    }
-    return http_date_literal(text, ':') && http_date_number(text, second);
-}
-
-// True if a resource last modified at @p mtime is NOT newer than the If-Modified-Since date @p ims of the client (RFC
-// 1123 form). Then a conditional GET answers 304. Parses the date by hand (sscanf, no stdlib), and compares the two
-// broken-down times field by field. Thus it needs no timegm()/epoch round-trip. Returns false (serve 200) when there is
-// no usable date. That is: mtime is 0 (no clock), @p ims is absent, or it does not parse.
-static embed_bool http_not_modified_since(int64_t mtime, const char *ims)
-{
-    if (mtime <= 0 || !ims)
-    {
-        return EMBED_FALSE;
-    }
-    char mon[4] = {0};
-    int day = 0;
-    int year = 0;
-    int hh = 0;
-    int mm = 0;
-    int ss = 0;
-    // "Sun, 06 Nov 1994 08:49:37 GMT" - skip the weekday, read the rest.
-    const char *at = ims;
-    if (!http_date_word(&at, NULL, 3u) || !http_date_literal(&at, ',') || !http_date_number(&at, &day) ||
-        !http_date_word(&at, mon, 3u) || !http_date_number(&at, &year) || !http_date_clock(&at, &hh, &mm, &ss))
-    {
-        return EMBED_FALSE;
-    }
-    static const char MONTHS[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-    const char *mp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = MONTHS, .cap = sizeof(MONTHS), .other = mon,
-                                .other_cap = sizeof(mon), .ci = EMBED_FALSE);
-    // Must align to a 3-char month boundary. A malformed token such as "ebM" appears in the table at an offset that is
-    // not a multiple of 3. With no alignment test, it parses as a month.
-    if (!mp || ((mp - MONTHS) % 3) != 0)
-    {
-        return EMBED_FALSE;
-    }
-    int imon = (int)(mp - MONTHS) / 3; // 0-based, as TimeCompatCivil counts the month
-
-    TimeCompatCivil tf;
-    TimeCompatV.args.epoch = (uint32_t)mtime;
-    TimeCompatV.args.out = &tf;
-    TimeCompat.gmtime(protocore_file_serving_span()); // reentrant: never the shared static buffer (worker-safe)
-    if (!TimeCompatV.civil_out)
-    {
-        return EMBED_FALSE;
-    }
-    // Compare file (tf) vs If-Modified-Since fields, most significant first.
-    const int32_t fy = tf.year;
-    if (fy != year)
-    {
-        return fy < year;
-    }
-    if (tf.month != imon)
-    {
-        return tf.month < imon;
-    }
-    if (tf.mday != day)
-    {
-        return tf.mday < day;
-    }
-    if (tf.hour != hh)
-    {
-        return tf.hour < hh;
-    }
-    if (tf.minute != mm)
-    {
-        return tf.minute < mm;
-    }
-    return tf.second <= ss;
+    HttpDateV.parse_args.text = ims;
+    HttpDateV.parse_args.text_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ims, .cap = MAX_VAL_LEN);
+    HttpDate.parse(work);
+    return HttpDateV.epoch >= mtime;
 }
 
 // RFC 9110 13.1.2: If-None-Match comparison. Supports three forms. "*" matches each current representation. A
@@ -331,7 +223,7 @@ static embed_bool inm_matches(const char *inm, const char *etag)
     {
         return EMBED_TRUE; // "*" matches the current representation
     }
-    size_t etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = 40);
+    size_t etlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = etag, .cap = FILE_ETAG_MAX);
     const char *p = inm;
     while (*p)
     {
@@ -371,336 +263,292 @@ static embed_bool inm_matches(const char *inm, const char *etag)
     return EMBED_FALSE;
 }
 
-void protocore_file_serving_serve_file_internal(uint8_t *work)
-{
-    uint8_t slot_id = FileServingV.serve_file_internal_args.slot_id;
-    embed_bool head = FileServingV.serve_file_internal_args.head;
-    const char *fs_path = FileServingV.serve_file_internal_args.fs_path;
-    const char *content_type = FileServingV.serve_file_internal_args.content_type;
-    const char *content_encoding = FileServingV.serve_file_internal_args.content_encoding;
+#endif // PROTOCORE_ENABLE_ETAG
 
-    Fs.path.root = file_root(work);
-    Fs.path.dir = fs_path;
-    Fs.path.name = "";
-    Fs.io.mode = PROTOCORE_MNT_READ;
-    Fs.open(protocore_filesystem_span());
-    int fh = Fs.i32;
-    if (fh < 0)
+#if PROTOCORE_ENABLE_RANGE
+// RFC 9110 sec 13.1.5: a Range is for the form of the file that its If-Range names. For another form the whole file
+// goes out, because a part of it does not go with the parts that the client has. The compare is strong, thus a weak tag
+// is no match. A file with no date has no validator that changes with each change of the file.
+static embed_bool range_is_for_this_file(const char *if_range, const FileHead *head)
+{
+    if (if_range == NULL)
     {
-        send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "Not Found");
-        return;
+        return EMBED_TRUE;
     }
+    if (head->date[0] == '\0')
+    {
+        return EMBED_FALSE;
+    }
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = if_range, .other = head->etag, .cap = FILE_ETAG_MAX,
+                      .ci = EMBED_FALSE) ||
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = if_range, .other = head->date, .cap = PROTOCORE_HTTP_DATE_MAX,
+                      .ci = EMBED_FALSE);
+}
+#endif // PROTOCORE_ENABLE_RANGE
+
+// Append @p text to the head at @p out, which has RESP_HDR_BUF_SIZE octets.
+static size_t head_put(char *out, size_t at, const char *text)
+{
+    return EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = out, .cap = RESP_HDR_BUF_SIZE, .at = at, .text = text);
+}
+
+// Append the decimal digits of @p value to the head at @p out.
+static size_t head_number(char *out, size_t at, size_t value)
+{
+    // Explicit cast widens the size of a file, which a store keeps below 2^63
+    return EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = out, .cap = RESP_HDR_BUF_SIZE, .at = at,
+                      .sval = (int64_t)value);
+}
+
+// Append one line, "name: value", to the head at @p out. An empty value gives no line.
+static size_t head_line(char *out, size_t at, const char *name, const char *value)
+{
+    if (value[0] == '\0')
+    {
+        return at;
+    }
+    return head_put(out, head_put(out, head_put(out, head_put(out, at, name), ": "), value), "\r\n");
+}
+
+// Write the head @p head to the RESP_HDR_BUF_SIZE octets at @p out. @p connection is its Connection line. The result is
+// the length, or 0 when the head does not fit.
+static int file_head_build(char *out, uint8_t slot_id, const FileHead *head, const char *connection)
+{
+    HttpV.code = head->status;
+    Http.status_text(protocore_http_span());
+    size_t at = head_put(out, 0u, "HTTP/1.1 ");
+    // Explicit cast widens a status, which has three digits
+    at = head_number(out, at, (size_t)head->status);
+    at = head_put(out, at, " ");
+    at = head_put(out, at, HttpV.text);
+    at = head_put(out, at, "\r\n");
+    if (head->status == 416)
+    {
+        // RFC 9110 sec 15.5.17: the answer gives the length of the whole file
+        at = head_put(out, at, "Content-Range: bytes */");
+        at = head_number(out, at, head->file_size);
+        at = head_put(out, at, "\r\nContent-Length: 0\r\n");
+    }
+    else
+    {
+        // RFC 9110 sec 15.4.5: a 304 has the validators, the Cache-Control and the Vary of the 200
+        at = head_line(out, at, "ETag", head->etag);
+        at = head_line(out, at, "Last-Modified", head->date);
+        at = head_put(out, at, protocore_resp_cache_control());
+        at = head_line(out, at, "Vary", head->negotiated ? "Accept-Encoding" : "");
+    }
+    if (head->status == 200 || head->status == 206)
+    {
+        at = head_line(out, at, "Content-Type", head->content_type);
+        at = head_line(out, at, "Content-Encoding", head->content_encoding != NULL ? head->content_encoding : "");
+        at = head_put(out, at, "Content-Length: ");
+        at = head_number(out, at, head->body_len);
+        at = head_put(out, at, "\r\n");
+#if PROTOCORE_ENABLE_RANGE
+        at = head_line(out, at, "Accept-Ranges", "bytes");
+#endif
+    }
+    if (head->status == 206)
+    {
+        at = head_put(out, at, "Content-Range: bytes ");
+        at = head_number(out, at, head->range_start);
+        at = head_put(out, at, "-");
+        at = head_number(out, at, head->range_end);
+        at = head_put(out, at, "/");
+        at = head_number(out, at, head->file_size);
+        at = head_put(out, at, "\r\n");
+    }
+    // Explicit cast keeps the length, which RESP_HDR_BUF_SIZE bounds
+    const int lines =
+        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = out, .cap = RESP_HDR_BUF_SIZE, .at = at);
+    return proto_append_resp_trailer(out, RESP_HDR_BUF_SIZE, lines, slot_id, connection);
+}
+
+// Write the head @p head to the RESP_HDR_BUF_SIZE octets at @p text and send it. No body follows when @p last is true,
+// and then the send has a flush. False when it does not go out. The connection
+// then closes, because the client cannot read a body with no head in front of it.
+static embed_bool file_head_send(char *text, uint8_t slot_id, const FileHead *head, const char *connection,
+                                 embed_bool last)
+{
+    const int length = file_head_build(text, slot_id, head, connection);
+    if (length == 0)
+    {
+        protocore_resp_head_refuse(slot_id);
+        return EMBED_FALSE;
+    }
+    ConnPoolV.slot = slot_id;
+    ConnPoolV.io.data = text;
+    // Explicit cast keeps the length, which RESP_HDR_BUF_SIZE bounds
+    ConnPoolV.io.len = (embed_u16)length;
+    if (last)
+    {
+        ConnPool.send_flush(protocore_conn_pool_span());
+    }
+    else
+    {
+        ConnPool.send(protocore_conn_pool_span());
+    }
+    if (!ConnPoolV.ok)
+    {
+        protocore_resp_end(slot_id, head->status, 0, EMBED_FALSE, /*pre_flushed=*/EMBED_TRUE);
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
+}
+
+// Answer with the file in FileServingV. @p texts is the cell of the answer.
+static void file_answer(uint8_t *work, FileTexts *texts)
+{
+    const uint8_t slot_id = FileServingV.serve_file_internal_args.slot_id;
+    const embed_bool head_only = FileServingV.serve_file_internal_args.head;
+    const char *const fs_path = FileServingV.serve_file_internal_args.fs_path;
+    FileHead head = {.status = 200,
+                     .content_type = FileServingV.serve_file_internal_args.content_type,
+                     .content_encoding = FileServingV.serve_file_internal_args.content_encoding,
+                     .etag = "",
+                     .date = "",
+                     .negotiated = FileServingV.serve_file_internal_args.negotiated};
 
     ConnPoolV.slot = slot_id;
     ConnPool.active(protocore_conn_pool_span());
     if (!ConnPoolV.ok)
     {
-        Fs.io.handle = fh;
-        Fs.close(protocore_filesystem_span());
         HttpParser.reset(protocore_http_parser_span(), &http_pool[slot_id]);
         return;
     }
 
-    // Size and mtime come from one stat, and not two calls on the handle. They are two fields of the same directory
-    // record. Two separate requests are two lookups of what one read already has.
+    // The size and the time of change are two fields of one directory record. Thus one stat reads both.
     protocore_mnt_stat st;
     Fs.path.root = file_root(work);
     Fs.path.dir = fs_path;
     Fs.path.name = "";
     Fs.io.stat = &st;
     Fs.stat(protocore_filesystem_span());
-    if (!Fs.ok)
+    int fh = -1;
+    if (Fs.ok)
     {
-        Fs.io.handle = fh;
-        Fs.close(protocore_filesystem_span());
+        Fs.path.root = file_root(work);
+        Fs.path.dir = fs_path;
+        Fs.path.name = "";
+        Fs.io.mode = PROTOCORE_MNT_READ;
+        Fs.open(protocore_filesystem_span());
+        fh = Fs.i32;
+    }
+    if (fh < 0)
+    {
         send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "Not Found");
         return;
     }
-    size_t file_size = (size_t)(st.size);
+    // Explicit cast keeps the size, which the address space of the board bounds
+    head.file_size = (size_t)st.size;
+    head.body_len = head.file_size;
+    size_t body_off = 0u; // the place in the file where the body starts
 
-    embed_bool keep;
-    const char *cl = protocore_resp_conn_hdr(slot_id, &keep);
-
-    // Optional Content-Encoding line (e.g. gzip for pre-compressed assets).
-    char enc_line[40];
-    enc_line[0] = '\0';
-    if (content_encoding)
-    {
-        size_t sb_enc_line = 0;
-        sb_enc_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = enc_line, .cap = sizeof(enc_line),
-                                 .at = sb_enc_line, .text = "Content-Encoding: ");
-        sb_enc_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = enc_line, .cap = sizeof(enc_line),
-                                 .at = sb_enc_line, .text = content_encoding);
-        sb_enc_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = enc_line, .cap = sizeof(enc_line),
-                                 .at = sb_enc_line, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = enc_line, .cap = sizeof(enc_line),
-                       .at = sb_enc_line) == 0)
-        {
-            enc_line[0] = '\0';
-        }
-    }
+    embed_bool keep = EMBED_FALSE;
+    const char *const connection = protocore_resp_conn_hdr(slot_id, &keep);
 
 #if PROTOCORE_ENABLE_ETAG
-    // Conditional GET. A strong validator (ETag) from size + mtime, plus a Last-Modified date validator. A conditional
-    // request answers 304 when the If-None-Match of the client matches the ETag. It also answers 304 when its
-    // If-Modified-Since is not older than the file. Per RFC 9110, the second rule applies only with no If-None-Match.
-    const int64_t mtime = (int64_t)(st.mtime);
-    char etag[40];
-    size_t sb_etag = 0;
-    sb_etag =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = sizeof(etag), .at = sb_etag, .text = "\"");
-    sb_etag = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = sizeof(etag), .at = sb_etag,
-                         .val = (uint64_t)((unsigned)file_size), .min = 1);
-    sb_etag =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = sizeof(etag), .at = sb_etag, .text = "-");
-    sb_etag = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = sizeof(etag), .at = sb_etag,
-                         .val = (uint64_t)((unsigned long)mtime), .min = 1);
-    sb_etag =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = sizeof(etag), .at = sb_etag, .text = "\"");
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = etag, .cap = sizeof(etag), .at = sb_etag) == 0)
-    {
-        etag[0] = '\0';
-    }
+    // RFC 9110 sec 8.8.3.3: the coded form of a file has a tag of its own
+    char *const etag = texts->etag;
+    size_t at = 0u;
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .text = "\"");
+    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = st.size,
+                    .min = 1);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .text = "-");
+    at = EMBED_CALL(verba_numerus.hex, VerbaNumerusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at, .val = st.mtime,
+                    .min = 1);
+    at = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at,
+                    .text = head.content_encoding != NULL ? "-gz\"" : "\"");
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = etag, .cap = FILE_ETAG_MAX, .at = at);
+    head.etag = etag;
 
-    char lm_date[40];
-    char lastmod_line[17 + sizeof(lm_date)]; // "Last-Modified: " + date + "\r\n" + NUL
-    lastmod_line[0] = '\0';
-    FileServingV.http_rfc1123_args.epoch = mtime;
-    FileServingV.http_rfc1123_args.out = lm_date;
-    FileServingV.http_rfc1123_args.cap = sizeof(lm_date);
+    FileServingV.http_rfc1123_args.epoch = st.mtime;
+    FileServingV.http_rfc1123_args.out = texts->date;
+    FileServingV.http_rfc1123_args.cap = sizeof(texts->date);
     protocore_file_serving_http_rfc1123(work);
-    if (lm_date[0])
-    {
-        size_t sb_lastmod_line = 0;
-        sb_lastmod_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = lastmod_line, .cap = sizeof(lastmod_line),
-                                     .at = sb_lastmod_line, .text = "Last-Modified: ");
-        sb_lastmod_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = lastmod_line, .cap = sizeof(lastmod_line),
-                                     .at = sb_lastmod_line, .text = lm_date);
-        sb_lastmod_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = lastmod_line, .cap = sizeof(lastmod_line),
-                                     .at = sb_lastmod_line, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = lastmod_line, .cap = sizeof(lastmod_line),
-                       .at = sb_lastmod_line) == 0)
-        {
-            lastmod_line[0] = '\0';
-        }
-    }
+    head.date = texts->date;
 
-    // The code does both reads before the choice, and each is a lookup over the headers of the request. Thus both
-    // together cost a scan, and neither can stay in the middle of the conditional.
-    const char *http_parser_text =
-        HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-None-Match");
-    const char *inm = http_parser_text;
-    const char *http_parser_text2 =
+    // RFC 9110 sec 13.2.2: the If-Modified-Since counts only for a request with no If-None-Match
+    const char *const inm = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-None-Match");
+    const char *const ims =
         HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-Modified-Since");
-    const char *ims = http_parser_text2;
-    embed_bool not_modified = inm ? inm_matches(inm, etag) : http_not_modified_since(mtime, ims);
-    if (not_modified)
+    if (inm != NULL ? inm_matches(inm, etag) : http_not_modified_since(work, st.mtime, ims))
     {
-        Fs.io.handle = fh;
-        Fs.close(protocore_filesystem_span());
-        char h304[RESP_HDR_BUF_SIZE];
-        size_t sb_h304 = 0;
-        sb_h304 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304,
-                             .text = "HTTP/1.1 304 Not Modified\r\nETag: ");
-        sb_h304 =
-            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304, .text = etag);
-        sb_h304 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304,
-                             .text = "\r\n");
-        sb_h304 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304,
-                             .text = lastmod_line);
-        sb_h304 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304,
-                             .text = protocore_resp_cache_control());
-        sb_h304 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304,
-                             .text = protocore_resp_cors_enabled() ? protocore_resp_cors_header() : "");
-        sb_h304 =
-            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304, .text = cl);
-        sb_h304 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304,
-                             .text = "\r\n");
-        int n304 = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = h304, .cap = sizeof(h304), .at = sb_h304);
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = h304;
-        ConnPoolV.io.len = (embed_u16)n304;
-        ConnPool.send_flush(protocore_conn_pool_span()); // header-only reply: write and flush in one marshal
-        protocore_resp_end(slot_id, 304, 0, keep, /*pre_flushed=*/EMBED_TRUE);
-        return;
+        head.status = 304;
+        head.body_len = 0u;
     }
-    char etag_line[48];
-    size_t sb_etag_line = 0;
-    sb_etag_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag_line, .cap = sizeof(etag_line),
-                              .at = sb_etag_line, .text = "ETag: ");
-    sb_etag_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag_line, .cap = sizeof(etag_line),
-                              .at = sb_etag_line, .text = etag);
-    sb_etag_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = etag_line, .cap = sizeof(etag_line),
-                              .at = sb_etag_line, .text = "\r\n");
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = etag_line, .cap = sizeof(etag_line), .at = sb_etag_line) ==
-        0)
-    {
-        etag_line[0] = '\0';
-    }
-#else
-    const char *etag_line = "";
-    const char *lastmod_line = "";
 #endif
-
-    // Default: full 200 response for the whole file.
-    int status = 200;
-    size_t body_len = file_size;
-    size_t body_off = 0; // file offset the body starts at (nonzero for a Range)
-    const char *accept_ranges = "";
-    char range_line[64];
-    range_line[0] = '\0';
 
 #if PROTOCORE_ENABLE_RANGE
-    accept_ranges = "Accept-Ranges: bytes\r\n"; // advertise range support on every file response
-    size_t r_start = 0;
-    size_t r_end = 0;
-    const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "Range");
-    int http_range_n = HttpRange.http_parse_byte_range(work, http_parser_text3, file_size, &r_start, &r_end);
-    int rr = http_range_n;
-    if (rr < 0)
+    // RFC 9110 sec 14.2: a Range counts for a GET only, and after the conditions of the request
+    const char *const range = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "Range");
+    if (range != NULL && head.status == 200 && !head_only &&
+        range_is_for_this_file(HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot_id], "If-Range"),
+                               &head))
     {
-        // Unsatisfiable range -> 416 with Content-Range: bytes */<size>.
-        Fs.io.handle = fh;
-        Fs.close(protocore_filesystem_span());
-        char h416[RESP_HDR_BUF_SIZE];
-        size_t sb_h416 = 0;
-        sb_h416 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416,
-                             .text = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */");
-        sb_h416 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416,
-                             .val = (uint32_t)((unsigned)file_size));
-        sb_h416 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416,
-                             .text = "\r\nContent-Length: 0\r\n");
-        sb_h416 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416,
-                             .text = protocore_resp_cors_enabled() ? protocore_resp_cors_header() : "");
-        sb_h416 =
-            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416, .text = cl);
-        sb_h416 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416,
-                             .text = "\r\n");
-        int n416 = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = h416, .cap = sizeof(h416), .at = sb_h416);
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = h416;
-        ConnPoolV.io.len = (embed_u16)n416;
-        ConnPool.send_flush(protocore_conn_pool_span());
-        protocore_resp_end(slot_id, 416, 0, keep, /*pre_flushed=*/EMBED_TRUE);
-        return;
-    }
-    if (rr > 0)
-    {
-        status = 206;
-        body_len = r_end - r_start + 1;
-        size_t sb_range_line = 0;
-        sb_range_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .text = "Content-Range: bytes ");
-        sb_range_line = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .val = (uint32_t)((unsigned)r_start));
-        sb_range_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .text = "-");
-        sb_range_line = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .val = (uint32_t)((unsigned)r_end));
-        sb_range_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .text = "/");
-        sb_range_line = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .val = (uint32_t)((unsigned)file_size));
-        sb_range_line = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = range_line, .cap = sizeof(range_line),
-                                   .at = sb_range_line, .text = "\r\n");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = range_line, .cap = sizeof(range_line),
-                       .at = sb_range_line) == 0)
+        const int found =
+            HttpRange.http_parse_byte_range(work, range, head.file_size, &head.range_start, &head.range_end);
+        if (found < 0)
         {
-            range_line[0] = '\0';
+            head.status = 416;
+            head.body_len = 0u;
         }
-        // A backend that cannot seek serves the whole representation instead, which keeps the body
-        // matching the headers. RFC 9110 14.2 permits a server to ignore Range.
-        Fs.io.handle = fh;
-        Fs.io.off = (uint64_t)r_start;
-        Fs.seek(protocore_filesystem_span());
-        if (Fs.ok)
+        else if (found > 0)
         {
-            body_off = r_start;
-        }
-        else
-        {
-            status = 200;
-            body_len = file_size;
-            range_line[0] = '\0';
+            // A store that cannot seek serves the whole file. RFC 9110 sec 14.2 lets a server ignore a Range.
+            Fs.io.handle = fh;
+            Fs.io.off = (uint64_t)head.range_start;
+            Fs.seek(protocore_filesystem_span());
+            if (Fs.ok)
+            {
+                head.status = 206;
+                head.body_len = head.range_end - head.range_start + 1u;
+                body_off = head.range_start;
+            }
         }
     }
 #endif
 
-    char header[RESP_HDR_BUF_SIZE];
-    size_t sb_header = 0;
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "HTTP/1.1 ");
-    sb_header = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .sval = (int64_t)(status));
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = " ");
-    HttpV.code = status;
-    Http.status_text(protocore_http_span());
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = HttpV.text);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\nContent-Type: ");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = content_type);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\nContent-Length: ");
-    sb_header = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .val = (uint32_t)((unsigned)body_len));
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\n");
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = accept_ranges);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = range_line);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = enc_line);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = etag_line);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = lastmod_line);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = protocore_resp_cache_control());
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = protocore_resp_cors_enabled() ? protocore_resp_cors_header() : "");
-    sb_header =
-        EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header, .text = cl);
-    sb_header = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header,
-                           .text = "\r\n");
-    int hlen =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header);
-    if (hlen == 0)
-    {
-        header[0] = '\0';
-    }
-
-    ConnPoolV.slot = slot_id;
-    ConnPoolV.io.data = header;
-    ConnPoolV.io.len = (embed_u16)hlen;
-    ConnPool.send(protocore_conn_pool_span());
-
-    // HEAD or empty body: headers only, finish now.
-    if (head || body_len == 0)
+    const embed_bool last = (embed_bool)(head_only || head.body_len == 0u);
+    const embed_bool sent = file_head_send(texts->lines, slot_id, &head, connection, last);
+    if (!sent || last)
     {
         Fs.io.handle = fh;
         Fs.close(protocore_filesystem_span());
-        protocore_resp_end(slot_id, status, 0, keep, /*pre_flushed=*/EMBED_FALSE);
+        if (sent) // a refused head ended the answer
+        {
+            protocore_resp_end(slot_id, head.status, 0, keep, /*pre_flushed=*/EMBED_TRUE);
+        }
         return;
     }
 
-    // Hand the body to the cross-loop pump: it pages out at most one send-buffer
-    // window now and resumes on later loops as the window drains. Thus a file larger
-    // than TCP_SND_BUF is never truncated. The pump owns the file and calls
-    // protocore_resp_end() at completion - do not close f or end the response here.
-    FileSend *s = &file_send[slot_id];
-    s->fh = fh;
-    s->off = body_off;
-    s->remaining = body_len;
-    s->status = status;
-    s->total = (int)body_len;
-    s->keep = keep;
-    s->active = EMBED_TRUE;
+    // The pump sends as much of the body as the send storage takes, and goes on in later loops. Thus a file larger than
+    // that storage goes out whole. The pump owns the file, and it ends the answer.
+    FileSend *const transfer = &file_send[slot_id];
+    transfer->fh = fh;
+    transfer->off = body_off;
+    transfer->remaining = head.body_len;
+    transfer->status = head.status;
+    // Explicit cast gives the access log the length, which it writes as an int
+    transfer->total = (int)head.body_len;
+    transfer->keep = keep;
+    transfer->active = EMBED_TRUE;
     FileServingV.file_send_pump_args.slot_id = slot_id;
     protocore_file_serving_file_send_pump(work);
+}
+
+void protocore_file_serving_serve_file_internal(uint8_t *work)
+{
+    // Explicit cast gives the cell its type. The pool aligns each cell for every type.
+    FileTexts *const texts =
+        (FileTexts *)protocore_plain_guard()->temporary_buf_alloc(sizeof(FileTexts), protocore_plain_owner());
+    if (texts == NULL)
+    {
+        send_text(FileServingV.serve_file_internal_args.slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN, "Service Unavailable");
+        return;
+    }
+    file_answer(work, texts);
+    protocore_plain_guard()->buf_release(texts, protocore_plain_owner());
 }
 
 // Page out a pending file response across worker loops: send up to ConnPool.sndbuf() bytes now, and return. The sent
@@ -759,7 +607,10 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         int n = Fs.i32;
         if (n <= 0)
         {
-            s->remaining = 0; // read error / short file: stop (response will be short)
+            // The body is shorter than its Content-Length. Only the close of the connection tells the client that the
+            // answer has its end here (RFC 9112 sec 6.3).
+            s->keep = EMBED_FALSE;
+            s->remaining = 0;
             break;
         }
         ConnPoolV.slot = slot_id;
@@ -768,17 +619,16 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
         ConnPool.send(protocore_conn_pool_span());
         if (!ConnPoolV.ok)
         {
-            // Un-read the bytes that did not go out so the next loop resends them. A backend that
-            // cannot rewind would resume at the wrong offset. Thus the transfer ends there instead.
+            // The next loop reads these octets again. A store that cannot seek gives other octets. Thus the answer
+            // ends here, and the close of the connection tells the client.
             Fs.io.handle = s->fh;
             Fs.io.off = s->off;
             Fs.seek(protocore_filesystem_span());
             if (!Fs.ok)
             {
-                Fs.io.handle = s->fh;
-                Fs.close(protocore_filesystem_span());
-                s->active = EMBED_FALSE;
+                s->keep = EMBED_FALSE;
                 s->remaining = 0;
+                break;
             }
             ConnPoolV.slot = slot_id;
             ConnPool.flush(protocore_conn_pool_span());
@@ -812,6 +662,7 @@ void protocore_file_serving_serve_file(uint8_t *work)
     FileServingV.serve_file_internal_args.fs_path = fs_path;
     FileServingV.serve_file_internal_args.content_type = content_type;
     FileServingV.serve_file_internal_args.content_encoding = NULL;
+    FileServingV.serve_file_internal_args.negotiated = EMBED_FALSE;
     protocore_file_serving_serve_file_internal(work);
 }
 
@@ -855,6 +706,63 @@ void protocore_file_serving_serve_static(const uint8_t *work)
     MntV.args.root = fs_root;
     Mnt.point_add(work); // a null backend is legal: it uses the current mount
     r->mnt_id = MntV.u8;
+}
+
+// True when the item of @p item_len octets at @p item has the weight 0. RFC 9110 sec 12.4.2: that weight means "not
+// acceptable", and it can have three zeros behind its point.
+static embed_bool weight_is_zero(const char *item, size_t item_len)
+{
+    const char *const weight = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = item, .cap = item_len,
+                                          .other = "q=", .other_cap = sizeof("q="), .ci = EMBED_TRUE);
+    if (weight == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    const char *const value = weight + 2u;
+    // Explicit cast widens a distance inside the item, which is not negative
+    const size_t room = item_len - (size_t)(value - item);
+    const size_t zeros = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = value, .cap = room, .other = "0.");
+    return zeros != 0u &&
+           zeros == EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = value, .cap = room, .other = " \t");
+}
+
+// True when the @p name_len octets at @p name are the content coding @p coding, in any case.
+static embed_bool coding_is(const char *name, size_t name_len, const char *coding, size_t coding_len)
+{
+    return name_len == coding_len && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = name, .other = coding,
+                                                .cap = coding_len, .ci = EMBED_TRUE) == coding_len;
+}
+
+// True when the Accept-Encoding @p field takes gzip (RFC 9110 sec 12.5.3). The name x-gzip is another name of gzip
+// (sec 8.4.1.3). A star in the field stands for each coding that the field does not name.
+static embed_bool gzip_accepted(const char *field)
+{
+    if (field == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = field, .cap = MAX_VAL_LEN);
+    embed_bool other = EMBED_FALSE;
+    size_t at = 0u;
+    while (at < length)
+    {
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = field + at, .cap = length - at, .other = " \t,");
+        const char *const item = field + at;
+        const size_t item_len =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = item, .cap = length - at, .other = ",");
+        const size_t name_len =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = item, .cap = item_len, .other = "; \t");
+        if (coding_is(item, name_len, "gzip", 4u) || coding_is(item, name_len, "x-gzip", 6u))
+        {
+            return !weight_is_zero(item, item_len);
+        }
+        if (coding_is(item, name_len, "*", 1u))
+        {
+            other = (embed_bool)!weight_is_zero(item, item_len);
+        }
+        at += item_len;
+    }
+    return other;
 }
 
 // Answer the static request in FileServingV. @p plain has room for MAX_PATH_LEN characters, and it takes the path
@@ -946,41 +854,6 @@ static void serve_static_plain(uint8_t *work, char *plain)
     Http.req_is_head(protocore_http_span());
     embed_bool head = HttpV.ok;
 
-    // Pre-compressed variant: serve <path>.gz if the client accepts gzip and it
-    // exists. Content-Type stays that of the original (uncompressed) resource.
-    const char *http_parser_text = HttpParser.get_header(protocore_http_parser_span(), req, "Accept-Encoding");
-    const char *ae = http_parser_text;
-    if (ae && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = ae, .cap = MAX_VAL_LEN, .other = "gzip",
-                         .other_cap = sizeof("gzip"), .ci = EMBED_FALSE))
-    {
-        char gz[260];
-        size_t sb_gz = 0;
-        sb_gz =
-            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = fs_path);
-        sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = ".gz");
-        int gn = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz);
-        // Neither length half can fail, because fs_path is a 256-byte buffer. Thus gn is at most 258, and always under
-        // the 260 of gz. Both stay, because the two buffer sizes are independent constants. The exclusion is per-line.
-        // Thus it also drops the exists() halves, and the gzip tests cover those both ways.
-        Fs.path.root = file_root(work);
-        Fs.path.dir = gz;
-        Fs.path.name = "";
-        Fs.exists(protocore_filesystem_span());
-        if (gn > 0 && gn < (int)sizeof(gz) && Fs.ok)
-        {
-            MntV.args.id = r->mnt_id;
-            Mnt.point_of(work);
-            FileServingV.serve_file_internal_args.slot_id = slot_id;
-            FileServingV.serve_file_internal_args.head = head;
-            FileServingV.serve_file_internal_args.file_sys = MntV.backend;
-            FileServingV.serve_file_internal_args.fs_path = gz;
-            FileServingV.serve_file_internal_args.content_type = ctype;
-            FileServingV.serve_file_internal_args.content_encoding = "gzip";
-            protocore_file_serving_serve_file_internal(work);
-            return;
-        }
-    }
-
     MntV.args.id = r->mnt_id;
     Mnt.point_of(work);
     FileServingV.serve_file_internal_args.slot_id = slot_id;
@@ -989,6 +862,29 @@ static void serve_static_plain(uint8_t *work, char *plain)
     FileServingV.serve_file_internal_args.fs_path = fs_path;
     FileServingV.serve_file_internal_args.content_type = ctype;
     FileServingV.serve_file_internal_args.content_encoding = NULL;
+    // RFC 9110 sec 12.5.5: the Vary goes on each form of the file. A cache that has one form then asks for the other.
+    FileServingV.serve_file_internal_args.negotiated = EMBED_TRUE;
+
+    // The store can have <path>.gz, the file in the gzip coding. The Content-Type stays that of the file itself.
+    char gz[sizeof(fs_path) + sizeof(".gz") - 1u];
+    if (gzip_accepted(HttpParser.get_header(protocore_http_parser_span(), req, "Accept-Encoding")))
+    {
+        // The bound of gz is the bound of fs_path and the suffix. Thus each path fits.
+        size_t sb_gz = 0;
+        sb_gz =
+            EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = fs_path);
+        sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = ".gz");
+        (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz);
+        Fs.path.root = file_root(work);
+        Fs.path.dir = gz;
+        Fs.path.name = "";
+        Fs.exists(protocore_filesystem_span());
+        if (Fs.ok)
+        {
+            FileServingV.serve_file_internal_args.fs_path = gz;
+            FileServingV.serve_file_internal_args.content_encoding = "gzip";
+        }
+    }
     protocore_file_serving_serve_file_internal(work);
 }
 

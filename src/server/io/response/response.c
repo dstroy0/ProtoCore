@@ -1023,6 +1023,19 @@ int proto_append_resp_trailer(char *buf, size_t cap, int hlen, uint8_t slot_id, 
     return hlen + n;
 }
 
+// The headers do not fit RESP_HDR_BUF_SIZE: a text of the application is too long, or its own headers filled the
+// buffer. A cut header block has no CRLF at its end, and the connection loses sync. Thus a fixed reply that always
+// fits goes out, and the connection closes.
+void protocore_resp_head_refuse(uint8_t slot_id)
+{
+    ConnPoolV.slot = slot_id;
+    ConnPoolV.io.data = PROTOCORE_RESP_HDR_OVERFLOW;
+    // Explicit cast keeps the length of the fixed reply, which is below 100
+    ConnPoolV.io.len = (embed_u16)PROTOCORE_RESP_HDR_OVERFLOW_LEN;
+    ConnPool.send_flush(protocore_conn_pool_span());
+    protocore_resp_end(slot_id, 500, 0, EMBED_FALSE, /*pre_flushed=*/EMBED_TRUE);
+}
+
 /**
  * @brief Send an HTTP response whose body is a null-terminated string.
  *
@@ -1100,14 +1113,7 @@ void send_bin(uint8_t slot_id, int code, const char *content_type, const uint8_t
     hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
     if (hlen == 0)
     {
-        // The headers do not fit RESP_HDR_BUF_SIZE: an over-long content type, or a custom-header block that filled the
-        // buffer. A truncation gives a header block with no CRLF at its end, and the connection loses sync. Thus a
-        // fixed reply that always fits goes out, and the connection closes.
-        ConnPoolV.slot = slot_id;
-        ConnPoolV.io.data = PROTOCORE_RESP_HDR_OVERFLOW;
-        ConnPoolV.io.len = (embed_u16)PROTOCORE_RESP_HDR_OVERFLOW_LEN;
-        ConnPool.send_flush(protocore_conn_pool_span());
-        protocore_resp_end(slot_id, 500, 0, EMBED_FALSE, /*pre_flushed=*/EMBED_FALSE);
+        protocore_resp_head_refuse(slot_id);
         return;
     }
 
@@ -1201,10 +1207,16 @@ void send_empty(uint8_t slot_id, int code)
     sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
                             .text = HttpV.text);
     sb_header3 = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = header, .cap = sizeof(header), .at = sb_header3,
-                            .text = "\r\nContent-Length: 0\r\n");
+                            // RFC 9110 sec 8.6: an answer 1xx and an answer 204 have no Content-Length
+                            .text = (code == 204 || code < 200) ? "\r\n" : "\r\nContent-Length: 0\r\n");
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header3);
     hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
+    if (hlen == 0)
+    {
+        protocore_resp_head_refuse(slot_id);
+        return;
+    }
 
     ConnPoolV.slot = slot_id;
     ConnPoolV.io.data = header;
@@ -1267,6 +1279,11 @@ void redirect(uint8_t slot_id, int code, const char *location)
     int hlen =
         (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = header, .cap = sizeof(header), .at = sb_header4);
     hlen = proto_append_resp_trailer(header, sizeof(header), hlen, slot_id, cl);
+    if (hlen == 0)
+    {
+        protocore_resp_head_refuse(slot_id);
+        return;
+    }
 
     ConnPoolV.slot = slot_id;
     ConnPoolV.io.data = header;

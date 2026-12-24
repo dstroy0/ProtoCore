@@ -8,6 +8,7 @@
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
+#include "server/core/worker/worker.h" // protocore_plain_guard: the pool of a temporary cell
 #include "server/storage/mnt/mnt.h"
 
 #include "network_drivers/presentation/http/websocket/websocket.h"
@@ -923,6 +924,349 @@ void test_serve_static_joined_path_overflow_is_404()
     mock_mnt_reset();
 }
 
+// ---------------------------------------------------------------------------
+// The conditions, the forms and the end of an answer
+// ---------------------------------------------------------------------------
+
+// Sun, 06 Nov 1994 08:49:37 GMT, the example of RFC 9110 sec 5.6.7. In hexadecimal it is 2ebc98a1.
+#define CHANGE_TIME 784111777u
+#define CHANGE_DATE "Sun, 06 Nov 1994 08:49:37 GMT"
+
+static embed_bool answer_has(const char *text)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                      .other = text, .other_cap = MMGR_CARCER_MAX);
+}
+
+static embed_bool connection_is_active(void)
+{
+    return EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state) == CONN_ACTIVE;
+}
+
+static embed_bool transfer_goes_on(void)
+{
+    FileServingV.holds_slot_args.slot = 0;
+    FileServing.holds_slot(protocore_file_serving_span());
+    return FileServingV.ok;
+}
+
+// Send @p request, which ends behind the name of a field, with the value @p value and the end of the head.
+static void ask_with(const char *request, const char *value)
+{
+    rearm(0);
+    push_str(0, request);
+    push_str(0, value);
+    feed_and_handle(0, "\r\n\r\n");
+}
+
+static void static_www(void)
+{
+    FileServingV.serve_static_args.url_prefix = "/";
+    FileServingV.serve_static_args.file_sys = NULL;
+    FileServingV.serve_static_args.fs_root = "/www";
+    FileServing.serve_static(protocore_file_serving_span());
+}
+
+// RFC 9110 sec 13.1.5: a client that continues a download names the form of the file that it has. The rest of another
+// form does not go with it. Thus only a strong match gives a 206.
+void test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range(void)
+{
+    static const struct
+    {
+        const char *value;
+        const char *status;
+    } ROWS[] = {
+        {"\"a-2ebc98a1\"", "206 Partial Content"},
+        {CHANGE_DATE, "206 Partial Content"},
+        {"\"a-2ebc98a2\"", "200 OK"},
+        {"W/\"a-2ebc98a1\"", "200 OK"},
+        {"Sun, 06 Nov 1994 08:49:38 GMT", "200 OK"},
+        {"", "200 OK"},
+    };
+    mock_mnt_add_text("/www/part.bin", "0123456789", CHANGE_TIME);
+    mock_mnt_add_text("/www/undated.bin", "0123456789", 0u);
+    static_www();
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        ask_with("GET /part.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-Range: ", ROWS[row].value);
+        TEST_ASSERT_TRUE_MESSAGE(answer_has(ROWS[row].status), ROWS[row].value);
+    }
+    ask_with("GET /part.bin HTTP/1.1\r\nRange: ", "bytes=4-6");
+    TEST_ASSERT_TRUE(answer_has("Content-Range: bytes 4-6/10\r\n"));
+    TEST_ASSERT_TRUE(answer_has("\r\n\r\n456"));
+
+    // The tag of a file with no time does not change with the file. Thus no part of it goes out for an If-Range.
+    ask_with("GET /undated.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-Range: ", "\"a-0\"");
+    TEST_ASSERT_TRUE(answer_has("200 OK"));
+
+    // Sec 13.2.2: the If-None-Match comes before the Range
+    ask_with("GET /part.bin HTTP/1.1\r\nRange: bytes=4-6\r\nIf-None-Match: ", "\"a-2ebc98a1\"");
+    TEST_ASSERT_TRUE(answer_has("304 Not Modified"));
+    TEST_ASSERT_FALSE(answer_has("Content-Range"));
+    ask_with("GET /part.bin HTTP/1.1\r\nRange: ", "bytes=90-");
+    TEST_ASSERT_TRUE(answer_has("416 Range Not Satisfiable"));
+    TEST_ASSERT_TRUE(answer_has("Content-Range: bytes */10\r\n"));
+}
+
+// RFC 9110 sec 5.6.7: a recipient takes the three forms of a date. Sec 13.1.3: a text that is no date is no condition.
+void test_rfc9110_s13_1_3_a_date_of_each_form_is_a_condition(void)
+{
+    static const struct
+    {
+        const char *value;
+        const char *status;
+    } ROWS[] = {
+        {CHANGE_DATE, "304 Not Modified"},
+        {"Sunday, 06-Nov-94 08:49:37 GMT", "304 Not Modified"},
+        {"Sun Nov  6 08:49:37 1994", "304 Not Modified"},
+        {"Mon, 07 Nov 1994 00:00:00 GMT", "304 Not Modified"},
+        {"Sun, 06 Nov 1994 08:49:36 GMT", "200 OK"},
+        {"Sat, 05 Nov 1994 23:59:59 GMT", "200 OK"},
+        {"0", "200 OK"},
+    };
+    mock_mnt_add_text("/www/dated.txt", "text", CHANGE_TIME);
+    mock_mnt_add_text("/www/undated.txt", "text", 0u);
+    static_www();
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        ask_with("GET /dated.txt HTTP/1.1\r\nIf-Modified-Since: ", ROWS[row].value);
+        TEST_ASSERT_TRUE_MESSAGE(answer_has(ROWS[row].status), ROWS[row].value);
+        TEST_ASSERT_TRUE(answer_has("Last-Modified: " CHANGE_DATE "\r\n"));
+    }
+    ask_with("GET /undated.txt HTTP/1.1\r\nIf-Modified-Since: ", CHANGE_DATE);
+    TEST_ASSERT_TRUE(answer_has("200 OK"));
+    TEST_ASSERT_FALSE(answer_has("Last-Modified"));
+}
+
+// RFC 9110 sec 12.5.3: a weight of 0 refuses a coding, and a star stands for each coding with no name in the field. Sec
+// 12.5.5: the Vary goes on each form, because a cache must not give one form to each client. Sec 8.8.3.3: each form has
+// a tag of its own.
+void test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it(void)
+{
+    static const struct
+    {
+        const char *value;
+        embed_bool gzip;
+    } ROWS[] = {
+        {"gzip", EMBED_TRUE},
+        {"GZip", EMBED_TRUE},
+        {"x-gzip", EMBED_TRUE},
+        {"*", EMBED_TRUE},
+        {"gzip;q=0.5", EMBED_TRUE},
+        {"gzip;q=", EMBED_TRUE},
+        {"deflate, gzip;q=1.0", EMBED_TRUE},
+        {"gzip;q=0", EMBED_FALSE},
+        {"gzip; Q=0.000 , br", EMBED_FALSE},
+        {"*;q=0", EMBED_FALSE},
+        {"gzip;q=0, *", EMBED_FALSE},
+        {"gzipp", EMBED_FALSE},
+        {"gzi", EMBED_FALSE},
+        {"br, , ;q=1, ", EMBED_FALSE},
+    };
+    mock_mnt_add_text("/www/app.js", "the plain text", CHANGE_TIME);
+    mock_mnt_add_text("/www/app.js.gz", "the gzip form!", CHANGE_TIME);
+    static_www();
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        ask_with("GET /app.js HTTP/1.1\r\nAccept-Encoding: ", ROWS[row].value);
+        TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].gzip, answer_has("Content-Encoding: gzip\r\n"), ROWS[row].value);
+        TEST_ASSERT_TRUE(answer_has(ROWS[row].gzip ? "the gzip form!" : "the plain text"));
+        TEST_ASSERT_TRUE(answer_has(ROWS[row].gzip ? "ETag: \"e-2ebc98a1-gz\"\r\n" : "ETag: \"e-2ebc98a1\"\r\n"));
+        TEST_ASSERT_TRUE(answer_has("Vary: Accept-Encoding\r\n"));
+    }
+    // A handler that names its file makes no choice
+    on_http("/page", HTTP_GET, handle_html);
+    mock_mnt_add_text("/index.html", "page", 0u);
+    rearm(0);
+    feed_and_handle(0, "GET /page HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_FALSE(answer_has("Vary"));
+}
+
+static char g_long_type[RESP_HDR_BUF_SIZE + 1u];
+
+static void handle_long_type(uint8_t slot_id, HttpReq *req)
+{
+    (void)req;
+    FileServingV.serve_file_args.slot_id = slot_id;
+    FileServingV.serve_file_args.file_sys = NULL;
+    FileServingV.serve_file_args.fs_path = "/index.html";
+    FileServingV.serve_file_args.content_type = g_long_type;
+    FileServing.serve_file(protocore_file_serving_span());
+}
+
+static void handle_long_redirect(uint8_t slot_id, HttpReq *req)
+{
+    (void)req;
+    redirect(slot_id, 302, g_long_type);
+}
+
+static void handle_no_content(uint8_t slot_id, HttpReq *req)
+{
+    (void)req;
+    send_empty(slot_id, 204);
+}
+
+static void handle_own_header(uint8_t slot_id, HttpReq *req)
+{
+    proto_add_response_header(slot_id, "X-Frame-Options", "DENY");
+    handle_html(slot_id, req);
+}
+
+// A head that does not fit gives a 500 and the end of the connection. The body does not go out with no head.
+void test_a_head_that_does_not_fit_is_a_500(void)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_long_type, .val = (uint8_t)'t', .bytes = sizeof(g_long_type) - 1u);
+    mock_mnt_add_text("/index.html", "the body", 0u);
+    on_http("/type", HTTP_GET, handle_long_type);
+    on_http("/to", HTTP_GET, handle_long_redirect);
+    static const char *const REQUESTS[2] = {"GET /type HTTP/1.1\r\n\r\n", "GET /to HTTP/1.1\r\n\r\n"};
+    for (size_t row = 0u; row < 2u; row++)
+    {
+        rearm(0);
+        feed_and_handle(0, REQUESTS[row]);
+        TEST_ASSERT_TRUE(answer_has("HTTP/1.1 500 Internal Server Error\r\n"));
+        TEST_ASSERT_FALSE(answer_has("the body"));
+        TEST_ASSERT_FALSE(connection_is_active());
+        TEST_ASSERT_FALSE(transfer_goes_on());
+    }
+}
+
+// A file answer has the headers that the handler added. RFC 9110 sec 8.6: a 204 has no Content-Length.
+void test_the_head_of_a_file_and_of_a_204(void)
+{
+    mock_mnt_add_text("/index.html", "the body", 0u);
+    on_http("/own", HTTP_GET, handle_own_header);
+    on_http("/none", HTTP_GET, handle_no_content);
+    feed_and_handle(0, "GET /own HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("X-Frame-Options: DENY\r\n"));
+    TEST_ASSERT_TRUE(answer_has("the body"));
+    rearm(0);
+    feed_and_handle(0, "GET /none HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("204 No Content\r\n"));
+    TEST_ASSERT_FALSE(answer_has("Content-Length"));
+}
+
+// RFC 9112 sec 6.3: a body that is shorter than its Content-Length has its end at the close of the connection.
+void test_a_file_that_ends_early_closes_the_connection(void)
+{
+    mock_mnt_add_text("/www/cut.bin", "0123456789", 0u);
+    static_www();
+    mock_mnt_read_limit(0u);
+    feed_and_handle(0, "GET /cut.bin HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("Content-Length: 10\r\n"));
+    TEST_ASSERT_FALSE(answer_has("0123"));
+    TEST_ASSERT_FALSE(transfer_goes_on());
+    TEST_ASSERT_FALSE(connection_is_active());
+}
+
+static embed_bool no_stat(const char *path, protocore_mnt_stat *out)
+{
+    (void)path;
+    (void)out;
+    return EMBED_FALSE;
+}
+
+static embed_bool no_seek(int handle, uint64_t off)
+{
+    (void)handle;
+    (void)off;
+    return EMBED_FALSE;
+}
+
+// Mount the store of the fixture with another stat and another seek.
+static void mount_with(embed_bool (*stat)(const char *, protocore_mnt_stat *), embed_bool (*seek)(int, uint64_t))
+{
+    static protocore_mnt_backend backend;
+    backend = g_mock_mnt_backend;
+    backend.stat = stat;
+    backend.seek = seek;
+    MntV.args.backend = &backend;
+    Mnt.mount(mnt_work);
+}
+
+// A store that does not know the size of a file serves no file. A store that cannot seek ignores a Range, and it cannot
+// read again the octets that the stack did not take.
+void test_a_store_with_no_stat_or_no_seek(void)
+{
+    static uint8_t large[3000];
+    mock_mnt_add_text("/www/part.bin", "0123456789", CHANGE_TIME);
+    mock_mnt_add("/www/large.bin", large, sizeof(large), 0u);
+    static_www();
+    mount_with(no_stat, mock_mnt_seek);
+    feed_and_handle(0, "GET /part.bin HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("404 Not Found"));
+
+    mount_with(mock_mnt_stat, no_seek);
+    ask_with("GET /part.bin HTTP/1.1\r\nRange: ", "bytes=4-6");
+    TEST_ASSERT_TRUE(answer_has("200 OK"));
+    TEST_ASSERT_TRUE(answer_has("0123456789"));
+
+    rearm(0);
+    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 1u));
+    feed_and_handle(0, "GET /large.bin HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("Content-Length: 3000\r\n"));
+    TEST_ASSERT_FALSE(transfer_goes_on());
+    TEST_ASSERT_FALSE(connection_is_active());
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+}
+
+// The stack takes no octet of the head. The body does not go out without it, and the connection closes.
+void test_a_head_that_the_stack_refuses_ends_the_connection(void)
+{
+    mock_mnt_add_text("/www/part.bin", "0123456789", 0u);
+    static_www();
+    rearm(0);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 0u));
+    feed_and_handle(0, "GET /part.bin HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_FALSE(answer_has("0123456789"));
+    TEST_ASSERT_FALSE(transfer_goes_on());
+    TEST_ASSERT_FALSE(connection_is_active());
+    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
+    // A pump with no transfer sends nothing
+    tcp_capture_reset();
+    FileServingV.file_send_pump_args.slot_id = 0u;
+    FileServing.file_send_pump(protocore_file_serving_span());
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+}
+
+// The path of a request and the texts of an answer need a cell of the pool. A full pool gives a 503.
+void test_a_full_pool_serves_no_file(void)
+{
+    static void *cells[512];
+    static const char *const REQUESTS[2] = {"GET /part.bin HTTP/1.1\r\n\r\n", "GET /page HTTP/1.1\r\n\r\n"};
+    mock_mnt_add_text("/www/part.bin", "0123456789", 0u);
+    mock_mnt_add_text("/index.html", "0123456789", 0u);
+    on_http("/page", HTTP_GET, handle_html);
+    static_www();
+    for (size_t row = 0u; row < 2u; row++)
+    {
+        size_t taken = 0u;
+        for (size_t size = 16384u; size >= 16u; size /= 2u)
+        {
+            void *cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+            while (cell != NULL && taken < sizeof(cells) / sizeof(cells[0]) - 1u)
+            {
+                cells[taken] = cell;
+                taken++;
+                cell = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+            }
+            if (cell != NULL)
+            {
+                protocore_plain_guard()->buf_release(cell, protocore_plain_owner());
+            }
+        }
+        rearm(0);
+        feed_and_handle(0, REQUESTS[row]);
+        const embed_bool refused = answer_has("503 Service Unavailable");
+        while (taken > 0u)
+        {
+            taken--;
+            protocore_plain_guard()->buf_release(cells[taken], protocore_plain_owner());
+        }
+        TEST_ASSERT_TRUE_MESSAGE(refused, REQUESTS[row]);
+    }
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -956,6 +1300,15 @@ int main()
 
     RUN_TEST(stress_serve_file_50_requests);
     RUN_TEST(stress_alternate_missing_and_found);
+    RUN_TEST(test_rfc9110_s13_1_5_a_range_is_for_the_file_of_its_if_range);
+    RUN_TEST(test_rfc9110_s13_1_3_a_date_of_each_form_is_a_condition);
+    RUN_TEST(test_rfc9110_s12_5_3_the_gzip_form_goes_to_a_client_that_takes_it);
+    RUN_TEST(test_a_head_that_does_not_fit_is_a_500);
+    RUN_TEST(test_the_head_of_a_file_and_of_a_204);
+    RUN_TEST(test_a_file_that_ends_early_closes_the_connection);
+    RUN_TEST(test_a_store_with_no_stat_or_no_seek);
+    RUN_TEST(test_a_head_that_the_stack_refuses_ends_the_connection);
+    RUN_TEST(test_a_full_pool_serves_no_file);
 
     return UNITY_END();
 }

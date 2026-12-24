@@ -2353,7 +2353,8 @@
       "flags": [
         "-DPROTOCORE_ENABLE_FILE_SERVING=1",
         "-DPROTOCORE_ENABLE_WEBSOCKET=1",
-        "-DPROTOCORE_ENABLE_SSE=1"
+        "-DPROTOCORE_ENABLE_SSE=1",
+        "-DPROTOCORE_ENABLE_RANGE=1"
       ],
       "src": [
         "+<server/io/http_clock/http_clock.c>"
