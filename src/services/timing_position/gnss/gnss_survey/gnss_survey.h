@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -111,8 +111,9 @@ struct Nmea0183;
 
 /**
  * @brief Decode a parsed GGA sentence into a geodetic fix (ellipsoidal height = MSL altitude + geoid
- *        separation). @return false if @p m is not a GGA, the fix quality is 0 (no fix), or a field is
- *        missing / malformed.
+ *        separation).
+ * @return false if @p m is not a GGA, the fix quality is 0 (no fix), a coordinate is out of its range or has no
+ *         hemisphere, or a field is absent or malformed.
  */
 embed_bool protocore_gnss_gga_to_geodetic(const Nmea0183 *m, GnssGeodetic *out);
 
