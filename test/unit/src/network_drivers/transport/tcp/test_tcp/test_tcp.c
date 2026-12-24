@@ -1,20 +1,18 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// Host tests for src/network_drivers/transport/tcp/tcp.h - the one table joining the halves of the
-// transport.
+// Host tests for src/network_drivers/transport/tcp/tcp.h, the table that joins the halves of the transport.
 //
-// tcp.c holds no logic. Thus what there is to check is the wiring: that each half points at the
-// module that owns it, and that every member of each half reaches the function its name promises.
+// tcp.c holds no logic. Thus the cases check what each half points at. Each half must point at the module that owns
+// it, and each member must call the function that its name tells.
 //
-// The second half of that is not pedantry. A table of same-typed function pointers initialized by
-// position binds silently to whatever order the struct happens to declare. Thus a member inserted
-// into the header shifts every binding after it and still compiles. These cases call each member
-// and assert on behavior only that member produces. Thus a shifted binding fails here and not on
-// a device.
+// The members of the table are function pointers of one type. An initializer by position binds them in the order of the
+// struct, and gives no error. Thus a new member in the header can move each member after it, and the code still
+// compiles. Each case calls a member, and asserts a behavior that only this member has. Thus a member that moved fails
+// here, and not on a device.
 //
-// Every entry takes the borrow its module's state lives in and reports on the namespace. Thus a case
-// sets the operands, calls with the span, and reads the outcome back off the same handle.
+// Each entry takes the borrow that holds the state of its module, and reports in the namespace. Thus a case sets the
+// operands, calls with the span, and reads the outcome from the same handle.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/lower/lower.h"
@@ -26,12 +24,12 @@
 
 #include <unity.h>
 
-static uint8_t *g_conn;     // the pool's borrow
-static uint8_t *g_listener; // the listening side's
+static uint8_t *g_conn;     // the borrow of the pool
+static uint8_t *g_listener; // the borrow of the listener
+static uint8_t *g_lower;    // the borrow of the seam
 
-static uint8_t *g_lower; // the seam's
-// Move the virtual clock and take the stamp a dispatch pass would. Clock.ms is where the last
-// reading landed. Thus a case that drives a module directly stamps for itself.
+// Move the virtual clock, and take the stamp that a dispatch pass takes. Clock.ms holds the last reading. Thus a case
+// that drives a module directly does the work of that pass.
 static void advance_to(uint32_t ms)
 {
     set_millis(ms);
@@ -113,6 +111,24 @@ void test_a_refused_syn_ack_gives_its_tcb_back(void)
     TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
 }
 
+// RFC 9293 sec 3.8.6.3 MUST-40: the delay of an ACK "MUST be less than 0.5 seconds". A lone segment gets its ACK at
+// that deadline, although the server sends nothing. Data that the server sends before it carries the ACK.
+void test_a_lone_segment_gets_its_ack_in_less_than_half_a_second(void)
+{
+    const int conn = arm_slot(0);
+    TEST_ASSERT_EQUAL_UINT(4u, host_peer_send(conn, "ping", 4u));
+    host_peer_advance(400u);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the ACK of a lone segment did not go out");
+
+    TEST_ASSERT_EQUAL_UINT(4u, host_peer_send(conn, "ping", 4u));
+    ConnPoolV.slot = 0;
+    ConnPoolV.io.data = "pong";
+    ConnPoolV.io.len = 4u;
+    Tcp.conn->send_flush(g_conn);
+    TEST_ASSERT_TRUE(ConnPoolV.ok);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the data carried no ACK");
+}
+
 // RFC 4987 sec 3.6: a SYN that finds no TCB free gets a SYN,ACK whose ISS is a cookie, and the SYN leaves no state.
 // The ACK of the client brings the cookie back in SEG.ACK - 1. A valid cookie opens a TCB then, and the listener
 // accepts the connection. Each TCB holds an open connection when the SYN arrives. Thus only a cookie answers it. One
@@ -189,14 +205,11 @@ void test_a_close_before_the_fin_of_the_peer_ends_in_time_wait(void)
 // The halves
 // ---------------------------------------------------------------------------
 
-// Each half of the table is the module that owns it, reached through one symbol so no caller has
-// to name the halves individually.
+// Each half of the table is the module that owns it. A caller gets to both halves through one symbol.
 //
-// Checked by what each half BINDS, not by its address. A namespace table is `static const` in its
-// header. Thus every translation unit that takes its address gets its own copy of an identical
-// object: `&ConnPool` here is not the pointer tcp.c stored, and comparing the two asserts an
-// identity the shape deliberately does not provide. Comparing a member proves the stored pointer
-// names the same table, and survives the difference.
+// The case compares a member of each half, and not the address of the half. A namespace table is `static const` in its
+// header. Thus each translation unit that takes the address gets a copy of its own. `&ConnPool` here is not the pointer
+// that tcp.c holds. An equal member shows that the pointer names the same table.
 void test_each_half_points_at_the_module_that_owns_it(void)
 {
     TEST_ASSERT_NOT_NULL(Tcp.conn);
@@ -252,11 +265,11 @@ void test_no_member_of_the_listener_half_is_unbound(void)
 }
 
 // ---------------------------------------------------------------------------
-// Each pool member reaches the function its name promises
+// Each member of the pool calls the function that its name tells
 // ---------------------------------------------------------------------------
 
-// The seam below the pool is its own module, and detaching or resetting a control block is its
-// call, not the pool's: RFC 9293 sec 3.9.2 puts every call into the lower-level protocol there.
+// The seam below the pool is a module of its own. It detaches and resets a control block, and the pool does not. RFC
+// 9293 sec 3.9.2 puts each call into the lower-level protocol there.
 void test_the_seam_below_the_pool_owns_the_raw_control_block_calls(void)
 {
     TEST_ASSERT_NOT_NULL(TcpLower.detach);
@@ -323,8 +336,8 @@ void test_sndbuf_reports_the_room_the_stack_offers(void)
     TEST_ASSERT_EQUAL_UINT16(protocore_net_sndbuf(conn_pool[0].pcb), ConnPoolV.u16);
 }
 
-// send and send_flush both write; only send_flush pushes. The test checks both by what reaches the
-// wire. Only that tells them from the other members of their type.
+// send and send_flush both write, and only send_flush pushes. The case checks both by the octets on the wire. No other
+// member of their type puts octets there.
 void test_send_and_send_flush_both_reach_the_wire(void)
 {
     (void)arm_slot(0);
@@ -440,7 +453,7 @@ void test_a_port_idle_limit_outlasts_the_pool_limit(void)
     TcpListenerV.bind.idle_ms = 0u;
 }
 
-// The limit names a bound port alone. A set on a port that no listener binds reports failure.
+// The limit names a bound port alone. A set on a port that no listener binds reports a failure.
 void test_setting_an_idle_limit_on_an_unbound_port_reports_failure(void)
 {
     TcpListenerV.bind.port = 8081;
@@ -486,9 +499,8 @@ void test_ack_consumed_reopens_the_window(void)
     TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));
 }
 
-// The listener takes both IP versions. A connection over IPv6
-// reaches the same entry, its block names the IPv6 address of the peer, and its text arrives whole (RFC 9293 over RFC
-// 8200).
+// The listener takes both IP versions. A connection over IPv6 takes the same entry, and its block names the IPv6
+// address of the peer. Its text arrives whole (RFC 9293 over RFC 8200).
 void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
 {
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
@@ -602,8 +614,8 @@ void test_an_active_open_over_ipv6_completes(void)
     protocore_net_abort(pcb);
 }
 
-// detach and abort belong to the seam below the pool, and act on a bare control block that no entry
-// holds. A late callback after a teardown reaches such a block.
+// detach and abort are calls of the seam below the pool. They act on a bare control block that no entry holds. A late
+// callback can find such a block after the end of its connection.
 void test_detach_and_abort_act_on_a_bare_control_block(void)
 {
     protocore_pcb *const bare = protocore_net_host_pcb();
@@ -622,8 +634,8 @@ void test_detach_and_abort_act_on_a_bare_control_block(void)
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
 }
 
-// The TTL the seam stamps is configurable (RFC 9293 sec 3.9.2 MUST-49), and zero is refused: RFC
-// 1122 sec 3.2.1.7 requires a datagram to leave with a non-zero TTL.
+// An application can set the TTL that the seam stamps (RFC 9293 sec 3.9.2 MUST-49). The seam refuses zero, because RFC
+// 1122 sec 3.2.1.7 does not let a host send a datagram with a TTL of zero.
 void test_set_ttl_takes_a_code_point_and_refuses_zero(void)
 {
     TcpLowerV.len = 0;
@@ -667,7 +679,7 @@ void test_remote_ip_and_remote_addr_report_the_peer(void)
 }
 
 // ---------------------------------------------------------------------------
-// Each listener member reaches the function its name promises
+// Each member of the listener calls the function that its name tells
 // ---------------------------------------------------------------------------
 
 void test_add_binds_a_port_and_stop_takes_it_down(void)
@@ -685,7 +697,7 @@ void test_add_binds_a_port_and_stop_takes_it_down(void)
     TEST_ASSERT_FALSE(listener_pool[1].active);
 }
 
-// A dynamically started listener is a plaintext bridge, and stop_dynamic takes down only those.
+// A listener that add_dynamic starts is a plaintext bridge. stop_dynamic stops these listeners only.
 void test_add_dynamic_and_stop_dynamic_are_their_own_pair(void)
 {
     TcpListenerV.idx = 2;
@@ -702,7 +714,7 @@ void test_add_dynamic_and_stop_dynamic_are_their_own_pair(void)
     TEST_ASSERT_TRUE(listener_pool[0].active); // the one setUp bound stays active
 }
 
-// set_dscp names the port, not the row, and preserves the sentinel and not masking it.
+// set_dscp names the port, and not the row. It keeps the sentinel as it is, with no mask on it.
 void test_set_dscp_installs_a_code_point_on_the_port_it_names(void)
 {
     TcpListenerV.bind.port = 80;

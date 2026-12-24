@@ -1212,7 +1212,6 @@ test/unit/src/network_drivers/tls/test_tls13_rpk/test_tls13_rpk.c	2
 test/unit/src/network_drivers/transport/diffserv/test_diffserv/test_diffserv.c	5
 test/unit/src/network_drivers/transport/happy_eyeballs/test_happy_eyeballs/test_happy_eyeballs.c	22
 test/unit/src/network_drivers/transport/net_addr/test_net_addr/test_net_addr.c	10
-test/unit/src/network_drivers/transport/tcp/test_tcp/test_tcp.c	12
 test/unit/src/network_drivers/transport/udp/test_dns_resolver/test_dns_resolver.c	24
 test/unit/src/server/clock/time_source/test_time_source/test_time_source.c	16
 test/unit/src/server/core/guardrails/test_guardrails/test_guardrails.c	17
