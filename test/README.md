@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6631 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6639 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -22984,7 +22984,7 @@ A full directory of all **6631 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h3_conn (23 tests)</b></summary>
+<summary><b>test_h3_conn (28 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_request_dispatch_and_response</b></summary>
@@ -23089,11 +23089,11 @@ A full directory of all **6631 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_overlong_field_truncated</b></summary>
+    <summary><b>test_a_field_is_whole</b></summary>
 
     * **Assertions**:
       * `Assert equal int (1, g_requests)`
-      * `TEST_ASSERT_EQUAL_UINT(PROTOCORE_H3_METHOD_LEN - 1,`
+      * `Assert equal string ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", g_method)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -23170,17 +23170,77 @@ A full directory of all **6631 test cases**, in **390** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, g_requests)`
-      * `Assert not null (st)`
-      * `Assert true (st->have_headers)`
-      * `Assert equal string ("GET", st->method)`
+      * `Assert false (g_qc.close_queued)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_h3_stream_buffer_overflow_clamped</b></summary>
+    <summary><b>test_a_request_past_the_buffer_is_refused</b> &mdash; <i>The first frame has no complete header, or another type than HEADERS.</i></summary>
+
+    * **Objective**: The first frame has no complete header, or another type than HEADERS.
+    * **Assertions**:
+      * `Assert equal string ("", status_on(0))`
+      * `Assert equal string ("413", status_on(0))`
+      * `Assert equal uint (sent, find_stream(&g_qc, 0)->tx_have)`
+      * `Assert equal string ("431", status_on(4))`
+      * `Assert equal string ("431", status_on(8))`
+      * `Assert equal int (0, g_requests)`
+      * `Assert equal int (0, g_fields)`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_longest_field_is_whole</b></summary>
 
     * **Assertions**:
-      * `Assert not null (st)`
-      * `Assert equal uint (PROTOCORE_H3_STREAM_BUF, st->buf_len)`
+      * `Assert equal int (1, g_requests)`
+      * `Assert equal uint (1499u, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = g_agent, .cap = sizeof(g_agent)))`
+      * `Assert equal string ("GET", g_method)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_trailers_end_a_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, g_requests)`
+      * `Assert equal string ("aaaa", g_agent)`
+      * `Assert equal uint (4, g_body_len)`
+      * `Assert equal int (1, g_requests)`
+      * `Assert equal string ("400", status_on(4))`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert equal int (0, g_requests)`
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reserved_frame_closes_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_UNEXPECTED, g_qc.close_error);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_request_that_does_not_decode</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QPACK_ERR_DECODE, g_qc.close_error);`
+      * `TEST_ASSERT_EQUAL_UINT64(PROTOCORE_QPACK_ERR_DECODE, g_qc.close_error);`
+      * `Assert equal int (0, g_requests)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_FRAME_ERROR, g_qc.close_error);`
+      * `Assert equal string ("400", status_on(0))`
+      * `Assert equal int (0, g_requests)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_control_frame_past_the_buffer</b> &mdash; <i>One octet of a type of two octets, and then a full buffer.</i></summary>
+
+    * **Objective**: One octet of a type of two octets, and then a full buffer.
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `TEST_ASSERT_EQUAL_UINT64(H3_EXCESSIVE_LOAD, g_qc.close_error);`
+      * `Assert false (g_qc.close_queued)`
+      * `Assert false (g_qc.close_queued)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -23397,7 +23457,7 @@ A full directory of all **6631 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_h3_server (3 tests)</b></summary>
+<summary><b>test_h3_server (6 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_h3_request_served_by_route</b></summary>
@@ -23422,13 +23482,53 @@ A full directory of all **6631 test cases**, in **390** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_h3_a_request_past_a_bound_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (414, ask("GET", text, NULL, NULL, 0))`
+      * `Assert equal int (414, ask("GET", text, NULL, NULL, 0))`
+      * `Assert equal int (400, ask("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "/x", NULL, NULL, 0))`
+      * `Assert equal int (413, ask("GET", "/x", NULL, (const uint8_t *)text, BODY_BUF_SIZE + 1u))`
+      * `Assert equal int (413, ask("GET", "/x", large, NULL, 0))`
+      * `Assert false (g_empty_ran)`
+      * `Assert equal int (204, ask("GET", "/x", NULL, (const uint8_t *)text, BODY_BUF_SIZE))`
+      * `Assert true (g_empty_ran)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h3_a_malformed_request_is_refused</b> &mdash; <i>Sec 4.3.1: a request without its :method, and one without a field.</i></summary>
+
+    * **Objective**: Sec 4.3.1: a request without its :method, and one without a field.
+    * **Assertions**:
+      * `Assert equal int message (400, ask("GET", "/hello", BAD[k], (const uint8_t *)"body", 4), BAD[k][0].name)`
+      * `Assert false (g_handler_ran)`
+      * `Assert equal int (400, QuicServer.resp.status)`
+      * `Assert equal int (400, QuicServer.resp.status)`
+      * `Assert false (g_handler_ran)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_h3_the_handler_reads_the_headers</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (200, ask("POST", "/fields", more, (const uint8_t *)"body", 4))`
+      * `Assert equal string ("h3.test", g_seen[0])`
+      * `Assert equal string ("id=7", g_seen[1])`
+      * `Assert equal string ("abc", g_seen[2])`
+      * `Assert equal string ("none", g_seen[3])`
+      * `Assert equal uint (4, g_seen_body)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_h3_dispatch_edges</b></summary>
 
     * **Assertions**:
       * `Assert false (protocore_h3_cert(NULL, sizeof(CERT), SERVER_SEED, 443))`
       * `Assert false (protocore_h3_cert(CERT, 0, SERVER_SEED, 443))`
       * `Assert false (protocore_h3_cert(CERT, sizeof(CERT), NULL, 443))`
+      * `Assert equal int (200, ask("GET", "/hello?a=1&b=2", NULL, NULL, 0))`
       * `Assert true (g_handler_ran)`
+      * `Assert equal int (204, ask("GET", "/empty", NULL, NULL, 0))`
       * `Assert true (g_empty_ran)`
   </details>
 

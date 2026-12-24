@@ -4189,6 +4189,7 @@ protocore_env(native_h2server
     "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP2=1"
     "PROTOCORE_ENABLE_TLS=1"
@@ -4401,6 +4402,7 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"

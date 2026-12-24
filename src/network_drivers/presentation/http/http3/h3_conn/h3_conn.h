@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -8,9 +8,8 @@
  * Sits on top of the QUIC transport engine (::QuicConn) and speaks HTTP/3: on the handshake
  * completing it opens the server's unidirectional control stream (sending SETTINGS) and the two
  * QPACK encoder / decoder streams, reads the client's control stream, and on each client-initiated
- * bidirectional request stream reassembles the HTTP/3 frames - QPACK-decoding the HEADERS field
- * section into a request (method / path / authority + a small header set) and collecting the DATA
- * body - then hands the finished request to the application through a callback.
+ * bidirectional request stream reassembles the HTTP/3 frames. At the end of the request it gives each
+ * field of the HEADERS section to the application, and then the DATA body.
  * @ref H3ConnNs::respond serializes a response (HEADERS + DATA) back onto the request stream and
  * finishes it.
  *
@@ -37,11 +36,16 @@ EMBED_BEGIN_DECLS
 // takes the span once and binds it; how it is carved is this module's and is never named here.
 
 /**
- * @brief A completed request delivered to the application.
+ * @brief One field of a request, whole and in its order. The texts have no NUL, and are valid only during the call.
+ */
+typedef void (*H3FieldFn)(void *app, uint8_t *h3, uint64_t stream_id, const char *name, size_t name_len,
+                          const char *value, size_t value_len);
+
+/**
+ * @brief The end of the request, after its last field.
  * @param body / body_len  the request body (may be empty); valid only during the call.
  */
-typedef void (*H3RequestFn)(void *app, uint8_t *h3, uint64_t stream_id, const char *method, const char *path,
-                            const char *authority, const uint8_t *body, size_t body_len);
+typedef void (*H3RequestFn)(void *app, uint8_t *h3, uint64_t stream_id, const uint8_t *body, size_t body_len);
 
 /** @brief The QUIC transport under this connection. The connection's own storage is the borrow. */
 typedef struct
@@ -52,8 +56,9 @@ typedef struct
 /** @brief What the application is told about, and the opaque it is told with. */
 typedef struct
 {
-    H3RequestFn on_request; ///< invoked for each completed request
-    void *app;              ///< opaque, passed back to the callback
+    H3FieldFn on_field;     ///< invoked for each field of a completed request
+    H3RequestFn on_request; ///< invoked after the last field
+    void *app;              ///< opaque, passed back to the callbacks
 } H3ConnAppArgs;
 
 /** @brief One response, serialized onto a request stream. */
@@ -77,6 +82,7 @@ typedef struct
  * @code{.c}
  *   // Bind the QUIC connection, then start.
  *   H3Conn.bind.qc = quic_ctx_span;
+ *   H3Conn.app_args.on_field = on_field;
  *   H3Conn.app_args.on_request = on_request;
  *   H3Conn.app_args.app = app;
  *   H3Conn.init(byte_span);

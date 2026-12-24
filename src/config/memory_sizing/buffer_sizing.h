@@ -2718,24 +2718,19 @@
 #define PROTOCORE_QUIC_MAX_DATAGRAM 1350
 #endif
 
-// What one HTTP/3 request stream holds: the frames it reassembles and the three pseudo-headers it
-// captures out of them. Every one is a power of two. Thus a stream reaches its own bytes with a shift.
+// The frames of one HTTP/3 request, until its end. A request that does not fit gets a 413 or a 431. The size is a power
+// of two. Thus a stream gets to its own bytes with a shift.
 #ifndef PROTOCORE_H3_STREAM_BUF
 #define PROTOCORE_H3_STREAM_BUF 2048 ///< per-request-stream reassembly buffer (HEADERS + DATA)
 #endif
-#ifndef PROTOCORE_H3_PATH_LEN
-#define PROTOCORE_H3_PATH_LEN 256 ///< captured :path length cap
-#endif
-#ifndef PROTOCORE_H3_AUTHORITY_LEN
-#define PROTOCORE_H3_AUTHORITY_LEN 128 ///< captured :authority length cap
-#endif
-#ifndef PROTOCORE_H3_METHOD_LEN
-#define PROTOCORE_H3_METHOD_LEN 16 ///< captured :method length cap
-#endif
-// The decode buffer of a QPACK field section, and the encode buffer of a response field section. Both come from the
-// transient end of the plaintext pool while one call runs.
+/**
+ * @brief The decode buffer of one QPACK field, its name and its value.
+ *
+ * It has room for the largest field that the stream buffer can have. A Huffman code has 5 bits at least, and thus a
+ * field decodes to 8/5 of its bytes at most. The 64 bytes are for a name of the static table.
+ */
 #ifndef PROTOCORE_H3_QPACK_SCRATCH
-#define PROTOCORE_H3_QPACK_SCRATCH 512
+#define PROTOCORE_H3_QPACK_SCRATCH ((size_t)PROTOCORE_H3_STREAM_BUF * 8u / 5u + 64u)
 #endif
 /** @brief Bytes of the QPACK field section of a response: the prefix, :status, content-type and content-length. */
 #ifndef PROTOCORE_H3_QPACK_BLOCK

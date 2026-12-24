@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -66,12 +66,27 @@ static const uint8_t CLIENT_SCID[4] = {0xc1, 0xc2, 0xc3, 0xc4};
 static const uint8_t SERVER_SCID[4] = {0x51, 0x52, 0x53, 0x54};
 
 static char g_method[16], g_path[64];
-static void app_request(void *app, uint8_t *h3, uint64_t sid, const char *method, const char *path, const char *,
-                        const uint8_t *, size_t)
+// Keep the value of the field when its name is @p want.
+static void keep_field(char *dst, size_t cap, const char *want, const char *name, size_t nlen, const char *value,
+                       size_t vlen)
+{
+    const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 32u);
+    if (nlen == want_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = want, .bytes = nlen) == 0)
+    {
+        TEST_ASSERT_LESS_THAN(cap, vlen);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = value, .bytes = vlen);
+        dst[vlen] = '\0';
+    }
+}
+
+static void app_field(void *, uint8_t *, uint64_t, const char *name, size_t nlen, const char *value, size_t vlen)
+{
+    keep_field(g_method, sizeof(g_method), ":method", name, nlen, value, vlen);
+    keep_field(g_path, sizeof(g_path), ":path", name, nlen, value, vlen);
+}
+static void app_request(void *app, uint8_t *h3, uint64_t sid, const uint8_t *, size_t)
 {
     (void)app;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_method), .src = (method), .cap = (sizeof(g_method)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (path), .cap = (sizeof(g_path)));
     H3ConnV.respond_args.stream_id = sid;
     H3ConnV.respond_args.status = 200;
     H3ConnV.respond_args.content_type = "text/plain";
@@ -282,6 +297,7 @@ void test_http3_get_end_to_end()
     QuicConn.init(qc_ctx);
     static uint8_t h3_b[PROTOCORE_H3_CONN_BORROW];
     H3ConnV.bind.qc = qc_ctx;
+    H3ConnV.app_args.on_field = app_field;
     H3ConnV.app_args.on_request = app_request;
     H3ConnV.app_args.app = NULL;
     H3Conn.init(h3_b);

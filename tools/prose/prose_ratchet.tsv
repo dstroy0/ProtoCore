@@ -182,12 +182,12 @@ src/network_drivers/presentation/http/http2/h2_frame/h2_frame.h	18
 src/network_drivers/presentation/http/http2/h2_server/h2_server.h	15
 src/network_drivers/presentation/http/http2/hpack/hpack.c	9
 src/network_drivers/presentation/http/http2/hpack/hpack.h	11
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	31
-src/network_drivers/presentation/http/http3/h3_conn/h3_conn.h	13
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.c	26
+src/network_drivers/presentation/http/http3/h3_conn/h3_conn.h	12
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.c	2
 src/network_drivers/presentation/http/http3/h3_frame/h3_frame.h	7
 src/network_drivers/presentation/http/http3/h3_server/h3_server.c	20
-src/network_drivers/presentation/http/http3/h3_server/h3_server.h	15
+src/network_drivers/presentation/http/http3/h3_server/h3_server.h	13
 src/network_drivers/presentation/http/http3/qpack/qpack.c	3
 src/network_drivers/presentation/http/http3/qpack/qpack.h	5
 src/network_drivers/presentation/http/http3/quic_conn/quic_conn.h	17

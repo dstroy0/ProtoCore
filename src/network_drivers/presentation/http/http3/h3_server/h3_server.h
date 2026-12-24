@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,13 +27,6 @@ EMBED_BEGIN_DECLS
 
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h" // QuicServerRequestFn: the seam this fills
 
-/**
- * @brief The request seam protocore_quic_server_begin() is handed.
- *
- * Maps @p method, @p path, @p authority and @p body onto the reserved dispatch slot and runs the
- * route table. The slot is released on return. Thus a handler that sends nothing leaves the stream
- * open. @p app is unused: the route table and the slot pools are single global owners.
- */
 /** @brief RFC 9114: the QUIC connection and stream one request occupies. */
 typedef struct
 {
@@ -41,14 +34,20 @@ typedef struct
     uint64_t stream_id; ///< the stream it is written on
 } H3StreamRef;
 
-/** @brief RFC 9114 sec 4.3.1 request pseudo-headers, and the body that follows them. */
+/** @brief One field of a request, a pseudo-header or an ordinary one (RFC 9114 sec 4.2). */
 typedef struct
 {
-    const char *method;    ///< the request method
-    const char *path;      ///< its path, query included
-    const char *authority; ///< its :authority, mapped to Host
-    const uint8_t *body;   ///< its body bytes
-    size_t body_len;       ///< how many
+    const char *name;
+    size_t name_len;
+    const char *value;
+    size_t value_len;
+} H3FieldArgs;
+
+/** @brief The body of a request, which ends it. */
+typedef struct
+{
+    const uint8_t *body; ///< its bytes
+    size_t body_len;     ///< how many
 } H3ReqArgs;
 
 /** @brief Where random bytes are drawn. */
@@ -65,21 +64,27 @@ typedef struct
  *
  * @var H3ServerNs::stream
  *                             the connection and stream a request arrived on
+ * @var H3ServerNs::field_args
+ *                             one field of the request
  * @var H3ServerNs::req
- *                             the request that stream carried
+ *                             the body of the request
  * @var H3ServerNs::rng_args
  *                             where random bytes are drawn
+ * @var H3ServerNs::field
+ *                             put one field into the request of the reserved dispatch slot
  * @var H3ServerNs::request
- *                             map the request onto the reserved dispatch slot and run it
+ *                             end that request, and run it through the route table or refuse it
  * @var H3ServerNs::rng
  *                             fill rng_args.out with rng_args.len random bytes from the device source
  */
 typedef struct
 {
-    H3StreamRef stream; ///< the connection and stream a request arrived on
-    H3ReqArgs req;      ///< the request that stream carried
-    H3RngArgs rng_args; ///< where random bytes are drawn
+    H3StreamRef stream;     ///< the connection and stream a request arrived on
+    H3FieldArgs field_args; ///< one field of the request
+    H3ReqArgs req;          ///< the body of the request
+    H3RngArgs rng_args;     ///< where random bytes are drawn
 
+    void (*const field)(const uint8_t *work);
     void (*const request)(const uint8_t *work);
     void (*const rng)(const uint8_t *work);
 } H3ServerNs;
@@ -87,10 +92,25 @@ typedef struct
 /** @brief The one symbol this module exports. */
 extern H3ServerNs H3Server;
 
-// The QUIC server's seam dictates these two shapes. So they stay plain functions and carry their
-// arguments onto the handle before the call that does the work.
-void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const char *method, const char *path,
-                                 const char *authority, const uint8_t *body, size_t body_len);
+// The QUIC server gives these shapes. Each one is a plain function that puts its arguments onto the handle, and then
+// calls the entry that does the work.
+
+/**
+ * @brief The field callback of ::QuicServerNs::begin.
+ *
+ * Puts the field into the request of the reserved dispatch slot. @p app has no use: the route table and the slot pools
+ * have one owner each.
+ */
+void protocore_h3_server_field(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, size_t name_len,
+                               const char *value, size_t value_len);
+
+/**
+ * @brief The request callback of ::QuicServerNs::begin.
+ *
+ * Ends the request with @p body and runs the route table, or sends the refusal. The slot is free after the return. Thus
+ * a handler that sends nothing leaves the stream open.
+ */
+void protocore_h3_server_request(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body, size_t body_len);
 
 /**
  * @brief Fill @p out with @p len random bytes for QuicServerConfig::rng.
