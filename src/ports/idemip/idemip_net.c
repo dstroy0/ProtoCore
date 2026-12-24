@@ -785,6 +785,7 @@ static void net_arp_flush(struct IdemipNetStorage *n)
         ar->now_ms = n->now_ms;
         ar->find_args.spa = slot->hop;
         ar->find_args.pro = IDEMIP_ETHERTYPE_IPV4;
+        ar->find_args.netif = 0u; // a row belongs to one interface (RFC 3927 sec 3.2)
         ArpTable.find(n->u.arp);
         if (ar->status == IDEMIP_OK && net_tx_hold(n))
         {
@@ -952,6 +953,7 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
     ar->now_ms = n->now_ms;
     ar->find_args.spa = hop;
     ar->find_args.pro = IDEMIP_ETHERTYPE_IPV4;
+    ar->find_args.netif = 0u;
     ArpTable.find(n->u.arp);
     if (ar->status == IDEMIP_OK)
     {

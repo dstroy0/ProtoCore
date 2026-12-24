@@ -47,6 +47,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "ms.c"
   "clock.c"
   "core/dispatch.c"
+  "core/output.c"
   "core/stats.c"
   "core/tick.c"
   "core/timeouts.c"
