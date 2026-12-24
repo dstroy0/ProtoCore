@@ -29,6 +29,7 @@ static const uint8_t SERVER_PUB[32] = {0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a,
                                        0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
 
 #define HTTPS_PORT 443u
+#define HTTP_PORT 80u
 #define CLIENT_ROOM 4096u
 
 static TlsConn g_client;
@@ -429,6 +430,34 @@ void test_a_wss_record_with_two_messages_gets_two_answers(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, sizeof(LONG_HEAD));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + sizeof(LONG_HEAD) + 300u, sizeof(SHORT_REPLY));
     TEST_ASSERT_FALSE(host_peer_fin_seen(g_connection));
+}
+
+// A listener with no TLS in the same build: the ring holds plain octets. Thus the poll reads the next request of a
+// segment, and the frames of a WebSocket, without a record layer.
+void test_a_plain_listener_of_a_tls_build_reads_plain_octets(void)
+{
+    static const char TWO_REQUESTS[] = "GET /hello HTTP/1.1\r\nHost: example.com\r\n\r\n"
+                                       "GET /hello HTTP/1.1\r\nHost: example.com\r\n\r\n";
+    static const char UPGRADE[] = "GET /first HTTP/1.1\r\nHost: example.com\r\nUpgrade: websocket\r\n"
+                                  "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                                  "Sec-WebSocket-Version: 13\r\n\r\n";
+    TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(HTTP_PORT, NULL));
+    pass();
+    g_connection = host_peer_connect(HTTP_PORT);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, g_connection);
+    TEST_ASSERT_EQUAL_size_t(sizeof(TWO_REQUESTS) - 1u,
+                             host_peer_send(g_connection, TWO_REQUESTS, sizeof(TWO_REQUESTS) - 1u));
+    pass();
+    pass();
+    TEST_ASSERT_EQUAL_UINT(2u, g_calls);
+
+    static uint8_t frame[16];
+    TEST_ASSERT_EQUAL_size_t(sizeof(UPGRADE) - 1u, host_peer_send(g_connection, UPGRADE, sizeof(UPGRADE) - 1u));
+    pass();
+    const size_t length = client_frame(frame, WS_TEXT, 'a', 2u);
+    TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_connection, frame, length));
+    pass();
+    TEST_ASSERT_EQUAL_UINT(1u, g_messages[0]);
 }
 
 // Each route has its own handlers. A handler that ends the connection gets no later message, and its own close handler
