@@ -20,10 +20,11 @@
  *
  * NOTE: optional services are gated by a compile flag the *library* sources must
  * also see; for PlatformIO enable it for the whole build, e.g.:
- *     build_flags = -DPROTOCORE_ENABLE_JWT=1
+ *     build_flags = -DPROTOCORE_ENABLE_JSON=1 -DPROTOCORE_ENABLE_JWT=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
+#define PROTOCORE_ENABLE_JSON 1
 #define PROTOCORE_ENABLE_JWT 1
 
 #include "protocore.h"

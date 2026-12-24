@@ -1907,6 +1907,7 @@
       "desc": "On-device CCOUNT microbenchmark for the JWT HS256 bearer-auth codec (services/security/jwt): the whole\nverifier is pure crypto/codec - pc_jwt_verify_hs256() splits the compact token, checks the\nheader \"alg\", recomputes base64url(HMAC-SHA-256(secret, \"header.payload\")) and compares it\nconstant-time against the signature; the claim parsers base64url-decode the payload and scan the\nJSON. No sockets, no sessions, no heap - every call here runs the real production path (like\nperformance_benching/device/modbus, a pure protocol codec, and unlike performance_benching/device/ads1115 where a bus\ntransaction is stubbed; JWT touches no peripheral, so nothing needs stubbing). The reference token, secret, and\nexpected claim values are copied verbatim from test/test_jwt/test_jwt.cpp (known-good, HMAC-signed with Python for\nsecret \"s3cr3t-key\").\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/jwt -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/jwt",
       "flags": [
+        "-DPROTOCORE_ENABLE_JSON=1",
         "-DPROTOCORE_ENABLE_JWT=1"
       ],
       "src": [
@@ -1924,6 +1925,7 @@
         "src/mmgr/span/span.c",
         "src/mmgr/swar/swar.c",
         "src/network_drivers/presentation/codec/base64/base64.c",
+        "src/network_drivers/presentation/codec/json/json.c",
         "src/server/clock/clock.c",
         "src/services/security/jwt/jwt.c",
         "src/shared/hex/hex.c"

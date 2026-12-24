@@ -2501,6 +2501,12 @@
 // than MAX_VAL_LEN. Thus the parser captures the whole header into a dedicated
 // per-request buffer (HttpReq::authorization) when one of the two features is on.
 
+// The JWT verifier reads the JOSE header and the claims with the JSON reader.
+#define PROTOCORE_ENABLE_JWT_NEEDS_JSON PROTOCORE_ENABLE_JSON
+#if PROTOCORE_ENABLE_JWT && !PROTOCORE_ENABLE_JWT_NEEDS_JSON
+#error "ProtoCore: PROTOCORE_ENABLE_JWT needs PROTOCORE_ENABLE_JSON"
+#endif
+
 /** @brief True when the parser must capture the full Authorization header value. */
 #if PROTOCORE_ENABLE_AUTH || PROTOCORE_ENABLE_JWT || PROTOCORE_ENABLE_OIDC
 #define PROTOCORE_CAPTURE_AUTH_HEADER 1
@@ -2840,7 +2846,7 @@
 /**
  * @brief Largest UDP datagram a bound port accepts, in bytes.
  *
- * Bounds one datagram, in both directions. The receive trampoline truncates a longer inbound datagram to this size, and
+ * Bounds one datagram, in both directions. The receive trampoline drops a longer inbound datagram, and
  * the transport refuses a longer send. It sets the size of the staging buffer of each entry, which the drain gives to
  * the handler. Must hold the largest datagram any UDP service expects (SNMP messages are the largest user).
  */

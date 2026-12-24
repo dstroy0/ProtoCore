@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OpenID Connect RS256 ID Token verifier (services/security/oidc/oidc.h).
@@ -239,6 +239,11 @@ void test_malformed_tokens(void)
         "..",
         "eyJhbGciOiJSUzI1NiJ9",                        // one segment
         "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJqb2UifQ",     // two segments
+        ".e30.AAAA",                                   // an empty header
+        "eyJhbGciOiJSUzI1NiJ9..AAAA",                  // an empty payload
+        "eyJhbGciOiJSUzI1NiJ9.e30.",                   // an empty signature
+        "eyJhbGciOjI1Nn0.e30.AAAA",                    // {"alg":256}
+        "e30.e30.AAAA",                                // {}
         "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJqb2UifQ.AAA", // a signature far short of 256 octets
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
@@ -391,6 +396,11 @@ static const SignedToken SIGNED[] = {
     {PAYLOAD_EXP_STRING, TOKEN_EXP_STRING},
     {PAYLOAD_KID, TOKEN_KID},
     {PAYLOAD_KID_UNKNOWN, TOKEN_KID_UNKNOWN},
+    {PAYLOAD_NESTED_FIRST, TOKEN_NESTED_FIRST},
+    {PAYLOAD_NESTED_ONLY, TOKEN_NESTED_ONLY},
+    {PAYLOAD_VALUE_IS_A_NAME, TOKEN_VALUE_IS_A_NAME},
+    {PAYLOAD_NBF_STRING, TOKEN_NBF_STRING},
+    {PAYLOAD_CRIT, TOKEN_CRIT},
 };
 
 // RFC 7515 sec 7.1: the second part of each token is the base64url text of its JWS Payload. Thus each PAYLOAD_ macro
@@ -721,6 +731,8 @@ void test_token_kid_refuses_each_bad_escape(void)
         "{\"kid\":\"\\uD83D\\uDE0\"}",
         "{\"kid\":\"\\u12G4\"}",
         "{\"kid\":\"\\u12\"}",
+        "{\"kid\":\"\\uD83D\\n1234\"}",
+        "{\"kid\":\"\\uD83D\\uDG00\"}",
     };
     for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
     {
@@ -803,4 +815,125 @@ void test_an_alg_compare_with_no_room_fails_closed(void)
     plain->buf_release(hog, protocore_plain_owner());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ALG, result);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP));
+}
+
+// RFC 7519 sec 4: a claim is a member of the outer object. A nested object in front of the claims has members with the
+// same names, and none of them is a claim. A user can write such an object where an issuer gives a profile.
+void test_a_nested_member_is_no_claim(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_NESTED_FIRST, NULL, "client-2", NOW));
+    TEST_ASSERT_EQUAL_STRING("user-7", OidcV.claims.sub);
+    TEST_ASSERT_EQUAL_STRING("", OidcV.claims.email);
+    TEST_ASSERT_EQUAL_INT64(2000000000LL, OidcV.claims.exp);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_AUD, verify_a2(TOKEN_NESTED_FIRST, NULL, "client-1", NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(TOKEN_NESTED_FIRST, NULL, NULL, 2000000000u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_EXPIRED, verify_a2(TOKEN_NESTED_ONLY, NULL, NULL, NOW));
+}
+
+// A string value can have the text of a claim name. It hides no claim.
+void test_a_value_with_the_text_of_a_name_is_no_claim(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_OK, verify_a2(TOKEN_VALUE_IS_A_NAME, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_STRING("exp", OidcV.claims.sub);
+    TEST_ASSERT_EQUAL_STRING("nbf", OidcV.claims.email);
+}
+
+// An `nbf` that is no number refuses the token. RFC 7515 sec 4.1.11: a `crit` that names an unknown extension does too.
+void test_an_nbf_string_and_a_crit_header_are_refused(void)
+{
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_NOT_YET, verify_a2(TOKEN_NBF_STRING, NULL, NULL, NOW));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, verify_a2(TOKEN_CRIT, NULL, NULL, NOW));
+}
+
+// Each header is no JSON object up to its `kid`. Thus the module does not take that `kid`.
+void test_a_header_that_is_no_json_gives_no_kid(void)
+{
+    static const char *const BAD[] = {
+        "[\"kid\",\"k\"]",
+        "{",
+        "{7:1,\"kid\":\"k\"}",
+        "{\"a",
+        "{\"a\"",
+        "{\"a\" 1,\"kid\":\"k\"}",
+        "{\"a\":",
+        "{\"a\":}",
+        "{\"a\":,\"kid\":\"k\"}",
+        "{\"a\":\"x",
+        "{\"a\":{\"b\":1",
+        "{\"a\":{\"b\":\"x",
+        "{\"a\":1 \"kid\":\"k\"}",
+        "{\"a\":{\"kid\":\"k\"}}",
+    };
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(kid_of(BAD[i]), BAD[i]);
+    }
+    TEST_ASSERT_TRUE(kid_of(" { \"a\" : [ { \"kid\" : \"}\" } , 1 ] , \"b\" : -1.5e3 , \"kid\" : \"k\" } "));
+    TEST_ASSERT_EQUAL_STRING("k", OidcV.text);
+}
+
+// RFC 7517 sec 5.1: a bracket in a string and a nested array end no JWK. An element that is no object is no key.
+void test_a_jwk_ends_where_its_object_ends(void)
+{
+    TEST_ASSERT_TRUE(
+        find_in("{\"keys\":[7,{\"use\":\"}\",\"x5c\":[\"a\"],\"kid\":\"k\",\"e\":\"AQAB\",\"n\":\"" A2_N "\"}]}", "k"));
+    TEST_ASSERT_FALSE(find_in("{\"a\":{\"keys\":[{\"e\":\"AQAB\",\"n\":\"" A2_N "\"}]}}", NULL));
+}
+
+// The reader knows strings, numbers and arrays, and it refuses each other value. A raw NUL ends an array.
+void test_a_value_with_no_type_is_refused(void)
+{
+    static const char *const BAD[] = {"{\"kid\":+1}", "{\"kid\":-}", "{\"kid\":{}}", "{\"kid\":null}"};
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(kid_of(BAD[i]), BAD[i]);
+    }
+    static const char WITH_NUL[] = "{\"kid\":[\0]}";
+    g_token_n = 0;
+    token_put_b64(WITH_NUL, sizeof(WITH_NUL) - 1u);
+    token_put(".e30.AAAA");
+    OidcV.token = g_token;
+    OidcV.token_len = g_token_n;
+    Oidc.token_kid(oidc_work);
+    TEST_ASSERT_FALSE(OidcV.ok);
+    // The first code point after the surrogates is a character.
+    TEST_ASSERT_TRUE(kid_of("{\"kid\":\"\\uE000\"}"));
+    TEST_ASSERT_EQUAL_STRING("\xEE\x80\x80", OidcV.text);
+}
+
+// OIDC Core sec 3.1.3.7 step 2: a token with no `iss` does not match an issuer. An issuer or a `kid` of the caller
+// that fills the buffer matches nothing.
+void test_a_value_of_the_caller_past_its_buffer_matches_nothing(void)
+{
+    static char iss[PROTOCORE_OIDC_ISS_LEN + 1];
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(TOKEN_AUD_STRING, "joe", NULL, NOW));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = (iss), .val = (uint8_t)('i'), .bytes = (PROTOCORE_OIDC_ISS_LEN));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_ISS, verify_a2(TOKEN_A2, iss, NULL, BEFORE_EXP));
+    iss[PROTOCORE_OIDC_KID_LEN] = '\0';
+    TEST_ASSERT_FALSE(find_in(JWKS, iss));
+
+    TEST_ASSERT_TRUE(find_in(JWKS, NULL));
+    OidcV.token = RFC7515_A2;
+    OidcV.token_len = 0u;
+    Oidc.verify_with_key(oidc_work);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, OidcV.result);
+    OidcV.token = NULL;
+    Oidc.verify_with_key(oidc_work);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_OIDC_ERR_FORMAT, OidcV.result);
+}
+
+// RFC 7518 sec 2: `n` with two octets more than the key does not fit, also when the first one is zero.
+void test_a_modulus_with_two_octets_more_is_refused(void)
+{
+    static uint8_t longer[PROTOCORE_OIDC_RSA_BYTES + 2];
+    static char n_text[400];
+    longer[2] = 1u;
+    Base64V.url_encode_args.src = longer;
+    Base64V.url_encode_args.src_len = sizeof(longer);
+    Base64V.url_encode_args.dst = n_text;
+    Base64.url_encode(oidc_work);
+    jwks_start("{\"keys\":[{\"e\":\"AQAB\",\"n\":\"");
+    jwks_put(n_text);
+    jwks_put("\"}]}");
+    TEST_ASSERT_FALSE(find_in(g_jwks, NULL));
 }

@@ -1,27 +1,24 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file jwt.h
  * @brief JSON Web Token verification, HS256: RFC 7519 claims carried in an RFC 7515 JWS.
  *
- * A token arrives in the JWS Compact Serialization (RFC 7515 sec 7.1),
- * `BASE64URL(UTF8(JWS Protected Header)) || '.' || BASE64URL(JWS Payload) || '.' ||
- * BASE64URL(JWS Signature)`, normally inside `Authorization: Bearer <token>` (RFC 6750 sec 2.1).
- * The verifier recomputes the MAC over the JWS Signing Input (RFC 7515 sec 2), compares it against
- * the signature segment in constant time (RFC 7518 sec 3.2), and reads claims out of the payload
- * (RFC 7519 sec 4).
+ * A token arrives in the JWS Compact Serialization (RFC 7515 sec 7.1). It has three base64url parts with a '.'
+ * between them: the JWS Protected Header, the JWS Payload and the JWS Signature. It usually comes in the field
+ * `Authorization: Bearer <token>` (RFC 6750 sec 2.1). The verifier computes the MAC over the JWS Signing Input
+ * (RFC 7515 sec 2). It compares the MAC with the signature in constant time (RFC 7518 sec 3.2). Other calls read
+ * the claims of the payload (RFC 7519 sec 4).
  *
- * Only HS256 is served: that `alg` value is HMAC using SHA-256 (RFC 7518 sec 3.1), and the JOSE
- * header's `alg` is required to name it before any MAC is computed (RFC 7515 sec 4.1.1, RFC 8725
- * sec 3.1), which rejects `none` and every other algorithm substitution. RS256 ID tokens belong to
- * the OIDC module. Every segment decodes with the URL and filename safe alphabet, padding skipped
- * (RFC 4648 sec 5).
+ * The module has HS256 only, the HMAC with SHA-256 (RFC 7518 sec 3.1). The `alg` of the JOSE header must name it
+ * before the MAC runs (RFC 7515 sec 4.1.1, RFC 8725 sec 3.1). Thus the verifier refuses `none` and each other
+ * algorithm. The OIDC module takes the RS256 ID tokens. Each part decodes with the URL and filename safe alphabet
+ * of base64, without padding (RFC 4648 sec 5).
  *
- * The base calls judge the signature alone. The `_at` calls also judge `exp` (RFC 7519 sec 4.1.4)
- * and `nbf` (sec 4.1.5) against a caller-supplied NumericDate (sec 2) with a skew leeway; `iat`
- * (sec 4.1.6) is read like any other integer claim. Nothing here allocates: every buffer is a local
- * of the call that fills it, and the whole path runs on a host build.
+ * The base calls check the signature alone. The `_at` calls also check `exp` (RFC 7519 sec 4.1.4) and `nbf` (sec
+ * 4.1.5). They compare them with a NumericDate (sec 2) of the caller, with a leeway for skew. A caller reads `iat`
+ * (sec 4.1.6) as an integer claim. Each call takes its buffers from the pools and gives them back before it returns.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -48,21 +45,21 @@ typedef struct
 typedef struct
 {
     const uint8_t *secret; ///< the key octets
-    size_t secret_len;     ///< how many of them there are
+    size_t secret_len;     ///< how many of them there are; 0 refuses each token
 } JwtKeyArgs;
 
-/** @brief RFC 7519 sec 4.1.4 / 4.1.5: the clock `exp` and `nbf` are judged against. */
+/** @brief RFC 7519 sec 4.1.4 / 4.1.5: the clock for `exp` and `nbf`. */
 typedef struct
 {
     long now;      ///< NumericDate now (RFC 7519 sec 2); 0 or less states there is no wall clock
-    long leeway_s; ///< seconds of clock skew both claims are given
+    long leeway_s; ///< seconds of clock skew that both claims get
 } JwtTimeArgs;
 
 /** @brief RFC 7519 sec 4: the claim a read names, and where a string claim lands. */
 typedef struct
 {
     const char *name; ///< the claim's member name inside the JWS Payload, unquoted
-    char *out;        ///< where a string claim is written, NUL-terminated
+    char *out;        ///< where a string claim goes, with a NUL at its end
     size_t out_cap;   ///< how many bytes @c out holds
 } JwtClaimArgs;
 
@@ -70,26 +67,24 @@ typedef struct
 typedef struct
 {
     const char *claim;    ///< the claim value: space-delimited, case-sensitive tokens (RFC 6749 sec 3.3)
-    const char *required; ///< the one scope token being looked for
+    const char *required; ///< the one scope token that the check looks for
 } JwtScopeArgs;
 
 /**
  * @brief The HS256 JWT verifier.
  *
- * A caller sets the members a call takes, invokes it through ::Jwt, and reads the outcome off the
- * same handle. No slot member: the verifier owns no table. Thus a call names its own inputs and
- * nothing else. No storage member: nothing survives a call. Thus every buffer is a local of the call
- * that fills it.
+ * A caller sets the members that a call takes, and starts it through ::Jwt. The outcome is in the same handle. The
+ * verifier owns no table and no storage, and nothing stays after a call.
  *
  * @var JwtVars::token
  *                      how the token arrives: the compact serialization, or the Bearer credentials
- *                    carrying it
+ *                      that have it
  * @var JwtVars::key
  *                      the HS256 shared key (RFC 7518 sec 3.2)
  * @var JwtVars::time
- *                      the NumericDate an `_at` call judges the time claims against
+ *                      the NumericDate that an `_at` call compares the time claims with
  * @var JwtVars::claim
- *                      the claim a read names and the buffer a string claim is copied into
+ *                      the claim that a read names, and the buffer for a string claim
  * @var JwtVars::scope
  *                      the `scope` claim value and the scope a check demands
  * @var JwtVars::ok
@@ -99,19 +94,20 @@ typedef struct
  *
  * @var JwtNs::verify_mac
  * Validate the JWS Signature over the JWS Signing Input (RFC 7515 sec 5.2). The JOSE header's `alg`
- * must be HS256, the signature segment must be the 43 characters an unpadded base64url 256-bit MAC
- * takes, and the compare is constant time (RFC 7518 sec 3.2). Claims are not read.
+ * must be HS256. The signature must have 43 characters, the base64url text of a 256-bit MAC. The compare
+ * takes constant time (RFC 7518 sec 3.2). The call does not read the claims.
  *
  * @var JwtNs::verify_bearer
  * ::JwtNs::verify_mac on the b64token inside @c token.credentials (RFC 6750 sec 2.1). The scheme
- * name is matched without regard to case (RFC 7235 sec 2.1) and @c token.jws is left pointing at
- * the token that was found.
+ * name has no case (RFC 7235 sec 2.1). The call puts the address of the token into @c token.jws.
  *
  * @var JwtNs::time_claims_valid
- * True when the token is inside its validity window: not at or after `exp` (RFC 7519 sec 4.1.4) and
- * not before `nbf` (sec 4.1.5), each given @c time.leeway_s of skew. An absent claim is not
- * enforced; a @c time.now of 0 or less states there is no wall clock. Thus neither claim can be judged
- * and the answer is true. The signature is not checked here. Thus pair this with ::JwtNs::verify_mac.
+ * True for a time before `exp` (RFC 7519 sec 4.1.4) that is not before `nbf` (sec 4.1.5). Both get
+ * @c time.leeway_s of skew. An absent claim has no effect. A claim that is there and is no number refuses the token.
+ * A payload that is no JSON object does also.
+ *
+ * A @c time.now of 0 or less tells the call that there is no wall clock, and the answer is then true. The call does
+ * not check the signature. Thus use it with ::JwtNs::verify_mac.
  *
  * @var JwtNs::verify_mac_at
  * ::JwtNs::verify_mac and then ::JwtNs::time_claims_valid.
@@ -120,13 +116,13 @@ typedef struct
  * ::JwtNs::verify_bearer and then ::JwtNs::time_claims_valid.
  *
  * @var JwtNs::claim_int
- * Read the integer claim @c claim.name out of the JWS Payload into @c num. The signature is not
- * checked. Thus a verify call comes first.
+ * Read the integer claim @c claim.name out of the JWS Payload into @c num. The call does not check the
+ * signature. Thus a verify call comes first.
  *
  * @var JwtNs::claim_str
- * Copy the string claim @c claim.name into @c claim.out, bounded by @c claim.out_cap. A backslash is
- * dropped and the character after it taken literally, which carries a quoted or backslashed
- * character through a `sub`, `role` or `scope` value. The signature is not checked.
+ * Copy the string claim @c claim.name into @c claim.out, bounded by @c claim.out_cap. Each escape of
+ * RFC 8259 sec 7 gives its character. A claim is a member of the outer object of the payload, and a
+ * member of a nested object is none. The call does not check the signature.
  *
  * @var JwtNs::scope_allows
  * True when @c scope.required is one whole token of the space-delimited @c scope.claim (RFC 6749
@@ -137,7 +133,7 @@ typedef struct
 {
     JwtTokenArgs token; ///< how the token arrives
     JwtKeyArgs key;     ///< the HS256 shared key
-    JwtTimeArgs time;   ///< the clock the time claims are judged against
+    JwtTimeArgs time;   ///< the clock for the time claims
     JwtClaimArgs claim; ///< the claim a read names
     JwtScopeArgs scope; ///< the scope claim and the scope demanded of it
     embed_bool ok;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for JWT HS256 bearer-auth verification, the per-request auth hot op. The call
@@ -11,13 +11,14 @@
 //
 // ```
 //   gcc -O2 -std=c11 -I. -Isrc -Itest/mocks -Itest/support -Itest/performance_benching/common
-//   -DPROTOCORE_ENABLE_JWT=1 test/performance_benching/services/jwt/host.c
+//   -DPROTOCORE_ENABLE_JSON=1 -DPROTOCORE_ENABLE_JWT=1 test/performance_benching/services/jwt/host.c
 //   src/services/security/jwt/jwt.c src/network_drivers/presentation/codec/base64/base64.c
 //   src/crypto/mac/hmac_sha256.c src/crypto/hash/sha256.c src/mmgr/secure.c src/mmgr/arena.c
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 //   src/memoria_operor/memoria_operor.h.c src/cellularum_laboro/cellularum_laboro.h.c -o /tmp/bjwt && /tmp/bjwt
 // ```
 
+#define PROTOCORE_ENABLE_JSON 1
 #define PROTOCORE_ENABLE_JWT 1
 #include "services/security/jwt/jwt.h"
 
