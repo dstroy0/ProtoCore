@@ -2381,7 +2381,6 @@ workflow makes this table again from `docs/footprints.json`.
 | `RADIO_POWER+RADIO_WIFI_PS` | `L7-Application/RadioPower` | 925,620 | 71,948 |
 | `GUARDRAILS` | `L7-Application/Guardrails` | 925,656 | 71,892 |
 | `STATS+WEB_ASSETS` | `L7-Application/Stats` | 925,744 | 71,436 |
-| `DIAG` | `L7-Application/Diagnostics` | 925,944 | 71,372 |
 | `core/FormParams` | `L6-Presentation/FormParams` | 926,124 | 71,372 |
 | `core/Expert` | `Foundation/Expert` | 926,268 | 71,396 |
 | `TOTP` | `L7-Application/Totp` | 926,340 | 71,668 |
@@ -2393,8 +2392,9 @@ workflow makes this table again from `docs/footprints.json`.
 | `MODBUS` | `L7-Application/ModbusTcp` | 927,048 | 72,788 |
 | `SPA_ROUTER` | `L7-Application/SpaFallback` | 927,072 | 71,452 |
 | `CBOR` | `L6-Presentation/Cbor` | 927,364 | 71,452 |
-| `TELNET` | `L5-Session/Telnet` | 927,428 | 73,556 |
+| `TELNET` | `L5-Session/Telnet` | 927,428 | 72,660 |
 | `SIMATIC` | `L7-Application/SimaticSerial` | 927,556 | 73,588 |
+| `DIAG` | `Foundation/Configuration` | 927,580 | 71,372 |
 | `MODBUS+MODBUS_MASTER` | `L7-Application/ModbusScan` | 927,708 | 72,804 |
 | `SSE` | `L6-Presentation/ServerSentEvents` | 927,852 | 72,468 |
 | `STATS+METRICS+WEB_ASSETS` | `L7-Application/PrometheusMetrics` | 927,884 | 71,468 |
@@ -2409,7 +2409,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `GRAPHQL` | `L7-Application/GraphQL` | 931,492 | 77,132 |
 | `SYSLOG+UDP` | `L7-Application/Syslog` | 931,552 | 80,356 |
 | `DNS_RESOLVER+TCP_CLIENT+LSV2` | `L7-Application/HeidenhainLsv2` | 931,556 | 86,488 |
-| `JWT` | `L6-Presentation/JWTAuth` | 931,864 | 72,596 |
+| `JWT` | `L6-Presentation/JWTAuth` | 931,868 | 72,596 |
 | `DNS_RESOLVER+TCP_CLIENT+SCPI` | `L7-Application/Scpi` | 932,040 | 86,232 |
 | `AUDIT_LOG` | `L7-Application/AuditLog` | 932,228 | 76,908 |
 | `DNS_RESOLVER+TCP_CLIENT+HISLIP` | `L7-Application/HiSlip` | 932,256 | 86,488 |
@@ -2447,7 +2447,7 @@ workflow makes this table again from `docs/footprints.json`.
 | `OPCUA+EUROMAP77` | `L7-Application/Euromap77` | 951,696 | 82,452 |
 | `DNS_RESOLVER+TCP_CLIENT+ADS` | `L7-Application/AdsClient` | 951,992 | 86,928 |
 | `SMB+TCP_CLIENT+DNS_RESOLVER+UDP` | `L7-Application/SmbFileClient` | 952,160 | 94,884 |
-| `SSE+WEBSOCKET+TLS_RPK+TLS` | `L6-Presentation/SecureWebSocket` | 953,898 | 257,216 |
+| `SSE+WEBSOCKET+TLS_RPK+TLS` | `L6-Presentation/SecureWebSocket` | 953,918 | 257,216 |
 | `TLS+TLS_RPK+X509+PQC_KEX` | `L4-Transport/HTTPSPostQuantum` | 955,238 | 255,968 |
 | `MQTT+TCP_CLIENT+DNS_RESOLVER` | `L7-Application/MqttClient` | 956,008 | 112,704 |
 | `RTC+TIME_SOURCE+NTP` | `Drivers/Rtc` | 957,884 | 86,960 |
@@ -2465,17 +2465,17 @@ workflow makes this table again from `docs/footprints.json`.
 | `FILE_SERVING+MNT+UPLOAD` | `L7-Application/FileUpload` | 981,668 | 91,132 |
 | `MNT+RANGE+FILE_SERVING` | `L7-Application/Range` | 982,304 | 76,204 |
 | `ETAG+FILE_SERVING+MNT` | `L7-Application/ETag` | 983,768 | 76,252 |
-| `SSH` | `L5-Session/SSHHostKey` | 986,710 | 250,864 |
+| `SSH` | `L5-Session/SSH` | 985,234 | 250,864 |
 | `NTP+TIME_SOURCE` | `L7-Application/TimeSourceFallback` | 988,336 | 114,400 |
 | `COAP+DTLS+UDP` | `L7-Application/CoapSecure` | 989,524 | 120,676 |
 | `DNS_RESOLVER+TCP_CLIENT+OPCUA+OPCUA_CLIENT` | `L7-Application/OpcUaClient` | 994,176 | 104,616 |
 | `MDNS` | `L7-Application/mDNS` | 996,584 | 75,072 |
-| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 997,974 | 253,136 |
+| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 996,606 | 253,136 |
 | `MDNS+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 998,888 | 75,576 |
 | `WEBDAV+FILE_SERVING+MNT+WEBDAV_MAX_ENTRIES+WEBDAV_BUF_SIZE` | `L7-Application/WebDav` | 999,796 | 107,996 |
 | `core/MediaStreaming` | `L7-Application/MediaStreaming` | 1,000,144 | 206,168 |
 | `HOTSWAP` | `L7-Application/HotSwapStorage` | 1,010,838 | 72,824 |
-| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 1,013,034 | 216,488 |
+| `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 1,011,814 | 216,488 |
 | `TLS+TLS_RPK+TLS_ARENA_SIZE` | `L4-Transport/HTTPS` | 1,023,904 | 121,352 |
 | `WEB_ASSETS+HTTP_DELIVERY+FILE_SERVING+RANGE+MNT` | `L7-Application/HttpDelivery` | 1,027,614 | 76,904 |
 | `EXC_DECODER+FTP+FTP_SESSION+TCP_CLIENT+DNS_RESOLVER+UDP+FILE_SERVING+MNT` | `L7-Application/CoreDump` | 1,027,870 | 85,760 |
