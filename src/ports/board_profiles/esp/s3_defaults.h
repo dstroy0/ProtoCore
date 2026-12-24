@@ -1,14 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file s3_defaults.h
  * @brief ESP32-S3 die profile - dual Xtensa LX7, 512 KB SRAM, Wi-Fi 4 + BLE 5.0, Octal PSRAM.
  *
- * Roomier usable DRAM than the classic ESP32 plus AI/vector DSP instructions. Thus the RAM-backed
- * pools get a modest bump even with no PSRAM fitted (a PSRAM profile, included first, scales them
- * further). Crypto HW: AES, SHA, RSA/MPI, HMAC, DS (no ECC/ECDSA). classic_defaults.h is pulled
- * in last as the sizing floor. Every macro is `#ifndef`-guarded so a -D override wins.
+ * This die has more usable DRAM than the classic ESP32, and it has vector instructions. Thus the pools in RAM are
+ * larger, also with no PSRAM. Its crypto hardware is AES, SHA, RSA/MPI, HMAC and DS, with no ECC and no ECDSA. The
+ * includes at the end give the sizes, and each macro has an `#ifndef` guard. Thus a -D value comes first.
  */
 
 #ifndef PROTOCORE_S3_DEFAULTS_H
@@ -38,9 +37,9 @@
 #endif
 
 // --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
-// these names. The block register offsets are shared across every die that carries the unified SHA peripheral and are
-// stated once beside the driver. What differs per die is the peripheral base and the clock, reset and hold-clear bits
-// below. Reset holds SHA while the reset bits of the sibling DS and HMAC are on. Thus both clear.
+// these names. The register offsets are the same on each die with this SHA peripheral, and the driver has them. The
+// base, and the bits for the clock, the reset and the hold, are different on each die. Reset holds SHA while the reset
+// bits of the sibling DS and HMAC are on. Thus both clear.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x6003B000u
 #endif
@@ -82,11 +81,9 @@
 #endif
 
 // --- Vector unit ---
-// The LX7's PIE (Processor Instruction Extensions): 128-bit vector registers with their own
-// load/store path and byte-lane compares, which is a real unit and not the wider GPR the classic
-// die offers. Declared here because which silicon is present is this file's subject. What any of it
-// is worth belongs to whatever consumes the flag and to a cycle counter, not to this header. A PIE
-// load wants its pointer 16-byte aligned. Thus a consumer states that at its own boundary.
+// The PIE (Processor Instruction Extensions) of the LX7 has 128-bit vector registers. They have their own path for
+// loads and stores, and they compare bytes in lanes. A PIE load needs a pointer with an alignment of 16 bytes. Thus
+// the code that reads this flag asserts that alignment itself.
 #ifndef PROTOCORE_HW_SIMD
 #define PROTOCORE_HW_SIMD 1
 #endif
@@ -94,76 +91,9 @@
 #define PROTOCORE_HW_SIMD_BYTES 16
 #endif
 
-// --- Sizing (bumped over the classic floor to use the S3's ~400 KB usable DRAM) ---
-// These are internal-SRAM-budget values (no PSRAM assumed); a PSRAM-size profile, included first,
-// scales the RAM-backed buffers further and moves the big TLS / HTTP-2 pools off-chip.
+#include "large_sram_sizing.h"
 
-// Connection pools + per-connection buffers.
-#ifndef MAX_CONNS
-#define MAX_CONNS 12
-#endif
-#ifndef RX_BUF_SIZE
-#define RX_BUF_SIZE 2048
-#endif
-#ifndef PROTOCORE_PLAINTEXT_SCRATCH
-#define PROTOCORE_PLAINTEXT_SCRATCH 12288
-#endif
-#ifndef PROTOCORE_CLIENT_RX_BUF
-#define PROTOCORE_CLIENT_RX_BUF 8192
-#endif
+// The floor comes last. The first definition of a macro stays, and the floor gives each macro that has none.
+#include "../classic_defaults.h"
 
-// HTTP surface (roomier route/header/body budgets).
-#ifndef MAX_ROUTES
-#define MAX_ROUTES 32
-#endif
-#ifndef MAX_HEADERS
-#define MAX_HEADERS 16
-#endif
-#ifndef BODY_BUF_SIZE
-#define BODY_BUF_SIZE 1024
-#endif
-
-// WebSocket / SSE fan-out.
-#ifndef MAX_WS_CONNS
-#define MAX_WS_CONNS 4
-#endif
-#ifndef MAX_SSE_CONNS
-#define MAX_SSE_CONNS 4
-#endif
-
-// TLS: one handshake on the internal-DRAM arena (the ~48 KB arena + ~32 KB/extra conn would overflow
-// internal DRAM); a PSRAM profile raises this with the arena moved off-chip and auto-sized.
-#ifndef MAX_TLS_CONNS
-#define MAX_TLS_CONNS 1
-#endif
-
-// SSH server + reverse-SSH client.
-#ifndef MAX_SSH_CONNS
-#define MAX_SSH_CONNS 2
-#endif
-#ifndef PROTOCORE_SSH_MAX_CHANNELS
-#define PROTOCORE_SSH_MAX_CHANNELS 4
-#endif
-#ifndef PROTOCORE_SSH_CLIENT_MAX_CHANNELS
-#define PROTOCORE_SSH_CLIENT_MAX_CHANNELS 6
-#endif
-
-// Edge cache + mesh (RAM-backed L1).
-#ifndef PROTOCORE_EDGE_CACHE_SLOTS
-#define PROTOCORE_EDGE_CACHE_SLOTS 8
-#endif
-#ifndef PROTOCORE_EDGE_BODY_MAX
-#define PROTOCORE_EDGE_BODY_MAX 4096
-#endif
-#ifndef PROTOCORE_EDGE_FETCH_SLOTS
-#define PROTOCORE_EDGE_FETCH_SLOTS 3
-#endif
-#ifndef PROTOCORE_MESH_MAX_PEERS
-#define PROTOCORE_MESH_MAX_PEERS 6
-#endif
-#ifndef PROTOCORE_MESH_MAX_CONNS
-#define PROTOCORE_MESH_MAX_CONNS 2
-#endif
-
-#include "../classic_defaults.h" // sizing floor for anything not set above
-#endif                           // PROTOCORE_S3_DEFAULTS_H
+#endif // PROTOCORE_S3_DEFAULTS_H

@@ -1007,10 +1007,13 @@ src/
 │   │   │   ├── h21_defaults.h
 │   │   │   ├── h2_defaults.h
 │   │   │   ├── h4_defaults.h
+│   │   │   ├── large_sram_sizing.h
+│   │   │   ├── medium_sram_sizing.h
 │   │   │   ├── p4_defaults.h
 │   │   │   ├── s2_defaults.h
 │   │   │   ├── s31_defaults.h
-│   │   │   └── s3_defaults.h
+│   │   │   ├── s3_defaults.h
+│   │   │   └── small_sram_sizing.h
 │   │   ├── board_profile.h
 │   │   ├── classic_defaults.h
 │   │   ├── CMakeLists.txt
