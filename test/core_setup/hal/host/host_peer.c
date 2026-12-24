@@ -138,6 +138,7 @@ typedef struct
     uint16_t unreachable_port;       ///< the gateway refuses each TCP segment to this port, 0 for none
     uint8_t unreachable_code;        ///< the code of each Destination Unreachable that it answers with
     unsigned gateway_refusals;       ///< those Destination Unreachable messages
+    HostPeerIcmp4 icmp4;             ///< the ICMPv4 messages of the stack, and the last one
     uint16_t tcp_text_max;           ///< the longest TCP text of the stack that the path carried, since the last read
     embed_bool tcp_df;               ///< the last IPv4 TCP segment of the stack had DF set
     embed_bool capture_on;
@@ -1267,6 +1268,22 @@ static size_t peer_quote(uint8_t *message, const uint8_t *ip)
     return len;
 }
 
+// Keeps what the ICMPv4 message of the stack at @p ip had.
+static void peer_icmp4_in(const uint8_t *ip, size_t ip_len)
+{
+    const uint8_t *const message = ip + idemip_ip4_hdr_len(ip);
+    s_peer.icmp4 = (HostPeerIcmp4){.count = s_peer.icmp4.count + 1u,
+                                   .dst = idemip_ip4_dst(ip),
+                                   .len = ip_len - idemip_ip4_hdr_len(ip),
+                                   .type = message[IDEMIP_ICMP_OFF_TYPE],
+                                   .code = message[IDEMIP_ICMP_OFF_CODE],
+                                   .tos = idemip_ip4_tos(ip)};
+    if (s_peer.icmp4.type == PEER_ICMP_DEST_UNREACHABLE)
+    {
+        s_peer.unreachables++;
+    }
+}
+
 // RFC 792: the gateway cannot deliver the datagram at @p ip. It answers with a Destination Unreachable of the code
 // that the suite gave.
 static void peer_unreachable(const uint8_t *ip)
@@ -1416,9 +1433,9 @@ static void peer_frame_in(const uint8_t *frame, size_t len)
     {
         peer_udp_in(frame, payload, ip_len);
     }
-    else if (proto == IDEMIP_IP4_PROTO_ICMP && payload[idemip_ip4_hdr_len(payload)] == 3u)
+    else if (proto == IDEMIP_IP4_PROTO_ICMP)
     {
-        s_peer.unreachables++;
+        peer_icmp4_in(payload, ip_len);
     }
     else if (proto == IDEMIP_IGMP_IP_PROTO)
     {
@@ -2786,6 +2803,26 @@ void host_peer_too_big_form(HostPeerTooBigForm form)
 {
     peer_ensure();
     s_peer.too_big_form = form;
+}
+
+void host_peer_ping(uint8_t tos, size_t len)
+{
+    peer_ensure();
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const message = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV4_HDR_LEN;
+    icmp_build.echo(message, (uint8_t)IDEMIP_ICMP_ECHO, 0x1234u, 1u, len);
+    peer_ip4_frame(frame, HOST_PEER_IP, HOST_PEER_STACK_IP, IDEMIP_IP4_PROTO_ICMP, len);
+    idemip_ip4_set_tos(frame + IDEMIP_ETH_HDR_LEN, tos);
+    idemip_ip4_recksum(frame + IDEMIP_ETH_HDR_LEN);
+    peer_put(frame, IDEMIP_IPV4_HDR_LEN + len);
+    host_peer_pump();
+}
+
+HostPeerIcmp4 host_peer_icmp4(void)
+{
+    peer_ensure();
+    host_peer_pump();
+    return s_peer.icmp4;
 }
 
 unsigned host_peer_too_bigs(void)

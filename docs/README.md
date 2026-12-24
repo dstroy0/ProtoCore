@@ -866,7 +866,9 @@ src/
 │   │   │   │   ├── icmp_ext.c
 │   │   │   │   ├── icmp_in.c
 │   │   │   │   ├── icmp_probe.c
-│   │   │   │   └── icmpv6.c
+│   │   │   │   ├── icmpv6.c
+│   │   │   │   ├── irdp_host.c
+│   │   │   │   └── irdp_router.c
 │   │   │   ├── igmp/
 │   │   │   │   └── igmp.c
 │   │   │   ├── ip/
@@ -2141,7 +2143,10 @@ src/
 │   │   ├── icmp_in.h
 │   │   ├── icmp_probe.h
 │   │   ├── icmpv6.h
-│   │   └── icmpv6_defines.h
+│   │   ├── icmpv6_defines.h
+│   │   ├── irdp.h
+│   │   ├── irdp_host.h
+│   │   └── irdp_router.h
 │   ├── igmp/
 │   │   └── igmp.h
 │   ├── ip/

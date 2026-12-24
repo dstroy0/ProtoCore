@@ -309,6 +309,23 @@ typedef enum
 /** @brief The form of each later Datagram Too Big. host_peer_begin sets HOST_PEER_TOO_BIG_PLAIN. */
 void host_peer_too_big_form(HostPeerTooBigForm form);
 
+/** @brief The ICMPv4 messages that the stack sent, and what the last one had. */
+typedef struct
+{
+    unsigned count; ///< the messages
+    uint32_t dst;   ///< the destination address
+    size_t len;     ///< the octets of the message, with its header
+    uint8_t type;   ///< the Type (RFC 792)
+    uint8_t code;   ///< the Code
+    uint8_t tos;    ///< the TOS octet of the IPv4 header
+} HostPeerIcmp4;
+
+/** @brief Sends the stack an ICMP Echo Request of @p len octets with the TOS octet @p tos (RFC 792). */
+void host_peer_ping(uint8_t tos, size_t len);
+
+/** @brief The ICMPv4 messages of the stack. */
+HostPeerIcmp4 host_peer_icmp4(void);
+
 /** @brief The Datagram Too Big and Packet Too Big messages that the gateway sent (RFC 1191 sec 2, RFC 8201 sec 4). */
 unsigned host_peer_too_bigs(void);
 
