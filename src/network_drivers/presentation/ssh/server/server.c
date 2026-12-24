@@ -151,6 +151,8 @@ static void net_accept(uint8_t conn_slot)
     ssh_net_version_exchange_send(j, conn_slot);
 }
 
+// Each close by the server goes through here. A close of the pool posts no event. Thus the session calls no on_close,
+// and without net_close the SSH entry and its keys would stay for good.
 static void close_conn(uint8_t conn_slot)
 {
     ConnPoolV.slot = conn_slot;
@@ -318,8 +320,7 @@ static void net_poll(uint8_t conn_slot)
             SshNetworkV.ssh_slot = j;
             SshNetwork.tx_drain(protocore_ssh_network_span()); // the codec flagged it; put it out before the close
         }
-        ConnPoolV.slot = conn_slot;
-        ConnPool.close(protocore_conn_pool_span());
+        close_conn(conn_slot);
         return;
     }
 
@@ -331,8 +332,7 @@ static void net_poll(uint8_t conn_slot)
     SshConnection.resume(protocore_ssh_connection_span());
     if (SshConnectionV.i32 != 0)
     {
-        ConnPoolV.slot = conn_slot;
-        ConnPool.close(protocore_conn_pool_span());
+        close_conn(conn_slot);
         return;
     }
 
