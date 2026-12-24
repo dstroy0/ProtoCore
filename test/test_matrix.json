@@ -2724,7 +2724,8 @@
         "-DPROTOCORE_ENABLE_WEBDAV=1",
         "-DPROTOCORE_ENABLE_FILE_SERVING=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ],
       "src": [
         "+<server/core/worker/worker.c>",
@@ -3060,7 +3061,7 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_hmmd": {
-      "desc": "Waveshare HMMD 24GHz mmWave micro-motion radar codec (server/peripherals/hmmd). The suite covers the LD2410-family\nlittle-endian framing, the report parse (detection flag, distance, all 16 gate energies), rejecting\nmalformed frames, the byte-by-byte stream reassembler (resync past noise, split feeds, absurd-length\ndrop), the exact bytes of the command encoders (open/close command mode, firmware 0x0000, serial\n0x0011, config 0x0008, register 0x0002), and ACK decoding. Pure - the UART pump is ESP32-only.",
+      "desc": "Waveshare HMMD 24GHz mmWave micro-motion radar codec (server/peripherals/hmmd). The suite covers the LD2410-family\nlittle-endian framing, the report parse (detection flag, distance, all 16 gate energies), rejecting\nmalformed frames, the byte-by-byte stream reassembler (resync past noise, split feeds, absurd-length\ndrop), the exact bytes of the command encoders (open/close command mode, firmware 0x0000, serial\n0x0011, config 0x0008, register 0x0002), and ACK decoding. The UART binding runs over the host UART seam: a poll takes report frames off the wire.",
       "flags": [
         "-DPROTOCORE_ENABLE_HMMD=1"
       ],
@@ -3078,7 +3079,7 @@
     },
 
     "native_hmmd_nobus": {
-      "desc": "The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. Every host env states PROTOCORE_PLATFORM_HAS_BUS 1, so that arm had never been compiled by anything - it defined the pre-namespace flat API while the table bound entries nothing defined, and it did not build. The suite touches only the codec (framing, the resyncing reassembler, the command builders), which is identical in both arms. What this env proves is that the seam half still compiles and still answers.",
+      "desc": "The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. The codec (framing, the resyncing reassembler, the command builders) is the same in both arms. In this arm the three UART entries report that no UART is there: begin and poll give false, and last gives no report.",
       "flags": [
         "-DPROTOCORE_ENABLE_HMMD=1",
         "-DPROTOCORE_HAS_BUS=0"
@@ -3241,7 +3242,8 @@
         "pre:test/gen_test_runners.py"
       ],
       "flags": [
-        "-DPROTOCORE_ENABLE_JWT=1"
+        "-DPROTOCORE_ENABLE_JWT=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
       ]
     },
     "native_httpcache": {
@@ -3590,7 +3592,10 @@
     },
     "native_jwt_rfc7515": {
       "desc": "HS256 JWT verifier (services/security/jwt). Anchored on RFC 7515 Appendix A.1's complete example:\nthe token, the symmetric JWK and the MAC all come from the RFC, so the HMAC is judged against a\nsignature this library did not produce. Also RFC 7515 sec 4.1.1 + RFC 8725 sec 3.1 algorithm\nenforcement (alg none / RS256 / HS384 / absent), sec 7.1 serialization shape, RFC 6750 sec 2.1\nBearer credentials with the RFC 7235 sec 2.1 case-insensitive scheme, RFC 7519 sec 4.1.4 / 4.1.5\nexp and nbf with skew leeway, sec 4.1.6 iat, and RFC 6749 sec 3.3 whole-token scope matching.",
-      "flags": ["-DPROTOCORE_ENABLE_JWT=1"],
+      "flags": [
+        "-DPROTOCORE_ENABLE_JWT=1",
+        "-DPROTOCORE_ENABLE_JSON=1"
+      ],
       "src": [
         "+<services/security/jwt/jwt.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
@@ -3598,10 +3603,15 @@
         "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<shared/hex/hex.c>"
+        "+<shared/hex/hex.c>",
+        "+<network_drivers/presentation/codec/json/json.c>"
       ],
-      "tests": ["unit/src/services/security/jwt/test_jwt"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
+      "tests": [
+        "unit/src/services/security/jwt/test_jwt"
+      ],
+      "extra_scripts": [
+        "pre:test/gen_test_runners.py"
+      ]
     },
     "native_keepalive": {
       "desc": "HTTP/1.1 keep-alive (persistent connections): full server built with\nPROTOCORE_ENABLE_KEEPALIVE=1; a small per-connection request cap makes the\nfairness-bound test fast. Drives requests through the real transport ring +\ntcp_write capture mock.",
@@ -10156,10 +10166,11 @@
       ]
     },
     "native_udp_transport": {
-      "desc": "UDP transport multicast receive (network_drivers/transport/udp.c). The suite covers joining an IPv4\nmulticast group by dotted-quad, rejecting a non-multicast or malformed group, delivering a group\ndatagram to the registered handler, and leaving the group (releasing the listener slot). Drives the\nhost UDP mock's inject seam.",
+      "desc": "UDP transport (network_drivers/transport/udp). The suite covers joining a multicast group by its text, rejecting a non-multicast or malformed group, delivering a group datagram to the registered handler, and leaving the group (releasing the listener entry). It also covers a datagram longer than the buffer of the port, a full receive ring, and each bind, join and send that the stack refuses. The receive buffer has 512 bytes here, and one Ethernet frame can be longer than it.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_UDP_RX_BUF_SIZE=512"
       ],
       "src": [
         "+<server/core/worker/worker.c>",

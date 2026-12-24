@@ -4264,6 +4264,7 @@ protocore_env(native_h2server
     "PROTOCORE_ENABLE_FILE_SERVING=1"
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_JSON=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -4960,6 +4961,7 @@ protocore_env(native_http_parser
     "PROTOCORE_ENABLE_MULTIPART=1"
     "PROTOCORE_ENABLE_TCP=1"
     "PROTOCORE_ENABLE_JWT=1"
+    "PROTOCORE_ENABLE_JSON=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -6056,8 +6058,10 @@ protocore_env(native_jwt_rfc7515
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
     "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
     "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/json/json.c"
   DEFINES
     "PROTOCORE_ENABLE_JWT=1"
+    "PROTOCORE_ENABLE_JSON=1"
   LIBS
     pc_idemip
   INCLUDES
@@ -15580,7 +15584,7 @@ protocore_env(native_udp_telemetry
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# UDP transport multicast receive (network_drivers/transport/udp.c).
+# UDP transport (network_drivers/transport/udp).
 protocore_env(native_udp_transport
   SUITE env/transport/test_udp_transport
   SOURCES
@@ -15599,6 +15603,7 @@ protocore_env(native_udp_transport
   DEFINES
     "PROTOCORE_HAS_NET_STACK=1"
     "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_UDP_RX_BUF_SIZE=512"
   LIBS
     pc_idemip
   INCLUDES

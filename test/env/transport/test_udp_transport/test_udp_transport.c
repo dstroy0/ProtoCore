@@ -1,10 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/client/client.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
+#include "ports/idemip/idemip_net.h" // PROTOCORE_NET_PBUFS and the control blocks of the stack
 #include "shared/ip/ip.h"
 
 #include <unity.h>
@@ -24,6 +25,7 @@ static const protocore_ip *addr(const char *s)
 static int g_calls = 0;
 static char g_last[64];
 static size_t g_last_len = 0;
+static size_t g_whole_len = 0; // the length of the datagram, also where g_last has a part of it
 static char g_src_ip[16];
 static uint16_t g_src_port = 0;
 static void *g_ctx_seen = NULL;
@@ -32,6 +34,7 @@ static void on_datagram(const uint8_t *data, size_t len, const struct protocore_
 {
     g_calls++;
     g_ctx_seen = ctx;
+    g_whole_len = len;
     g_last_len = (len < sizeof(g_last)) ? len : sizeof(g_last) - 1;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_last), .src = (data), .bytes = (g_last_len));
     g_last[g_last_len] = '\0';
@@ -86,6 +89,73 @@ void setUp(void)
 }
 void tearDown(void)
 {
+}
+
+// Takes each free control block of the stack. Returns the count of them.
+#define BLOCKS_MAX 32
+static protocore_udp_pcb *s_block[BLOCKS_MAX];
+static size_t take_each_block(void)
+{
+    size_t count = 0u;
+    s_block[count] = protocore_net_udp_new();
+    while (s_block[count] != NULL)
+    {
+        count++;
+        TEST_ASSERT_TRUE(count < BLOCKS_MAX);
+        s_block[count] = protocore_net_udp_new();
+    }
+    return count;
+}
+
+static void give_each_block(size_t count)
+{
+    for (size_t i = 0u; i < count; i++)
+    {
+        protocore_net_udp_remove(s_block[i]);
+    }
+}
+
+static embed_bool client_send(const protocore_ip *dst)
+{
+    UdpClientV.dst = dst;
+    UdpClientV.dst_port = 99u;
+    UdpClientV.data = (const uint8_t *)"x";
+    UdpClientV.len = 1u;
+    UdpClient.sendto(protocore_udp_client_span());
+    return UdpClientV.ok;
+}
+
+static embed_bool listen_on(uint16_t port, protocore_udp_handler handler)
+{
+    UdpListenerV.port = port;
+    UdpListenerV.bind.handler = handler;
+    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListener.listen(protocore_udp_listener_span());
+    return UdpListenerV.ok;
+}
+
+static embed_bool join_on(uint16_t port, const char *group)
+{
+    UdpListenerV.port = port;
+    UdpListenerV.bind.handler = on_datagram;
+    UdpListenerV.bind.handler_ctx = NULL;
+    UdpListenerV.bind.group_ip = group;
+    UdpListener.listen_multicast(protocore_udp_listener_span());
+    return UdpListenerV.ok;
+}
+
+// The client takes its control block with its first send, and keeps it. Thus this case comes before each other send of
+// the client. A stack with no free block refuses a send, a bind and a join.
+void test_a_stack_with_no_free_block_refuses()
+{
+    const size_t count = take_each_block();
+    TEST_ASSERT_FALSE(client_send(addr("192.168.1.20")));
+    TEST_ASSERT_FALSE(listen_on(4000, on_datagram));
+    TEST_ASSERT_FALSE(join_on(5353, "224.0.0.251"));
+    give_each_block(count);
+    TEST_ASSERT_TRUE(client_send(addr("192.168.1.20")));
+    TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
+    TEST_ASSERT_TRUE(join_on(5353, "224.0.0.251"));
 }
 
 void test_join_records_the_group()
@@ -754,4 +824,207 @@ void test_peer_addr_refuses_a_buffer_it_cannot_fill_and_allows_a_null_port_out()
     TEST_ASSERT_FALSE(g_edge_had_ip_out);
     TEST_ASSERT_TRUE(g_edge_had_port_out);
     TEST_ASSERT_EQUAL_STRING("198.51.100.5", g_edge_ip);
+}
+
+// A handler gets a whole datagram. One octet more than the buffer of the port is a drop, and the port still works.
+void test_a_datagram_longer_than_the_buffer_is_dropped()
+{
+    static uint8_t data[PROTOCORE_UDP_RX_BUF_SIZE + 1];
+    TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
+    inject(4000, "10.0.0.1", 1, data, sizeof(data));
+    TEST_ASSERT_EQUAL_INT(0, g_calls);
+    inject(4000, "10.0.0.1", 1, data, sizeof(data) - 1u);
+    TEST_ASSERT_EQUAL_INT(1, g_calls);
+    TEST_ASSERT_EQUAL_UINT((unsigned)PROTOCORE_UDP_RX_BUF_SIZE, (unsigned)g_whole_len);
+}
+
+// A port that no poll drains keeps the datagrams that fit its ring, and drops each later one.
+void test_a_full_ring_drops_the_datagram()
+{
+    static uint8_t data[PROTOCORE_UDP_RX_BUF_SIZE];
+    const int more = (int)(PROTOCORE_UDP_RX_RING / sizeof(data)) + 1;
+    TEST_ASSERT_TRUE(listen_on(4000, on_datagram));
+    for (int i = 0; i < more; i++)
+    {
+        (void)protocore_net_host_udp_deliver(4000, "10.0.0.1", 1, data, (uint16_t)sizeof(data));
+    }
+    UdpListener.poll(protocore_udp_listener_span());
+    TEST_ASSERT_TRUE(g_calls > 0 && g_calls < more);
+    g_calls = 0;
+    inject(4000, "10.0.0.1", 1, data, sizeof(data));
+    TEST_ASSERT_EQUAL_INT(1, g_calls);
+}
+
+// Another control block has the port. The bind and the join of the port fail, and take nothing.
+void test_a_port_that_another_block_has_is_refused()
+{
+    protocore_udp_pcb *const other = protocore_net_udp_new();
+    TEST_ASSERT_NOT_NULL(other);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_udp_bind(other, PROTOCORE_NET_ADDR_ANY, 5000));
+    TEST_ASSERT_FALSE(listen_on(5000, on_datagram));
+    TEST_ASSERT_FALSE(join_on(5000, "239.1.2.3"));
+    TEST_ASSERT_FALSE(join_on(5000, "ff02::fb"));
+    protocore_net_udp_remove(other);
+    TEST_ASSERT_TRUE(listen_on(5000, on_datagram));
+}
+
+// Both entries of the pool have a port. A join finds none.
+void test_a_join_with_a_full_pool_is_refused()
+{
+    TEST_ASSERT_TRUE(listen_on(1111, on_datagram));
+    TEST_ASSERT_TRUE(listen_on(2222, on_datagram));
+    TEST_ASSERT_FALSE(join_on(5353, "224.0.0.251"));
+}
+
+// The table of the groups is full, and the join of one more fails. The row of a group stays until its leave reports are
+// out. Thus this case joins a group that no other case has.
+void test_a_join_that_the_stack_refuses_takes_no_port()
+{
+    protocore_net_ip group = *addr("239.9.9.0");
+    uint8_t joined = 0u;
+    group.bytes[3] = joined;
+    while (protocore_net_igmp_join(PROTOCORE_NET_ADDR_ANY4_P, &group) == PROTOCORE_NET_OK)
+    {
+        joined++;
+        TEST_ASSERT_TRUE(joined < 200u);
+        group.bytes[3] = joined;
+    }
+    TEST_ASSERT_FALSE(join_on(5353, "239.7.7.7"));
+    for (uint8_t i = 0u; i < joined; i++)
+    {
+        group.bytes[3] = i;
+        (void)protocore_net_igmp_leave(PROTOCORE_NET_ADDR_ANY4_P, &group);
+    }
+    TEST_ASSERT_TRUE(join_on(5353, "239.9.9.0"));
+}
+
+// The same for the table of the IPv6 groups.
+void test_an_ipv6_join_that_the_stack_refuses_takes_no_port()
+{
+    protocore_net_ip group = *addr("ff02::9:0");
+    uint8_t joined = 0u;
+    while (protocore_net_mld6_join(PROTOCORE_NET_ADDR_ANY, &group) == PROTOCORE_NET_OK)
+    {
+        joined++;
+        TEST_ASSERT_TRUE(joined < 200u);
+        group.bytes[15] = joined;
+    }
+    TEST_ASSERT_FALSE(join_on(5353, "ff02::7:7"));
+    for (uint8_t i = 0u; i < joined; i++)
+    {
+        group.bytes[15] = i;
+        (void)protocore_net_mld6_leave(PROTOCORE_NET_ADDR_ANY, &group);
+    }
+}
+
+static embed_bool g_replied;
+
+// Closes the port of the datagram, and then answers the peer of it.
+static void close_then_reply(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+{
+    on_datagram(data, len, peer, ctx);
+    UdpListenerV.port = 6000;
+    UdpListener.close(protocore_udp_listener_span());
+    UdpListenerV.peer_args.peer = peer;
+    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.send_args.len = 1u;
+    UdpListener.reply(protocore_udp_listener_span());
+    g_replied = UdpListenerV.ok;
+}
+
+// A handler can close the port of its datagram. The answer then has no port to go from.
+void test_an_answer_from_a_closed_port_is_refused()
+{
+    TEST_ASSERT_TRUE(listen_on(6000, close_then_reply));
+    g_replied = EMBED_TRUE;
+    inject(6000, "192.168.1.20", 1, (const uint8_t *)"x", 1);
+    TEST_ASSERT_EQUAL_INT(1, g_calls);
+    TEST_ASSERT_FALSE(g_replied);
+    TEST_ASSERT_EQUAL_size_t(0, protocore_net_host_udp_count());
+}
+
+// Polls again from inside the handler.
+static void poll_again(const uint8_t *data, size_t len, const struct protocore_udp_peer *peer, void *ctx)
+{
+    on_datagram(data, len, peer, ctx);
+    if (g_calls == 1)
+    {
+        UdpListener.poll(protocore_udp_listener_span());
+        TEST_ASSERT_EQUAL_INT(1, g_calls);
+    }
+}
+
+// The payload stage has one datagram. Thus a poll from inside a handler returns at once, and the outer poll gives the
+// next datagram.
+void test_a_poll_inside_a_handler_returns()
+{
+    TEST_ASSERT_TRUE(listen_on(6000, poll_again));
+    (void)protocore_net_host_udp_deliver(6000, "10.0.0.1", 1, "a", 1u);
+    (void)protocore_net_host_udp_deliver(6000, "10.0.0.1", 1, "b", 1u);
+    UdpListener.poll(protocore_udp_listener_span());
+    TEST_ASSERT_EQUAL_INT(2, g_calls);
+}
+
+static embed_bool listener_send(const protocore_ip *dst)
+{
+    UdpListenerV.port = 6100;
+    UdpListenerV.send_args.dst = dst;
+    UdpListenerV.send_args.dst_port = 99u;
+    UdpListenerV.send_args.data = (const uint8_t *)"x";
+    UdpListenerV.send_args.len = 1u;
+    UdpListener.sendto(protocore_udp_listener_span());
+    return UdpListenerV.ok;
+}
+
+// Both sides refuse a send with no destination, or to a family that the stack does not have. A stack with no free
+// buffer refuses it too.
+void test_a_send_that_cannot_go_is_refused()
+{
+    static const protocore_ip none = {PROTOCORE_IP_NONE, {0}};
+    protocore_ip strange = *addr("192.168.1.20");
+    strange.family = 99;
+    TEST_ASSERT_TRUE(listen_on(6100, on_datagram));
+    const protocore_ip *const BAD[] = {NULL, &none, &strange};
+    for (size_t i = 0u; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE(listener_send(BAD[i]));
+        TEST_ASSERT_FALSE(client_send(BAD[i]));
+    }
+
+    protocore_pbuf *held[PROTOCORE_NET_PBUFS];
+    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    {
+        held[i] = protocore_net_pbuf_alloc(PROTOCORE_NET_PBUF_TRANSPORT, 8, PROTOCORE_NET_PBUF_RAM);
+        TEST_ASSERT_NOT_NULL(held[i]);
+    }
+    const protocore_ip *const dst = addr("192.168.1.20");
+    TEST_ASSERT_FALSE(listener_send(dst));
+    TEST_ASSERT_FALSE(client_send(dst));
+    for (size_t i = 0u; i < PROTOCORE_NET_PBUFS; i++)
+    {
+        protocore_net_pbuf_free(held[i]);
+    }
+    TEST_ASSERT_TRUE(listener_send(dst));
+    TEST_ASSERT_TRUE(client_send(dst));
+    UdpClientV.data = NULL;
+    UdpClient.sendto(protocore_udp_client_span());
+    TEST_ASSERT_FALSE(UdpClientV.ok);
+    UdpClientV.data = (const uint8_t *)"x";
+    UdpClientV.len = 0u;
+    UdpClient.sendto(protocore_udp_client_span());
+    TEST_ASSERT_FALSE(UdpClientV.ok);
+    UdpClientV.len = PROTOCORE_UDP_RX_BUF_SIZE + 1u;
+    UdpClient.sendto(protocore_udp_client_span());
+    TEST_ASSERT_FALSE(UdpClientV.ok);
+}
+
+// A port with no entry, and a port with no group, have no group text.
+void test_a_port_with_no_group_has_no_group_text()
+{
+    TEST_ASSERT_TRUE(listen_on(6100, on_datagram));
+    UdpListener.joined_group(protocore_udp_listener_span());
+    TEST_ASSERT_NULL(UdpListenerV.text);
+    UdpListenerV.port = 9999;
+    UdpListener.joined_group(protocore_udp_listener_span());
+    TEST_ASSERT_NULL(UdpListenerV.text);
 }

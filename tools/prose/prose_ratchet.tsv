@@ -280,7 +280,6 @@ src/server/peripherals/dmx/dmx.h	14
 src/server/peripherals/dshot/dshot.h	7
 src/server/peripherals/fdc2214/fdc2214.c	6
 src/server/peripherals/fdc2214/fdc2214.h	9
-src/server/peripherals/hmmd/hmmd.c	22
 src/server/peripherals/hmmd/hmmd.h	22
 src/server/peripherals/i2c/i2c.h	8
 src/server/peripherals/ina219/ina219.c	9
@@ -360,12 +359,10 @@ src/services/energy/goose/goose.h	8
 src/services/energy/iccp/iccp.c	1
 src/services/energy/iccp/iccp.h	5
 src/services/energy/iec60870/iec60870.h	15
-src/services/energy/mms/mms.c	13
 src/services/energy/mms/mms.h	6
 src/services/energy/openadr/openadr.h	4
 src/services/energy/sep2/sep2.h	2
 src/services/energy/sunspec/sunspec.h	6
-src/services/fieldbus/ads/ads.c	2
 src/services/fieldbus/ads/ads.h	3
 src/services/fieldbus/bacnet/bacnet.c	4
 src/services/fieldbus/bacnet/bacnet.h	9
@@ -383,7 +380,6 @@ src/services/fieldbus/df1/df1.c	1
 src/services/fieldbus/df1/df1.h	7
 src/services/fieldbus/directnet/directnet.c	2
 src/services/fieldbus/directnet/directnet.h	4
-src/services/fieldbus/enip/enip.c	1
 src/services/fieldbus/enip/enip.h	4
 src/services/fieldbus/fins/fins.h	1
 src/services/fieldbus/hart/hart.h	13
@@ -409,8 +405,6 @@ src/services/fieldbus/rawl2/rawl2.h	3
 src/services/fieldbus/s7comm/s7comm.c	3
 src/services/fieldbus/s7comm/s7comm.h	9
 src/services/fieldbus/sercos/sercos.h	5
-src/services/fieldbus/simatic/simatic.c	9
-src/services/fieldbus/simatic/simatic.h	24
 src/services/fieldbus/snp/snp.h	4
 src/services/file_transfer/ftp/ftp/ftp.c	2
 src/services/file_transfer/ftp/ftp/ftp.h	6
@@ -423,7 +417,6 @@ src/services/instrumentation/gpib/gpib.c	2
 src/services/instrumentation/gpib/gpib.h	15
 src/services/instrumentation/hislip/hislip.c	1
 src/services/instrumentation/hislip/hislip.h	8
-src/services/instrumentation/scpi/scpi.c	12
 src/services/instrumentation/scpi/scpi.h	23
 src/services/instrumentation/vxi11/vxi11.c	1
 src/services/instrumentation/vxi11/vxi11.h	9
@@ -443,11 +436,8 @@ src/services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.c	3
 src/services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.h	14
 src/services/iot/mqtt/mqtt_sn/mqtt_sn.c	6
 src/services/iot/mqtt/mqtt_sn/mqtt_sn.h	16
-src/services/iot/nats/nats.c	12
 src/services/iot/nats/nats.h	14
-src/services/iot/protobuf/protobuf.c	17
 src/services/iot/protobuf/protobuf.h	18
-src/services/iot/redis_resp/redis_resp.c	12
 src/services/iot/redis_resp/redis_resp.h	16
 src/services/iot/senml/senml.c	9
 src/services/iot/senml/senml.h	8
@@ -471,8 +461,6 @@ src/services/machine_tool/fanuc_j519/fanuc_j519.c	7
 src/services/machine_tool/fanuc_j519/fanuc_j519.h	22
 src/services/machine_tool/focas/focas.c	1
 src/services/machine_tool/focas/focas.h	10
-src/services/machine_tool/haas_mdc/haas_mdc.c	7
-src/services/machine_tool/haas_mdc/haas_mdc.h	23
 src/services/machine_tool/lsv2/lsv2.c	3
 src/services/machine_tool/lsv2/lsv2.h	16
 src/services/machine_tool/mtconnect/mtconnect.c	26
@@ -518,11 +506,8 @@ src/services/radio/zigbee/zigbee.h	8
 src/services/radio/zwave/zwave.h	7
 src/services/security/ikev2/ikev2_natt/ikev2_natt.c	4
 src/services/security/ikev2/ikev2_natt/ikev2_natt.h	14
-src/services/security/jwt/jwt.c	22
-src/services/security/jwt/jwt.h	30
 src/services/security/oauth2/oauth2.c	11
 src/services/security/oauth2/oauth2.h	10
-src/services/security/oidc/oidc.h	17
 src/services/southbound/sb_modbus/sb_modbus.c	2
 src/services/southbound/sb_modbus/sb_modbus.h	6
 src/services/southbound/southbound/southbound.h	10
@@ -553,7 +538,6 @@ src/services/timing_position/nmea0183/nmea0183.c	8
 src/services/timing_position/nmea0183/nmea0183.h	29
 src/services/timing_position/nmea2000/nmea2000.c	1
 src/services/timing_position/nmea2000/nmea2000.h	15
-src/services/timing_position/ubx/ubx.c	2
 src/services/timing_position/ubx/ubx.h	12
 src/services/transportation/j2735/j2735.c	1
 src/services/transportation/j2735/j2735.h	5
@@ -1162,7 +1146,6 @@ test/unit/src/server/net/netadapt/test_netadapt/test_netadapt.c	6
 test/unit/src/server/net/relay/relay/test_relay/test_relay.c	1
 test/unit/src/server/peripherals/dshot/test_dshot/test_dshot.c	14
 test/unit/src/server/peripherals/fdc2214/test_fdc2214/test_fdc2214.c	28
-test/unit/src/server/peripherals/hmmd/test_hmmd/test_hmmd.c	19
 test/unit/src/server/peripherals/ina219/test_ina219/test_ina219.c	29
 test/unit/src/server/peripherals/mpr121/test_mpr121/test_mpr121.c	25
 test/unit/src/server/peripherals/rcwl0516/test_rcwl0516/test_rcwl0516.c	27
@@ -1183,11 +1166,8 @@ test/unit/src/server/update/test_ota_rollback/test_ota_rollback.c	26
 test/unit/src/services/energy/dnp3/test_dnp3/test_dnp3.c	22
 test/unit/src/services/energy/goose/test_goose/test_goose.c	14
 test/unit/src/services/energy/iccp/test_iccp/test_iccp.c	11
-test/unit/src/services/energy/iec60870/test_iec60870/test_iec60870.c	22
-test/unit/src/services/energy/mms/test_mms/test_mms.c	15
 test/unit/src/services/energy/openadr/test_openadr/test_openadr.c	16
 test/unit/src/services/energy/sunspec/test_sunspec/test_sunspec.c	16
-test/unit/src/services/fieldbus/ads/test_ads/test_ads.c	16
 test/unit/src/services/fieldbus/bacnet/test_bacnet/test_bacnet.c	24
 test/unit/src/services/fieldbus/canopen/test_canopen/test_canopen.c	18
 test/unit/src/services/fieldbus/cclink/test_cclink/test_cclink.c	27
@@ -1195,7 +1175,6 @@ test/unit/src/services/fieldbus/cip/test_cip/test_cip.c	13
 test/unit/src/services/fieldbus/cotp/test_cotp/test_cotp.c	12
 test/unit/src/services/fieldbus/devicenet/test_devicenet/test_devicenet.c	13
 test/unit/src/services/fieldbus/directnet/test_directnet/test_directnet.c	13
-test/unit/src/services/fieldbus/enip/test_enip/test_enip.c	18
 test/unit/src/services/fieldbus/hostlink/test_hostlink/test_hostlink.c	21
 test/unit/src/services/fieldbus/interbus/test_interbus/test_interbus.c	11
 test/unit/src/services/fieldbus/iolink/test_iolink/test_iolink.c	21
@@ -1209,7 +1188,6 @@ test/unit/src/services/instrumentation/gpib/test_gpib/test_gpib.c	24
 test/unit/src/services/instrumentation/vxi11/test_vxi11/test_vxi11.c	14
 test/unit/src/services/iot/amqp/test_amqp/test_amqp.c	19
 test/unit/src/services/iot/grpcweb/test_grpcweb/test_grpcweb.c	24
-test/unit/src/services/iot/nats/test_nats/test_nats.c	23
 test/unit/src/services/iot/senml/test_senml/test_senml.c	18
 test/unit/src/services/iot/sparkplug/test_sparkplug/test_sparkplug.c	16
 test/unit/src/services/iot/telemetry/test_telemetry/test_telemetry.c	23
@@ -1230,7 +1208,6 @@ test/unit/src/services/radio/wisun/test_wisun/test_wisun.c	15
 test/unit/src/services/radio/zigbee/test_zigbee/test_zigbee.c	14
 test/unit/src/services/radio/zwave/test_zwave/test_zwave.c	18
 test/unit/src/services/security/ikev2/test_ikev2_natt/test_ikev2_natt.c	17
-test/unit/src/services/security/jwt/test_jwt/test_jwt.c	17
 test/unit/src/services/security/oauth2/test_oauth2/test_oauth2.c	15
 test/unit/src/services/security/oauth2/test_oauth2_exchange/test_oauth2_exchange.c	15
 test/unit/src/services/security/oauth2/test_oauth2_transport/test_oauth2_transport.c	8
@@ -1240,7 +1217,6 @@ test/unit/src/services/timing_position/gnss/test_rtcm3/test_rtcm3.c	18
 test/unit/src/services/timing_position/nmea0183/test_gnss_survey/test_gnss_survey.c	21
 test/unit/src/services/timing_position/nmea0183/test_nmea0183/test_nmea0183.c	28
 test/unit/src/services/timing_position/nmea2000/test_nmea2000/test_nmea2000.c	22
-test/unit/src/services/timing_position/ubx/test_ubx/test_ubx.c	19
 test/unit/src/services/transportation/nema_ts2/test_nema_ts2/test_nema_ts2.c	10
 test/unit/src/services/transportation/ntcip/test_ntcip/test_ntcip.c	12
 test/unit/src/shared/crc/test_crc/test_crc.c	21

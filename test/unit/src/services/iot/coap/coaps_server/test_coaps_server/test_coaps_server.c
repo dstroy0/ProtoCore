@@ -792,7 +792,7 @@ static void test_poll_when_stopped(void)
 #if PROTOCORE_HAS_NET_STACK
 
 // The server refuses an empty datagram. Thus no connection opens, and the peer gets no answer. A datagram that is too
-// long cannot come here, because the stack cuts it at PROTOCORE_UDP_RX_BUF_SIZE. The other arm has that case.
+// long cannot come here, because the UDP server drops it. The other arm has that case.
 static void test_a_zero_length_datagram_is_dropped(void)
 {
     uint8_t d[8] = {0};
