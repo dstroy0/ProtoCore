@@ -1,13 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file stomp.h
  * @brief The STOMP 1.2 frame codec: the sec 9 grammar, built and parsed over caller buffers.
  *
- * STOMP 1.2 is a community specification published at
- * https://stomp.github.io/stomp-specification-1.2.html. It is not an IETF document and carries no
- * RFC number; every citation here names that specification and its section.
+ * A community publishes STOMP 1.2 at https://stomp.github.io/stomp-specification-1.2.html. Each section number here is
+ * of that specification.
  *
  * Sec 9 Augmented BNF gives the frame:
  *
@@ -16,15 +15,12 @@
  *     header-name = 1*<any OCTET except CR or LF or ":">
  *     EOL         = [CR] LF
  *
- * Sec 4 states the octets: a command terminated by an EOL, "an OPTIONAL carriage return (octet 13)
- * followed by a REQUIRED line feed (octet 10)", then zero or more header entries in
- * `<key>:<value>` format, then "a blank line (i.e. an extra EOL)" ending the headers and beginning
- * the body. Sec 6 names the client commands, sec 7 the server commands.
+ * Sec 4 gives the octets. A command and its EOL come first, and an EOL is a line feed with an optional carriage return
+ * before it. Header entries of the form `<key>:<value>` follow. A blank line ends them, and the body starts there. Sec
+ * 6 names the client commands, sec 7 the server commands.
  *
- * Sec 4.3.1: a content-length header "is an octet count for the length of the message body. If a
- * content-length header is included, this number of octets MUST be read, regardless of whether or
- * not there are NULL octets in the body. The frame still needs to be terminated with a NULL
- * octet." With no such header the body runs to the first NULL.
+ * Sec 4.3.1: a content-length header gives the number of octets of the body, and the body can have NULL octets then. A
+ * NULL octet also ends such a frame. With no such header the body runs to the first NULL.
  *
  * Sec 4.1 Value Encoding escapes four octets inside a header-name or header-value: `\r` is CR,
  * `\n` is LF, `\c` is colon, `\\` is backslash. An undefined escape sequence "MUST be treated as a
@@ -33,14 +29,13 @@
  * Sec 4.4 Repeated Header Entries: "only the first header entry SHOULD be used as the value of
  * header entry" - the entry a lookup reports.
  *
- * Sec 5.4 Heart-beating: a sender with no frame to send "MUST send an end-of-line (EOL)", and sec 9
+ * Sec 5.4: a sender with no frame to send "MUST send an end-of-line (EOL)", and sec 9
  * trails a frame with `*( EOL )`. A parse steps over those octets ahead of a command and counts
  * them in @c consumed.
  *
- * The parser copies nothing: the command, every header-name and header-value, and the body are
- * slices into the caller's buffer, and a header-value arrives still escaped. The builder escapes
- * every header-name and header-value it writes; sec 4.1 exempts the CONNECT and CONNECTED frames
- * from escaping for STOMP 1.0 compatibility.
+ * The parser copies nothing. The command, each header entry and the body are parts of the buffer of the caller, and a
+ * header-value keeps its escapes. The builder writes the escapes of each header entry. Sec 4.1 has no escapes in the
+ * frames CONNECT and CONNECTED. There, the builder refuses an entry with a CR or an LF, and a header-name with a colon.
  *
  * The module exports one symbol, @ref Stomp. Everything in stomp.c has internal linkage.
  *
@@ -66,7 +61,7 @@ typedef struct
     size_t value_len;  ///< how many
 } StompHeader;
 
-/** @brief One parsed frame (sec 9). Every pointer slices the source buffer; nothing is copied. */
+/** @brief One parsed frame (sec 9). Each pointer leads into the source buffer. */
 typedef struct
 {
     const char *command;                              ///< the command octets (sec 6, sec 7)
@@ -104,10 +99,10 @@ typedef struct
 } StompLookupArgs;
 
 /**
- * @brief The STOMP 1.2 frame codec (stomp.github.io, not an IETF document).
+ * @brief The STOMP 1.2 frame codec (stomp.github.io).
  *
- * A caller points @c frame at its own ::StompFrame, sets the members a call takes, invokes it
- * through ::Stomp, and reads the outcome off the same handle.
+ * A caller points @c frame at its own ::StompFrame and sets the members of the call. It makes the call through ::Stomp,
+ * and it reads the outcome here.
  *
  * No storage member: both buffers and the frame are the caller's, and the codec holds nothing
  * between calls.
@@ -123,7 +118,7 @@ typedef struct
  * @var StompVars::ok
  *                             a call's true/false outcome
  * @var StompVars::n
- *                             octets a build wrote including the NULL, or octets an unescape decoded; 0 on failure
+ *                             octets that a build wrote, with the NULL, or that an unescape decoded; 0 on failure
  * @var StompVars::consumed
  *                             octets the parsed frame occupied, its leading EOLs included
  * @var StompVars::value
@@ -131,8 +126,8 @@ typedef struct
  * @var StompVars::value_len
  *                             how many
  * @var StompNs::build
- *                           write `command EOL *( header EOL ) EOL body NULL` into @c buf.out, every
- *                           header-name and header-value escaped (sec 4.1, sec 9)
+ *                           write `command EOL *( header EOL ) EOL body NULL` into @c buf.out, with the escapes
+ *                           of each header entry (sec 4.1, sec 9)
  * @var StompNs::parse
  *                           take one frame from the head of @c buf.in into @c *frame, the body sized by
  *                           content-length when present (sec 4.3.1)
