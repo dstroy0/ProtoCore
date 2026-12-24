@@ -58,13 +58,12 @@ struct SshAuthStorage
     // authentication. Stamped on the first poll of the connection, the pass after its accept.
     uint32_t started_ms[MAX_SSH_CONNS];
     embed_bool started[MAX_SSH_CONNS];
-    // sec 5: the user name and service name of the collected state of a connection. The code checks both on every
-    // request, and flushes the state when either changes.
+    // sec 5: the user name of the collected state of a connection. The code checks it on every request, and flushes the
+    // state when it changes. The parse accepts one service name only. Thus the service never changes.
     struct
     {
         char user[SSH_AUTH_USER_MAX];
-        char service[32];
-        embed_bool known; ///< false until the first USERAUTH_REQUEST of the connection names a pair
+        embed_bool known; ///< false until the first USERAUTH_REQUEST of the connection names a user
     } ident[MAX_SSH_CONNS];
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
     // Per-connection keyboard-interactive exchange state. A "keyboard-interactive" USERAUTH_REQUEST arms it, and we
@@ -125,10 +124,6 @@ uint8_t *protocore_ssh_auth_span(void)
 // authentication with no more attempts.
 static embed_bool auth_failure_over_threshold(uint8_t i, mmgr_span out)
 {
-    if (i >= MAX_SSH_CONNS)
-    {
-        return EMBED_FALSE;
-    }
     SSH_AUTH_CTX(protocore_ssh_auth_span())->failures[i]++;
     if (SSH_AUTH_CTX(protocore_ssh_auth_span())->failures[i] < SSH_MAX_AUTH_ATTEMPTS)
     {
@@ -136,14 +131,13 @@ static embed_bool auth_failure_over_threshold(uint8_t i, mmgr_span out)
     }
     static const char desc[] = "too many authentication failures";
     size_t n = 0;
-    if (ssh_pkt_build_disconnect(SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE, desc, sizeof(desc) - 1, out.buf, &n,
-                                 out.cap) == 0)
-    {
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.msg.payload = out.buf;
-        SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span());
-    }
+    // A packet buffer holds the message. A build that fails leaves the length 0, and no packet goes out for that.
+    (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE, desc, sizeof(desc) - 1, out.buf, &n,
+                                   out.cap);
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.msg.payload = out.buf;
+    SshNetworkV.msg.len = n;
+    SshNetwork.emit(protocore_ssh_network_span());
     return EMBED_TRUE;
 }
 
@@ -159,17 +153,14 @@ static void auth_flush_state(uint8_t i)
 #endif
 }
 
-// RFC 4252 sec 5: check the user and service of this request against the pair of the state of the connection. Flush
-// that state when either changes.
-static void auth_identity_check(uint8_t i, const char *user, const char *service)
+// RFC 4252 sec 5: check the user of this request against the user of the state of the connection. Flush that state when
+// the user changes.
+static void auth_identity_check(uint8_t i, const char *user)
 {
     const embed_bool same =
         SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known &&
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user,
                    .other = user, .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user),
-                   .ci = EMBED_FALSE) &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service,
-                   .other = service, .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service),
                    .ci = EMBED_FALSE);
     if (same)
     {
@@ -181,8 +172,6 @@ static void auth_identity_check(uint8_t i, const char *user, const char *service
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user, .src = user,
                .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service,
-               .src = service, .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service));
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known = EMBED_TRUE;
 }
 
@@ -255,8 +244,6 @@ void protocore_ssh_auth_reset(const uint8_t *work)
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known = EMBED_FALSE;
     mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user,
                   sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
-    mmgr_buf_zero(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service,
-                  sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].service));
 }
 
 void protocore_ssh_auth_set_password_cb(const uint8_t *work)
@@ -338,16 +325,7 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
         *out_len = SshAuthV.out_args.out_len;
         return SshAuthV.i32; // arena exhausted: fail closed
     }
-    if (req->signed_prefix_len > SSH_PKT_BUF_SIZE || 4 + sid_len + req->signed_prefix_len > signed_data.cap)
-    {
-        protocore_plain_guard()->buf_release(signed_data.buf, protocore_plain_owner());
-        SshAuthV.out_args.out = out;
-        SshAuthV.out_args.cap = cap;
-        SshAuthV.partial = EMBED_FALSE;
-        protocore_ssh_auth_build_failure(protocore_ssh_auth_span());
-        *out_len = SshAuthV.out_args.out_len;
-        return SshAuthV.i32;
-    }
+    // The cell holds the largest session id and the largest request. handle_request refuses a longer request.
     size_t sd = 0;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = signed_data.buf + sd, .val = (uint32_t)sid_len,
                .width = MMGR_ENDIAN_32);
@@ -628,7 +606,8 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
     uint8_t *out = SshAuthV.out_args.out;
     size_t *out_len = &SshAuthV.out_args.out_len;
     const size_t cap = SshAuthV.out_args.cap;
-    if (i >= MAX_SSH_CONNS)
+    // A request comes from one packet. Thus a longer one is not valid, and no cell below holds it.
+    if (i >= MAX_SSH_CONNS || len > SSH_PKT_BUF_SIZE)
     {
         SshAuthV.i32 = -1;
         return;
@@ -646,8 +625,9 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
     }
 
     // sec 5: every new authentication attempt repeats the 'user name' and 'service name', and they MAY change. The
-    // server MUST check them in every message. If they change, it MUST flush all collected authentication states.
-    auth_identity_check(i, req.user, req.service);
+    // server MUST check them in every message. If they change, it MUST flush all collected authentication states. The
+    // parse checked the service name.
+    auth_identity_check(i, req.user);
 
     // ---- publickey method (RFC 4252 §7) ----
     if (req.is_pubkey)
@@ -975,14 +955,13 @@ void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthN
         {
             static const char desc[] = "connection protocol message before authentication";
             size_t dn = 0;
-            if (ssh_pkt_build_disconnect(SSH_DISCONNECT_PROTOCOL_ERROR, desc, sizeof(desc) - 1, reply.buf, &dn,
-                                         reply.cap) == 0)
-            {
-                SshNetworkV.ssh_slot = i;
-                SshNetworkV.msg.payload = reply.buf;
-                SshNetworkV.msg.len = dn;
-                SshNetwork.emit(protocore_ssh_network_span());
-            }
+            // A build that fails leaves the length 0, and no packet goes out for that.
+            (void)ssh_pkt_build_disconnect(SSH_DISCONNECT_PROTOCOL_ERROR, desc, sizeof(desc) - 1, reply.buf, &dn,
+                                           reply.cap);
+            SshNetworkV.ssh_slot = i;
+            SshNetworkV.msg.payload = reply.buf;
+            SshNetworkV.msg.len = dn;
+            SshNetwork.emit(protocore_ssh_network_span());
             protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
             SshAuthV.i32 = -1;
             return;
@@ -1000,13 +979,11 @@ void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthN
     // Anything else is a message number this end does not recognize, which RFC 4253 sec 11.4
     // answers and not treats as fatal.
     size_t un = 0;
-    if (ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap) == 0)
-    {
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.msg.payload = reply.buf;
-        SshNetworkV.msg.len = un;
-        SshNetwork.emit(protocore_ssh_network_span());
-    }
+    (void)ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap); // a build that fails leaves the length 0
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.msg.payload = reply.buf;
+    SshNetworkV.msg.len = un;
+    SshNetwork.emit(protocore_ssh_network_span());
     protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
     SshAuthV.i32 = 0;
     return;

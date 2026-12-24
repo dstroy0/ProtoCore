@@ -1068,6 +1068,40 @@ static void test_sec3_4_count_past_the_packet_fails(void)
     TEST_ASSERT_EQUAL_INT(0, s_calls);
 }
 
+// RFC 4256 sec 3.1: without a verifier, the server gives no prompt, and the method fails. A prompt that does not fit
+// the reply fails too.
+static void test_sec3_1_no_prompt_without_a_verifier_or_room(void)
+{
+    uint8_t req[128];
+    uint8_t out[128];
+    size_t olen = 0;
+    const size_t n = build_kbdint_request(req, "alice", "");
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, req, n, out, &olen, 8u));
+    auth_reset(0);
+    auth_set_password_cb(NULL);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, req, n, out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+}
+
+// A response with no count is not valid. A response that arrives after the application removed its verifier fails.
+static void test_sec3_4_a_response_with_no_count_or_no_verifier_fails(void)
+{
+    const char *r[] = {"hunter2"};
+    uint8_t pkt[64];
+    uint8_t out[128];
+    size_t olen = 0;
+    const size_t pn = build_info_response(pkt, 1, r);
+    (void)arm("alice", out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_info_response(0, pkt, 3u, out, &olen, sizeof(out)));
+    (void)arm("alice", out, sizeof(out));
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_info_response(0, pkt, 0u, out, &olen, sizeof(out)));
+    (void)arm("alice", out, sizeof(out));
+    auth_set_password_cb(NULL);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_INT(0, s_calls);
+}
+
 static void test_sec3_4_response_without_a_prompt_is_refused(void)
 {
     const char *r[] = {"hunter2"};
@@ -1480,6 +1514,77 @@ static void test_sec5_another_user_name_flushes_the_state(void)
     auth_set_password_change_cb(NULL);
 }
 
+// RFC 4252 sec 7: a publickey request that ends inside a field is not valid.
+static void test_sec7_a_cut_publickey_request_fails(void)
+{
+    uint8_t p[256];
+    uint8_t inner[64];
+    SshAuthReq req;
+    size_t n = build_req_head(p, "alice", "ssh-connection", "publickey");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, auth_parse_request(p, n, &req), "no signature flag");
+    p[n] = 1u;
+    n++;
+    n = put_cstr(p, n, "ssh-ed25519");
+    n = put_cstr(p, n, "blob");
+    const size_t inner_len = put_cstr(inner, 0, "ssh-ed25519");
+    n = put_str(p, n, (const char *)inner, (uint32_t)inner_len); // Explicit cast: the length is less than 64
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, auth_parse_request(p, n, &req), "a signature with no octets of the signature");
+}
+
+// A password past SSH_AUTH_PASS_MAX is not valid, and the request keeps none of it.
+static void test_sec8_a_password_past_its_bound_fails(void)
+{
+    uint8_t p[SSH_AUTH_PASS_MAX + 128u];
+    static char longest[SSH_AUTH_PASS_MAX + 2u];
+    SshAuthReq req;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'p', .bytes = sizeof(longest) - 1u);
+    size_t n = build_req_head(p, "alice", "ssh-connection", "password");
+    p[n] = 0u;
+    n++;
+    n = put_cstr(p, n, longest);
+    TEST_ASSERT_EQUAL_INT(-1, auth_parse_request(p, n, &req));
+    TEST_ASSERT_EQUAL_HEX8(0u, req.password[0]);
+}
+
+// An index past the pool changes nothing. A request that is longer than a packet is not valid.
+static void test_an_index_or_a_length_past_its_bound_fails(void)
+{
+    static uint8_t p[SSH_PKT_BUF_SIZE + 1u];
+    uint8_t out[128];
+    size_t out_len = 0;
+    const size_t n = none_request(p);
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(MAX_SSH_CONNS, p, n, out, &out_len, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, p, sizeof(p), out, &out_len, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, p, n, out, &out_len, sizeof(out)));
+    SshAuthV.slot = MAX_SSH_CONNS;
+    SshAuthV.ok = EMBED_TRUE;
+    SshAuth.timed_out(protocore_ssh_auth_span());
+    TEST_ASSERT_FALSE(SshAuthV.ok);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(MAX_SSH_CONNS));
+}
+
+// With no memory for a reply, the dispatch fails, and the caller ends the connection. A request that starts a change
+// gets no reply yet, and it does not count as a failure.
+static void test_dispatch_needs_memory_and_a_change_has_no_reply_yet(void)
+{
+    uint8_t p[256];
+    run_to_auth();
+    const size_t n = none_request(p);
+    void *const hog = protocore_plain_guard()->temporary_buf_alloc(plain_room(), protocore_plain_owner());
+    TEST_ASSERT_NOT_NULL(hog);
+    const int outcome = auth_dispatch(SSH_MSG_USERAUTH_REQUEST, p, n);
+    protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
+    TEST_ASSERT_EQUAL_INT(-1, outcome);
+
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    s_change_seen = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_INT(0, auth_dispatch(SSH_MSG_USERAUTH_REQUEST, p, build_pw_change(p, "oldpass", "newpass")));
+    TEST_ASSERT_TRUE(s_change_seen);
+    TEST_ASSERT_FALSE(auth_is_complete());
+    auth_set_password_change_cb(NULL);
+}
+
 // RFC 4252 sec 5: the server disconnects when it does not offer the service of the request.
 static void test_sec5_a_service_that_the_server_does_not_offer_fails(void)
 {
@@ -1645,6 +1750,10 @@ int main(void)
     RUN_TEST(test_sec5_1_a_change_after_success_gets_no_reply);
     RUN_TEST(test_sec8_only_the_right_password_opens_the_session);
     RUN_TEST(test_sec5_another_user_name_flushes_the_state);
+    RUN_TEST(test_sec7_a_cut_publickey_request_fails);
+    RUN_TEST(test_sec8_a_password_past_its_bound_fails);
+    RUN_TEST(test_an_index_or_a_length_past_its_bound_fails);
+    RUN_TEST(test_dispatch_needs_memory_and_a_change_has_no_reply_yet);
     RUN_TEST(test_sec5_a_service_that_the_server_does_not_offer_fails);
     RUN_TEST(test_dispatch_sec4_too_many_failures_end_the_connection);
     RUN_TEST(test_dispatch_sec5_1_a_request_after_success_is_ignored);
@@ -1660,6 +1769,8 @@ int main(void)
     RUN_TEST(test_sec3_4_zero_responses_against_one_prompt_fails);
     RUN_TEST(test_sec3_4_two_responses_against_one_prompt_fails);
     RUN_TEST(test_sec3_4_count_past_the_packet_fails);
+    RUN_TEST(test_sec3_1_no_prompt_without_a_verifier_or_room);
+    RUN_TEST(test_sec3_4_a_response_with_no_count_or_no_verifier_fails);
     RUN_TEST(test_sec3_4_response_without_a_prompt_is_refused);
     RUN_TEST(test_sec3_4_the_exchange_is_single_use);
     RUN_TEST(test_sec3_4_wrong_message_number_is_refused);
