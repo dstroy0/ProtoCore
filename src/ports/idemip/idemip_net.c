@@ -1472,8 +1472,7 @@ static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame
     b->remote_port = idemip_tcp_src_port(seg);
     b->seq = di->reply.seq;
     b->ack = di->reply.ack;
-    // Explicit cast keeps the eight control bits of the reply
-    b->flags = (uint8_t)di->reply.flags;
+    b->flags = di->reply.flags;
     b->ip_version = v6 ? 6u : 4u;
     if ((b->flags & IDEMIP_TCP_SYN) != 0u)
     {
