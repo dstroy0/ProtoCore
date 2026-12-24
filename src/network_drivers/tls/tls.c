@@ -446,7 +446,7 @@ embed_bool protocore_tls_established(uint8_t slot)
 
 // Open the next application record of the ring, in place in RX. The result is 1 with a record open, 0 with no whole
 // record in the ring, and -1 on a failure.
-static int app_record_open(uint8_t *work, uint8_t slot, TlsConn *c)
+static int app_record_open(const uint8_t *work, uint8_t slot, TlsConn *c)
 {
     const size_t rec = frame_one(work, slot, c);
     if (c->state == TLS_CONN_FAILED)

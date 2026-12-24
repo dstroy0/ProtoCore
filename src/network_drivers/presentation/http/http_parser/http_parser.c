@@ -328,26 +328,17 @@ static void long_header_end(HttpReq *p)
     p->long_at[p->long_idx] = '\0';
     p->long_at = NULL;
 }
-#endif // PROTOCORE_CAPTURE_LONG_HEADERS
 
 embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, size_t name_len,
                                              const char *value, size_t value_len)
 {
     (void)work;
-#if PROTOCORE_CAPTURE_LONG_HEADERS
     long_header_begin(req, name, name_len);
     const embed_bool kept = long_header_store(req, value, value_len);
     long_header_end(req);
     return kept;
-#else
-    (void)req;
-    (void)name;
-    (void)name_len;
-    (void)value;
-    (void)value_len;
-    return EMBED_TRUE;
-#endif
 }
+#endif // PROTOCORE_CAPTURE_LONG_HEADERS
 
 // Stores one byte of a header value. The scratch value always takes it, and the header entry takes it while one is
 // free. The parser truncates an over-long value with no error. That is a capacity limit, and not an error. A header

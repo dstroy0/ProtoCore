@@ -279,7 +279,7 @@ static embed_bool take_frame(H3ConnCtx *h3, H3Message *msg, embed_bool *trailers
 }
 
 // Answer a request with a status and no body.
-static void refuse_request(H3ConnCtx *h3, H3Stream *st, int status)
+static void refuse_request(H3ConnCtx *h3, const H3Stream *st, int status)
 {
     (void)h3_conn_reply(qpack_work, h3, st->id, status, NULL, NULL, 0u);
 }

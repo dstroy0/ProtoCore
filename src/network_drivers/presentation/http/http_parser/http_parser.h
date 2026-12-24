@@ -107,16 +107,23 @@ typedef struct
     void (*set_stream_hooks)(uint8_t *, HttpStreamBeginCb, HttpStreamDataCb, HttpStreamAbortCb);
     void (*reset)(const uint8_t *, HttpReq *);
     void (*feed)(const uint8_t *, HttpReq *, uint8_t);
-    embed_bool (*keep_header)(const uint8_t *, HttpReq *, const char *, size_t, const char *, size_t);
     const char *(*get_header)(const uint8_t *, const HttpReq *, const char *);
     embed_bool (*get_cookie)(const uint8_t *, const HttpReq *, const char *, char *, size_t);
     embed_bool (*forwarded_client)(const uint8_t *, const HttpReq *, char *, size_t, embed_bool *);
     const char *(*get_query)(const uint8_t *, const HttpReq *, const char *);
     embed_bool (*get_form)(const uint8_t *, const HttpReq *, const char *, char *, size_t);
     const char *(*get_param)(const uint8_t *, const HttpReq *, const char *);
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+    embed_bool (*keep_header)(const uint8_t *, HttpReq *, const char *, size_t, const char *, size_t);
+#endif
 } HttpParserNs;
-PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, keep_header, get_header, get_cookie, forwarded_client,
-                    get_query, get_form, get_param);
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, get_header, get_cookie, forwarded_client, get_query,
+                    get_form, get_param, keep_header);
+#else
+PROTOCORE_NS_LAYOUT(HttpParserNs, set_stream_hooks, reset, feed, get_header, get_cookie, forwarded_client, get_query,
+                    get_form, get_param);
+#endif
 
 /**
  * @brief Set_stream_hooks.
@@ -140,6 +147,7 @@ void protocore_http_parser_reset(const uint8_t *work, HttpReq *req);
  * @param byte Byte
  */
 void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte);
+#if PROTOCORE_CAPTURE_LONG_HEADERS
 /**
  * @brief Keep the whole value of a header that has a buffer of its own in the request.
  *
@@ -156,6 +164,7 @@ void protocore_http_parser_feed(const uint8_t *work, HttpReq *req, uint8_t byte)
  */
 embed_bool protocore_http_parser_keep_header(const uint8_t *work, HttpReq *req, const char *name, size_t name_len,
                                              const char *value, size_t value_len);
+#endif
 /**
  * @brief Get_header.
  * @param work PROTOCORE_HTTP_PARSER_BORROW bytes the caller took. The call does not keep it after it returns.
@@ -231,13 +240,16 @@ uint8_t *protocore_http_parser_span(void);
 PROTOCORE_NS HttpParserNs HttpParser PROTOCORE_UNUSED = {.set_stream_hooks = protocore_http_parser_set_stream_hooks,
                                                          .reset = protocore_http_parser_reset,
                                                          .feed = protocore_http_parser_feed,
-                                                         .keep_header = protocore_http_parser_keep_header,
                                                          .get_header = protocore_http_parser_get_header,
                                                          .get_cookie = protocore_http_parser_get_cookie,
                                                          .forwarded_client = protocore_http_parser_forwarded_client,
                                                          .get_query = protocore_http_parser_get_query,
                                                          .get_form = protocore_http_parser_get_form,
-                                                         .get_param = protocore_http_parser_get_param};
+                                                         .get_param = protocore_http_parser_get_param,
+#if PROTOCORE_CAPTURE_LONG_HEADERS
+                                                         .keep_header = protocore_http_parser_keep_header
+#endif
+};
 
 EMBED_END_DECLS
 

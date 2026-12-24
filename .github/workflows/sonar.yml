@@ -58,13 +58,6 @@ jobs:
         if: ${{ env.SONAR_TOKEN != '' }}
         run: bash tools/ci_tooling/sonar/gen_compiledb.sh
 
-      # The committed report can name lines that a later commit removed, and the coverage sensor then refuses the
-      # whole report. This drops each line past the end of its file, and each file that is gone.
-      - name: Fit the coverage report to the checkout
-        id: trim
-        if: ${{ env.SONAR_TOKEN != '' }}
-        run: python3 tools/ci_tooling/sonar/trim_coverage.py
-
       # The tests of the Python tools, under coverage.py. The script writes build/python_coverage.xml, and then it
       # fails the job when a test failed. The scan below still runs, and thus a red test does not stop the analysis.
       # tools/pid_tune.py and its test need numpy. The known-answer generators of tools/crypto/ need cryptography
@@ -73,6 +66,14 @@ jobs:
         run: |
           pip install coverage numpy cryptography kyber-py
           python3 tools/ci_tooling/sonar/python_coverage.py
+
+      # The committed report can name lines that a later commit removed, and the coverage sensor then refuses the
+      # whole report. This drops each line past the end of its file, and each file that is gone.
+      # It comes after the tests of the Python tools, because one of them compares README.md with the committed report.
+      - name: Fit the coverage report to the checkout
+        id: trim
+        if: ${{ !cancelled() && env.SONAR_TOKEN != '' }}
+        run: python3 tools/ci_tooling/sonar/trim_coverage.py
 
       - name: SonarQube Scan
         if: ${{ !cancelled() && steps.compiledb.outcome == 'success' && steps.trim.outcome == 'success' }}
