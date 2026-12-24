@@ -1,16 +1,14 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NMEA 2000 codec (services/timing_position/nmea2000/nmea2000.h).
 //
-// NMEA 2000 is a paid document. Thus the expectations here are PROPERTIES plus arithmetic derived from
-// the transport and scaling rules nmea2000.h itself states: the Fast Packet control octet carries the
-// sequence counter in bits 7..5 and the frame counter in bits 4..0, the first frame gives up two of
-// its eight octets to that control byte and the total length, and continuations carry seven each.
-// test_fastpacket_split_and_reassemble is the load-bearing case: a message that does not come back
-// byte for byte across that split is a corrupted instrument reading, and the frame arithmetic
-// (1 + ceil((len - 6) / 7)) is the only thing standing between the two. The transport rides the
-// SAE J1939-21 29-bit identifier, whose PGN and source address must survive every frame.
+// NMEA 2000 is a paid document. Thus the suite takes its values from the rules of nmea2000.h. The control octet of a
+// Fast Packet frame has the sequence counter in bits 7..5 and the frame counter in bits 4..0. The first frame has the
+// total length and six data octets, and each later frame has seven.
+//
+// The case test_fastpacket_split_and_reassemble splits a message and reads it back octet for octet. The identifier of
+// SAE J1939-21 has 29 bits, and each frame has the same PGN and the same source address in it.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/timing_position/nmea2000/nmea2000.h"
@@ -62,9 +60,9 @@ void test_fastpacket_frame_count(void)
     }
 }
 
-// The load-bearing case: split a message across Fast Packet frames and feed them back. Every frame
-// must carry the sequence counter in the control octet's high three bits and its own index in the
-// low five, the first must announce the total length, and the reassembled body must be identical.
+// The case splits a message into Fast Packet frames and feeds them back. Each frame has the sequence counter in the
+// high three bits of its control octet, and its own index in the low five. The first frame has the total length. The
+// body that comes back is the same.
 void test_fastpacket_split_and_reassemble(void)
 {
     static const uint16_t LENGTHS[6] = {7, 8, 13, 14, 100, 223};
@@ -235,6 +233,15 @@ void test_position_rapid_update(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, sizeof(p), &pos));
     TEST_ASSERT_FALSE(pos.valid);
 
+    // A longitude that is not available makes the position not valid also.
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = p, .val = 0u, .bytes = sizeof(p));
+    p[4] = 0xFF;
+    p[5] = 0xFF;
+    p[6] = 0xFF;
+    p[7] = 0x7F;
+    TEST_ASSERT_TRUE(protocore_n2k_decode_position_rapid(p, sizeof(p), &pos));
+    TEST_ASSERT_FALSE(pos.valid);
+
     // Fewer than eight octets is not a position.
     TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(p, 7, &pos));
 }
@@ -353,6 +360,11 @@ void test_water_depth(void)
     near_f(12.34f, d.depth_m, 1e-3f);
     TEST_ASSERT_TRUE(absf(d.offset_m) > 0.0f); // a negative offset means "to the keel"
     TEST_ASSERT_TRUE(d.offset_m < 0.0f);
+    TEST_ASSERT_TRUE(d.offset_valid);
+    p[5] = 0xFF;
+    p[6] = 0x7F;
+    TEST_ASSERT_TRUE(protocore_n2k_decode_water_depth(p, sizeof(p), &d));
+    TEST_ASSERT_FALSE(d.offset_valid);
 
     p[1] = 0xFF;
     p[2] = 0xFF;
@@ -384,6 +396,17 @@ void test_vessel_heading(void)
     TEST_ASSERT_TRUE(h.heading_valid);
     near_f(1.7453f, h.heading_rad, 1e-4f);
     TEST_ASSERT_EQUAL_UINT8(N2K_HEADING_REF_MAGNETIC, h.reference);
+    TEST_ASSERT_TRUE(h.deviation_valid);
+    TEST_ASSERT_TRUE(h.variation_valid);
+    p[3] = 0xFF;
+    p[4] = 0x7F;
+    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, sizeof(p), &h));
+    TEST_ASSERT_FALSE(h.deviation_valid);
+    TEST_ASSERT_TRUE(h.variation_valid);
+    p[5] = 0xFF;
+    p[6] = 0x7F;
+    TEST_ASSERT_TRUE(protocore_n2k_decode_vessel_heading(p, sizeof(p), &h));
+    TEST_ASSERT_FALSE(h.variation_valid);
 
     p[1] = 0xFF;
     p[2] = 0xFF;
@@ -566,4 +589,106 @@ void test_short_payloads_are_refused(void)
     TEST_ASSERT_TRUE(protocore_n2k_decode_battery_status(p, 8, &bat));
     TEST_ASSERT_TRUE(protocore_n2k_decode_fluid_level(p, 7, &fl));
     TEST_ASSERT_TRUE(protocore_n2k_decode_actual_pressure(p, 7, &pr));
+}
+
+// A build with a sequence counter past 7, with no octet, or with a priority past 7 gives no frame.
+void test_fastpacket_build_ranges(void)
+{
+    static const uint8_t BODY[8] = {1u};
+    CanFrame f;
+    TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 8, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, BODY, 8));
+    TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, BODY, 0));
+    TEST_ASSERT_FALSE(protocore_n2k_fastpacket_build_frame(&f, 0, 0, 8, N2K_PGN_ENGINE_DYNAMIC, 1, 0xFF, BODY, 8));
+    protocore_n2k_fastpacket_reset(NULL);
+}
+
+// A message of six octets or fewer is complete with its first frame. The octets behind it are 0xFF.
+void test_fastpacket_of_one_frame(void)
+{
+    static const uint8_t BODY[3] = {0x11, 0x22, 0x33};
+    static const uint8_t WIRE[8] = {0x40, 0x03, 0x11, 0x22, 0x33, 0xFF, 0xFF, 0xFF};
+    CanFrame f;
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 3));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(WIRE, f.data, 8);
+    N2kFastPacketRx rx;
+    protocore_n2k_fastpacket_reset(&rx);
+    TEST_ASSERT_EQUAL_INT(N2K_FP_COMPLETE, (int)protocore_n2k_fastpacket_feed(&rx, &f));
+    TEST_ASSERT_FALSE(rx.active);
+    TEST_ASSERT_EQUAL_UINT16(3u, rx.received);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(BODY, rx.buf, 3);
+}
+
+// The feed ignores a standard frame, a frame with no length octet, and a call with no context. A total of 0 octets or
+// of more than 223 octets is an error.
+void test_fastpacket_feed_refuses_a_bad_first_frame(void)
+{
+    static const uint8_t BODY[20] = {0};
+    CanFrame f;
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&f, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 20));
+    N2kFastPacketRx rx;
+    protocore_n2k_fastpacket_reset(&rx);
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(NULL, &f));
+    f.extended = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, &f));
+    f.extended = EMBED_TRUE;
+    f.dlc = 1;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, &f));
+    f.dlc = 8;
+    f.data[1] = 0u;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_ERR, (int)protocore_n2k_fastpacket_feed(&rx, &f));
+    f.data[1] = PROTOCORE_N2K_FP_MAX + 1u;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_ERR, (int)protocore_n2k_fastpacket_feed(&rx, &f));
+    TEST_ASSERT_FALSE(rx.active);
+}
+
+// A frame that ends before its data octets is an error, for the first frame and for a later one. The octets behind its
+// length are not a part of the message.
+void test_fastpacket_frame_without_its_octets(void)
+{
+    static const uint8_t BODY[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    CanFrame first;
+    CanFrame second;
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&first, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 10));
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&second, 2, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 10));
+    N2kFastPacketRx rx;
+    protocore_n2k_fastpacket_reset(&rx);
+    first.dlc = 7;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_ERR, (int)protocore_n2k_fastpacket_feed(&rx, &first));
+    first.dlc = 8;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &first));
+    second.dlc = 4;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_ERR, (int)protocore_n2k_fastpacket_feed(&rx, &second));
+    TEST_ASSERT_FALSE(rx.active);
+
+    // A last frame with the octets that the message still needs is complete.
+    TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &first));
+    second.dlc = 5;
+    TEST_ASSERT_EQUAL_INT(N2K_FP_COMPLETE, (int)protocore_n2k_fastpacket_feed(&rx, &second));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(BODY, rx.buf, 10);
+}
+
+// A later frame from another source, or of another PGN, is not a part of the message in progress.
+void test_fastpacket_ignores_another_sender(void)
+{
+    static const uint8_t BODY[20] = {0};
+    CanFrame first;
+    CanFrame other;
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&first, 2, 0, 3, N2K_PGN_ENGINE_DYNAMIC, 5, 0xFF, BODY, 20));
+    N2kFastPacketRx rx;
+    protocore_n2k_fastpacket_reset(&rx);
+    TEST_ASSERT_EQUAL_INT(N2K_FP_STARTED, (int)protocore_n2k_fastpacket_feed(&rx, &first));
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&other, 2, 1, 3, N2K_PGN_ENGINE_DYNAMIC, 6, 0xFF, BODY, 20));
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, &other));
+    TEST_ASSERT_TRUE(protocore_n2k_fastpacket_build_frame(&other, 2, 1, 3, N2K_PGN_WIND_DATA, 5, 0xFF, BODY, 20));
+    TEST_ASSERT_EQUAL_INT(N2K_FP_IGNORED, (int)protocore_n2k_fastpacket_feed(&rx, &other));
+    TEST_ASSERT_TRUE(rx.active);
+}
+
+// A decoder with no payload or with no output gives nothing.
+void test_a_decoder_needs_a_payload_and_an_output(void)
+{
+    static const uint8_t RECORD[8] = {0};
+    N2kPositionRapid pos;
+    TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(NULL, 8, &pos));
+    TEST_ASSERT_FALSE(protocore_n2k_decode_position_rapid(RECORD, 8, NULL));
 }

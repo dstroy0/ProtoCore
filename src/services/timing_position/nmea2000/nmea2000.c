@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,12 +90,6 @@ N2kFpResult protocore_n2k_fastpacket_feed(N2kFastPacketRx *rx, const CanFrame *f
     J1939V.decode_id_args.id = f->id;
     J1939V.decode_id_args.out = &id;
     J1939.decode_id(protocore_j1939_span());
-    if (!J1939V.ok)
-    // out, and &id is non-null
-    {
-        return N2K_FP_IGNORED;
-        // out, and &id is non-null
-    }
 
     uint8_t seq = (uint8_t)(f->data[0] >> N2K_FP_SEQ_SHIFT);
     uint8_t frame_idx = (uint8_t)(f->data[0] & N2K_FP_FRAME_MASK);
@@ -103,7 +97,8 @@ N2kFpResult protocore_n2k_fastpacket_feed(N2kFastPacketRx *rx, const CanFrame *f
     if (frame_idx == 0) // first frame: total length + first 6 data octets
     {
         uint16_t total = f->data[1];
-        if (total == 0 || total > PROTOCORE_N2K_FP_MAX)
+        const uint8_t n = total < N2K_FP_F0_DATA ? (uint8_t)total : (uint8_t)N2K_FP_F0_DATA; // 6 at most
+        if (total == 0 || total > PROTOCORE_N2K_FP_MAX || n > f->dlc - 2)
         {
             return N2K_FP_ERR;
         }
@@ -113,7 +108,6 @@ N2kFpResult protocore_n2k_fastpacket_feed(N2kFastPacketRx *rx, const CanFrame *f
         rx->sa = id.sa;
         rx->pgn = id.pgn;
         rx->total_len = total;
-        uint8_t n = total < N2K_FP_F0_DATA ? (uint8_t)total : (uint8_t)N2K_FP_F0_DATA;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rx->buf, .src = f->data + 2, .bytes = n);
         rx->received = n;
         rx->next_frame = 1;
@@ -130,13 +124,13 @@ N2kFpResult protocore_n2k_fastpacket_feed(N2kFastPacketRx *rx, const CanFrame *f
     {
         return N2K_FP_IGNORED;
     }
-    if (frame_idx != rx->next_frame)
+    const uint16_t remaining = (uint16_t)(rx->total_len - rx->received); // received is below total_len here
+    const uint8_t n = remaining < N2K_FP_FN_DATA ? (uint8_t)remaining : (uint8_t)N2K_FP_FN_DATA; // 7 at most
+    if (frame_idx != rx->next_frame || n > f->dlc - 1)
     {
         protocore_n2k_fastpacket_reset(rx);
         return N2K_FP_ERR;
     }
-    uint16_t remaining = (uint16_t)(rx->total_len - rx->received);
-    uint8_t n = remaining < N2K_FP_FN_DATA ? (uint8_t)remaining : (uint8_t)N2K_FP_FN_DATA;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rx->buf + rx->received, .src = f->data + 1, .bytes = n);
     rx->received = (uint16_t)(rx->received + n);
     rx->next_frame++;
@@ -164,6 +158,12 @@ embed_bool protocore_n2k_build_single(CanFrame *out, uint8_t priority, uint32_t 
 
 // --- typed PGN decoders ---
 
+// True when a decoder has a payload with the octets that it reads, and an output.
+static embed_bool record_ok(const uint8_t *payload, const void *out, size_t len, size_t need)
+{
+    return payload && out && len >= need;
+}
+
 static uint16_t rd_u16le(const uint8_t *p)
 {
     return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
@@ -183,7 +183,7 @@ static int16_t rd_i16le(const uint8_t *p)
 
 embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, size_t len, N2kPositionRapid *out)
 {
-    if (!payload || !out || len < 8)
+    if (!record_ok(payload, out, len, 8u))
     {
         return EMBED_FALSE;
     }
@@ -197,7 +197,7 @@ embed_bool protocore_n2k_decode_position_rapid(const uint8_t *payload, size_t le
 
 embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, size_t len, N2kCogSogRapid *out)
 {
-    if (!payload || !out || len < 6) // SID(1) + ref(1) + COG(2) + SOG(2)
+    if (!record_ok(payload, out, len, 6u)) // SID(1) + ref(1) + COG(2) + SOG(2)
     {
         return EMBED_FALSE;
     }
@@ -214,7 +214,7 @@ embed_bool protocore_n2k_decode_cog_sog_rapid(const uint8_t *payload, size_t len
 
 embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, size_t len, N2kEngineRapid *out)
 {
-    if (!payload || !out || len < 6) // instance(1) + speed(2) + boost(2) + tilt(1)
+    if (!record_ok(payload, out, len, 6u)) // instance(1) + speed(2) + boost(2) + tilt(1)
     {
         return EMBED_FALSE;
     }
@@ -232,7 +232,7 @@ embed_bool protocore_n2k_decode_engine_rapid(const uint8_t *payload, size_t len,
 
 embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, size_t len, N2kTemperature *out)
 {
-    if (!payload || !out || len < 7) // sid(1) + instance(1) + source(1) + actual(2) + set(2)
+    if (!record_ok(payload, out, len, 7u)) // sid(1) + instance(1) + source(1) + actual(2) + set(2)
     {
         return EMBED_FALSE;
     }
@@ -250,7 +250,7 @@ embed_bool protocore_n2k_decode_temperature(const uint8_t *payload, size_t len, 
 
 embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, size_t len, N2kBatteryStatus *out)
 {
-    if (!payload || !out || len < 8) // instance(1) + voltage(2) + current(2) + temperature(2) + sid(1)
+    if (!record_ok(payload, out, len, 8u)) // instance(1) + voltage(2) + current(2) + temperature(2) + sid(1)
     {
         return EMBED_FALSE;
     }
@@ -270,7 +270,7 @@ embed_bool protocore_n2k_decode_battery_status(const uint8_t *payload, size_t le
 
 embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, size_t len, N2kFluidLevel *out)
 {
-    if (!payload || !out || len < 7) // instance/type(1) + level(2) + capacity(4)
+    if (!record_ok(payload, out, len, 7u)) // instance/type(1) + level(2) + capacity(4)
     {
         return EMBED_FALSE;
     }
@@ -287,7 +287,7 @@ embed_bool protocore_n2k_decode_fluid_level(const uint8_t *payload, size_t len, 
 
 embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, size_t len, N2kActualPressure *out)
 {
-    if (!payload || !out || len < 7) // sid(1) + instance(1) + source(1) + pressure(4)
+    if (!record_ok(payload, out, len, 7u)) // sid(1) + instance(1) + source(1) + pressure(4)
     {
         return EMBED_FALSE;
     }
@@ -302,7 +302,7 @@ embed_bool protocore_n2k_decode_actual_pressure(const uint8_t *payload, size_t l
 
 embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, size_t len, N2kRudder *out)
 {
-    if (!payload || !out || len < 6) // instance(1) + direction(1) + angle order(2) + position(2)
+    if (!record_ok(payload, out, len, 6u)) // instance(1) + direction(1) + angle order(2) + position(2)
     {
         return EMBED_FALSE;
     }
@@ -319,7 +319,7 @@ embed_bool protocore_n2k_decode_rudder(const uint8_t *payload, size_t len, N2kRu
 
 embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, size_t len, N2kAttitude *out)
 {
-    if (!payload || !out || len < 7) // sid(1) + yaw(2) + pitch(2) + roll(2)
+    if (!record_ok(payload, out, len, 7u)) // sid(1) + yaw(2) + pitch(2) + roll(2)
     {
         return EMBED_FALSE;
     }
@@ -338,7 +338,7 @@ embed_bool protocore_n2k_decode_attitude(const uint8_t *payload, size_t len, N2k
 
 embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, size_t len, N2kEngineDynamic *out)
 {
-    if (!payload || !out || len < 26)
+    if (!record_ok(payload, out, len, 26u))
     {
         return EMBED_FALSE;
     }
@@ -379,7 +379,7 @@ embed_bool protocore_n2k_decode_engine_dynamic(const uint8_t *payload, size_t le
 
 embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, size_t len, N2kWindData *out)
 {
-    if (!payload || !out || len < 6)
+    if (!record_ok(payload, out, len, 6u))
     {
         return EMBED_FALSE;
     }
@@ -396,7 +396,7 @@ embed_bool protocore_n2k_decode_wind_data(const uint8_t *payload, size_t len, N2
 
 embed_bool protocore_n2k_decode_speed(const uint8_t *payload, size_t len, N2kSpeed *out)
 {
-    if (!payload || !out || len < 6) // sid(1) + water(2) + ground(2) + type(1)
+    if (!record_ok(payload, out, len, 6u)) // sid(1) + water(2) + ground(2) + type(1)
     {
         return EMBED_FALSE;
     }
@@ -413,7 +413,7 @@ embed_bool protocore_n2k_decode_speed(const uint8_t *payload, size_t len, N2kSpe
 
 embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, size_t len, N2kWaterDepth *out)
 {
-    if (!payload || !out || len < 7) // SID(1) + depth(4) + offset(2)
+    if (!record_ok(payload, out, len, 7u)) // SID(1) + depth(4) + offset(2)
     {
         return EMBED_FALSE;
     }
@@ -421,13 +421,15 @@ embed_bool protocore_n2k_decode_water_depth(const uint8_t *payload, size_t len, 
     uint32_t depth = rd_u32le(payload + 1); // 0.01 m per bit
     out->depth_valid = (depth != 0xFFFFFFFFu);
     out->depth_m = (float)depth * 0.01f;
-    out->offset_m = (float)rd_i16le(payload + 5) * 0.001f; // 0.001 m per bit
+    const int16_t offset = rd_i16le(payload + 5); // 0.001 m per bit, signed
+    out->offset_valid = (offset != INT16_MAX);
+    out->offset_m = (float)offset * 0.001f;
     return EMBED_TRUE;
 }
 
 embed_bool protocore_n2k_decode_vessel_heading(const uint8_t *payload, size_t len, N2kVesselHeading *out)
 {
-    if (!payload || !out || len < 8)
+    if (!record_ok(payload, out, len, 8u))
     {
         return EMBED_FALSE;
     }
@@ -435,8 +437,12 @@ embed_bool protocore_n2k_decode_vessel_heading(const uint8_t *payload, size_t le
     uint16_t heading = rd_u16le(payload + 1); // 0.0001 rad per bit
     out->heading_valid = (heading != 0xFFFFu);
     out->heading_rad = (float)heading * 0.0001f;
-    out->deviation_rad = (float)rd_i16le(payload + 3) * 0.0001f;
-    out->variation_rad = (float)rd_i16le(payload + 5) * 0.0001f;
+    const int16_t deviation = rd_i16le(payload + 3); // 0.0001 rad per bit, signed
+    out->deviation_valid = (deviation != INT16_MAX);
+    out->deviation_rad = (float)deviation * 0.0001f;
+    const int16_t variation = rd_i16le(payload + 5);
+    out->variation_valid = (variation != INT16_MAX);
+    out->variation_rad = (float)variation * 0.0001f;
     out->reference = (uint8_t)(payload[7] & 0x03u);
     return EMBED_TRUE;
 }
