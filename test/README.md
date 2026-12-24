@@ -785,7 +785,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6689 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6692 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -61580,7 +61580,7 @@ A full directory of all **6689 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sse (50 tests)</b></summary>
+<summary><b>test_sse (53 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sse_pool_size</b></summary>
@@ -61869,6 +61869,37 @@ A full directory of all **6689 test cases**, in **392** test suite directories. 
     * **Assertions**:
       * `Assert equal string ("event: status\nid: 1\ndata: body\n\n", buf)`
       * `Assert equal ((int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ("event: status\nid: 1\ndata: body\n\n")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sse_format_gives_each_line_its_data_field</b></summary>
+
+    * **Assertions**:
+      * `Assert greater than int (0, sse_format(buf, sizeof(buf), "one\ntwo\r\nthree\rfour", NULL, NULL))`
+      * `Assert equal string ("data: one\ndata: two\ndata: three\ndata: four\n\n", buf)`
+      * `Assert greater than int (0, sse_format(buf, sizeof(buf), "a\n\nevent: b", NULL, NULL))`
+      * `Assert equal string ("data: a\ndata: \ndata: event: b\n\n", buf)`
+      * `Assert greater than int (0, sse_format(buf, sizeof(buf), "end\n", NULL, NULL))`
+      * `Assert equal string ("data: end\ndata: \n\n", buf)`
+      * `Assert greater than int (0, sse_format(buf, sizeof(buf), "", NULL, NULL))`
+      * `Assert equal string ("data: \n\n", buf)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sse_format_refuses_a_line_end_in_a_name_or_an_id</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, sse_format(buf, sizeof(buf), "x", "name\ndata: forged", NULL))`
+      * `Assert equal int (0, sse_format(buf, sizeof(buf), "x", NULL, "7\rdata: forged"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sse_format_at_each_size_is_whole_or_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, sse_format(buf, size, "a\nb", "e", "1"))`
+      * `Assert equal int ((int)sizeof(WHOLE) - 1, sse_format(buf, sizeof(WHOLE), "a\nb", "e", "1"))`
+      * `Assert equal string (WHOLE, buf)`
   </details>
 
   <details style="margin-left: 20px;">

@@ -204,8 +204,7 @@ src/network_drivers/presentation/http/httpcache/httpcache.c	9
 src/network_drivers/presentation/http/httpcache/httpcache.h	13
 src/network_drivers/presentation/http/route/http_route/http_route.c	5
 src/network_drivers/presentation/http/route/http_route/http_route.h	6
-src/network_drivers/presentation/http/sse/sse.c	10
-src/network_drivers/presentation/http/sse/sse.h	13
+src/network_drivers/presentation/http/sse/sse.h	2
 src/network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h	28
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c	14
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h	15
@@ -293,7 +292,7 @@ src/server/io/http_clock/http_clock.c	7
 src/server/io/http_clock/http_clock.h	12
 src/server/io/middleware/middleware.c	10
 src/server/io/webdav_handler/webdav_handler.h	5
-src/server/io/websocket_sse/websocket_sse.c	13
+src/server/io/websocket_sse/websocket_sse.c	1
 src/server/net/gateway/gateway.c	8
 src/server/net/gateway/gateway.h	6
 src/server/net/iface_bridge/iface_bridge/iface_bridge.c	1
