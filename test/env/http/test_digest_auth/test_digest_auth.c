@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -594,4 +594,50 @@ void test_stale_nonce_triggers_transparent_retry()
     TEST_ASSERT_NOT_NULL(((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured()),
                                                      .cap = PROTOCORE_NET_HOST_TXCAP, .other = ("200 OK"),
                                                      .other_cap = MMGR_CARCER_MAX)));
+}
+
+static embed_bool answer_has(const char *text)
+{
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                      .other = text, .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE);
+}
+
+// RFC 6585 sec 4: after PROTOCORE_AUTH_LOCKOUT_THRESHOLD wrong attempts, the address gets a 429 with the time to wait,
+// and no credential of it counts. When that time is over, the address gets the challenge again.
+void test_too_many_wrong_attempts_get_a_429()
+{
+    static const char WRONG[] = "GET /secure HTTP/1.1\r\nHost: x\r\nAuthorization: Digest username=\"admin\"\r\n\r\n";
+    Clock.src.fn = fake_clock;
+    Clock.src.ticks_per_second = 1000;
+    g_fake_ms = 1000;
+    Clock.set_ms(Clock.internal);
+    on_http_auth("/secure", HTTP_GET, h_secure, kRealm, kUser, kPass, EMBED_TRUE);
+    for (unsigned i = 0; i < PROTOCORE_AUTH_LOCKOUT_THRESHOLD; i++)
+    {
+        rearm_slot(0);
+        conn_pool[0].last_activity_ms = g_fake_ms;
+        push_str(0, WRONG);
+        HttpConnV.slot = 0;
+        HttpConn.parse(protocore_http_conn_span());
+        if ((i & 1u) != 0u)
+        {
+            http_pool[0].authorization[0] = 0; // an HTTP/2 request has its fields in the header table only
+        }
+        handle();
+        TEST_ASSERT_TRUE(answer_has(" 401 "));
+    }
+    rearm_slot(0);
+    conn_pool[0].last_activity_ms = g_fake_ms;
+    feed_and_handle(0, "GET /secure HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("HTTP/1.1 429 Too Many Requests\r\n"));
+    TEST_ASSERT_TRUE(answer_has("Retry-After: 1\r\n"));
+    TEST_ASSERT_FALSE(answer_has("nonce="));
+    TEST_ASSERT_FALSE(g_called);
+
+    g_fake_ms += PROTOCORE_AUTH_LOCKOUT_BASE_MS;
+    Clock.set_ms(Clock.internal);
+    rearm_slot(0);
+    conn_pool[0].last_activity_ms = g_fake_ms;
+    feed_and_handle(0, "GET /secure HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has(" 401 "));
 }
