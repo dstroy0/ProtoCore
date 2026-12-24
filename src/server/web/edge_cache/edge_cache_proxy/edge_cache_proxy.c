@@ -24,6 +24,7 @@
 #include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/presentation/http/http.h"                    // Http.set_edge_poll
 #include "network_drivers/presentation/http/http_parser/http_parser.h" // HttpReq, HttpParser.get_header, http_pool
+#include "network_drivers/session/session.h"                           // http_resp_sink
 #include "network_drivers/transport/tcp/client/client.h"               // TcpClient: the dialed connection
 #include "network_drivers/transport/tcp/common/common.h"               // conn_pool: the serial
 #include "network_drivers/transport/tcp/protocol/protocol.h"           // ConnPool: the accepted connection
@@ -49,7 +50,6 @@ typedef struct
     char prefix[MAX_PATH_LEN];
     char origin_host[PROTOCORE_EDGE_ORIGIN_URL_MAX];
     uint16_t origin_port;
-    embed_bool https; ///< the mapped origin named https://, which this build cannot fetch
 } EdgeRouteMap;
 
 #if PROTOCORE_ENABLE_EDGE_MESH
@@ -62,9 +62,8 @@ typedef struct
     embed_bool used;
     EdgeFetch f;
     uint8_t client_slot;
-    uint32_t conn_serial; // the serial of the client connection, thus a new one on the entry gets no answer of it
-    embed_bool revalidate;
-    EdgeEntry *reval_entry;              // the stale entry in revalidation (nullptr for a plain miss)
+    uint32_t conn_serial;   // The serial of the client. A new client on the entry gets no answer of this fetch.
+    EdgeEntry *reval_entry; // The stale entry in validation, or NULL for a miss.
     const EdgeFetchTransport *transport; // plaintext or TLS transport, chosen per route at start_fetch
     char canon[PROTOCORE_EDGE_KEY_MAX];
     // The origin route, stable in EDGE_CACHE_PROXY_CTX(work)->maps. With it, the origin fetch can begin later.
@@ -118,6 +117,10 @@ typedef struct
 } MeshConn;
 #endif
 
+// The conditional fields of one validation, and the fixed text of one origin request with its NUL.
+#define EDGE_CONDITION_MAX 192u
+#define EDGE_REQUEST_TEXT 96u
+
 // The single owned file-static: all of this subsystem's mutable state.
 typedef struct
 {
@@ -128,13 +131,8 @@ typedef struct
     EdgePending pending[MAX_CONNS];
     EdgeServeCursor serve[MAX_CONNS];
     EdgeFetchTransport transport;
-    char reqbuf[MAX_PATH_LEN + MAX_QUERY_LEN + 256]; // scratch for one origin request line (freed by send)
-#if PROTOCORE_ENABLE_RANGE
-    // The Range header of the client, captured per connection at middleware time. For a miss/stale entry, serve_hit
-    // runs from the poll loop *after* the async fetch used `http_pool[slot]` again. Thus the original request is no
-    // longer readable there. The code must resolve the window against this captured copy.
-    char range_hdr[MAX_CONNS][48];
-#endif
+    // One origin request, with room for the longest part of each kind
+    char reqbuf[MAX_PATH_LEN + MAX_QUERY_LEN + PROTOCORE_EDGE_ORIGIN_URL_MAX + EDGE_CONDITION_MAX + EDGE_REQUEST_TEXT];
 #if PROTOCORE_ENABLE_DBM
     struct protocore_dbm *l2;                    // the persistent L2 tier (nullptr = L1-only)
     uint8_t sd_buf[PROTOCORE_EDGE_SD_VALUE_MAX]; // serialize/deserialize scratch for one L2 value
@@ -311,10 +309,6 @@ static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
     uint8_t *work = protocore_edge_cache_proxy_span();
 
     EdgeServeCursor *c = (EdgeServeCursor *)ctx;
-    if (!c->active || !c->entry)
-    {
-        return 0;
-    }
     size_t remaining = c->end - c->off;
     if (remaining == 0)
     {
@@ -334,6 +328,12 @@ static size_t edge_chunk_source(uint8_t *buf, size_t cap, void *ctx)
     return n;
 }
 
+// The answer to the client where the origin gives none that the proxy can pass on whole.
+static void bad_gateway(uint8_t slot)
+{
+    send_text(slot, 502, PROTOCORE_MIME_TEXT_PLAIN, "Bad Gateway");
+}
+
 // Serve a cache entry, with its validators + Age again, tagged with @p xcache. The answer to a client `Range` request
 // (PROTOCORE_ENABLE_RANGE) is a 206 window, or 416 if unsatisfiable. For other requests, a full 200.
 static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, const char *xcache)
@@ -346,9 +346,8 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
     int status = 200;
 
 #if PROTOCORE_ENABLE_RANGE
-    const char *range =
-        EDGE_CACHE_PROXY_CTX(work)->range_hdr[slot]; // captured at mw time (`http_pool[slot]` is stale after the fetch)
-    if (range[0])
+    const char *const range = HttpParser.get_header(protocore_http_parser_span(), &http_pool[slot], "Range");
+    if (range != NULL)
     {
         size_t rs = 0;
         size_t re = 0;
@@ -362,10 +361,8 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
                                .text = "bytes */");
             sb_cr = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr,
                                .val = (uint32_t)((unsigned)e->body_len));
-            if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr) == 0)
-            {
-                cr[0] = '\0';
-            }
+            // The text has 38 octets at most. Thus it always fits.
+            (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr);
             proto_add_response_header(slot, "Content-Range", cr);
             c->active = EMBED_FALSE;
             c->entry = NULL;
@@ -391,16 +388,23 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
                 EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr2, .text = "/");
             sb_cr2 = EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr2,
                                 .val = (uint32_t)((unsigned)e->body_len));
-            if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr2) == 0)
-            {
-                cr[0] = '\0';
-            }
+            // The text has 38 octets at most. Thus it always fits.
+            (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = cr, .cap = sizeof(cr), .at = sb_cr2);
             proto_add_response_header(slot, "Content-Range", cr);
         }
     }
     proto_add_response_header(slot, "Accept-Ranges", "bytes"); // advertise range support
 #endif
 
+    // RFC 9111 sec 5.2: a proxy passes each cache directive on. The caches behind this one then obey the origin too.
+    if (e->cache_control[0])
+    {
+        proto_add_response_header(slot, "Cache-Control", e->cache_control);
+    }
+    if (e->vary_names[0])
+    {
+        proto_add_response_header(slot, "Vary", e->vary_names);
+    }
     proto_add_response_header(slot, "X-Cache", xcache);
     if (e->etag[0])
     {
@@ -418,28 +422,73 @@ static void serve_hit(uint8_t *work, uint8_t slot, EdgeEntry *e, uint32_t now, c
     EdgeCacheV.current_age_args.insert_ms = e->insert_ms;
     EdgeCacheV.current_age_args.now_ms = now;
     EdgeCache.current_age(work);
-    long age = EdgeCacheV.secs;
-    if (age < 0)
-    {
-        age = 0;
-    }
-    char agebuf[12];
+    char agebuf[12]; // current_age() holds the count to 2^31 - 1
     size_t sb_agebuf = 0;
     sb_agebuf = EMBED_CALL(verba_numerus.i64, VerbaNumerusCfg, .out = agebuf, .cap = sizeof(agebuf), .at = sb_agebuf,
-                           .sval = (int64_t)(age));
-    if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = agebuf, .cap = sizeof(agebuf), .at = sb_agebuf) == 0)
-    {
-        agebuf[0] = '\0';
-    }
+                           .sval = (int64_t)EdgeCacheV.secs);
+    (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = agebuf, .cap = sizeof(agebuf), .at = sb_agebuf);
     proto_add_response_header(slot, "Age", agebuf);
     const char *ct = e->content_type[0] ? e->content_type : "application/octet-stream";
     send_chunked(slot, status, ct, edge_chunk_source, c);
+}
+
+// Read the list field @p name of the answer of the origin into @p out. False when the field does not fit. An answer
+// with no such field gives an empty text.
+static embed_bool field_read(uint8_t *work, const EdgeFetch *f, const char *name, char *out, size_t cap)
+{
+    EdgeCacheV.header_list_args.hdrs = (const char *)f->buf;
+    EdgeCacheV.header_list_args.len = f->head_len;
+    EdgeCacheV.header_list_args.name = name;
+    EdgeCacheV.header_list_args.out = out;
+    EdgeCacheV.header_list_args.out_cap = cap;
+    EdgeCache.header_list(work);
+    return (embed_bool)!EdgeCacheV.too_long;
+}
+
+// The line that takes the place of a Cache-Control that does not fit. The buffer of the extra headers has its room.
+#define EDGE_NO_STORE_LINE "Cache-Control: no-store\r\n"
+static_assert(EXTRA_HDR_BUF_SIZE > sizeof(EDGE_NO_STORE_LINE), "EXTRA_HDR_BUF_SIZE is short of one Cache-Control line");
+
+// Pass the field @p name of the origin on to the client, and take its octets from @p room. False when the origin sent a
+// field that does not fit the extra headers of the answer.
+static embed_bool field_pass(uint8_t *work, uint8_t slot, const EdgeFetch *f, const char *name, size_t *room)
+{
+    char *const value = EDGE_CACHE_PROXY_CTX(work)->reqbuf; // no fetch reads it after its start
+    const size_t cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->reqbuf);
+    if (!field_read(work, f, name, value, cap))
+    {
+        return EMBED_FALSE;
+    }
+    if (value[0] == '\0')
+    {
+        return EMBED_TRUE;
+    }
+    const size_t line = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap) +
+                        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = cap) + sizeof(": \r\n") - 1u;
+    if (line > *room)
+    {
+        return EMBED_FALSE;
+    }
+    *room -= line;
+    proto_add_response_header(slot, name, value);
+    return EMBED_TRUE;
 }
 
 // Serve a non-cacheable / non-200 origin response through a transient store entry with no index. Thus the serve source
 // lasts longer than the fetch (which the caller frees), and the cache never serves no-store content again.
 static void serve_passthrough(uint8_t *work, uint8_t slot, const EdgeFetch *f)
 {
+    if (f->status == 204)
+    {
+        send_empty(slot, 204);
+        return;
+    }
+    // A 304 answers a condition, and this request had none. A body past the entry would lose its end.
+    if (f->status == 304 || f->body_len > PROTOCORE_EDGE_BODY_MAX)
+    {
+        bad_gateway(slot);
+        return;
+    }
     EdgeCacheV.store_alloc_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
     EdgeCacheV.store_alloc_args.canon = "";
     EdgeCacheV.store_alloc_args.vary_key = "";
@@ -447,35 +496,36 @@ static void serve_passthrough(uint8_t *work, uint8_t slot, const EdgeFetch *f)
     EdgeEntry *e = EdgeCacheV.entry; // key "" -> never matched by a lookup
     if (!e)
     {
-        send_text(slot, 502, PROTOCORE_MIME_TEXT_PLAIN, "Bad Gateway");
+        bad_gateway(slot);
         return;
     }
     EDGE_CACHE_PROXY_CTX(work)->store.stats.stores--; // a transient is not a cache store
-    e->status = f->status;
-    EdgeCacheV.header_value_args.hdrs = (const char *)f->buf;
-    EdgeCacheV.header_value_args.len = f->head_len;
-    EdgeCacheV.header_value_args.name = "Content-Type";
-    EdgeCacheV.header_value_args.out = e->content_type;
-    EdgeCacheV.header_value_args.out_cap = sizeof(e->content_type);
-    EdgeCache.header_value(work);
-    if (!EdgeCacheV.ok)
+    // Without its target, a redirect goes nowhere. Without its coding, the client cannot read a body.
+    size_t room = EXTRA_HDR_BUF_SIZE - sizeof(EDGE_NO_STORE_LINE);
+    if (!field_pass(work, slot, f, "Location", &room) || !field_pass(work, slot, f, "Content-Encoding", &room))
+    {
+        EdgeCacheV.store_free_entry_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
+        EdgeCacheV.store_free_entry_args.e = e;
+        EdgeCache.store_free_entry(work);
+        bad_gateway(slot);
+        return;
+    }
+    // RFC 9111 sec 5.2: a proxy passes each cache directive on. A client that does not get one must not store the
+    // answer.
+    const embed_bool vary_whole = field_pass(work, slot, f, "Vary", &room);
+    const embed_bool control_whole = field_pass(work, slot, f, "Cache-Control", &room);
+    if (!vary_whole || !control_whole)
+    {
+        proto_add_response_header(slot, "Cache-Control", "no-store");
+    }
+    if (!field_read(work, f, "Content-Type", e->content_type, sizeof(e->content_type)) || e->content_type[0] == '\0')
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->content_type, .src = "application/octet-stream",
                    .cap = sizeof(e->content_type));
     }
-    EdgeCacheV.header_value_args.hdrs = (const char *)f->buf;
-    EdgeCacheV.header_value_args.len = f->head_len;
-    EdgeCacheV.header_value_args.name = "Content-Encoding";
-    EdgeCacheV.header_value_args.out = e->content_encoding;
-    EdgeCacheV.header_value_args.out_cap = sizeof(e->content_encoding);
-    EdgeCache.header_value(work);
-    size_t bl = f->body_len;
-    if (bl > PROTOCORE_EDGE_BODY_MAX)
-    {
-        bl = PROTOCORE_EDGE_BODY_MAX;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->body, .src = f->buf + f->body_off, .bytes = bl);
-    e->body_len = (uint16_t)bl;
+    e->status = f->status;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->body, .src = f->buf + f->body_off, .bytes = f->body_len);
+    e->body_len = (uint16_t)f->body_len; // Explicit cast: the test above holds the length to the body of an entry
 
     EdgeServeCursor *c = &EDGE_CACHE_PROXY_CTX(work)->serve[slot];
     c->active = EMBED_TRUE;
@@ -483,12 +533,7 @@ static void serve_passthrough(uint8_t *work, uint8_t slot, const EdgeFetch *f)
     c->off = 0;
     c->end = e->body_len;
     proto_add_response_header(slot, "X-Cache", "MISS");
-    if (e->content_encoding[0])
-    {
-        proto_add_response_header(slot, "Content-Encoding", e->content_encoding);
-    }
-    const char *ct = e->content_type[0] ? e->content_type : "application/octet-stream";
-    send_chunked(slot, e->status ? e->status : 200, ct, edge_chunk_source, c);
+    send_chunked(slot, e->status, e->content_type, edge_chunk_source, c);
 }
 
 // Store a cacheable 200 response into a fresh entry and serve it.
@@ -533,18 +578,18 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
         return;
     }
     e->status = 200;
-    EdgeCacheV.header_value_args.hdrs = head;
-    EdgeCacheV.header_value_args.len = head_len;
-    EdgeCacheV.header_value_args.name = "Content-Type";
-    EdgeCacheV.header_value_args.out = e->content_type;
-    EdgeCacheV.header_value_args.out_cap = sizeof(e->content_type);
-    EdgeCache.header_value(work);
-    EdgeCacheV.header_value_args.hdrs = head;
-    EdgeCacheV.header_value_args.len = head_len;
-    EdgeCacheV.header_value_args.name = "Content-Encoding";
-    EdgeCacheV.header_value_args.out = e->content_encoding;
-    EdgeCacheV.header_value_args.out_cap = sizeof(e->content_encoding);
-    EdgeCache.header_value(work);
+    // An entry that cannot replay a field whole must not answer. The client then gets the answer of the origin only.
+    if (!field_read(work, f, "Content-Type", e->content_type, sizeof(e->content_type)) ||
+        !field_read(work, f, "Content-Encoding", e->content_encoding, sizeof(e->content_encoding)) ||
+        !field_read(work, f, "Cache-Control", e->cache_control, sizeof(e->cache_control)))
+    {
+        EdgeCacheV.store_free_entry_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
+        EdgeCacheV.store_free_entry_args.e = e;
+        EdgeCache.store_free_entry(work);
+        EDGE_CACHE_PROXY_CTX(work)->store.stats.stores--;
+        serve_passthrough(work, slot, f);
+        return;
+    }
     EdgeCacheV.header_value_args.hdrs = head;
     EdgeCacheV.header_value_args.len = head_len;
     EdgeCacheV.header_value_args.name = "ETag";
@@ -557,20 +602,11 @@ static void store_response(uint8_t *work, uint8_t slot, const EdgeFetchSlot *fs,
     EdgeCacheV.header_value_args.out = e->last_modified;
     EdgeCacheV.header_value_args.out_cap = sizeof(e->last_modified);
     EdgeCache.header_value(work);
-    size_t vhl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = vary_hdr, .cap = sizeof(e->vary_names));
-    if (vary_hdr[0] && vhl < sizeof(e->vary_names))
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->vary_names, .src = vary_hdr, .bytes = vhl + 1);
-    }
-
-    size_t bl = f->body_len;
-    if (bl > PROTOCORE_EDGE_BODY_MAX)
-    {
-        bl = PROTOCORE_EDGE_BODY_MAX;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->body, .src = f->buf + f->body_off, .bytes = bl);
-    e->body_len = (uint16_t)bl;
-    EDGE_CACHE_PROXY_CTX(work)->store.stats.bytes_stored += bl;
+    // The two buffers have one size, and is_storeable() holds the body to the body of an entry.
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = e->vary_names, .src = vary_hdr, .cap = sizeof(e->vary_names));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e->body, .src = f->buf + f->body_off, .bytes = f->body_len);
+    e->body_len = (uint16_t)f->body_len; // Explicit cast: the entry holds the length, thus it fits 16 bits
+    EDGE_CACHE_PROXY_CTX(work)->store.stats.bytes_stored += f->body_len;
 
     int64_t date = -1;
     int64_t last_mod = -1;
@@ -636,7 +672,7 @@ static void on_fetch_done(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs, uint32
     size_t head_len = f->head_len;
     HttpReq *req = &http_pool[slot];
 
-    if (fs->revalidate && f->status == 304 && fs->reval_entry)
+    if (f->status == 304 && fs->reval_entry)
     {
         EdgeCacheV.apply_304_args.e = fs->reval_entry;
         EdgeCacheV.apply_304_args.new_hdrs = head;
@@ -671,7 +707,7 @@ static void on_fetch_done(uint8_t *work, uint8_t slot, EdgeFetchSlot *fs, uint32
         EdgeCache.is_storeable(work);
         if (EdgeCacheV.ok && vary_known)
         {
-            if (fs->revalidate && fs->reval_entry) // 200 on a revalidation replaces the stale entry
+            if (fs->reval_entry) // 200 on a revalidation replaces the stale entry
             {
                 EdgeCacheV.store_free_entry_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
                 EdgeCacheV.store_free_entry_args.e = fs->reval_entry;
@@ -698,7 +734,7 @@ static embed_bool begin_origin_fetch(uint8_t *work, EdgeFetchSlot *fs, uint32_t 
 {
     const EdgeRouteMap *m = fs->route;
     const EdgeFetchTransport *tport = &EDGE_CACHE_PROXY_CTX(work)->transport;
-    char cond[192];
+    char cond[EDGE_CONDITION_MAX];
     cond[0] = '\0';
     if (fs->reval_entry)
     {
@@ -728,14 +764,10 @@ static embed_bool begin_origin_fetch(uint8_t *work, EdgeFetchSlot *fs, uint32_t 
                            .at = sb_reqbuf, .text = cond);
     sb_reqbuf = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap,
                            .at = sb_reqbuf, .text = "\r\n");
-    int rl =
-        (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap, .at = sb_reqbuf);
-    if (rl <= 0 || (size_t)rl >= sizeof(EDGE_CACHE_PROXY_CTX(work)->reqbuf))
-    {
-        return EMBED_FALSE;
-    }
-    EdgeFetcher.begin(work, &fs->f, tport, m->origin_host, m->origin_port, EDGE_CACHE_PROXY_CTX(work)->reqbuf,
-                      (size_t)rl, now);
+    // The buffer has the room of each part. Thus the text always fits.
+    const size_t request_len =
+        EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = sb_reqbuf_out, .cap = sb_reqbuf_cap, .at = sb_reqbuf);
+    EdgeFetcher.begin(work, &fs->f, tport, m->origin_host, m->origin_port, sb_reqbuf_out, request_len, now);
     if (fs->f.st == EDGE_FETCH_STATUS_FAILED)
     {
         EdgeFetcher.end(work, &fs->f, tport);
@@ -894,7 +926,6 @@ static embed_bool start_fetch(uint8_t *work, uint8_t slot, const HttpReq *req, E
     EdgeFetchSlot *fs = &EDGE_CACHE_PROXY_CTX(work)->fetches[fi];
     fs->client_slot = slot;
     fs->conn_serial = conn_pool[slot].serial;
-    fs->revalidate = (reval != NULL);
     fs->reval_entry = reval;
     fs->route = m;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fs->canon, .src = canon,
@@ -1002,12 +1033,15 @@ static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
     // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
-    // `registered` is the whole test. The call that sets it also stores the server pointer. Thus a second test of that
-    // pointer adds nothing.
-    if (!EDGE_CACHE_PROXY_CTX(work)->registered || slot >= MAX_CONNS)
+#if PROTOCORE_ENABLE_HTTP2 || PROTOCORE_ENABLE_HTTP3
+    // An HTTP/2 or HTTP/3 request takes its whole answer while the server dispatches it. A fetch gives its answer
+    // later, thus the cache leaves such a request to the routes.
+    if (http_resp_sink[slot] != NULL)
     {
         return MW_NEXT;
     }
+#endif
+
     embed_bool is_get = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "GET", .cap = sizeof("GET"),
                                    .ci = EMBED_FALSE);
     embed_bool is_head = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = req->method, .other = "HEAD",
@@ -1046,15 +1080,6 @@ static MwResult edge_cache_mw(uint8_t slot, HttpReq *req)
     {
         return MW_NEXT; // key too long -> uncacheable, fail open
     }
-
-#if PROTOCORE_ENABLE_RANGE
-    // Capture the Range header now, while `http_pool[slot]` is the client request. A miss serves from the poll, after
-    // the async fetch used that buffer again. Thus serve_hit resolves the window against this copy.
-    const char *http_parser_text3 = HttpParser.get_header(protocore_http_parser_span(), req, "Range");
-    const char *rh = http_parser_text3;
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = EDGE_CACHE_PROXY_CTX(work)->range_hdr[slot], .src = rh ? rh : "",
-               .cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->range_hdr[slot]));
-#endif
 
     uint32_t now = Clock.ms;
     EdgeCacheV.store_find_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
@@ -1118,7 +1143,7 @@ static embed_bool edge_cache_poll(uint8_t slot)
     // accessor and not a parameter.
     uint8_t *work = protocore_edge_cache_proxy_span();
 
-    if (slot >= MAX_CONNS || !EDGE_CACHE_PROXY_CTX(work)->pending[slot].active)
+    if (!EDGE_CACHE_PROXY_CTX(work)->pending[slot].active)
     {
         return EMBED_FALSE;
     }
@@ -1131,7 +1156,13 @@ static embed_bool edge_cache_poll(uint8_t slot)
     ConnPool.active(protocore_conn_pool_span());
     if (!ConnPoolV.ok || conn_pool[slot].serial != fs->conn_serial)
     {
+        const embed_bool own_request = (embed_bool)(conn_pool[slot].serial == fs->conn_serial);
         fetch_drop(work, slot, fs);
+        if (own_request)
+        {
+            HttpConnV.slot = slot; // no route answers a request whose client is not there
+            HttpConn.reset(protocore_http_conn_span());
+        }
         return EMBED_FALSE;
     }
 
@@ -1162,7 +1193,7 @@ static embed_bool edge_cache_poll(uint8_t slot)
         {
             return EMBED_TRUE;
         }
-        send_text(slot, 502, PROTOCORE_MIME_TEXT_PLAIN, "Bad Gateway"); // no sibling + origin start failed
+        bad_gateway(slot); // no sibling + origin start failed
         fs->used = EMBED_FALSE;
         EDGE_CACHE_PROXY_CTX(work)->pending[slot].active = EMBED_FALSE;
         return EMBED_TRUE;
@@ -1181,13 +1212,13 @@ static embed_bool edge_cache_poll(uint8_t slot)
     {
         on_fetch_done(work, slot, fs, now);
     }
-    else if (st == EDGE_FETCH_STATUS_FAILED && fs->revalidate && fs->reval_entry && !fs->reval_entry->no_stale)
+    else if (st == EDGE_FETCH_STATUS_FAILED && fs->reval_entry && !fs->reval_entry->no_stale)
     {
         serve_hit(work, slot, fs->reval_entry, now, "STALE"); // stale-if-error: serve the last good copy
     }
     else // FAILED miss / OVERSIZE
     {
-        send_text(slot, 502, PROTOCORE_MIME_TEXT_PLAIN, "Bad Gateway");
+        bad_gateway(slot);
     }
     EdgeFetcher.end(protocore_edge_cache_proxy_span(), &fs->f, tport);
     fs->used = EMBED_FALSE;
@@ -1294,11 +1325,7 @@ static void mesh_answer(uint8_t *work, MeshConn *mc, const uint8_t digest[32], c
             EdgeCacheV.current_age_args.insert_ms = e->insert_ms;
             EdgeCacheV.current_age_args.now_ms = now;
             EdgeCache.current_age(work);
-            long age = EdgeCacheV.secs;
-            if (age < 0)
-            {
-                age = 0;
-            }
+            const long age = EdgeCacheV.secs;
             // Serialize the entry directly after the 6-byte response header to avoid a large stack temp.
             EdgeMeshV.serialize_entry_args.e = e;
             EdgeMeshV.serialize_entry_args.current_age = age;
@@ -1527,8 +1554,13 @@ uint8_t *protocore_edge_cache_proxy_span(void)
     return s_own.span;
 }
 
+// A second call has no effect. Thus it cannot take the entry of a fetch or of a body in flight.
 void protocore_edge_proxy_enable(uint8_t *work)
 {
+    if (EDGE_CACHE_PROXY_CTX(work)->registered)
+    {
+        return;
+    }
     EdgeCacheV.store_init_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
     EdgeCache.store_init(work);
     EDGE_CACHE_PROXY_CTX(work)->store.in_use = entry_in_use;
@@ -1542,9 +1574,6 @@ void protocore_edge_proxy_enable(uint8_t *work)
         EDGE_CACHE_PROXY_CTX(work)->pending[i].active = EMBED_FALSE;
         EDGE_CACHE_PROXY_CTX(work)->serve[i].active = EMBED_FALSE;
         EDGE_CACHE_PROXY_CTX(work)->serve[i].entry = NULL;
-#if PROTOCORE_ENABLE_RANGE
-        EDGE_CACHE_PROXY_CTX(work)->range_hdr[i][0] = '\0';
-#endif
     }
     EDGE_CACHE_PROXY_CTX(work)->transport.open = t_open;
     EDGE_CACHE_PROXY_CTX(work)->transport.connected = t_connected;
@@ -1564,13 +1593,10 @@ void protocore_edge_proxy_enable(uint8_t *work)
         EDGE_CACHE_PROXY_CTX(work)->mesh_conns[i].active = EMBED_FALSE;
     }
 #endif
-    if (!EDGE_CACHE_PROXY_CTX(work)->registered)
-    {
-        use(edge_cache_mw);
-        HttpV.edge_poll = edge_cache_poll;
-        Http.set_edge_poll(protocore_http_span());
-        EDGE_CACHE_PROXY_CTX(work)->registered = EMBED_TRUE;
-    }
+    use(edge_cache_mw);
+    HttpV.edge_poll = edge_cache_poll;
+    Http.set_edge_poll(protocore_http_span());
+    EDGE_CACHE_PROXY_CTX(work)->registered = EMBED_TRUE;
 }
 
 #if PROTOCORE_ENABLE_DBM
@@ -1626,7 +1652,6 @@ embed_bool protocore_edge_proxy_map(uint8_t *work, const char *path_prefix, cons
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = EDGE_CACHE_PROXY_CTX(work)->maps[i].origin_host, .src = host,
                    .cap = sizeof(EDGE_CACHE_PROXY_CTX(work)->maps[i].origin_host));
         EDGE_CACHE_PROXY_CTX(work)->maps[i].origin_port = port;
-        EDGE_CACHE_PROXY_CTX(work)->maps[i].https = https;
         EDGE_CACHE_PROXY_CTX(work)->maps[i].used = EMBED_TRUE;
         return EMBED_TRUE;
     }
@@ -1674,18 +1699,22 @@ void protocore_edge_proxy_mesh_serve(uint8_t *work)
 }
 #endif // PROTOCORE_ENABLE_EDGE_MESH
 
+// The store gives each entry back, and it does not write over the bytes. Thus a body in flight goes out whole.
 void protocore_edge_proxy_reset(uint8_t *work)
 {
-    EdgeCacheV.store_init_args.s = &EDGE_CACHE_PROXY_CTX(work)->store;
-    EdgeCache.store_init(work);
-    EDGE_CACHE_PROXY_CTX(work)->store.in_use = entry_in_use;
+    EdgeCacheStore *const store = &EDGE_CACHE_PROXY_CTX(work)->store;
+    for (uint16_t i = 0u; i < PROTOCORE_EDGE_CACHE_SLOTS; i++)
+    {
+        EdgeCacheV.store_free_entry_args.s = store;
+        EdgeCacheV.store_free_entry_args.e = &store->entries[i];
+        EdgeCache.store_free_entry(work);
+    }
+    store->stats = (EdgeCacheStats){0};
 #if PROTOCORE_ENABLE_DBM
     if (EDGE_CACHE_PROXY_CTX(work)->l2)
     {
         EdgeCacheSdV.purge_all_args.db = EDGE_CACHE_PROXY_CTX(work)->l2;
         EdgeCacheSd.purge_all(work);
-        EDGE_CACHE_PROXY_CTX(work)->store.on_evict =
-            edge_on_evict; // edge_store_init cleared it - re-arm the write-back hook
     }
 #endif
     for (int i = 0; i < PROTOCORE_EDGE_MAP_MAX; i++)

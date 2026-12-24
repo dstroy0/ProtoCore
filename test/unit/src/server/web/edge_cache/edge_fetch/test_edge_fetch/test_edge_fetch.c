@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -29,6 +29,7 @@ typedef struct
     embed_bool send_fail;
     int close_calls;
     int last_closed;
+    embed_bool silent; ///< the dial gets no answer
 } MockOrigin;
 
 static int m_open(void *c, const char *h, uint16_t p, uint32_t t)
@@ -65,6 +66,12 @@ static embed_bool m_closed(void *c, int cid)
     MockOrigin *m = (MockOrigin *)c;
     return m->closes && m->cursor >= m->len;
 }
+// The origin sent its answer and its FIN before the first read.
+static embed_bool m_closed_at_once(void *c, int cid)
+{
+    (void)cid;
+    return ((MockOrigin *)c)->closes;
+}
 static void m_close(void *c, int cid)
 {
     MockOrigin *m = (MockOrigin *)c;
@@ -75,7 +82,7 @@ static void m_close(void *c, int cid)
 static embed_bool m_connected(void *c, int cid)
 {
     (void)cid;
-    return ((MockOrigin *)c)->open_ret >= 0;
+    return !((MockOrigin *)c)->silent && ((MockOrigin *)c)->open_ret >= 0;
 }
 
 static EdgeFetchTransport make_transport(MockOrigin *m)
@@ -168,6 +175,30 @@ void test_fetch_oversize()
     TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_OVERSIZE, run_fetch(&f, &t, 1000));
 }
 
+// RFC 9112 sec 6.3: the close of the origin ends an answer with no length. An answer longer than the buffer is not
+// whole at the close, and the fetch never gives a part of it as the answer.
+void test_a_close_does_not_make_a_cut_answer_whole(void)
+{
+    static uint8_t big[PROTOCORE_EDGE_FETCH_BUF + 1u];
+    static const char HEAD[] = "HTTP/1.1 200 OK\r\n\r\n";
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = big, .val = (uint8_t)'x', .bytes = sizeof(big));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = big, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    MockOrigin m = {.data = big, .len = sizeof(big), .closes = EMBED_TRUE, .open_ret = 3};
+    EdgeFetchTransport t = make_transport(&m);
+    t.closed = m_closed_at_once;
+    EdgeFetch f;
+    EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_PENDING, f.st);
+    f.sent = EMBED_TRUE;
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_OVERSIZE, run_fetch(&f, &t, 1000));
+
+    m = (MockOrigin){.data = big, .len = sizeof(big) - 2u, .closes = EMBED_TRUE, .open_ret = 3};
+    EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
+    f.sent = EMBED_TRUE;
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_DONE, run_fetch(&f, &t, 1000));
+    TEST_ASSERT_EQUAL_size_t(sizeof(big) - 2u - (sizeof(HEAD) - 1u), f.body_len);
+}
+
 void test_fetch_timeout()
 {
     static const char *R = "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial";
@@ -237,6 +268,92 @@ void test_resp_complete_unit()
         edge_fetch_work, (const uint8_t *)cd,
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (cd), .cap = MMGR_CARCER_MAX), EMBED_TRUE, &hl);
     TEST_ASSERT_TRUE(edge_fetcher_ok7);
+}
+
+// Begin a fetch of @p request at time zero from the origin @p m.
+static void fetch_begin(EdgeFetch *f, const EdgeFetchTransport *t, const char *request, size_t len)
+{
+    EdgeFetcher.begin(edge_fetch_work, f, t, "h", 80, request, len, 0u);
+}
+
+// A request that is absent, empty or longer than the buffer fails before the dial.
+void test_a_request_that_does_not_fit_fails_at_once(void)
+{
+    static char big[PROTOCORE_EDGE_FETCH_BUF + 1u];
+    MockOrigin m = {.open_ret = 7};
+    const EdgeFetchTransport t = make_transport(&m);
+    EdgeFetch f;
+    fetch_begin(&f, &t, NULL, 5u);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED, f.st);
+    fetch_begin(&f, &t, "GET", 0u);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED, f.st);
+    fetch_begin(&f, &t, big, sizeof(big));
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED, f.st);
+}
+
+// The name of the origin resolves later, or never. The fetch goes on with the first connection, and it ends at its time
+// limit.
+void test_a_fetch_waits_for_the_name_of_its_origin(void)
+{
+    static const char ANSWER[] = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi";
+    MockOrigin m = {
+        .data = (const uint8_t *)ANSWER, .len = sizeof(ANSWER) - 1u, .open_ret = PROTOCORE_EDGE_FETCH_OPEN_BUSY};
+    const EdgeFetchTransport t = make_transport(&m);
+    EdgeFetch f;
+    fetch_begin(&f, &t, "GET", 3u);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_PENDING, EdgeFetcher.pump(edge_fetch_work, &f, &t, 1u));
+    m.open_ret = 7;
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_DONE, run_fetch(&f, &t, 2u));
+
+    m.open_ret = PROTOCORE_EDGE_FETCH_OPEN_BUSY;
+    fetch_begin(&f, &t, "GET", 3u);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED,
+                      EdgeFetcher.pump(edge_fetch_work, &f, &t, PROTOCORE_EDGE_FETCH_TIMEOUT_MS));
+    fetch_begin(&f, &t, "GET", 3u);
+    m.open_ret = -1;
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED, EdgeFetcher.pump(edge_fetch_work, &f, &t, 1u));
+}
+
+// An origin that does not answer the dial ends the fetch at its time limit.
+void test_a_silent_origin_ends_the_fetch_at_its_limit(void)
+{
+    MockOrigin m = {.open_ret = 7, .silent = EMBED_TRUE};
+    const EdgeFetchTransport t = make_transport(&m);
+    EdgeFetch f;
+    fetch_begin(&f, &t, "GET", 3u);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_PENDING,
+                      EdgeFetcher.pump(edge_fetch_work, &f, &t, PROTOCORE_EDGE_FETCH_TIMEOUT_MS - 1u));
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED,
+                      EdgeFetcher.pump(edge_fetch_work, &f, &t, PROTOCORE_EDGE_FETCH_TIMEOUT_MS));
+}
+
+// RFC 9112 sec 6.3: a 204 and a 304 end at the header section. The Content-Length of a 304 tells of the body that a 200
+// has (RFC 9110 sec 8.6), and the origin sends none.
+void test_an_answer_with_no_body_ends_at_its_header_section(void)
+{
+    static const struct
+    {
+        const char *answer;
+        embed_bool whole;
+    } ROWS[] = {
+        {"HTTP/1.1 304 Not Modified\r\nContent-Length: 5\r\n\r\n", EMBED_TRUE},
+        {"HTTP/1.1 204 No Content\r\n\r\n", EMBED_TRUE},
+        {"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n", EMBED_FALSE},
+        {"HTTP/1.1 304 Not Modified\r\n", EMBED_FALSE},
+        {"304\r\n\r\n", EMBED_FALSE},
+        {"\n\r\n", EMBED_FALSE},
+        {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhe", EMBED_FALSE},
+        {"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r", EMBED_FALSE},
+    };
+    for (size_t k = 0u; k < sizeof(ROWS) / sizeof(ROWS[0]); k++)
+    {
+        size_t head_len = 0u;
+        const embed_bool whole = EdgeFetcher.edge_resp_complete(
+            edge_fetch_work, (const uint8_t *)ROWS[k].answer,
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROWS[k].answer, .cap = MMGR_CARCER_MAX), EMBED_FALSE,
+            &head_len);
+        TEST_ASSERT_EQUAL_MESSAGE(ROWS[k].whole, whole, ROWS[k].answer);
+    }
 }
 
 void test_fetch_send_fail()
@@ -326,8 +443,7 @@ void test_fetch_closed_before_complete()
     EdgeFetchTransport t = make_transport(&m);
     EdgeFetch f;
     EdgeFetcher.begin(edge_fetch_work, &f, &t, "h", 80, "GET / HTTP/1.1\r\n\r\n", 18, 1000);
-    EdgeFetchStatus edge_fetcher_status = EdgeFetcher.pump(edge_fetch_work, &f, &t, 1000);
-    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED, edge_fetcher_status);
+    TEST_ASSERT_EQUAL(EDGE_FETCH_STATUS_FAILED, run_fetch(&f, &t, 1000));
 }
 
 void test_chunked_hex_sizes()

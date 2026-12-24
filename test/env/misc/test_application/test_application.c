@@ -1606,13 +1606,13 @@ void test_status_text_reason_phrases(void)
         {429, "Too Many Requests"},
         {500, "Internal Server Error"},
         {501, "Not Implemented"},
+        {502, "Bad Gateway"},
         {503, "Service Unavailable"},
         {999, "Unknown"},
 #if PROTOCORE_ENABLE_WEBDAV
         {207, "Multi-Status"},
         {412, "Precondition Failed"},
         {423, "Locked"},
-        {502, "Bad Gateway"},
 #endif
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)

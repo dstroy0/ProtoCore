@@ -45,6 +45,7 @@ typedef struct EdgeEntry
     char etag[PROTOCORE_EDGE_ETAG_MAX];             ///< validator (quotes included), "" if none
     char last_modified[PROTOCORE_EDGE_LASTMOD_MAX]; ///< Last-Modified (RFC 1123), "" if none
     char content_encoding[PROTOCORE_EDGE_CENC_MAX]; ///< Content-Encoding to replay (e.g. gzip), "" if none
+    char cache_control[PROTOCORE_EDGE_CCTL_MAX];    ///< Cache-Control to replay, "" if none
     int64_t date_epoch;                             ///< origin Date (-1 absent)
     int64_t expires_epoch;                          ///< origin Expires (-1 absent)
     int32_t age_hdr;                                ///< origin Age at store (>=0)

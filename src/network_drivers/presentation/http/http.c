@@ -187,9 +187,6 @@ void protocore_http_status_text(const uint8_t *work)
     case 423:
         HttpV.text = "Locked";
         return;
-    case 502:
-        HttpV.text = "Bad Gateway";
-        return;
 #endif
     case 413:
         HttpV.text = "Payload Too Large";
@@ -208,6 +205,9 @@ void protocore_http_status_text(const uint8_t *work)
         return;
     case 501:
         HttpV.text = "Not Implemented";
+        return;
+    case 502:
+        HttpV.text = "Bad Gateway";
         return;
     case 503:
         HttpV.text = "Service Unavailable";
@@ -1186,7 +1186,13 @@ void protocore_http_poll_slot(uint8_t *work)
         http_req_start_ms[i] = 0; // request complete: disarm; the next keep-alive request re-arms on its 1st byte
         HttpV.slot = i;
         Http.match_and_execute(work);
-        if (http_pool[i].parse_state == PARSE_COMPLETE)
+        embed_bool held = EMBED_FALSE;
+#if PROTOCORE_ENABLE_EDGE_CACHE
+        // A fetch that the middleware started needs the method, the version and the fields of the request for its
+        // answer. The answer then ends the request.
+        held = (embed_bool)(HTTP_CTX(work)->edge_poll != NULL && HTTP_CTX(work)->edge_poll(i));
+#endif
+        if (!held && http_pool[i].parse_state == PARSE_COMPLETE)
         {
             HttpConnV.slot = i;
             HttpConn.reset(protocore_http_conn_span());

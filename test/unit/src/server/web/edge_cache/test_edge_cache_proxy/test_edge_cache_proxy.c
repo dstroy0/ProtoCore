@@ -13,8 +13,10 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/application/dns/dial/dial.h"
 #include "network_drivers/presentation/http/http.h"
 #include "network_drivers/session/session.h"
+#include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/tcp.h"
 #include "protocore.h"
 #include "rx_feed.h"
@@ -48,8 +50,7 @@ void test_reset_zeroes_every_counter(void)
     TEST_ASSERT_EQUAL_UINT64(0, st.bytes_stored);
 }
 
-// A map needs both a prefix and an origin. Neither is optional and a null is refused and not
-// stored as an empty route that would match every path.
+// A map needs a prefix and an origin. A NULL in place of one gets a refusal, because an empty route matches each path.
 void test_a_map_needs_both_a_prefix_and_an_origin(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.map(protocore_edge_cache_proxy_span(), NULL, "http://origin.local");
@@ -68,8 +69,8 @@ void test_a_plain_http_origin_maps(void)
     TEST_ASSERT_TRUE(edge_proxy_ok);
 }
 
-// PROTOCORE_EDGE_MAP_MAX route maps fit and the next one is refused. Thus a full table cannot
-// silently drop a route the application believes it registered.
+// PROTOCORE_EDGE_MAP_MAX route maps fit, and the next one gets a refusal. Thus the application knows that a full table
+// did not take its route.
 void test_the_map_table_is_bounded(void)
 {
     static const char *const prefix[PROTOCORE_EDGE_MAP_MAX] = {"/a/", "/b/", "/c/", "/d/"};
@@ -87,8 +88,7 @@ void test_the_map_table_is_bounded(void)
     TEST_ASSERT_TRUE(edge_proxy_ok3);
 }
 
-// A prefix longer than the map's own field is refused and not stored truncated: a truncated
-// prefix matches more paths than the caller asked for.
+// A prefix longer than the field of the map gets a refusal. A cut prefix matches more paths than the caller asked for.
 void test_an_overlong_prefix_is_refused(void)
 {
     char huge[256];
@@ -101,8 +101,7 @@ void test_an_overlong_prefix_is_refused(void)
     TEST_ASSERT_FALSE(edge_proxy_ok);
 }
 
-// A malformed origin URL is refused. Thus a route can never point at something the fetch path cannot
-// dial.
+// A malformed origin URL gets a refusal. Thus each route has an origin that a fetch can dial.
 void test_a_malformed_origin_is_refused(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.map(protocore_edge_cache_proxy_span(), "/cdn/", "not-a-url");
@@ -111,7 +110,7 @@ void test_a_malformed_origin_is_refused(void)
     TEST_ASSERT_FALSE(edge_proxy_ok2);
 }
 
-// Purging an empty store reports nothing purged and not claiming a hit, and the counter agrees.
+// The purge of an empty store reports no entry, and the counter stays at zero.
 void test_purging_an_empty_store_purges_nothing(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), "/nothing/here");
@@ -123,7 +122,7 @@ void test_purging_an_empty_store_purges_nothing(void)
     TEST_ASSERT_EQUAL_UINT32(0, st.purges);
 }
 
-// A null key is refused and not dereferenced.
+// A NULL key gets a refusal.
 void test_purge_refuses_a_null_key(void)
 {
     embed_bool edge_proxy_ok = EdgeProxy.purge(protocore_edge_cache_proxy_span(), NULL);
@@ -453,6 +452,455 @@ void test_a_new_connection_gets_no_answer_of_an_old_fetch(void)
     listener_passes();
     TEST_ASSERT_FALSE_MESSAGE(client_got("first"), "the new client got the answer of the old one");
     listener_end();
+}
+
+// ---------------------------------------------------------------------------
+// The fields and the bodies that the proxy passes on
+// ---------------------------------------------------------------------------
+
+static EdgeCacheStats stats_now(void)
+{
+    EdgeCacheStats st;
+    EdgeProxy.stats(protocore_edge_cache_proxy_span(), &st);
+    return st;
+}
+
+// RFC 9111 sec 5.2: a proxy passes each cache directive on, and the Vary field with it. This applies to the first
+// answer and to each one from the cache.
+void test_rfc9111_the_client_gets_the_cache_directives(void)
+{
+    origin_begin();
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=600, public\r\nVary: Accept-Language\r\n"
+                                        "Content-Encoding: gzip\r\nAge: 7\r\nDate: Sun, 06 Nov 1994 08:49:37 GMT\r\n"
+                                        "Last-Modified: Sun, 06 Nov 1994 08:49:37 GMT\r\n\r\nfirst");
+    static const char *const FIELDS[] = {"Cache-Control: max-age=600, public\r\n",
+                                         "Vary: Accept-Language\r\n",
+                                         "Content-Encoding: gzip\r\n",
+                                         "Age: 7\r\n",
+                                         "Last-Modified: Sun, 06 Nov 1994 08:49:37 GMT\r\n",
+                                         "Content-Type: text/plain\r\n"};
+    for (uint32_t round = 0u; round < 2u; round++)
+    {
+        for (size_t k = 0u; k < sizeof(FIELDS) / sizeof(FIELDS[0]); k++)
+        {
+            TEST_ASSERT_TRUE_MESSAGE(client_got(FIELDS[k]), FIELDS[k]);
+        }
+        client_gets(REQUEST_FR, NULL);
+        TEST_ASSERT_TRUE(client_got("X-Cache: HIT"));
+    }
+}
+
+// An answer that the cache does not store goes on with its directives. A list that does not fit the answer becomes
+// no-store, thus a client that did not get a directive cannot act against it.
+void test_an_answer_past_the_cache_has_its_directives(void)
+{
+    origin_begin();
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: no-store\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("Cache-Control: no-store\r\n"));
+    TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
+
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=60, x=\"" X40 X40 X40 "\"\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("max-age=60, x=\"" X40 X40 X40 "\"\r\n"));
+    TEST_ASSERT_TRUE(client_got("first"));
+    TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);
+
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=60, x=\"" X160 X160 "\"\r\n\r\nfirst");
+    TEST_ASSERT_FALSE(client_got("max-age=60"));
+    TEST_ASSERT_TRUE(client_got("Cache-Control: no-store\r\n"));
+    TEST_ASSERT_TRUE(client_got("first"));
+
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=60\r\nVary: " X160 X160 "\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("Cache-Control: no-store\r\n"));
+    TEST_ASSERT_TRUE(client_got("first"));
+}
+
+// A redirect goes on with its target. One whose target does not fit is a 502, because it leads nowhere.
+void test_a_redirect_goes_on_with_its_target(void)
+{
+    origin_begin();
+    client_gets(REQUEST_FR, "HTTP/1.1 301 Moved Permanently\r\nLocation: /other\r\nContent-Length: 0\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 301 Moved Permanently\r\n"));
+    TEST_ASSERT_TRUE(client_got("Location: /other\r\n"));
+    client_gets(REQUEST_FR, "HTTP/1.1 301 Moved Permanently\r\nLocation: /" X160 X160 "\r\nContent-Length: 0\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 Bad Gateway\r\n"));
+    TEST_ASSERT_FALSE(client_got("Location"));
+    client_gets(REQUEST_FR,
+                "HTTP/1.1 301 Moved Permanently\r\nLocation: /" X160 X160 X160 X160 "\r\nContent-Length: 0\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+    client_gets(REQUEST_FR, "HTTP/1.1 404 Not Found\r\nContent-Encoding: " X160 X160 "\r\nContent-Length: 0\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+    client_gets(REQUEST_FR, "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\n\r\nnone");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 404 "));
+    TEST_ASSERT_TRUE(client_got("Content-Type: application/octet-stream\r\n"));
+    TEST_ASSERT_TRUE(client_got("none"));
+}
+
+// A 204 has no body (RFC 9110 sec 15.3.5). A 304 to a request with no condition is an error of the origin.
+void test_an_answer_with_no_body(void)
+{
+    origin_begin();
+    client_gets(REQUEST_FR, "HTTP/1.1 204 No Content\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 204 "));
+    TEST_ASSERT_FALSE(client_got("Transfer-Encoding"));
+    client_gets(REQUEST_FR, "HTTP/1.1 304 Not Modified\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+}
+
+// A field that an entry cannot hold whole keeps the answer out of the cache.
+void test_a_field_past_the_entry_keeps_the_answer_out(void)
+{
+    static const char *const LONG[] = {
+        "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nCache-Control: max-age=600\r\nContent-Type: text/" X40 X40
+        "\r\n\r\nfirst",
+        ANSWER_HEAD "Cache-Control: max-age=600\r\nContent-Encoding: " X40 "\r\n\r\nfirst"};
+    for (size_t k = 0u; k < sizeof(LONG) / sizeof(LONG[0]); k++)
+    {
+        origin_begin();
+        client_gets(REQUEST_FR, LONG[k]);
+        TEST_ASSERT_TRUE(client_got("first"));
+        TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);
+        EdgeProxy.reset(protocore_edge_cache_proxy_span());
+    }
+    origin_begin();
+    client_gets(REQUEST_FR, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nCache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("Content-Type: application/octet-stream\r\n"));
+    TEST_ASSERT_EQUAL_UINT32(1u, stats_now().stores);
+}
+
+// A body longer than an entry is a 502. The client never gets a part of it as the whole answer.
+void test_a_body_past_the_entry_is_a_502(void)
+{
+    static char answer[PROTOCORE_EDGE_FETCH_BUF];
+    static const char HEAD[] = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = sizeof(answer));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    static_assert(sizeof(HEAD) + PROTOCORE_EDGE_BODY_MAX + 1u < PROTOCORE_EDGE_FETCH_BUF,
+                  "the fetch must hold the body");
+    answer[sizeof(HEAD) - 1u + PROTOCORE_EDGE_BODY_MAX + 1u] = '\0';
+    origin_begin();
+    client_gets(REQUEST_FR, answer);
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+    TEST_ASSERT_FALSE(client_got("bbbb"));
+}
+
+// RFC 9110 sec 8.6: a 304 can have the Content-Length of the stored body. The validation ends with its header section,
+// and it does not wait for octets that do not come.
+void test_a_304_with_a_length_ends_the_validation(void)
+{
+    origin_begin();
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=1\r\nETag: \"a\"\r\n\r\nfirst");
+    time_set(3000u);
+    client_gets(REQUEST_FR,
+                "HTTP/1.1 304 Not Modified\r\nContent-Length: 5\r\nCache-Control: max-age=60\r\nETag: \"a\"\r\n\r\n");
+    TEST_ASSERT_TRUE(client_got("X-Cache: REVALIDATED"));
+    TEST_ASSERT_TRUE(client_got("Cache-Control: max-age=60\r\n"));
+    TEST_ASSERT_TRUE(client_got("first"));
+    TEST_ASSERT_EQUAL_UINT32(1u, stats_now().revalidations_304);
+}
+
+// RFC 9110 sec 9.3.2: the answer to a HEAD has the fields of a GET and no body.
+void test_a_head_gets_the_fields_only(void)
+{
+    static const char REQUEST_HEAD[] = "HEAD /cdn/a HTTP/1.1\r\nHost: h\r\n\r\n";
+    origin_begin();
+    client_gets(REQUEST_HEAD, ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
+    TEST_ASSERT_FALSE(client_got("first"));
+    client_gets(REQUEST_HEAD, NULL);
+    TEST_ASSERT_TRUE(client_got("X-Cache: HIT"));
+    TEST_ASSERT_FALSE(client_got("first"));
+}
+
+// The cache takes a GET or a HEAD of a path with an origin, with no Authorization and with a key that fits. Each other
+// request goes to the routes of the server, and here none has it.
+void test_the_cache_leaves_other_requests_alone(void)
+{
+    static const char *const OTHER[] = {
+        "POST /cdn/a HTTP/1.1\r\nHost: h\r\nContent-Length: 0\r\n\r\n",
+        "GET /cdn/a HTTP/1.1\r\nHost: h\r\nAuthorization: Basic eA==\r\n\r\n",
+        "GET /elsewhere HTTP/1.1\r\nHost: h\r\n\r\n",
+        "GET /cdn/" X40 "?" X40 X40 " HTTP/1.1\r\nHost: h\r\n\r\n",
+    };
+    origin_begin();
+    for (size_t k = 0u; k < sizeof(OTHER) / sizeof(OTHER[0]); k++)
+    {
+        client_gets(OTHER[k], ANSWER_HEAD "\r\nfirst");
+        TEST_ASSERT_FALSE_MESSAGE(client_got("first"), OTHER[k]);
+        TEST_ASSERT_TRUE_MESSAGE(client_got("HTTP/1.1 404 "), OTHER[k]);
+        TEST_ASSERT_EQUAL_UINT32(0u, stats_now().misses);
+    }
+    // An HTTP/1.0 request can have no Host field. Its key then has no host.
+    client_gets("GET /cdn/a HTTP/1.0\r\n\r\n", ANSWER_HEAD "\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("first"));
+}
+
+static uint32_t g_quiet_calls;
+
+static void h_quiet(uint8_t slot, HttpReq *req)
+{
+    (void)slot;
+    (void)req;
+    g_quiet_calls++;
+}
+
+// A route handler can send no answer. The server then ends the request, and the connection takes the next one.
+void test_a_route_with_no_answer_ends_its_request(void)
+{
+    origin_begin();
+    on_http("/quiet", HTTP_GET, h_quiet);
+    g_quiet_calls = 0u;
+    client_gets("GET /quiet HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "\r\nfirst");
+    TEST_ASSERT_EQUAL_UINT32(1u, g_quiet_calls);
+    TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());
+    TEST_ASSERT_NOT_EQUAL(PARSE_COMPLETE, http_pool[0].parse_state);
+}
+
+// With each fetch in use, one more request goes to the routes of the server.
+void test_a_request_past_the_fetches_goes_to_the_routes(void)
+{
+    origin_begin();
+    host_peer_syn_answer(8080u, HOST_PEER_SYN_DROP);
+    for (uint8_t slot = 0u; slot <= PROTOCORE_EDGE_FETCH_SLOTS; slot++)
+    {
+        connection_open(slot);
+        push_str(slot, REQUEST_FR);
+        HttpConnV.slot = slot;
+        HttpConn.parse(protocore_http_conn_span());
+        service_once(0);
+        TEST_ASSERT_EQUAL_MESSAGE(slot == PROTOCORE_EDGE_FETCH_SLOTS, client_got("HTTP/1.1 404 "),
+                                  slot == PROTOCORE_EDGE_FETCH_SLOTS ? "the last request got no answer"
+                                                                     : "a request did not wait for its fetch");
+    }
+    // The clients leave. The next pass ends their fetches, and a new request gets one.
+    for (uint8_t slot = 0u; slot <= PROTOCORE_EDGE_FETCH_SLOTS; slot++)
+    {
+        ConnPoolV.slot = slot;
+        ConnPool.close(protocore_conn_pool_span());
+    }
+    server_passes();
+    client_gets(REQUEST_FR, ANSWER_HEAD "\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("first"));
+}
+
+// An origin with a name waits for the resolver. When nothing answers, the client gets a 502.
+void test_an_origin_with_a_name_that_does_not_resolve(void)
+{
+    origin_begin();
+    TEST_ASSERT_TRUE(EdgeProxy.map(protocore_edge_cache_proxy_span(), "/n/", "http://origin.test"));
+    connection_open(0u);
+    push_str(0u, "GET /n/a HTTP/1.1\r\nHost: h\r\n\r\n");
+    server_passes();
+    TEST_ASSERT_FALSE(client_got("HTTP/1.1 "));
+    time_set(1000u + PROTOCORE_EDGE_FETCH_TIMEOUT_MS + 1u);
+    conn_pool[0].last_activity_ms = Clock.ms;
+    server_passes();
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+}
+
+// This build has no TLS for the side of a client. Thus an https origin gets a refusal.
+void test_an_https_origin_is_refused(void)
+{
+    TEST_ASSERT_FALSE(EdgeProxy.map(protocore_edge_cache_proxy_span(), "/s/", "https://origin.test"));
+}
+
+// The origin gets the query of the request, and the key has it too.
+void test_the_origin_gets_the_query(void)
+{
+    origin_begin();
+    client_gets("GET /cdn/a?q=1 HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("GET /cdn/a?q=1 HTTP/1.1\r\n"));
+    client_gets("GET /cdn/a?q=2 HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nother");
+    TEST_ASSERT_TRUE(client_got("other"));
+}
+
+// An answer longer than the fetch buffer is a 502.
+void test_an_answer_past_the_fetch_buffer_is_a_502(void)
+{
+    static char answer[PROTOCORE_EDGE_FETCH_BUF + 200u];
+    static const char HEAD[] = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = sizeof(answer) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    origin_begin();
+    client_gets(REQUEST_FR, answer);
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+}
+
+// RFC 9111 sec 4.1: the field values of the request are a part of the key. A request whose values do not fit the entry
+// gets the answer of the origin, and the cache keeps nothing. The same applies to directives that the entry cannot
+// hold.
+void test_a_key_or_a_directive_past_the_entry_is_not_stored(void)
+{
+    origin_begin();
+    client_gets("GET /cdn/a HTTP/1.1\r\nHost: h\r\nAccept-Language: " X40 "xxxxxxx\r\n\r\n",
+                ANSWER_HEAD "Cache-Control: max-age=600\r\nVary: Accept-Language\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("first"));
+    TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=60, x=\"" X40 X40 "\"\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("max-age=60, x=\"" X40 X40 "\"\r\n"));
+    TEST_ASSERT_TRUE(client_got("first"));
+    TEST_ASSERT_EQUAL_UINT32(0u, stats_now().stores);
+}
+
+// Each entry has a client that reads it slowly. One more answer finds no entry, thus its client gets a 502, and each
+// slow client gets the rest of its own body.
+void test_an_answer_with_no_entry_is_a_502(void)
+{
+    static const char HEAD[] = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nConnection: close\r\n\r\n";
+    static char answer[sizeof(HEAD) + 1500u];
+    char request[] = "GET /cdn/0 HTTP/1.1\r\nHost: h\r\n\r\n";
+    static_assert(PROTOCORE_EDGE_CACHE_SLOTS < MAX_CONNS, "each entry needs a client, and one more asks");
+    origin_begin();
+    for (uint8_t k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = (uint8_t)('0' + k), .bytes = sizeof(answer) - 1u);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+        request[9] = (char)('0' + k); // Explicit cast: a digit
+        client_gets(request, answer);
+        TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
+    }
+    for (uint8_t k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
+    {
+        const uint8_t slot = (uint8_t)(k + 1u); // Explicit cast: a number of a connection
+        request[9] = (char)('0' + k);           // Explicit cast: a digit
+        connection_open(slot);
+        TEST_ASSERT_TRUE(host_peer_room(conn_pool[slot].pcb, 512u));
+        push_str(slot, request);
+        HttpConnV.slot = slot;
+        HttpConn.parse(protocore_http_conn_span());
+        service_once(0);
+        TEST_ASSERT_TRUE_MESSAGE(protocore_resp_holds_slot(slot), "the body did not wait for its client");
+    }
+    client_gets("GET /cdn/new HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+    client_gets("GET /cdn/new HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: no-store\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 502 "));
+    // One client leaves, and a new answer gets its entry
+    ConnPoolV.slot = 1u;
+    ConnPool.close(protocore_conn_pool_span());
+    server_passes();
+    client_gets("GET /cdn/new HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("first"));
+    for (uint8_t slot = 2u; slot <= PROTOCORE_EDGE_CACHE_SLOTS; slot++)
+    {
+        host_peer_hold(host_peer_conn_of(conn_pool[slot].pcb), EMBED_FALSE);
+    }
+    server_passes();
+    for (uint8_t slot = 1u; slot <= PROTOCORE_EDGE_CACHE_SLOTS; slot++)
+    {
+        TEST_ASSERT_FALSE(protocore_resp_holds_slot(slot));
+    }
+    client_gets("GET /cdn/new HTTP/1.1\r\nHost: h\r\n\r\n", ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("first"));
+}
+
+// A reset of the cache with a body in flight: the client gets the whole body, and the cache has no entry of it then.
+void test_a_reset_with_a_body_in_flight(void)
+{
+    static const char HEAD[] = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nConnection: close\r\n\r\n";
+    static char answer[sizeof(HEAD) + 1500u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'z', .bytes = sizeof(answer) - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    origin_begin();
+    client_gets(REQUEST_FR, answer);
+    connection_open(1u);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[1].pcb, 512u));
+    push_str(1u, REQUEST_FR);
+    HttpConnV.slot = 1u;
+    HttpConn.parse(protocore_http_conn_span());
+    service_once(0);
+    TEST_ASSERT_TRUE(protocore_resp_holds_slot(1u));
+    EdgeProxy.reset(protocore_edge_cache_proxy_span());
+    EdgeProxy.enable(protocore_edge_cache_proxy_span());
+    host_peer_hold(host_peer_conn_of(conn_pool[1].pcb), EMBED_FALSE);
+    server_passes();
+    TEST_ASSERT_FALSE(protocore_resp_holds_slot(1u));
+    // The filler of the peer can stand before the answer. Thus the case reads the capture by its length.
+    static const char LAST_CHUNK[] = "\r\n0\r\n\r\n";
+    const size_t end_len = sizeof(LAST_CHUNK) - 1u;
+    size_t len = 0u;
+    size_t body_octets = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    TEST_ASSERT_TRUE(len > end_len);
+    for (size_t at = 0u; at < len; at++)
+    {
+        body_octets += sent[at] == (uint8_t)'z' ? 1u : 0u; // Explicit cast: one octet of the body
+    }
+    TEST_ASSERT_EQUAL_size_t(sizeof(answer) - sizeof(HEAD), body_octets);
+    TEST_ASSERT_EQUAL_MEMORY(LAST_CHUNK, sent + len - end_len, end_len);
+    origin_begin();
+    client_gets(REQUEST_FR, answer);
+    TEST_ASSERT_TRUE(client_got("X-Cache: MISS"));
+}
+
+// With no client connection left, a fetch cannot start. The request then goes to the routes of the server.
+void test_a_fetch_that_cannot_start_goes_to_the_routes(void)
+{
+    int dialed[16];
+    size_t count = 0u;
+    origin_begin();
+    host_peer_syn_answer(9999u, HOST_PEER_SYN_DROP);
+    for (embed_bool open = EMBED_TRUE; open;)
+    {
+        DialV.dial.host = "10.0.0.5";
+        DialV.dial.port = 9999u;
+        DialV.dial.timeout_ms = 1000u;
+        Dial.open(protocore_tcp_client_span());
+        open = (embed_bool)(DialV.i32 >= 0);
+        if (open)
+        {
+            TEST_ASSERT_TRUE(count < sizeof(dialed) / sizeof(dialed[0]));
+            dialed[count] = DialV.i32;
+            count++;
+        }
+    }
+    connection_open(0u);
+    push_str(0u, REQUEST_FR);
+    server_passes();
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 404 "));
+    for (size_t k = 0u; k < count; k++)
+    {
+        TcpClientV.cid = dialed[k];
+        TcpClient.close(protocore_tcp_client_span());
+    }
+    client_gets(REQUEST_FR, ANSWER_HEAD "\r\nfirst");
+    TEST_ASSERT_TRUE(client_got("first"));
+}
+
+// RFC 9110 sec 14: a cached answer serves the part that the client asks for, on the first request and on a later one.
+// A range past the body is a 416 with the length, and a field that is no range has no effect.
+void test_rfc9110_a_range_of_a_cached_answer(void)
+{
+#define REQUEST_RANGE(range) "GET /cdn/a HTTP/1.1\r\nHost: h\r\nRange: " range "\r\n\r\n"
+    origin_begin();
+    client_gets(REQUEST_RANGE("bytes=1-2"), ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    for (uint32_t round = 0u; round < 2u; round++)
+    {
+        TEST_ASSERT_TRUE(client_got("HTTP/1.1 206 "));
+        TEST_ASSERT_TRUE(client_got("Content-Range: bytes 1-2/5\r\n"));
+        TEST_ASSERT_TRUE(client_got("\r\n\r\n2\r\nir\r\n0\r\n\r\n"));
+        client_gets(REQUEST_RANGE("bytes=1-2"), NULL);
+    }
+    client_gets(REQUEST_RANGE("bytes=9-"), NULL);
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 416 "));
+    TEST_ASSERT_TRUE(client_got("Content-Range: bytes */5\r\n"));
+    client_gets(REQUEST_RANGE("lines=1-2"), NULL);
+    TEST_ASSERT_TRUE(client_got("HTTP/1.1 200 "));
+    TEST_ASSERT_TRUE(client_got("Accept-Ranges: bytes\r\n"));
+    TEST_ASSERT_TRUE(client_got("first"));
+}
+
+// A purge takes the entry out, and the next request goes to the origin again. A call with no place for the counters
+// changes nothing.
+void test_a_purge_takes_an_entry_out(void)
+{
+    origin_begin();
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nfirst");
+    TEST_ASSERT_TRUE(EdgeProxy.purge(protocore_edge_cache_proxy_span(), "GET\nh\n/cdn/a"));
+    client_gets(REQUEST_FR, ANSWER_HEAD "Cache-Control: max-age=600\r\n\r\nother");
+    TEST_ASSERT_TRUE(client_got("other"));
+    TEST_ASSERT_EQUAL_UINT32(1u, EdgeProxy.purge_prefix(protocore_edge_cache_proxy_span(), "/cdn/"));
+    EdgeProxy.stats(protocore_edge_cache_proxy_span(), NULL);
+    TEST_ASSERT_EQUAL_UINT32(2u, stats_now().purges);
 }
 
 static uint32_t s_polls;
