@@ -413,7 +413,7 @@
     "example": "Drivers/EnOceanGateway",
     "flags": "-DPROTOCORE_ENABLE_ENOCEAN=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 317204,
+    "flash_bytes": 317220,
     "flash_capacity": 1310720,
     "ram_bytes": 24916,
     "ram_capacity": 327680
@@ -652,7 +652,7 @@
     "example": "Drivers/LoRaGateway",
     "flags": "-DPROTOCORE_ENABLE_LORA=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 326712,
+    "flash_bytes": 326728,
     "flash_capacity": 1310720,
     "ram_bytes": 24732,
     "ram_capacity": 327680
@@ -790,7 +790,7 @@
     "example": "Drivers/Nrf24Gateway",
     "flags": "-DPROTOCORE_ENABLE_NRF24=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 326480,
+    "flash_bytes": 326496,
     "flash_capacity": 1310720,
     "ram_bytes": 24732,
     "ram_capacity": 327680
