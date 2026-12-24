@@ -1,13 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file wamp.c
  * @brief The WAMP message builders, over the Json writer, and the positional element reader.
  *
- * A build opens a JSON list on the caller's buffer, emits the message type code (WAMP sec 3.3),
- * then the elements that message's layout names, and reports the byte count. A read scans one
- * received list element by element and slices, converts, or copies the one at the named position.
+ * A build opens a JSON list on the caller's buffer. It writes the message type code (WAMP sec 3.3), and then each
+ * element of that message. The result is the count of the bytes. A read goes through one received list element by
+ * element, and slices, converts or copies the element at its position.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -40,7 +40,7 @@ static void emit_uint(const uint8_t *work, protocore_json_writer *w, uint64_t v)
     }
     const size_t end =
         EMBED_CALL(verba_numerus.u64, VerbaNumerusCfg, .out = digits, .cap = WAMP_U64_TEXT, .at = 0u, .val = v);
-    digits[end < WAMP_U64_TEXT ? end : 0u] = '\0';
+    digits[end] = '\0'; // the text of each uint64 fits in the borrow
     JsonV.put_raw_args.w = w;
     JsonV.put_raw_args.literal = digits;
     Json.put_raw(work);
@@ -70,8 +70,8 @@ static void finish(const uint8_t *work, protocore_json_writer *w)
     WampV.n = WampV.ok ? protocore_json_length(w) : 0;
 }
 
-// Append the trailing Arguments|list and ArgumentsKw|dict, both left off when neither is set.
-// ArgumentsKw sits one position past Arguments. Thus a keyword-only payload emits `[]` to hold it.
+// Append Arguments|list and ArgumentsKw|dict at the end of the message. With neither of them, the message ends before
+// them. ArgumentsKw has the position after Arguments. Thus a payload with keywords only gets `[]` for its Arguments.
 static void emit_args(const uint8_t *work, protocore_json_writer *w)
 {
     const char *args = WampV.payload.arguments;
@@ -393,7 +393,7 @@ void protocore_wamp_element(const uint8_t *work)
         i = skip_ws(msg, len, i);
         if (msg[i] == ']' || msg[i] == '\0')
         {
-            return; // ran out before reaching the index
+            return; // the list has fewer elements
         }
         size_t s = i;
         size_t e = scan_value(msg, len, i);
@@ -422,13 +422,11 @@ void protocore_wamp_get_id(const uint8_t *work)
 {
     WampV.u64 = 0;
     protocore_wamp_element(work);
-    // n == 0 is defensive only: scan_value() either fails (0, rejected inside wamp_element) or returns
-    // an index strictly past where it started. Thus a sliced element is never empty.
-    if (!WampV.ok || WampV.n == 0)
+    if (!WampV.ok)
     {
-        WampV.ok = EMBED_FALSE;
         return;
     }
+    // An element has one octet or more, because scan_value gives an index past its start or fails.
     const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = WampV.text, .cap = WampV.n,
                                      .other = "0123456789", .other_cap = sizeof("0123456789"));
     if (digits != WampV.n)
@@ -483,10 +481,9 @@ void protocore_wamp_get_uri(const uint8_t *work)
     WampV.ok = EMBED_FALSE;
     const char *s = WampV.text;
     const size_t n = WampV.n;
-    // The trailing-quote arm is defensive only: an element that starts with '"' was scanned by
-    // scan_string(), which returns the index just past the CLOSING quote or fails outright. Thus
-    // s[n-1] is always '"' once s[0] is.
-    if (n < 2 || s[0] != '"' || s[n - 1] != '"')
+    // An element that starts with a quote also ends with one, because scan_string gives the index past the closing
+    // quote or fails.
+    if (s[0] != '"')
     {
         return;
     }

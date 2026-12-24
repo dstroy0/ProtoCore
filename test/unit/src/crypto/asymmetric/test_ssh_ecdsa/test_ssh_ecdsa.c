@@ -1,17 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the NIST P-256 primitives (crypto/asymmetric/ecdsa.h) behind
 // ecdsa-sha2-nistp256 and ecdh-sha2-nistp256 (RFC 5656).
 //
-// The load-bearing case is test_rfc6979_deterministic_signatures. RFC 6979 Appendix A.2.5 publishes,
-// for P-256 with SHA-256, the private scalar x, the public point (Ux, Uy), and the exact (r, s) for
-// the messages "sample" and "test". A deterministic signature that reproduces those bytes exercises
-// the whole stack at once - field and scalar reduction, Jacobian point math, the scalar ladder, and
-// the HMAC-SHA256 nonce generation - against numbers nothing in this tree produced.
+// RFC 6979 Appendix A.2.5 gives the vectors of the signatures for P-256 with SHA-256. They are a private scalar, its
+// public point, and the exact (r, s) of the messages "sample" and "test". The same bytes from this module test the
+// reductions, the point math, the scalar ladder and the HMAC-SHA256 nonce together.
 //
-// ECDH is pinned to RFC 5903 sec 8.1 (256-bit Random ECP Group), which publishes both private keys,
-// both public points, and the single shared X coordinate the two sides must agree on.
+// RFC 5903 sec 8.1 (256-bit Random ECP Group) gives the vector of ECDH. It has two private keys, two public points,
+// and the one X coordinate that the two sides share.
 
 #include "crypto/asymmetric/ecdsa/ecdsa.h"
 #include "memoria_operor/memoria_operor.h"
@@ -182,7 +180,7 @@ void test_verify_refuses_tampering(void)
 }
 
 // RFC 5656 sec 3.1 carries Q as 0x04 || X || Y. A compressed-point prefix is a form this module does
-// not accept. Thus it must be refused and not read as if the 0x04 were there.
+// not accept. Thus the verify refuses it, and does not read it as if the 0x04 were there.
 void test_verify_refuses_a_non_uncompressed_point(void)
 {
     uint8_t priv[32], pub[65], sig[64];
@@ -197,8 +195,8 @@ void test_verify_refuses_a_non_uncompressed_point(void)
     TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig));
 }
 
-// A coordinate of 2^256-1 is above the field prime. Thus the point cannot be decoded at all - a
-// different refusal from an in-range coordinate that is simply off the curve.
+// A coordinate of 2^256-1 is above the field prime. Thus the point does not decode. That is another refusal than the
+// one of a coordinate in range that is off the curve.
 void test_verify_refuses_an_out_of_field_coordinate(void)
 {
     uint8_t priv[32], pub[65], sig[64], bad[65];
@@ -216,8 +214,8 @@ void test_verify_refuses_an_out_of_field_coordinate(void)
     TEST_ASSERT_FALSE(ec_verify(bad, g_work, (const uint8_t *)"sample", 6, sig));
 }
 
-// ECDSA verification requires 1 <= r < n and 1 <= s < n. Zero and n itself sit either side of that
-// window. Thus both must be refused before any curve math runs.
+// ECDSA verification requires 1 <= r < n and 1 <= s < n. Zero and n are the values next to that range. Thus the verify
+// refuses the two before the curve math.
 void test_verify_refuses_r_or_s_outside_one_to_n_minus_one(void)
 {
     uint8_t priv[32], pub[65], base[64], bad[64], n[32];
@@ -302,8 +300,8 @@ void test_rfc5903_shared_secret(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, got, 32);
 }
 
-// A peer point that is not on the curve, or not in the uncompressed encoding, is refused before the
-// scalar multiplication: an invalid-curve point is how a peer extracts the private scalar.
+// A peer can find the private scalar with a point that is not on the curve. Thus the module refuses such a point, and
+// one that is not in the uncompressed form, before the scalar multiplication.
 void test_ecdh_refuses_an_invalid_peer_point(void)
 {
     uint8_t priv[32], bad[65], out[32];
@@ -322,8 +320,8 @@ void test_ecdh_refuses_an_invalid_peer_point(void)
     TEST_ASSERT_FALSE(ec_ecdh(out, bad, priv));
 }
 
-// Sign then verify over many distinct scalars and message lengths: a windowed ladder has table-index
-// and identity edges that two published vectors alone never reach, and each flip must be caught.
+// Sign and verify with many scalars and message lengths. A ladder with a window has edges in its table index and at the
+// identity, and two published vectors do not get to them. The verify must refuse each flipped bit.
 void test_sign_verify_round_trip_over_many_keys(void)
 {
     uint64_t st = 0x9e3779b97f4a7c15ULL;
@@ -337,7 +335,7 @@ void test_sign_verify_round_trip_over_many_keys(void)
             st ^= st << 17;
             priv[i] = (uint8_t)(st >> 24);
         }
-        priv[0] &= 0x7F; // n has 0xFF as its top octet. Thus clearing the high bit keeps d < n
+        priv[0] &= 0x7F; // n has 0xFF as its top octet. Thus a zero in the high bit gives d < n
         priv[31] |= 0x01;
 
         TEST_ASSERT_TRUE(ec_pubkey(pub, priv));
@@ -353,7 +351,7 @@ void test_sign_verify_round_trip_over_many_keys(void)
     }
 }
 
-// ECDH between two freshly derived keys agrees, which is the only property the KEX depends on.
+// The two sides of an ECDH between two new keys get the same secret. The key exchange needs that property.
 void test_ecdh_agrees_for_derived_keys(void)
 {
     uint8_t a[32], b[32], apub[65], bpub[65], s1[32], s2[32];
@@ -369,4 +367,35 @@ void test_ecdh_agrees_for_derived_keys(void)
     TEST_ASSERT_TRUE(ec_ecdh(s1, bpub, a));
     TEST_ASSERT_TRUE(ec_ecdh(s2, apub, b));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(s1, s2, 32);
+}
+
+// Each buffer that a call needs. A NULL in any place gives EMBED_FALSE.
+void test_absent_buffers_are_refused(void)
+{
+    uint8_t priv[32], pub[65], sig[64], shared[32];
+    static const uint8_t MESSAGE[1] = {'x'};
+    unhex(X, priv);
+    mkpub(pub, UX, UY);
+    TEST_ASSERT_FALSE(ec_pubkey(NULL, priv));
+    TEST_ASSERT_FALSE(ec_pubkey(pub, NULL));
+    TEST_ASSERT_FALSE(ec_sign(NULL, g_work, MESSAGE, 1, priv));
+    TEST_ASSERT_FALSE(ec_sign(sig, g_work, MESSAGE, 1, NULL));
+    TEST_ASSERT_FALSE(ec_verify(NULL, g_work, MESSAGE, 1, sig));
+    TEST_ASSERT_FALSE(ec_verify(pub, g_work, MESSAGE, 1, NULL));
+    TEST_ASSERT_FALSE(ec_ecdh(NULL, pub, priv));
+    TEST_ASSERT_FALSE(ec_ecdh(shared, NULL, priv));
+    TEST_ASSERT_FALSE(ec_ecdh(shared, pub, NULL));
+}
+
+// FIPS 186-5 sec 6.4.2 step 5: the point R = u1 * G + u2 * Q must not be the identity. With the private key 1, Q is G.
+// With r = n - e and s = 1, u1 + u2 is n. Thus R is the identity, and the signature is false.
+void test_verify_refuses_an_identity_point(void)
+{
+    static const char *const N_MINUS_E = "50D4241D5564913F1D521E296B0BE038A263DDAB3E2E156F91A88D3899B55392";
+    uint8_t priv[32] = {0}, pub[65], sig[64] = {0};
+    priv[31] = 1u;
+    TEST_ASSERT_TRUE(ec_pubkey(pub, priv));
+    unhex(N_MINUS_E, sig);
+    sig[63] = 1u;
+    TEST_ASSERT_FALSE(ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig));
 }

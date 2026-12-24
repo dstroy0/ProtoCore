@@ -1,16 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the WAMP message codec (services/iot/wamp/wamp.h).
 //
-// The load-bearing case is test_published_subscribe: WAMP Basic Profile sec 3.4.2.3 prints
-// "[32, 713845233, {}, "com.myapp.mytopic1"]" as its worked SUBSCRIBE, and every builder case below
-// rebuilds a message the specification prints verbatim, element for element. JSON whitespace is
-// insignificant. Thus the expected strings are the same messages in the compact spelling this writer
-// emits. The reader cases scan the specification's own received messages.
+// Each builder case builds a message that the WAMP Basic Profile prints. As an example, sec 3.4.2.3 prints the
+// SUBSCRIBE "[32, 713845233, {}, "com.myapp.mytopic1"]". JSON permits a message with no space between its elements.
+// Thus the expected texts have none. The reader cases read the messages that the specification prints.
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "config/mmgr_config.h"        // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "server/core/worker/worker.h" // protocore_plain_guard: the pool of the digits
 #include "services/iot/wamp/wamp.h"
 
 #include <unity.h>
@@ -100,7 +99,7 @@ void test_published_goodbye(void)
 }
 
 // sec 3.4.2.5: "[UNSUBSCRIBE, Request|id, SUBSCRIBED.Subscription|id]", printed as
-// [34, 85346237, 5512315355]. The second id is the one SUBSCRIBED handed back, not the request.
+// [34, 85346237, 5512315355]. The second id is the Subscription of the SUBSCRIBED message.
 void test_published_unsubscribe(void)
 {
     reset();
@@ -237,8 +236,8 @@ void test_id_range(void)
     TEST_ASSERT_EQUAL_STRING("[34,0,0]", g_buf);
 }
 
-// sec 2.1.1 URIs carry dots but no quotes. Thus the writer's escaping leaves them untouched. A URI
-// that did carry a quote must come out escaped and not closing the JSON string early.
+// A URI of sec 2.1.1 has dots and no quotes. Thus the writer does not change it. A quote in a URI gets an escape, and
+// does not end the JSON string.
 void test_uri_is_written_as_a_json_string(void)
 {
     reset();
@@ -248,8 +247,7 @@ void test_uri_is_written_as_a_json_string(void)
     TEST_ASSERT_EQUAL_STRING("[1,\"a\\\"b\",{}]", g_buf);
 }
 
-// A message whose required URI element is unset builds nothing: an element the layout names cannot
-// be left out of the list.
+// A message must have each element of its layout. Thus a build with no URI builds nothing.
 void test_build_refuses_a_missing_uri(void)
 {
     reset();
@@ -387,7 +385,7 @@ void test_read_uri(void)
     TEST_ASSERT_EQUAL_STRING("wamp.error.not_authorized", g_uri);
 }
 
-// A slice points into the received message and not copying it.
+// A slice points into the received message, with no copy.
 void test_element_slices_the_message(void)
 {
     static const char MSG[] = "[50, 7814135, {}]"; // sec 3.4.3.2 RESULT
@@ -415,8 +413,7 @@ void test_read_past_the_end(void)
     TEST_ASSERT_FALSE(WampV.ok);
 }
 
-// An element that is not a run of decimal digits is not an id, and one that is not a quoted string
-// is not a URI. Neither is coerced.
+// An id is a run of decimal digits, and a URI is a string in quotes. The reader converts no other element into one.
 void test_reads_refuse_the_wrong_element_kind(void)
 {
     WampV.parse.msg = "[32, 713845233, {}, \"com.myapp.mytopic1\"]";
@@ -454,7 +451,7 @@ void test_get_uri_refuses_a_short_destination(void)
     TEST_ASSERT_FALSE(WampV.ok);
 }
 
-// Text that is not a message list is refused and not scanned: sec 3.3 makes a message a list.
+// Sec 3.3 makes a message a list. Thus the reader refuses a text that is not a list.
 void test_read_refuses_a_non_list(void)
 {
     WampV.parse.index = 0;
@@ -476,7 +473,7 @@ void test_read_refuses_a_non_list(void)
     TEST_ASSERT_FALSE(WampV.ok);
 }
 
-// A built message reads back through the reader: the type code, the ids and the URI it was given.
+// The reader gets the type code, the ids and the URI of a message that the writer built.
 void test_build_then_read_round_trip(void)
 {
     reset();
@@ -499,4 +496,120 @@ void test_build_then_read_round_trip(void)
     Wamp.get_uri(wamp_work);
     TEST_ASSERT_TRUE(WampV.ok);
     TEST_ASSERT_EQUAL_STRING("com.myapp.myprocedure1", g_uri);
+}
+
+// Each builder writes nothing with no buffer, and each one with a URI writes nothing with no URI.
+void test_each_builder_needs_its_buffer(void)
+{
+    void (*const with_uri[])(const uint8_t *) = {Wamp.build_hello,   Wamp.build_goodbye, Wamp.build_subscribe,
+                                                 Wamp.build_publish, Wamp.build_call,    Wamp.build_register};
+    void (*const with_id[])(const uint8_t *) = {Wamp.build_unsubscribe, Wamp.build_unregister, Wamp.build_yield};
+    for (size_t i = 0u; i < sizeof(with_uri) / sizeof(with_uri[0]); i++)
+    {
+        reset();
+        with_uri[i](wamp_work);
+        TEST_ASSERT_FALSE(WampV.ok);
+        WampV.out.buf = NULL;
+        WampV.uri.realm = WampV.uri.reason = WampV.uri.topic = WampV.uri.procedure = "a.b";
+        with_uri[i](wamp_work);
+        TEST_ASSERT_FALSE(WampV.ok);
+        TEST_ASSERT_EQUAL_UINT(0, WampV.n);
+    }
+    for (size_t i = 0u; i < sizeof(with_id) / sizeof(with_id[0]); i++)
+    {
+        reset();
+        WampV.out.buf = NULL;
+        with_id[i](wamp_work);
+        TEST_ASSERT_FALSE(WampV.ok);
+        TEST_ASSERT_EQUAL_UINT(0, WampV.n);
+    }
+}
+
+// The caller can give an options dictionary to each message that has one.
+void test_each_message_carries_its_options(void)
+{
+    void (*const builders[])(const uint8_t *) = {Wamp.build_subscribe, Wamp.build_call, Wamp.build_register,
+                                                 Wamp.build_yield};
+    for (size_t i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
+    {
+        reset();
+        WampV.id.request = 1u;
+        WampV.uri.topic = WampV.uri.procedure = "a.b";
+        WampV.payload.options = "{\"x\":1}";
+        builders[i](wamp_work);
+        TEST_ASSERT_TRUE(WampV.ok);
+        TEST_ASSERT_NOT_NULL(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = g_buf, .cap = sizeof(g_buf),
+                                        .other = ",{\"x\":1}", .other_cap = 32u, .ci = EMBED_FALSE));
+    }
+}
+
+// The digits of an id take a borrow. With no borrow, the build gives no message.
+void test_an_id_with_no_memory_builds_nothing(void)
+{
+    static void *cells[64];
+    size_t count = 0u;
+    size_t size = 65536u;
+    while (size > 0u && count < sizeof(cells) / sizeof(cells[0]))
+    {
+        cells[count] = protocore_plain_guard()->temporary_buf_alloc(size, protocore_plain_owner());
+        if (cells[count] == NULL)
+        {
+            size /= 2u;
+        }
+        else
+        {
+            count++;
+        }
+    }
+    reset();
+    WampV.uri.topic = "a.b";
+    Wamp.build_subscribe(wamp_work);
+    const embed_bool built = WampV.ok;
+    while (count > 0u)
+    {
+        count--;
+        protocore_plain_guard()->buf_release(cells[count], protocore_plain_owner());
+    }
+    TEST_ASSERT_FALSE(built);
+    TEST_ASSERT_EQUAL_UINT(0, WampV.n);
+}
+
+// A message that ends inside a string, an escape, a list, an object or a token gives no element.
+void test_a_message_that_ends_early_gives_no_element(void)
+{
+    static const char *const CUT[] = {"[\"abc", "[\"abc\\", "[\"abc\\\"", "[[1,2", "[[", "[{\"a", "[{\"a\":1",
+                                      "[",      " ",        "[,",         "[1 2",  "[1", "[]"};
+    for (size_t i = 0u; i < sizeof(CUT) / sizeof(CUT[0]); i++)
+    {
+        WampV.parse.msg = CUT[i];
+        WampV.parse.index = 1u;
+        Wamp.element(wamp_work);
+        TEST_ASSERT_FALSE_MESSAGE(WampV.ok, CUT[i]);
+        Wamp.get_type(wamp_work);
+        // A type that is whole before the cut is still a type.
+        TEST_ASSERT_EQUAL_MESSAGE(CUT[i][0] == '[' && CUT[i][1] == '1', WampV.ok, CUT[i]);
+    }
+}
+
+// A URI needs its place, and an element that is there.
+void test_get_uri_needs_a_place_and_an_element(void)
+{
+    WampV.parse.msg = "[1,\"a.b\"]";
+    WampV.parse.index = 1u;
+    WampV.parse.uri_out = NULL;
+    WampV.parse.uri_cap = sizeof(g_uri);
+    Wamp.get_uri(wamp_work);
+    TEST_ASSERT_FALSE(WampV.ok);
+    WampV.parse.uri_out = g_uri;
+    WampV.parse.uri_cap = 0u;
+    Wamp.get_uri(wamp_work);
+    TEST_ASSERT_FALSE(WampV.ok);
+    WampV.parse.uri_cap = sizeof(g_uri);
+    WampV.parse.index = 2u;
+    Wamp.get_uri(wamp_work);
+    TEST_ASSERT_FALSE(WampV.ok);
+    WampV.parse.index = 1u;
+    Wamp.get_uri(wamp_work);
+    TEST_ASSERT_TRUE(WampV.ok);
+    TEST_ASSERT_EQUAL_STRING("a.b", g_uri);
 }
