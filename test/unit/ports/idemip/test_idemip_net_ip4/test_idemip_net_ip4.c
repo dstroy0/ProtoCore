@@ -9,6 +9,7 @@
 
 #include "ports/idemip/idemip_net.h" // protocore_net_set_addr4
 #include "protocore_net_host.h"
+#include "src/idemip.h" // the ICMP names and the rate limit of idemIP
 
 #include <unity.h>
 
@@ -188,4 +189,51 @@ void test_rfc6274_a_datagram_with_a_source_route_is_dropped(void)
         host_peer_ip4_options_send(IP4_TEST_PORT, ROUTES[i], sizeof(ROUTES[i]));
         TEST_ASSERT_EQUAL_UINT16(0u, s_heard_len);
     }
+}
+
+/** @brief A port that no socket of this suite binds. */
+#define IP4_CLOSED_PORT 5403u
+
+// RFC 1812 sec 4.3.2.5: an Echo Reply has the precedence and the TOS of its request. RFC 3168 sec 5: the two low bits
+// are the ECN field, and the reply does not use ECN.
+void test_rfc1812_an_echo_reply_has_the_tos_of_the_request(void)
+{
+    host_peer_ping(0xB9u, 40u);
+    const HostPeerIcmp4 reply = host_peer_icmp4();
+    TEST_ASSERT_EQUAL_UINT(1u, reply.count);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, reply.dst);
+    TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_ECHO_REPLY, reply.type);
+    TEST_ASSERT_EQUAL_UINT(40u, reply.len);
+    TEST_ASSERT_EQUAL_HEX8(0xB8u, reply.tos);
+}
+
+// RFC 1122 sec 4.1.3.1: a datagram to a port with no binding draws Port Unreachable. RFC 1812 sec 4.3.2.3 and 4.3.2.5:
+// the message quotes the whole of a short datagram, and it has the precedence INTERNETWORK CONTROL.
+void test_a_datagram_to_a_closed_port_draws_port_unreachable(void)
+{
+    static const uint8_t TEXT[32] = {0u};
+    host_peer_udp_send(9u, IP4_CLOSED_PORT, TEXT, sizeof(TEXT));
+    const HostPeerIcmp4 error = host_peer_icmp4();
+    TEST_ASSERT_EQUAL_UINT(1u, error.count);
+    TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, error.dst);
+    TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_DEST_UNREACHABLE, error.type);
+    TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_DU_PORT, error.code);
+    TEST_ASSERT_EQUAL_UINT(8u + 20u + 8u + sizeof(TEXT), error.len);
+    TEST_ASSERT_EQUAL_HEX8(0xC0u, error.tos);
+}
+
+// RFC 1812 sec 4.3.2.8: the stack limits the rate of its errors. Thus a flood of datagrams to closed ports does not
+// draw a flood of errors.
+void test_the_rate_of_port_unreachable_has_a_limit(void)
+{
+    for (unsigned i = 0u; i < 3u * IDEMIP_ICMP4_ERR_BUCKET; i++)
+    {
+        host_peer_udp_send(9u, IP4_CLOSED_PORT, "x", 1u);
+    }
+    const unsigned sent = host_peer_icmp4().count;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(IDEMIP_ICMP4_ERR_BUCKET, sent);
+    TEST_ASSERT_LESS_THAN_UINT(2u * IDEMIP_ICMP4_ERR_BUCKET, sent);
+    host_peer_advance(1000u);
+    host_peer_udp_send(9u, IP4_CLOSED_PORT, "x", 1u);
+    TEST_ASSERT_EQUAL_UINT(sent + 1u, host_peer_icmp4().count);
 }

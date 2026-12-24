@@ -114,6 +114,25 @@
 #endif
 
 /**
+ * @brief The router part of RFC 1256, ICMP Router Discovery of idemIP: off.
+ *
+ * The adapter forwards no IPv4 datagram. Thus it must not advertise itself as a router.
+ */
+#ifndef IDEMIP_ENABLE_IRDP_ROUTER
+#define IDEMIP_ENABLE_IRDP_ROUTER 0
+#endif
+
+/**
+ * @brief The host part of RFC 1256, ICMP Router Discovery of idemIP: off.
+ *
+ * RFC 1256 sec 7: the messages have no authentication, thus each node on the link can become the default router. The
+ * adapter takes its gateway from DHCP or from the user.
+ */
+#ifndef IDEMIP_ENABLE_IRDP_HOST
+#define IDEMIP_ENABLE_IRDP_HOST 0
+#endif
+
+/**
  * @brief RFC 4702 Client FQDN option of idemIP for DHCPv4: off.
  *
  * The adapter has no host name to send. The option adds the longest name of a reply to the block of each interface,

@@ -628,10 +628,7 @@ static embed_bool net_bind_link(const NetUnits *u, const IdemIpPhyDriver *driver
     }
     // An untagged interface accepts each frame. Its VLAN ID is thus the default VLAN of IEEE 802.1Q.
     DispatchIo *const di = IDEMIP_DISPATCH_IO(u->dispatch);
-    di->if_args.dma = u->dma[0];
-    di->if_args.vid = 1u;
-    di->if_args.tagged = EMBED_FALSE;
-    di->if_args.index = 0u;
+    di->if_args = (DispatchIfArgs){.dma = u->dma[0], .vid = 1u, .index = 0u};
     Dispatch.if_bind(u->dispatch);
     // The drain of this file gives each frame to Dispatch itself. Thus the row of the scheduler has no reply buffer.
     TickIo *const ti = IDEMIP_TICK_IO(u->tick);
@@ -679,10 +676,7 @@ static embed_bool net_bind_loopback(const NetUnits *u)
         return EMBED_FALSE;
     }
     DispatchIo *const di = IDEMIP_DISPATCH_IO(u->dispatch);
-    di->if_args.dma = NULL;
-    di->if_args.vid = 1u;
-    di->if_args.tagged = EMBED_FALSE;
-    di->if_args.index = NET_LOOP_IF;
+    di->if_args = (DispatchIfArgs){.vid = 1u, .index = NET_LOOP_IF};
     Dispatch.if_bind(u->dispatch);
     return di->status == IDEMIP_OK;
 }
@@ -1274,6 +1268,7 @@ static void net_answer(struct IdemipNetStorage *n, const uint8_t *request)
     {
         return;
     }
+    fields.tos = ic->tos; // RFC 1812 sec 4.3.2.5: the reply has the precedence of the request
     fields.ttl = IDEMIP_IP_DEFAULT_TTL;
     fields.proto = IDEMIP_IP4_PROTO_ICMP;
     fields.src = ic->src;
@@ -2426,9 +2421,8 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
 
 static void net6_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *ip6);
 
-// RFC 1122 sec 4.1.3.1: a datagram to a port with no binding draws ICMP Port Unreachable. RFC 1122 sec 3.2.2 sends no
-// error for a datagram to a broadcast or a multicast address, nor for a link-layer broadcast. It sends none for a
-// fragment past the first, nor to a source that names no single host.
+// RFC 1122 sec 4.1.3.1: a datagram to a port with no binding draws ICMP Port Unreachable. IcmpIn builds the message. It
+// refuses the datagrams that draw no error (RFC 1122 sec 3.2.2), and it limits the rate (RFC 1812 sec 4.3.2.8).
 static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
@@ -2445,24 +2439,24 @@ static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame
     }
     const NetifIo *const ni = net_netif(n);
     const uint8_t *const ip = frame + di->ip_off;
-    const uint32_t src = idemip_ip4_src(ip);
-    const uint32_t host_bits = ni != NULL ? ~ni->mask : 0u;
-    if (ni == NULL || idemip_ip4_dst(ip) != ni->addr || src == 0u || (src >> 28) == 0xEu || (src >> 24) == 127u ||
-        (host_bits != 0u && (src & host_bits) == host_bits) || idemip_ip4_frag_offset_bytes(ip) != 0u)
+    if (ni == NULL || idemip_ip4_dst(ip) != ni->addr)
     {
         return;
     }
-    const size_t len = icmp_build.err_len(ip);
-    if (len > (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF))
+    IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
+    ic->err_args = (IcmpInErrArgs){.datagram = ip,
+                                   .len = idemip_ip4_total_len(ip),
+                                   .out = n->transmit + NET_IP4_OFF,
+                                   .out_cap = (size_t)(IDEMIP_DMA_FRAME_MAX - NET_IP4_OFF),
+                                   .if_mask = ni->mask,
+                                   .now_ms = n->now_ms,
+                                   .type = (uint8_t)IDEMIP_ICMP_DEST_UNREACHABLE,
+                                   .code = (uint8_t)IDEMIP_ICMP_DU_PORT};
+    IcmpIn.error(n->u.icmp_in);
+    if (ic->status == IDEMIP_OK)
     {
-        return;
+        (void)net_ip4_send(n, ic->src, ic->dst, IDEMIP_IP4_PROTO_ICMP, ic->tos, IDEMIP_IP_DEFAULT_TTL, ic->out_len);
     }
-    uint8_t *const message = n->transmit + NET_IP4_OFF;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + IDEMIP_ICMP_ERR_HDR_LEN, .src = ip,
-               .bytes = len - IDEMIP_ICMP_ERR_HDR_LEN);
-    icmp_build.dest_unreachable(message, IDEMIP_ICMP_DU_PORT, len);
-    // Explicit cast narrows the length, which the test above holds at IDEMIP_DMA_FRAME_MAX
-    (void)net_ip4_send(n, ni->addr, src, IDEMIP_IP4_PROTO_ICMP, 0u, IDEMIP_IP_DEFAULT_TTL, (uint16_t)len);
 }
 
 // Builds one UDP datagram of @p len octets into the transmit buffer that interface 0 holds, and sends it with the TTL

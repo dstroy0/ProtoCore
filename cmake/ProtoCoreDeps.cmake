@@ -64,6 +64,8 @@ set(PROTOCORE_IDEMIP_SOURCES
   "dhcp/dhcp4.c"
   "icmp/icmp.c"
   "icmp/icmp_in.c"
+  "icmp/irdp_host.c"
+  "icmp/irdp_router.c"
   "icmp/icmp_ext.c"
   "icmp/icmp_probe.c"
   "igmp/igmp.c"

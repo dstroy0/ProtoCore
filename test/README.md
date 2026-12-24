@@ -784,7 +784,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6672 test cases**, in **391** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6675 test cases**, in **391** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27853,7 +27853,7 @@ A full directory of all **6672 test cases**, in **391** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_ip4 (8 tests)</b></summary>
+<summary><b>test_idemip_net_ip4 (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_datagram_with_no_address_is_refused</b></summary>
@@ -27928,6 +27928,38 @@ A full directory of all **6672 test cases**, in **391** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT16(4u, s_heard_len);`
       * `TEST_ASSERT_EQUAL_UINT16(0u, s_heard_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc1812_an_echo_reply_has_the_tos_of_the_request</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, reply.count)`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, reply.dst);`
+      * `TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_ECHO_REPLY, reply.type);`
+      * `Assert equal uint (40u, reply.len)`
+      * `TEST_ASSERT_EQUAL_HEX8(0xB8u, reply.tos);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_datagram_to_a_closed_port_draws_port_unreachable</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (1u, error.count)`
+      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_IP, error.dst);`
+      * `TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_DEST_UNREACHABLE, error.type);`
+      * `TEST_ASSERT_EQUAL_UINT8(IDEMIP_ICMP_DU_PORT, error.code);`
+      * `Assert equal uint (8u + 20u + 8u + sizeof(TEXT), error.len)`
+      * `TEST_ASSERT_EQUAL_HEX8(0xC0u, error.tos);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_rate_of_port_unreachable_has_a_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert greater or equal uint (IDEMIP_ICMP4_ERR_BUCKET, sent)`
+      * `Assert less than uint (2u * IDEMIP_ICMP4_ERR_BUCKET, sent)`
+      * `Assert equal uint (sent + 1u, host_peer_icmp4().count)`
   </details>
 
 </details>
