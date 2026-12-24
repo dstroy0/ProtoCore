@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -234,23 +234,16 @@ embed_bool protocore_hpack_prim_huff_decode(const uint8_t *work, const uint8_t *
         {
             code = (code << 1) | ((in[i] >> bit) & 1);
             len++;
-            // RFC 7541 Huffman is a complete prefix code (Kraft sum 1, max length 30). Thus every bit
-            // path matches a symbol by length 30 and len can never reach 31.
-            if (len > 30)
-            {
-                return EMBED_FALSE;
-            }
+            // The code is complete, and its longest symbol has 30 bits. Thus each path ends in a symbol at 30 bits or
+            // before, and len stays in the tables.
             uint16_t cnt = DEC_COUNT[len];
             if (!cnt)
             {
                 continue;
             }
             uint32_t first = DEC_FIRSTCODE[len];
-            // DEC_FIRSTCODE is canonical (first[L] == (first[Lprev]+count[Lprev]) << (L-Lprev) for the
-            // next nonzero-count length), and code resets to 0/len to 0 after every match. Thus by
-            // induction code is always >= first[len] at this point; "code < first" cannot fire for any
-            // input and is kept only as a defensive bound.
-            if (code < first || code - first >= cnt)
+            // The code is canonical. Thus each prefix that is not a symbol yet is above the symbols of its length.
+            if (code - first >= cnt)
             {
                 continue;
             }
@@ -350,7 +343,7 @@ size_t protocore_hpack_prim_encode_str(const uint8_t *work, uint8_t *out, size_t
     }
     size_t hpack_prim_n3 = HpackPrim.encode_int(work, out, cap, 7, 0x00, (uint32_t)n);
     size_t hdr = hpack_prim_n3;
-    if (!hdr || hdr + n > cap)
+    if (!hdr || n > cap - hdr)
     {
         return 0;
     }
