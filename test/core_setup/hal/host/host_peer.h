@@ -148,21 +148,6 @@ void host_peer_ack(int conn, uint32_t octets);
 void host_peer_stall(int conn, embed_bool stall);
 
 /**
- * @brief End the stall of the peer on connection @p conn, as a peer whose window update the network lost. The stack
- * gets no message of it, and learns the new window from the answer to its next segment.
- */
-void host_peer_stall_ends_unseen(int conn);
-
-/** @brief Stop each answer of the peer to the data of the stack on connection @p conn, or start them again. */
-void host_peer_mute(int conn, embed_bool mute);
-
-/** @brief Advertise a window of @p window octets on connection @p conn, or the largest one for 0. */
-void host_peer_narrow(int conn, uint16_t window);
-
-/** @brief The segments with data that a stalled peer got. Each one is a probe of RFC 9293 sec 3.8.6.1. */
-unsigned host_peer_probes(void);
-
-/**
  * @brief Leave @p room octets of send storage on the connection of @p pcb. The call writes filler, and the peer holds
  *        its ACK of it back, until host_peer_hold() stops the hold. The capture does not take the filler.
  *
@@ -296,8 +281,7 @@ unsigned host_peer_arp_requests(void);
  * @brief The MTU of the path behind the gateway (RFC 1191 sec 2). 0 is no limit.
  *
  * The gateway drops each IPv4 datagram of the stack that has DF set and passes @p mtu. It answers each one with a
- * Datagram Too Big. It drops each IPv6 packet that passes @p mtu. It answers with a Packet Too Big (RFC 4443
- * sec 3.2). The value @p quote_shift moves the quoted TCP sequence number, as a forged message does (RFC 5927 sec 7.2).
+ * Datagram Too Big. @p quote_shift moves the quoted TCP sequence number, as a forged message does (RFC 5927 sec 7.2).
  */
 void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift);
 
@@ -323,70 +307,13 @@ typedef struct
     uint8_t tos;    ///< the TOS octet of the IPv4 header
 } HostPeerIcmp4;
 
-/** @brief The ICMP errors of the stack about a packet, over IPv4 and IPv6, and what the last one had. */
-typedef struct
-{
-    unsigned count;         ///< the Destination Unreachable and the Time Exceeded messages
-    uint8_t type;           ///< the Type (RFC 792, RFC 4443)
-    uint8_t code;           ///< the Code
-    uint8_t quoted_traffic; ///< the TOS octet or the Traffic Class of the packet that the message quotes
-    uint16_t quoted_len;    ///< the octets of that packet, with its IP header
-} HostPeerIpError;
-
-/** @brief The ICMP errors of the stack, over IPv4 and IPv6. */
-HostPeerIpError host_peer_ip_error(void);
-
-/** @brief The most octets of data that host_peer_fragments_send takes. */
-#define HOST_PEER_FRAGMENTS_MAX 2048u
-
-/** @brief One fragment of a datagram. */
-typedef struct
-{
-    uint16_t offset;   ///< the octets before it: a multiple of 8
-    uint16_t len;      ///< its octets
-    embed_bool more;   ///< the More Fragments flag
-    uint8_t codepoint; ///< its ECN codepoint (RFC 3168 sec 5)
-} HostPeerFragment;
-
-/** @brief A UDP datagram that the peer sends in fragments. */
-typedef struct
-{
-    const uint8_t *dst;            ///< the IPv6 address of the stack, or NULL for its IPv4 address
-    uint16_t port;                 ///< the port of the stack
-    const uint8_t *data;           ///< the data behind the UDP header
-    uint16_t len;                  ///< the octets of the data: HOST_PEER_FRAGMENTS_MAX at most
-    const HostPeerFragment *parts; ///< the fragments, in the order that they go out. The offsets count the UDP header
-    size_t count;                  ///< the fragments
-    embed_bool options;            ///< a Destination Options header goes before each Fragment header (RFC 8200 sec 4.5)
-} HostPeerFragments;
-
-/** @brief Send the fragments of @p datagram, each with one Identification that no earlier datagram had. */
-void host_peer_fragments_send(const HostPeerFragments *datagram);
-
 /** @brief Sends the stack an ICMP Echo Request of @p len octets with the TOS octet @p tos (RFC 792). */
 void host_peer_ping(uint8_t tos, size_t len);
 
 /** @brief The ICMPv4 messages of the stack. */
 HostPeerIcmp4 host_peer_icmp4(void);
 
-/**
- * @brief Sends the stack an ICMP Redirect for the host @p dst (RFC 792).
- * @param src     The source of the message. The stack takes one from the first hop of @p dst only.
- * @param dst     The destination that the message quotes.
- * @param gateway The better gateway for it.
- */
-void host_peer_redirect(uint32_t src, uint32_t dst, uint32_t gateway);
-
-/** @brief With EMBED_TRUE, no host on the link answers an ICMP Echo Request of the stack. */
-void host_peer_echo_mute(embed_bool mute);
-
-/** @brief The ICMP Echo Requests that the stack sent, and the address of the last one in @p target. */
-unsigned host_peer_echo_requests(uint32_t *target);
-
-/** @brief No host on the link answers an ARP REQUEST for @p address. 0 ends that. */
-void host_peer_arp_mute(uint32_t address);
-
-/** @brief The Datagram Too Big and Packet Too Big messages that the gateway sent (RFC 1191 sec 2, RFC 8201 sec 4). */
+/** @brief The Datagram Too Big messages that the gateway sent (RFC 1191 sec 2). */
 unsigned host_peer_too_bigs(void);
 
 /** @brief The longest TCP text of the stack that the path carried since the last call. The call sets it to 0. */
@@ -428,12 +355,6 @@ void host_peer_advance(uint32_t ms);
  *        sec 4.2, 0 for unspecified). Each later answer to a Router Solicitation carries the same field.
  */
 void host_peer_ra_send(uint32_t retrans_ms);
-
-/**
- * @brief Send one Router Advertisement with an MTU option of @p mtu (RFC 4861 sec 4.6.4). Each later advertisement of
- *        the peer is the same.
- */
-void host_peer_ra_mtu_send(uint32_t mtu);
 
 /**
  * @brief Send one Router Advertisement with a Router Lifetime of 0, so that the peer is no default router. It carries

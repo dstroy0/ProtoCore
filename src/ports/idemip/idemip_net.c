@@ -105,8 +105,8 @@ EMBED_BEGIN_DECLS
 /** @brief The MSS that a SYN of this end announces: the Ethernet payload less the IPv4 and TCP headers. */
 #define NET_MSS ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN - IDEMIP_TCP_HDR_LEN))
 
-/** @brief The octets of the IPv6 and TCP headers, which the MSS over IPv6 leaves out (RFC 8200 sec 8.3). */
-#define NET_TCP6_HDRS ((uint16_t)(IDEMIP_IPV6_HDR_LEN + IDEMIP_TCP_HDR_LEN))
+/** @brief The MSS over IPv6: the Ethernet payload less the IPv6 and TCP headers (RFC 8200 sec 8.3). */
+#define NET_MSS6 ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN))
 
 /** @brief The octets in front of a TCP segment or a UDP datagram in a transmit buffer that carries IPv6. */
 #define NET_IP6_OFF (IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN)
@@ -187,9 +187,6 @@ typedef struct
     uint8_t hop6[IDEMIP_IP6_ADDR_LEN]; ///< the IPv6 next hop that the frame waits on
 } NetHopWait;
 
-/** @brief The shortest time between two reports of one connection that its IPv4 gateway works. */
-#define NET_GATEWAY_ADVICE_MS 1000u
-
 /** @brief The send storage of one TCB. The segments of its queue name octets in it. */
 typedef struct
 {
@@ -201,11 +198,7 @@ typedef struct
     embed_bool rtt_timing;  ///< the TCB times a segment for a round-trip sample, at TcpPcbCtl::rtseq
     embed_bool nodelay;     ///< the Nagle algorithm is off (RFC 9293 sec 3.7.4 MUST-17)
     embed_bool fin_wait;    ///< CLOSE came in ESTABLISHED or SYN-RECEIVED: FIN-WAIT-1 of RFC 9293 sec 3.10.4
-    embed_bool pmtu_resend; ///< the oldest segment does not fit the path MTU, and each ACK sends a part again
-    uint16_t unread;        ///< RCV.USER: the octets that the user got and did not take yet (RFC 9293 sec 3.8.6.2.2)
-    uint16_t path_mtu6;     ///< the estimate of the IPv6 path (RFC 8201 sec 4), 0 for the MTU of the link
-    uint32_t path_mtu6_ms;  ///< the time that a Packet Too Big set it
-    uint32_t gateway_ms;    ///< the last time that an ACK showed that the IPv4 gateway works
+    embed_bool pmtu_resend; ///< a Datagram Too Big lowered the path MTU, and each ACK sends a part again
 } NetSend;
 
 /** @brief One buffer that protocore_net_pbuf_alloc gave out. */
@@ -258,7 +251,6 @@ typedef struct
     uint8_t *nd6[IDEMIP_NETIF_COUNT];
     uint8_t *acd[IDEMIP_NETIF_COUNT];
     uint8_t *autoip[IDEMIP_NETIF_COUNT];
-    uint8_t *pmtu6[IDEMIP_NETIF_COUNT];
     uint8_t *dhcp4[IDEMIP_NETIF_COUNT];
     uint8_t *dhcp6[IDEMIP_NETIF_COUNT];
     uint8_t *dad[IDEMIP_NETIF_COUNT];
@@ -287,12 +279,11 @@ struct IdemipNetStorage
     NetSend *send; ///< the send storage of each TCB, IDEMIP_TCP_PCBS of them, in a cellblock of its own
     protocore_udp_pcb udp[IDEMIP_UDP_PCBS];
     NetPbuf pbufs[PROTOCORE_NET_PBUFS];
-    protocore_pbuf rx;                          ///< the run that a receive callback gets
-    uint8_t *transmit;                          ///< the transmit buffer that interface 0 holds, NULL for none
-    uint8_t transmit_index;                     ///< its descriptor
-    uint8_t kept_ip_off[IDEMIP_RX_DESCRIPTORS]; ///< octets before the IP header of a frame that a reassembler keeps
-    NetHopWait hop_wait[NET_HOP_WAITS];         ///< the frames that wait on the address of their next hop
-    IdemIpDadCfg dad_cfg;                       ///< the configuration that Dad.bind takes
+    protocore_pbuf rx;                  ///< the run that a receive callback gets
+    uint8_t *transmit;                  ///< the transmit buffer that interface 0 holds, NULL for none
+    uint8_t transmit_index;             ///< its descriptor
+    NetHopWait hop_wait[NET_HOP_WAITS]; ///< the frames that wait on the address of their next hop
+    IdemIpDadCfg dad_cfg;               ///< the configuration that Dad.bind takes
 #if PROTOCORE_NET_IID_EUI64
     uint8_t iid[IDEMIP_ETHIP6_IID_LEN]; ///< the interface identifier of interface 0 (RFC 2464 sec 4)
 #else
@@ -303,16 +294,11 @@ struct IdemipNetStorage
 #endif
     uint8_t hop_limit6;                         ///< CurHopLimit (RFC 4861 sec 6.3.4), 0 for the default of 64
     uint32_t retrans6_ms;                       ///< RetransTimer (RFC 4861 sec 6.3.4), 0 for the default of sec 10
-    uint16_t link_mtu6;                         ///< LinkMTU (RFC 4861 sec 6.3.4), 0 for the Ethernet payload
     uint8_t router_probe6[IDEMIP_IP6_ADDR_LEN]; ///< the router that RFC 4191 sec 3.5 probes in the next pass
     embed_bool router_probe6_due;               ///< router_probe6 holds a router to probe
-    uint32_t gateway_probe4;    ///< the IPv4 gateway that the next pass probes, 0 for none (RFC 1122 sec 3.3.1.4)
-    uint32_t gateway_probed4;   ///< the gateway of the last probe, 0 for none
-    uint16_t gateway_probe4_id; ///< the Identifier of that probe
-    uint32_t redirect4;         ///< the destination of the last Redirect that has a row, 0 for none
-    uint32_t router_share_key;  ///< the random word of the router choice (RFC 4311 sec 2)
-    embed_bool v6_up;           ///< interface 0 formed its link-local address for this link
-    embed_word call_read;       ///< the ticket of the next call that the stack task runs
+    uint32_t router_share_key;                  ///< the random word of the router choice (RFC 4311 sec 2)
+    embed_bool v6_up;                           ///< interface 0 formed its link-local address for this link
+    embed_word call_read;                       ///< the ticket of the next call that the stack task runs
     protocore_platform_task task;
     const IdemIpPhyDriver *driver;           ///< the link driver of interface 0
     IdemIpDhcp4Cfg dhcp_cfg;                 ///< the configuration that Dhcp4.bind takes
@@ -369,7 +355,7 @@ struct IdemipNetStorage
      NET_UNIT_CELL(IDEMIP_TICK_BORROW) + NET_UNIT_CELL(IDEMIP_DISPATCH_BORROW) + NET_UNIT_CELL(IDEMIP_STATS_BORROW) +  \
      NET_UNIT_CELL(IDEMIP_PHY_BORROW) + NET_UNIT_CELL(IDEMIP_DMA_BORROW) + NET_UNIT_CELL(IDEMIP_DHCP4_BORROW) +        \
      NET_UNIT_CELL(IDEMIP_DHCP6_BORROW) + NET_UNIT_CELL(IDEMIP_ACD_BORROW) + NET_UNIT_CELL(IDEMIP_IP4_ROUTE_BORROW) +  \
-     NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_PMTU6_BORROW) + NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) +   \
+     NET_UNIT_CELL(IDEMIP_PMTU4_BORROW) + NET_UNIT_CELL(IDEMIP_ETHIP6_BORROW) +                                        \
      NET_UNIT_CELL(IDEMIP_IP6_ADDR_BORROW) + NET_UNIT_CELL(IDEMIP_IP6_REASS_BORROW) +                                  \
      NET_UNIT_CELL(IDEMIP_ICMP6_IN_BORROW) + NET_UNIT_CELL(IDEMIP_MLD6_BORROW) + NET_UNIT_CELL(IDEMIP_ND6_BORROW) +    \
      NET_UNIT_CELL(IDEMIP_DAD_BORROW) + NET_UNIT_CELL(IDEMIP_SLAAC_BORROW) + NET_UNIT_CELL(IDEMIP_LOOPIF_BORROW) +     \
@@ -498,7 +484,6 @@ static embed_bool net_take_all(NetUnits *u)
     u->acd[0] = net_take(IDEMIP_ACD_BORROW, idemip_owner_acd, &whole);
     u->ip4_route = net_take(IDEMIP_IP4_ROUTE_BORROW, idemip_owner_ip4_route, &whole);
     u->pmtu4 = net_take(IDEMIP_PMTU4_BORROW, idemip_owner_pmtu4, &whole);
-    u->pmtu6[0] = net_take(IDEMIP_PMTU6_BORROW, idemip_owner_pmtu6, &whole);
     u->ethip6 = net_take(IDEMIP_ETHIP6_BORROW, idemip_owner_ethip6, &whole);
     u->ip6_addr = net_take(IDEMIP_IP6_ADDR_BORROW, idemip_owner_ip6_addr, &whole);
     u->ip6_select = net_take(IDEMIP_IP6_SELECT_BORROW, idemip_owner_ip6_select, &whole);
@@ -562,7 +547,6 @@ static void net_clear_all(const NetUnits *u)
         Nd6.clear(u->nd6[i]);
         Acd.clear(u->acd[i]);
         AutoIp.clear(u->autoip[i]);
-        Pmtu6.clear(u->pmtu6[i]);
         Dhcp4.clear(u->dhcp4[i]);
         Dhcp6.clear(u->dhcp6[i]);
         Dad.clear(u->dad[i]);
@@ -786,31 +770,6 @@ static NetHopWait *net_arp_park(struct IdemipNetStorage *n, uint32_t hop, size_t
     return slot;
 }
 
-// Gives the route table advice about the IPv4 gateway @p gateway of interface 0 (RFC 1122 sec 3.3.1.4). The table
-// ignores an address that is no gateway of a row.
-static void net_gateway_advise(struct IdemipNetStorage *n, uint32_t gateway, IdemIpIp4Advice advice)
-{
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->now_ms = n->now_ms;
-    ri->advise_args = (Ip4RouteAdviseArgs){.gw = gateway, .netif = 0u, .advice = advice};
-    Ip4Route.advise(n->u.ip4_route);
-}
-
-// Looks up the route to @p dst, and gives the operand block of the table with the result. The table can ask for a probe
-// of a gateway. The next pass sends it.
-static Ip4RouteIo *net_ip4_route_to(struct IdemipNetStorage *n, uint32_t dst)
-{
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->now_ms = n->now_ms;
-    ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
-    Ip4Route.lookup(n->u.ip4_route);
-    if (ri->status == IDEMIP_OK && ri->probe != 0u)
-    {
-        n->gateway_probe4 = ri->probe;
-    }
-    return ri;
-}
-
 // Sends each frame whose hop ARP resolved, and drops each one past its deadline. No row only means that the REPLY
 // did not come yet, since the REPLY adds the row. The frame goes back into the kept buffer to go out.
 static void net_arp_flush(struct IdemipNetStorage *n)
@@ -841,10 +800,6 @@ static void net_arp_flush(struct IdemipNetStorage *n)
         else if ((int32_t)(n->now_ms - slot->deadline) >= 0)
         {
             slot->waiting = EMBED_FALSE;
-            if (ar->status != IDEMIP_OK)
-            {
-                net_gateway_advise(n, slot->hop, IDEMIP_IP4_ADVICE_BAD); // no host answered for the hop
-            }
         }
         else if (ar->status == IDEMIP_ERR && (n->now_ms - slot->asked) >= IDEMIP_ARP_TMR_INTERVAL_MS)
         {
@@ -907,9 +862,8 @@ static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, ui
     Ip4Route.add(n->u.ip4_route);
     if (gateway != 0u)
     {
-        // RFC 1122 sec 3.2.2.2: a Redirect can name a better gateway for a destination.
         ri->add_args =
-            (Ip4RouteAddArgs){.gw = gateway, .flags = IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_REDIRECT_OK};
+            (Ip4RouteAddArgs){.gw = gateway, .flags = IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_STATIC};
         Ip4Route.add(n->u.ip4_route);
     }
     return EMBED_TRUE;
@@ -980,7 +934,10 @@ static embed_bool net_next_hop(struct IdemipNetStorage *n, const NetifIo *ni, ui
     // table holds the RFC 3442 routes of the lease, and the default gateway where no other row matches.
     if (hop != dst)
     {
-        const Ip4RouteIo *const ri = net_ip4_route_to(n, dst);
+        Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+        ri->now_ms = n->now_ms;
+        ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
+        Ip4Route.lookup(n->u.ip4_route);
         if (ri->status == IDEMIP_OK && ri->next_hop != 0u)
         {
             hop = ri->next_hop;
@@ -1015,7 +972,9 @@ static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
 // RFC 1191 sec 6.2: the estimate of the path to @p dst on its per-host row. With no estimate, the MTU of the first hop.
 static size_t net_ip4_path_mtu(struct IdemipNetStorage *n, uint32_t dst)
 {
-    const Ip4RouteIo *const ri = net_ip4_route_to(n, dst);
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    ri->lookup_args = (Ip4RouteLookupArgs){.dst = dst};
+    Ip4Route.lookup(n->u.ip4_route);
     return (ri->status == IDEMIP_OK && ri->pmtu != 0u) ? (size_t)ri->pmtu : (size_t)IDEMIP_ETH_MAX_PAYLOAD;
 }
 
@@ -1359,39 +1318,19 @@ static void net_out_keep(struct IdemipNetStorage *n)
     tp->ctl = to->ctl;
 }
 
-// RFC 4861 sec 6.3.4: the MTU of the link for IPv6. A Router Advertisement can lower it below the Ethernet payload.
-static uint16_t net6_link_mtu(const struct IdemipNetStorage *n)
-{
-    return n->link_mtu6 != 0u ? n->link_mtu6 : (uint16_t)IDEMIP_ETH_MAX_PAYLOAD;
-}
-
-// RFC 8201 sec 5.2: the MTU of the IPv6 path of TCB @p tcb. It is the MTU of the link until a Packet Too Big lowers
-// it. Sec 5.3: an estimate that no message lowers for IDEMIP_PMTU6_PROBE_MS gives way to the MTU of the link.
-static uint16_t net6_path_mtu(const struct IdemipNetStorage *n, uint16_t tcb)
-{
-    const uint16_t link = net6_link_mtu(n);
-    const NetSend *const s = &n->send[tcb];
-    const embed_bool held =
-        (embed_bool)(s->path_mtu6 != 0u && (n->now_ms - s->path_mtu6_ms) < (uint32_t)IDEMIP_PMTU6_PROBE_MS);
-    return (held && s->path_mtu6 < link) ? s->path_mtu6 : link;
-}
-
 // The MSS that the segments of the loaded TCB carry: what the peer announced, or the RFC 9293 default.
 static uint16_t net_mss(struct IdemipNetStorage *n)
 {
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     const uint16_t mss = tp->ctl.mss;
     // RFC 9293 sec 3.7.1: the effective MSS takes the path MTU. That is the Ethernet payload, or the estimate that
-    // RFC 1191 sec 6.4 keeps for the destination, less the IPv4 and TCP headers. Over IPv6, each TCB has its estimate.
-    uint16_t own = NET_MSS;
-    if (tp->info.ip_version == 6u)
+    // RFC 1191 sec 6.4 keeps for the destination, less the IPv4 and TCP headers.
+    uint16_t own = tp->info.ip_version == 6u ? NET_MSS6 : NET_MSS;
+    if (tp->info.ip_version == 4u)
     {
-        // Explicit cast narrows the difference. The IPv6 minimum MTU holds the path MTU above the two headers.
-        own = (uint16_t)(net6_path_mtu(n, tp->pcb_args.index) - NET_TCP6_HDRS);
-    }
-    else
-    {
-        const Ip4RouteIo *const ri = net_ip4_route_to(n, net_ip4_word(tp->info.remote_ip));
+        Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+        ri->lookup_args = (Ip4RouteLookupArgs){.dst = net_ip4_word(tp->info.remote_ip)};
+        Ip4Route.lookup(n->u.ip4_route);
         const uint16_t headers = (uint16_t)(IDEMIP_IPV4_HDR_LEN + IDEMIP_TCP_HDR_LEN);
         if (ri->status == IDEMIP_OK && ri->pmtu > headers && (uint16_t)(ri->pmtu - headers) < own)
         {
@@ -1437,8 +1376,7 @@ static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_
     if ((flags & IDEMIP_TCP_SYN) != 0u)
     {
         b->opts = IDEMIP_TCP_OUT_OPT_MSS;
-        // Explicit cast narrows the difference. The IPv6 minimum MTU holds the MTU of the link above the two headers.
-        b->mss = v6 ? (uint16_t)(net6_link_mtu(n) - NET_TCP6_HDRS) : NET_MSS;
+        b->mss = v6 ? NET_MSS6 : NET_MSS;
     }
     to->vars = tp->vars;
     to->ctl = tp->ctl;
@@ -1505,8 +1443,7 @@ static void net_tcp_frame_reply(struct IdemipNetStorage *n, const uint8_t *frame
     {
         b->wnd = PROTOCORE_NET_RCV_WND;
         b->opts = IDEMIP_TCP_OUT_OPT_MSS;
-        // Explicit cast narrows the difference. The IPv6 minimum MTU holds the MTU of the link above the two headers.
-        b->mss = v6 ? (uint16_t)(net6_link_mtu(n) - NET_TCP6_HDRS) : NET_MSS;
+        b->mss = v6 ? NET_MSS6 : NET_MSS;
     }
     TcpOut.build(n->u.tcp_out);
     if (to->status != IDEMIP_OK)
@@ -1541,22 +1478,6 @@ static void net_pmtu4_release(struct IdemipNetStorage *n, uint32_t remote)
     Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
     ri->remove_args = (Ip4RouteRemoveArgs){.dst = remote, .mask = 0xFFFFFFFFu};
     Ip4Route.remove(n->u.ip4_route);
-}
-
-// Gives the route table advice about the IPv4 gateway of TCB @p tcb (RFC 1122 sec 3.3.1.4). A peer on the link has
-// none.
-static void net_tcp_gateway_advise(struct IdemipNetStorage *n, uint16_t tcb, IdemIpIp4Advice advice)
-{
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    if (!net_tcb_load(n, tcb) || tp->info.ip_version != 4u)
-    {
-        return;
-    }
-    const Ip4RouteIo *const ri = net_ip4_route_to(n, net_ip4_word(tp->info.remote_ip));
-    if (ri->status == IDEMIP_OK && !ri->direct)
-    {
-        net_gateway_advise(n, ri->next_hop, advice);
-    }
 }
 
 // Frees control block @p p. The TCB that it named goes back to TcpPcb when @p release is true.
@@ -1670,42 +1591,21 @@ static uint16_t net_tcp_acked(struct IdemipNetStorage *n, uint16_t tcb)
     return freed;
 }
 
-// The octets of @p info, the head segment of the unsent queue of the loaded TCB, that went out before. SND.NXT is at
-// the first octet of the segment when none did.
-static uint16_t net_head_gone(const struct IdemipNetStorage *n, const TcpPcbSegInfo *info)
-{
-    // The sequence space wraps, and the unsigned difference follows it
-    const uint32_t gone = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb)->vars.snd_nxt - info->seq;
-    // Explicit cast narrows the count, which the test holds at the 16-bit length of the segment
-    return gone <= info->len ? (uint16_t)gone : 0u;
-}
-
-// The octets that wait in the unsent queue of the loaded TCB @p tcb, with the FIN behind them.
-static uint32_t net_tcp_queued(const struct IdemipNetStorage *n, uint16_t tcb)
-{
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    return tp->info.unsent != IDEMIP_TCP_PCB_NONE ? n->send[tcb].write_seq - tp->vars.snd_nxt : 0u;
-}
-
 // Sends the oldest segment that the peer did not acknowledge on TCB @p tcb again. Karn's algorithm (RFC 6298 sec 3)
 // takes no sample across a retransmission. Thus the sample that runs ends.
 //
-// A segment that went out in part waits at the head of the unsent queue. With no segment before it, the octets of it
-// below SND.NXT go again.
-//
 // RFC 1191 sec 6.4: a lower path MTU can leave a queued segment too long for the path. The retransmission then sends
 // the part of it that starts at SND.UNA and fits the MSS. The SYN goes with the first part, and the FIN with the last.
-// The ACK of a part then sends the next one.
 static void net_tcp_resend(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
 {
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     n->send[tcb].rtt_timing = EMBED_FALSE;
-    if (!net_tcb_load(n, tcb) || tp->vars.snd_nxt == tp->vars.snd_una)
+    if (!net_tcb_load(n, tcb) || tp->info.unacked == IDEMIP_TCP_PCB_NONE)
     {
         return;
     }
     const uint16_t mss = net_mss(n);
-    tp->seg_args.index = tp->info.unacked != IDEMIP_TCP_PCB_NONE ? tp->info.unacked : tp->info.unsent;
+    tp->seg_args.index = tp->info.unacked;
     TcpPcb.seg_load(n->u.tcp_pcb);
     if (tp->status != IDEMIP_OK)
     {
@@ -1716,12 +1616,8 @@ static void net_tcp_resend(struct IdemipNetStorage *n, const protocore_pcb *p, u
     const uint32_t done = tp->vars.snd_una - info.seq;
     // Explicit cast narrows the offset, which the test holds below the 16-bit length of the segment
     const uint16_t start = ((info.flags & IDEMIP_TCP_SYN) == 0u && done < info.len) ? (uint16_t)done : 0u;
-    // The octets of the segment that went out. SND.NXT is past a segment that went out whole.
-    const uint32_t gone = tp->vars.snd_nxt - info.seq;
-    // Explicit cast narrows the count, which the test holds below the 16-bit length of the segment
-    const uint16_t sent = gone < info.len ? (uint16_t)gone : info.len;
-    // Explicit cast narrows the difference of two 16-bit values. SND.UNA is below SND.NXT. Thus start is at most sent.
-    const uint16_t left = (uint16_t)(sent - start);
+    // Explicit cast narrows the difference of two 16-bit values, and start is at most info.len
+    const uint16_t left = (uint16_t)(info.len - start);
     const uint16_t part = left < mss ? left : mss;
     // Explicit casts keep the eight control bits of the segment
     uint8_t flags = (uint8_t)(info.flags | IDEMIP_TCP_ACK);
@@ -1729,13 +1625,9 @@ static void net_tcp_resend(struct IdemipNetStorage *n, const protocore_pcb *p, u
     {
         flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_SYN);
     }
-    if (start + part < info.len)
-    {
-        flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_FIN);
-    }
     if (part < left)
     {
-        n->send[tcb].pmtu_resend = EMBED_TRUE;
+        flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_FIN);
     }
     const uint8_t *const data = info.data != NULL ? info.data + start : NULL;
     (void)net_tcp_send(n, info.seq + start, tp->vars.rcv_nxt, flags, data, part, p->tos, p->ttl);
@@ -1785,7 +1677,9 @@ static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
     // follow it. The quote reads stay inside the field.
     const size_t len = IDEMIP_ICMP_ERR_HDR_LEN + ic->quote_len;
     const uint8_t *const quoted = message + IDEMIP_ICMP_ERR_HDR_LEN;
-    Ip4RouteIo *const ri = net_ip4_route_to(n, idemip_ip4_dst(quoted));
+    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
+    ri->lookup_args = (Ip4RouteLookupArgs){.dst = idemip_ip4_dst(quoted)};
+    Ip4Route.lookup(n->u.ip4_route);
     if (ri->status != IDEMIP_OK)
     {
         return;
@@ -1813,34 +1707,6 @@ static void net_pmtu4_act(struct IdemipNetStorage *n, const uint8_t *frame)
     net_tcp_resend(n, net_pcb_of(n, tcb), tcb);
 }
 
-// RFC 8201 sec 4 and sec 5.4: a Packet Too Big about a TCP segment of this end, which the frame @p frame carries.
-// Dispatch gives the TCB that sent the segment, and that TCB keeps the estimate. A message that lowers nothing sends
-// nothing. RFC 8021 sec 4 has a host ignore an MTU below the IPv6 minimum, and Pmtu6 refuses one.
-static void net_pmtu6_act(struct IdemipNetStorage *n, const uint8_t *frame)
-{
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if (di->tcp_icmp != IDEMIP_TCP_ICMP_TOO_BIG || di->ip_version != 6u)
-    {
-        return;
-    }
-    const uint16_t tcb = di->pcb;
-    Pmtu6Io *const pi = IDEMIP_PMTU6_IO(n->u.pmtu6[0]);
-    pi->too_big_args = (Pmtu6TooBigArgs){.msg = frame + di->payload_off,
-                                         .len = di->payload_len,
-                                         .held = net6_path_mtu(n, tcb),
-                                         .link_mtu = net6_link_mtu(n)};
-    pi->now_ms = n->now_ms;
-    Pmtu6.too_big(n->u.pmtu6[0]);
-    if (pi->status != IDEMIP_OK || !pi->decreased)
-    {
-        return;
-    }
-    n->send[tcb].path_mtu6 = pi->mtu;
-    n->send[tcb].path_mtu6_ms = n->now_ms;
-    n->send[tcb].pmtu_resend = EMBED_TRUE;
-    net_tcp_resend(n, net_pcb_of(n, tcb), tcb);
-}
-
 // RFC 1191 sec 6.3: the estimates that no Datagram Too Big lowered for IDEMIP_IP4_ROUTE_PMTU_TIMEOUT_MS go back to the
 // MTU of the first hop. The route unit runs the sweep once in IDEMIP_IP4_ROUTE_PMTU_SWEEP_MS.
 static void net_pmtu4_pass(struct IdemipNetStorage *n)
@@ -1849,102 +1715,8 @@ static void net_pmtu4_pass(struct IdemipNetStorage *n)
     Ip4Route.tick(n->u.ip4_route);
 }
 
-// Sends the next octets of the head segment @p info of the unsent queue, at most @p most of them. SND.NXT tells how
-// many went out before. The segment moves to the retransmission queue when its last octet goes out, and stays at the
-// head until then. False where nothing went out, or where the segment did not end.
-static embed_bool net_tcp_send_head(struct IdemipNetStorage *n, protocore_pcb *p, uint16_t tcb,
-                                    const TcpPcbSegInfo *info, uint32_t most)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    const uint16_t seg = tp->info.unsent;
-    const uint16_t start = net_head_gone(n, info);
-    // Explicit casts narrow the count, which the test holds at the 16-bit length of the segment
-    const uint16_t left = (uint16_t)(info->len - start);
-    const uint16_t part = most < left ? (uint16_t)most : left;
-    const embed_bool ends = (embed_bool)(part == left);
-    // Explicit casts keep the eight control bits of the segment. The FIN goes with the last octet.
-    uint8_t flags = (uint8_t)(info->flags | IDEMIP_TCP_ACK);
-    if (!ends)
-    {
-        flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_FIN);
-    }
-    const uint8_t *const data = info->data != NULL ? info->data + start : NULL;
-    if (!net_tcp_send(n, info->seq + start, tp->vars.rcv_nxt, flags, data, part, p->tos, p->ttl))
-    {
-        return EMBED_FALSE;
-    }
-    if (ends)
-    {
-        tp->seg_args.index = seg;
-        tp->seg_args.pcb = tcb;
-        TcpPcb.seg_sent(n->u.tcp_pcb);
-    }
-    p->snd_queuelen = 1u;
-    if (!net_tcb_load(n, tcb))
-    {
-        return EMBED_FALSE;
-    }
-    const uint32_t end = info->seq + start + part + ((flags & IDEMIP_TCP_FIN) != 0u ? 1u : 0u);
-    if ((int32_t)(end - tp->vars.snd_nxt) > 0)
-    {
-        tp->vars.snd_nxt = end;
-    }
-    // RFC 9293 sec 3.10.4 CLOSE: the FIN went out. ESTABLISHED enters FIN-WAIT-1, and CLOSE-WAIT enters LAST-ACK.
-    // SND.NXT now covers the FIN. Thus an ACK of SND.NXT acknowledges it.
-    //
-    // A CLOSE-WAIT with NetSend::fin_wait is a FIN-WAIT-1 that got the FIN of the peer before its own FIN went
-    // out. Sec 3.10.7.4 eighth: FIN-WAIT-1 with our FIN not acknowledged enters CLOSING, and the ACK of our FIN
-    // then enters TIME-WAIT.
-    if ((flags & IDEMIP_TCP_FIN) != 0u)
-    {
-        if (tp->state == IDEMIP_TCP_STATE_ESTABLISHED)
-        {
-            tp->state = IDEMIP_TCP_STATE_FIN_WAIT_1;
-        }
-        else if (tp->state == IDEMIP_TCP_STATE_CLOSE_WAIT)
-        {
-            tp->state = n->send[tcb].fin_wait ? IDEMIP_TCP_STATE_CLOSING : IDEMIP_TCP_STATE_LAST_ACK;
-        }
-    }
-    tp->ctl.last_send_ms = n->now_ms;
-    // RFC 6298 sec 2: one sample at a time, on a segment that goes out for the first time. The ACK that covers
-    // its last octet ends the sample.
-    if (!n->send[tcb].rtt_timing && part != 0u)
-    {
-        tp->ctl.rtseq = end;
-        n->send[tcb].rtt_start_ms = n->now_ms;
-        n->send[tcb].rtt_timing = EMBED_TRUE;
-    }
-    net_out_load(n);
-    to->timer_args.now_ms = n->now_ms;
-    TcpOut.rtx_arm(n->u.tcp_out);
-    net_out_keep(n);
-    net_tcb_store(n, tcb);
-    return ends;
-}
-
-// Brings the persist timer of TCB @p tcb in line with its window and its queues (RFC 9293 sec 3.8.6.1 and sec 3.8.6.2.1
-// rule (4)). With a zero window it stops the retransmission timer, and probes take its place.
-static void net_tcp_persist_arm(struct IdemipNetStorage *n, uint16_t tcb)
-{
-    if (!net_tcb_load(n, tcb))
-    {
-        return;
-    }
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    net_out_load(n);
-    to->send_args.queued = net_tcp_queued(n, tcb);
-    to->timer_args.now_ms = n->now_ms;
-    TcpOut.persist_arm(n->u.tcp_out);
-    net_out_keep(n);
-    net_tcb_store(n, tcb);
-}
-
-// Sends what the unsent queue of TCB @p tcb holds, as far as the windows and the sender's algorithm let it go. With
-// @p force, the override timeout of RFC 9293 sec 3.8.6.2.1 rule (4) passed. One segment then goes out as far as the
-// window takes it, although that is less than the segment.
-static void net_tcp_send_queue(struct IdemipNetStorage *n, uint16_t tcb, embed_bool force)
+// Sends what the unsent queue of TCB @p tcb holds, as far as the windows and the sender's algorithm let it go.
+static void net_tcp_output(struct IdemipNetStorage *n, uint16_t tcb)
 {
     protocore_pcb *const p = net_pcb_of(n, tcb);
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
@@ -1961,7 +1733,8 @@ static void net_tcp_send_queue(struct IdemipNetStorage *n, uint16_t tcb, embed_b
         {
             return;
         }
-        tp->seg_args.index = tp->info.unsent;
+        const uint16_t seg = tp->info.unsent;
+        tp->seg_args.index = seg;
         TcpPcb.seg_load(n->u.tcp_pcb);
         if (tp->status != IDEMIP_OK)
         {
@@ -1969,72 +1742,68 @@ static void net_tcp_send_queue(struct IdemipNetStorage *n, uint16_t tcb, embed_b
         }
         const TcpPcbSegInfo info = tp->seg;
         net_out_load(n);
-        to->send_args.queued = net_tcp_queued(n, tcb);
+        to->send_args.queued = n->send[tcb].write_seq - tp->vars.snd_nxt;
         to->send_args.eff_snd_mss = net_mss(n);
         to->send_args.now_ms = n->now_ms;
         to->send_args.push = EMBED_TRUE;
         to->send_args.nodelay = n->send[tcb].nodelay;
-        to->send_args.force = (embed_bool)(force && guard == 0u);
+        to->send_args.force = EMBED_FALSE;
         TcpOut.send(n->u.tcp_out);
-        // Explicit cast narrows the difference, and net_head_gone is at most the length of the segment
-        const uint16_t left = (uint16_t)(info.len - net_head_gone(n, &info));
         const embed_bool control_only = info.len == 0u;
-        if (!control_only &&
-            (to->status != IDEMIP_OK || !to->res.send_now || (to->res.usable < left && !to->send_args.force)))
+        if (!control_only && (to->status != IDEMIP_OK || !to->res.send_now || to->res.usable < info.len))
         {
             return;
         }
-        if (!net_tcp_send_head(n, p, tcb, &info, control_only ? 0u : to->res.usable))
+        if (!net_tcp_send(n, info.seq, tp->vars.rcv_nxt, (uint8_t)(info.flags | IDEMIP_TCP_ACK), info.data, info.len,
+                          p->tos, p->ttl))
         {
             return;
         }
+        tp->seg_args.index = seg;
+        tp->seg_args.pcb = tcb;
+        TcpPcb.seg_sent(n->u.tcp_pcb);
+        p->snd_queuelen = 1u;
+        if (!net_tcb_load(n, tcb))
+        {
+            return;
+        }
+        const uint32_t end = info.seq + info.len + ((info.flags & IDEMIP_TCP_FIN) != 0u ? 1u : 0u);
+        if ((int32_t)(end - tp->vars.snd_nxt) > 0)
+        {
+            tp->vars.snd_nxt = end;
+        }
+        // RFC 9293 sec 3.10.4 CLOSE: the FIN went out. ESTABLISHED enters FIN-WAIT-1, and CLOSE-WAIT enters LAST-ACK.
+        // SND.NXT now covers the FIN. Thus an ACK of SND.NXT acknowledges it.
+        //
+        // A CLOSE-WAIT with NetSend::fin_wait is a FIN-WAIT-1 that got the FIN of the peer before its own FIN went
+        // out. Sec 3.10.7.4 eighth: FIN-WAIT-1 with our FIN not acknowledged enters CLOSING, and the ACK of our FIN
+        // then enters TIME-WAIT.
+        if ((info.flags & IDEMIP_TCP_FIN) != 0u)
+        {
+            if (tp->state == IDEMIP_TCP_STATE_ESTABLISHED)
+            {
+                tp->state = IDEMIP_TCP_STATE_FIN_WAIT_1;
+            }
+            else if (tp->state == IDEMIP_TCP_STATE_CLOSE_WAIT)
+            {
+                tp->state = n->send[tcb].fin_wait ? IDEMIP_TCP_STATE_CLOSING : IDEMIP_TCP_STATE_LAST_ACK;
+            }
+        }
+        tp->ctl.last_send_ms = n->now_ms;
+        // RFC 6298 sec 2: one sample at a time, on a segment that goes out for the first time. The ACK that covers
+        // its last octet ends the sample.
+        if (!n->send[tcb].rtt_timing && info.len != 0u)
+        {
+            tp->ctl.rtseq = end;
+            n->send[tcb].rtt_start_ms = n->now_ms;
+            n->send[tcb].rtt_timing = EMBED_TRUE;
+        }
+        net_out_load(n);
+        to->timer_args.now_ms = n->now_ms;
+        TcpOut.rtx_arm(n->u.tcp_out);
+        net_out_keep(n);
+        net_tcb_store(n, tcb);
     }
-}
-
-// Sends what TCB @p tcb can send now, and sets its persist timer. Each ACK, each write and each pass of the timers
-// comes here last.
-static void net_tcp_output(struct IdemipNetStorage *n, uint16_t tcb)
-{
-    net_tcp_send_queue(n, tcb, EMBED_FALSE);
-    net_tcp_persist_arm(n, tcb);
-}
-
-// The persist deadline of TCB @p tcb passed (RFC 9293 sec 3.8.6.1). The first probe is the next octet of the queue, and
-// each later one sends the octets from SND.UNA again. False where the peer answered none of R2 probes, and the
-// connection must close (sec 3.8.3 (c)).
-static embed_bool net_tcp_persist(struct IdemipNetStorage *n, protocore_pcb *p, uint16_t tcb)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    net_out_load(n);
-    to->send_args.queued = net_tcp_queued(n, tcb);
-    to->timer_args.now_ms = n->now_ms;
-    TcpOut.persist_expire(n->u.tcp_out);
-    const TcpOutResult res = to->res;
-    if (res.r2)
-    {
-        return EMBED_FALSE;
-    }
-    net_out_keep(n);
-    net_tcb_store(n, tcb);
-    if (res.r1)
-    {
-        net_tcp_gateway_advise(n, tcb, IDEMIP_IP4_ADVICE_BAD); // RFC 9293 sec 3.8.3 (b)
-    }
-    if (res.window_probe && !res.seg_new)
-    {
-        net_tcp_resend(n, p, tcb);
-    }
-    else if (res.window_probe && net_tcb_load(n, tcb) && tp->info.unsent != IDEMIP_TCP_PCB_NONE)
-    {
-        tp->seg_args.index = tp->info.unsent;
-        TcpPcb.seg_load(n->u.tcp_pcb);
-        const TcpPcbSegInfo info = tp->seg;
-        (void)net_tcp_send_head(n, p, tcb, &info, res.seg_len);
-    }
-    net_tcp_send_queue(n, tcb, res.sws_override);
-    net_tcp_persist_arm(n, tcb);
-    return EMBED_TRUE;
 }
 
 // Queues a FIN behind the octets that wait on TCB @p tcb (RFC 9293 sec 3.10.4). False where no segment is free.
@@ -2109,11 +1878,6 @@ static void net_tcp_deliver(struct IdemipNetStorage *n, protocore_pcb *p, const 
     n->rx = (protocore_pbuf){.next = NULL, .payload = (void *)(uintptr_t)text, .tot_len = len, .len = len};
     // The window of the connection is what its ring takes, and the transport opens it only as the ring drains. Thus
     // the ring holds each segment that the window lets in, and the transport does not refuse one.
-    //
-    // The user can take octets inside the call. Thus the count of the unread octets grows before it.
-    NetSend *const s = &n->send[p->index];
-    // Explicit cast narrows the sum, which the test holds at PROTOCORE_NET_RCV_WND
-    s->unread = (uint32_t)s->unread + len < PROTOCORE_NET_RCV_WND ? (uint16_t)(s->unread + len) : PROTOCORE_NET_RCV_WND;
     (void)p->on_recv(p->arg, p, &n->rx, PROTOCORE_NET_OK);
 }
 
@@ -2121,12 +1885,6 @@ static void net_tcp_deliver(struct IdemipNetStorage *n, protocore_pcb *p, const 
 static uint8_t *net_rx_frame(uint16_t desc)
 {
     return mmgr_pars_storage_net_rx_frames + ((size_t)IDEMIP_DISPATCH_DESC_INDEX(desc) * IDEMIP_DMA_BUF_STRIDE);
-}
-
-// The IP header in the receive buffer of descriptor @p desc, whose frame a reassembler keeps.
-static uint8_t *net_kept_ip(const struct IdemipNetStorage *n, uint16_t desc)
-{
-    return net_rx_frame(desc) + n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(desc)];
 }
 
 // RFC 9293 sec 3.10.7.4 SHLD-31: the kept segments that RCV.NXT reached, in sequence order.
@@ -2229,13 +1987,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     }
     if ((act & IDEMIP_TCP_IN_ACT_ACKED) != 0u && acked != 0u)
     {
-        // An ACK of new data shows that the gateway works. One in each second is enough for the table.
         NetSend *const s = &n->send[tcb];
-        if (n->now_ms - s->gateway_ms >= NET_GATEWAY_ADVICE_MS)
-        {
-            s->gateway_ms = n->now_ms;
-            net_tcp_gateway_advise(n, tcb, IDEMIP_IP4_ADVICE_GOOD);
-        }
         const uint16_t freed = net_tcp_acked(n, tcb);
         if (net_tcb_load(n, tcb))
         {
@@ -2262,7 +2014,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
                 TcpOut.rtt(n->u.tcp_out);
                 s->rtt_timing = EMBED_FALSE;
             }
-            if (to->vars.snd_una == to->vars.snd_nxt)
+            if (tp->info.unacked == IDEMIP_TCP_PCB_NONE)
             {
                 TcpOut.rtx_stop(n->u.tcp_out);
             }
@@ -2282,7 +2034,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     // RFC 5681 sec 2: an ACK with no data that moves nothing forward, while sent data waits for its ACK, is a
     // duplicate. The third one sends the segment at SND.UNA again (RFC 5681 sec 3.2 step 2).
     if ((act & IDEMIP_TCP_IN_ACT_DUPACK) != 0u && text_len == 0u && net_tcb_load(n, tcb) &&
-        tp->vars.snd_una != tp->vars.snd_nxt)
+        tp->info.unacked != IDEMIP_TCP_PCB_NONE)
     {
         net_out_load(n);
         TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
@@ -2360,22 +2112,7 @@ static embed_bool net_tcb_reclaim(struct IdemipNetStorage *n)
     return EMBED_TRUE;
 }
 
-// The deadline of the delayed ACK of the loaded TCB @p tcb passed (RFC 9293 sec 3.8.6.3), and no segment carried the
-// ACK before it. A lone segment of the peer gets its ACK here. Without it, the peer sends the segment again.
-static void net_tcp_delack(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
-{
-    const TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    net_out_load(n);
-    TcpOut.delack_expire(n->u.tcp_out);
-    const TcpOutReply reply = to->reply;
-    net_out_keep(n);
-    net_tcb_store(n, tcb);
-    // Explicit cast keeps the eight control bits of the reply
-    (void)net_tcp_send(n, reply.seq, reply.ack, (uint8_t)reply.flags, NULL, 0u, p->tos, p->ttl);
-}
-
-// The deadlines of each TCB: the RFC 6298 retransmission timer, the delayed ACK of RFC 9293 sec 3.8.6.3, and the
-// TIME-WAIT timeout of sec 3.10.8.
+// The deadlines of each TCB: the RFC 6298 retransmission timer and the TIME-WAIT timeout of RFC 9293 sec 3.10.8.
 static void net_tcp_timers(struct IdemipNetStorage *n)
 {
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
@@ -2398,21 +2135,6 @@ static void net_tcp_timers(struct IdemipNetStorage *n)
             }
             continue;
         }
-        if (tp->ctl.ack_deadline != IDEMIP_TCP_TIMER_OFF && (int32_t)(n->now_ms - tp->ctl.ack_deadline) >= 0)
-        {
-            // The other deadlines of the TCB wait for the next pass.
-            net_tcp_delack(n, p, tcb);
-            net_tcp_output(n, tcb);
-            continue;
-        }
-        if (tp->ctl.persist_deadline != IDEMIP_TCP_TIMER_OFF && (int32_t)(n->now_ms - tp->ctl.persist_deadline) >= 0)
-        {
-            if (!net_tcp_persist(n, p, tcb))
-            {
-                net_tcp_gone(n, p, PROTOCORE_NET_ERR_ABRT, EMBED_TRUE);
-            }
-            continue;
-        }
         if (tp->ctl.rtx_deadline == 0u || (int32_t)(n->now_ms - tp->ctl.rtx_deadline) < 0)
         {
             net_tcp_output(n, tcb);
@@ -2431,13 +2153,8 @@ static void net_tcp_timers(struct IdemipNetStorage *n)
             net_tcp_gone(n, p, PROTOCORE_NET_ERR_ABRT, EMBED_TRUE);
             continue;
         }
-        const embed_bool r1 = to->res.r1;
         net_out_keep(n);
         net_tcb_store(n, tcb);
-        if (r1)
-        {
-            net_tcp_gateway_advise(n, tcb, IDEMIP_IP4_ADVICE_BAD); // RFC 9293 sec 3.8.3 (b)
-        }
         if (!net_tcb_load(n, tcb))
         {
             continue;
@@ -2540,119 +2257,23 @@ static void net_ip4_error(struct IdemipNetStorage *n, const uint8_t *ip, IdemIpI
     }
 }
 
-// Sends the ICMP error about the IP datagram @p ip of version @p version in @p frame. Where @p expired is EMBED_TRUE,
-// the error is Time Exceeded for a reassembly. Otherwise it is Port Unreachable. A link-layer multicast or broadcast
-// draws no error (RFC 1122 sec 3.2.2, RFC 4443 sec 2.4 (e)).
-static void net_ip_error(struct IdemipNetStorage *n, const uint8_t *frame, const uint8_t *ip, uint8_t version,
-                         embed_bool expired)
-{
-    if (!net_tx_hold(n) || (frame[0] & 1u) != 0u)
-    {
-        return;
-    }
-    if (version == 6u)
-    {
-        net6_error(n, ip, expired ? IDEMIP_ICMP6_TIME_EXCEEDED : IDEMIP_ICMP6_DEST_UNREACHABLE,
-                   expired ? IDEMIP_ICMP6_TE_REASSEMBLY : IDEMIP_ICMP6_DU_PORT_UNREACH);
-        return;
-    }
-    net_ip4_error(n, ip, expired ? IDEMIP_ICMP_TIME_EXCEEDED : IDEMIP_ICMP_DEST_UNREACHABLE,
-                  expired ? IDEMIP_ICMP_TE_REASSEMBLY : IDEMIP_ICMP_DU_PORT);
-}
-
 // RFC 1122 sec 4.1.3.1 and RFC 4443 sec 3.1: a datagram to a port with no binding draws Port Unreachable.
 static void net_udp_unreachable(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    // The two protocol numbers of UDP are the same (IDEMIP_IP4_PROTO_UDP, IDEMIP_IP6_NH_UDP).
-    if (di->drop == IDEMIP_DISPATCH_DROP_NO_PCB && di->proto == IDEMIP_IP4_PROTO_UDP)
-    {
-        net_ip_error(n, frame, frame + di->ip_off, di->ip_version, EMBED_FALSE);
-    }
-}
-
-// RFC 1122 sec 3.2.2.2: the gateway @p src says that @p gateway is the better first hop to @p dst. The table refuses a
-// message from another host than the first hop. A destination with a TCB keeps its row until the TCB closes. One more
-// destination has a row, and the next one takes its place.
-static void net_redirect4(struct IdemipNetStorage *n, uint32_t src, uint32_t dst, uint32_t gateway)
-{
-    if (dst == 0u)
-    {
-        return; // the message quotes no whole header
-    }
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    const Ip4RouteRedirectArgs redirect = {.dst = dst, .gw = gateway, .src = src};
-    const uint32_t last = n->redirect4;
-    ri->now_ms = n->now_ms;
-    ri->redirect_args = redirect;
-    Ip4Route.redirect(n->u.ip4_route);
-    if (ri->status == IDEMIP_BUSY && last != 0u && last != dst)
-    {
-        net_pmtu4_release(n, last);
-        n->redirect4 = 0u;
-        ri->redirect_args = redirect;
-        Ip4Route.redirect(n->u.ip4_route);
-    }
-    if (ri->status != IDEMIP_OK)
+    // The two protocol numbers of UDP are the same (IDEMIP_IP4_PROTO_UDP, IDEMIP_IP6_NH_UDP). A link-layer multicast or
+    // broadcast draws no error (RFC 1122 sec 3.2.2, RFC 4443 sec 2.4 (e)).
+    if (di->drop != IDEMIP_DISPATCH_DROP_NO_PCB || di->proto != IDEMIP_IP4_PROTO_UDP || (frame[0] & 1u) != 0u ||
+        !net_tx_hold(n))
     {
         return;
     }
-    if (n->redirect4 != dst)
+    if (di->ip_version == 6u)
     {
-        net_pmtu4_release(n, n->redirect4);
-        n->redirect4 = dst;
-    }
-}
-
-// Acts on the ICMPv4 message that the last Dispatch.input took. The frame is at @p frame. The message is a Redirect, or
-// the answer to a probe of a gateway.
-static void net_icmp4_act(struct IdemipNetStorage *n, const uint8_t *frame)
-{
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if (di->pcb_kind != IDEMIP_DISPATCH_PCB_ICMP || di->ip_version != 4u)
-    {
+        net6_error(n, frame + di->ip_off, IDEMIP_ICMP6_DEST_UNREACHABLE, IDEMIP_ICMP6_DU_PORT_UNREACH);
         return;
     }
-    const IcmpInIo *const ic = IDEMIP_ICMP_IN_IO(n->u.icmp_in);
-    const uint32_t src = idemip_ip4_src(frame + di->ip_off);
-    if ((ic->act & IDEMIP_ICMP_IN_ACT_ROUTE) != 0u)
-    {
-        net_redirect4(n, src, ic->quoted_dst, ic->gateway);
-    }
-    else if ((ic->act & IDEMIP_ICMP_IN_ACT_USER) != 0u && ic->type == (uint8_t)IDEMIP_ICMP_ECHO_REPLY &&
-             n->gateway_probed4 != 0u && src == n->gateway_probed4 && ic->id == n->gateway_probe4_id)
-    {
-        n->gateway_probed4 = 0u;
-        net_gateway_advise(n, src, IDEMIP_IP4_ADVICE_GOOD);
-    }
-}
-
-// The work that each pass owes the IPv4 gateways. RFC 1812 sec 5.3.12.3: the table takes no route through an interface
-// that is down. RFC 1122 sec 3.3.1.4: a gateway with no sign of life gets one ICMP Echo Request. Its Identifier is
-// random, thus a remote host cannot forge the answer.
-static void net_gateway_pass(struct IdemipNetStorage *n)
-{
-    Ip4RouteIo *const ri = IDEMIP_IP4_ROUTE_IO(n->u.ip4_route);
-    ri->now_ms = n->now_ms;
-    ri->link_args = (Ip4RouteLinkArgs){
-        .netif = 0u, .up = (embed_bool)(n->driver != NULL && n->driver->link != NULL && n->driver->link().up)};
-    Ip4Route.set_link(n->u.ip4_route);
-
-    const NetifIo *const ni = net_netif(n);
-    const uint32_t gateway = n->gateway_probe4;
-    if (gateway == 0u || ni == NULL || !net_tx_hold(n))
-    {
-        return;
-    }
-    n->gateway_probe4 = 0u;
-    n->gateway_probed4 = gateway;
-    // Explicit cast takes the low half of the random word
-    n->gateway_probe4_id = (uint16_t)protocore_platform_rand_u32();
-    icmp_build.echo(n->transmit + NET_IP4_OFF, (uint8_t)IDEMIP_ICMP_ECHO, n->gateway_probe4_id, 0u,
-                    IDEMIP_ICMP_ECHO_HDR_LEN);
-    net_gateway_advise(n, gateway, IDEMIP_IP4_ADVICE_PROBED);
-    (void)net_ip4_send(n, ni->addr, gateway, IDEMIP_IP4_PROTO_ICMP, 0u, IDEMIP_IP_DEFAULT_TTL,
-                       IDEMIP_ICMP_ECHO_HDR_LEN);
+    net_ip4_error(n, frame + di->ip_off, IDEMIP_ICMP_DEST_UNREACHABLE, IDEMIP_ICMP_DU_PORT);
 }
 
 // Builds one UDP datagram of @p len octets into the transmit buffer that interface 0 holds, and sends it with the TTL
@@ -2740,9 +2361,8 @@ static void net_dhcp_routes_add(struct IdemipNetStorage *n)
             continue;
         }
         // Explicit casts keep the flag bits in the octet of the row
-        const uint8_t flags = route->router != 0u
-                                  ? (uint8_t)(IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_REDIRECT_OK)
-                                  : (uint8_t)IDEMIP_IP4_ROUTE_F_STATIC;
+        const uint8_t flags = route->router != 0u ? (uint8_t)(IDEMIP_IP4_ROUTE_F_GATEWAY | IDEMIP_IP4_ROUTE_F_STATIC)
+                                                  : (uint8_t)IDEMIP_IP4_ROUTE_F_STATIC;
         ri->now_ms = n->now_ms;
         ri->add_args = (Ip4RouteAddArgs){.dst = route->dest, .mask = route->mask, .gw = route->router, .flags = flags};
         Ip4Route.add(n->u.ip4_route);
@@ -3047,6 +2667,9 @@ static void net_acd_pass(struct IdemipNetStorage *n)
 
 /** @brief RFC 2710 sec 3: the Hop-by-Hop Options header with the Router Alert option of RFC 2711, padded to 8. */
 #define NET_MLD_HBH_LEN 8u
+
+/** @brief RFC 3810 sec 5.2.15: the octets of an MLDv2 Report, which the MTU of the link less the two headers bounds. */
+#define NET_MLD_V2_CAP (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - NET_MLD_HBH_LEN)
 
 // Next Header ICMPv6, length 0, the Router Alert option of RFC 2711 sec 2 with the value 0 (MLD), and a PadN.
 static const uint8_t s_net6_mld_hbh[NET_MLD_HBH_LEN] = {IDEMIP_IP6_NH_ICMPV6, 0u, 0x05u, 0x02u, 0u, 0u, 0x01u, 0u};
@@ -3408,9 +3031,7 @@ static void net6_mld_v2(struct IdemipNetStorage *n)
         uint8_t *const hbh = n->transmit + NET_IP6_OFF;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hbh, .src = s_net6_mld_hbh, .bytes = NET_MLD_HBH_LEN);
         uint8_t *const msg = hbh + NET_MLD_HBH_LEN;
-        // RFC 3810 sec 5.2.15: the MTU of the link less the two headers bounds a Report.
-        mi->write_args =
-            (Mld6WriteArgs){.out = msg, .cap = (size_t)net6_link_mtu(n) - IDEMIP_IPV6_HDR_LEN - NET_MLD_HBH_LEN};
+        mi->write_args = (Mld6WriteArgs){.out = msg, .cap = NET_MLD_V2_CAP};
         Mld6.write(n->u.mld6);
         if (mi->status != IDEMIP_OK)
         {
@@ -4284,8 +3905,6 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
     if (nd->status == IDEMIP_OK)
     {
         n->retrans6_ms = nd->retrans_ms;
-        // Explicit cast narrows the MTU, which the ND unit holds from the IPv6 minimum to the Ethernet payload
-        n->link_mtu6 = (uint16_t)nd->link_mtu;
     }
     if (idemip_icmp6_ra_cur_hop(msg) != 0u)
     {
@@ -4558,8 +4177,7 @@ static embed_bool net6_udp_send(struct IdemipNetStorage *n, const uint8_t *bound
                                 uint8_t multicast_hops, const uint8_t *dst, uint16_t dst_port, const void *data,
                                 uint16_t len)
 {
-    // RFC 8200 sec 5: a packet does not pass the MTU of the link, and the adapter sends no fragments over IPv6.
-    if ((size_t)len > (size_t)net6_link_mtu(n) - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN)
+    if ((size_t)len > (size_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_UDP_HDR_LEN))
     {
         return EMBED_FALSE;
     }
@@ -4854,125 +4472,19 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     di->input_args.again = EMBED_FALSE; // each frame goes to Dispatch one time
     Dispatch.input(n->u.dispatch);
     net_answer(n, request);
-    net_icmp4_act(n, request);
     net6_nd_act(n, request);
     net_tcp_reopened(n);
     net_tcp_act(n, request);
     net_pmtu4_act(n, request);
-    net_pmtu6_act(n, request);
     net_udp_act(n, request);
     net_udp_unreachable(n, request);
     net_acd_arp(n, request, request_len);
-}
-
-// RFC 1122 sec 3.3.2: a host puts the fragments of a datagram together. Row @p row of the IPv4 reassembler holds each
-// fragment of one.
-//
-// The header of the first fragment is the header of the datagram. Its receive buffer has room for a whole Ethernet
-// frame, and the data of each later fragment goes behind it there. Thus the port takes no more memory, and it takes a
-// datagram of up to 1500 octets. Sec 3.3.2 asks for 576. A longer datagram goes to no socket.
-static void net_ip4_whole(struct IdemipNetStorage *n, uint8_t row)
-{
-    Ip4ReassIo *const re = IDEMIP_IP4_REASS_IO(n->u.ip4_reass);
-    const uint8_t codepoint = re->ecn;
-    const size_t data_len = re->total_len;
-    re->next_args.index = row;
-    Ip4Reass.next(n->u.ip4_reass); // the walk rises with the offset, and starts at the first fragment
-    const uint8_t *const frame = net_rx_frame(re->desc);
-    uint8_t *const ip = net_kept_ip(n, re->desc);
-    const size_t hdr_len = re->hdr_len;
-    const size_t ip_off = n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(re->desc)];
-    if (ip_off + hdr_len + data_len <= IDEMIP_DMA_FRAME_MAX)
-    {
-        Ip4Reass.next(n->u.ip4_reass);
-        while (re->status == IDEMIP_OK)
-        {
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ip + hdr_len + re->off,
-                       .src = net_kept_ip(n, re->desc) + re->hdr_len, .bytes = re->len);
-            Ip4Reass.next(n->u.ip4_reass);
-        }
-        // Explicit cast narrows the length, which IDEMIP_DMA_FRAME_MAX holds below 65536
-        idemip_ip4_set_total_len(ip, (uint16_t)(hdr_len + data_len));
-        idemip_ip4_set_flags_frag(ip, 0u);
-        // RFC 3168 sec 5.3: a router can set CE on any fragment, and the datagram must keep it.
-        // Explicit cast keeps the octet of the field
-        idemip_ip4_set_tos(ip, (uint8_t)((idemip_ip4_tos(ip) & ~IDEMIP_ECN_MASK) | codepoint));
-        idemip_ip4_recksum(ip);
-        net_frame_in(n, frame, ip_off + hdr_len + data_len, IDEMIP_DISPATCH_DESC_NONE, 0u);
-    }
-    // The flush phase of the scheduler gives each descriptor of the row back.
-    re->release_args.index = row;
-    Ip4Reass.release(n->u.ip4_reass);
-}
-
-// RFC 8200 sec 4.5: the same for row @p row of the IPv6 reassembler. The packet has no Fragment header. Thus the data
-// of the first fragment moves down over that header. The Next Header field in front of it then takes the value that the
-// Fragment header had. A node must accept a packet of 1500 octets, and the receive buffer has room for that.
-static void net_ip6_whole(struct IdemipNetStorage *n, uint8_t row)
-{
-    Ip6ReassIo *const re = IDEMIP_IP6_REASS_IO(n->u.ip6_reass);
-    const uint8_t codepoint = re->ecn;
-    const uint8_t next_hdr = re->next_hdr;
-    const uint8_t count = re->frag_count;
-    const uint16_t payload_len = re->total_len;
-    re->frag_args = (Ip6ReassFragArgs){.datagram = row, .index = 0u};
-    Ip6Reass.frag_at(n->u.ip6_reass); // the index rises with the offset, and 0 is the first fragment
-    const uint8_t *const frame = net_rx_frame(re->frag_desc);
-    uint8_t *const ip6 = net_kept_ip(n, re->frag_desc);
-    const size_t ip_off = n->kept_ip_off[IDEMIP_DISPATCH_DESC_INDEX(re->frag_desc)];
-    const size_t hdrs_len = (size_t)re->frag_hdr_len - IDEMIP_IP6_FRAG_HDR_LEN;
-    const size_t len = ip_off + IDEMIP_IPV6_HDR_LEN + payload_len;
-    if (len <= IDEMIP_DMA_FRAME_MAX)
-    {
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = ip6 + hdrs_len, .src = ip6 + re->frag_hdr_len,
-                   .bytes = re->frag_len);
-        for (uint8_t i = 1u; i < count; i++)
-        {
-            re->frag_args.index = i;
-            Ip6Reass.frag_at(n->u.ip6_reass);
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ip6 + hdrs_len + re->frag_offset,
-                       .src = net_kept_ip(n, re->frag_desc) + re->frag_hdr_len, .bytes = re->frag_len);
-        }
-        size_t field = IDEMIP_IP6_OFF_NEXT_HDR;
-        for (size_t at = IDEMIP_IPV6_HDR_LEN; at < hdrs_len; at += idemip_ip6_ext_len(ip6 + at))
-        {
-            field = at; // the first octet of an extension header is its Next Header (RFC 8200 sec 4.3)
-        }
-        ip6[field] = next_hdr;
-        idemip_ip6_set_payload_len(ip6, payload_len);
-        // RFC 3168 sec 5.3, as above. The codepoint is the low two bits of the Traffic Class, which end the high half
-        // of the second octet (RFC 8200 sec 3). Explicit cast keeps the octet
-        ip6[1] = (uint8_t)((ip6[1] & ~(IDEMIP_ECN_MASK << 4)) | ((uint32_t)codepoint << 4));
-        net_frame_in(n, frame, len, IDEMIP_DISPATCH_DESC_NONE, 0u);
-    }
-    for (uint8_t i = 0u; i < count; i++)
-    {
-        re->frag_args.index = i;
-        Ip6Reass.frag_at(n->u.ip6_reass);
-        IDEMIP_DMA_IO(n->u.dma[0])->desc_args.index = IDEMIP_DISPATCH_DESC_INDEX(re->frag_desc);
-        Dma.unpin(n->u.dma[0]);
-    }
-    re->drop_args.datagram = row;
-    Ip6Reass.drop(n->u.ip6_reass);
-}
-
-// RFC 1122 sec 3.3.2 and RFC 8200 sec 4.5: a datagram goes when a fragment of it does not come in time. Its source
-// gets an ICMP Time Exceeded where the first fragment came. The step of the scheduler lends that fragment.
-static void net_reass_expired(struct IdemipNetStorage *n)
-{
-    const TickIo *const ti = IDEMIP_TICK_IO(n->u.tick);
-    if (ti->reasm_timeout && ti->desc != IDEMIP_DISPATCH_DESC_NONE)
-    {
-        net_ip_error(n, net_rx_frame(ti->desc), net_kept_ip(n, ti->desc),
-                     ti->unit == IDEMIP_TICK_UNIT_IP6_DROP ? 6u : 4u, EMBED_TRUE);
-    }
 }
 
 // Drains the receive ring of interface 0. Each frame goes through Dispatch, and this file acts on what it decided
 // before the descriptor goes back. A unit that pinned the frame keeps it past the post.
 static void net_drain(struct IdemipNetStorage *n)
 {
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
     DmaIo *const mi = IDEMIP_DMA_IO(n->u.dma[0]);
     for (uint16_t guard = 0u; guard < IDEMIP_RX_DESCRIPTORS; guard++)
     {
@@ -4985,20 +4497,8 @@ static void net_drain(struct IdemipNetStorage *n)
         // request first.
         const uint8_t descriptor = mi->index;
         net_frame_in(n, mi->buf, mi->len, descriptor, 0u);
-        const embed_bool whole = (embed_bool)((di->act & IDEMIP_DISPATCH_ACT_REASSEMBLED) != 0u);
-        const uint8_t row = di->datagram;
-        // Explicit cast narrows the offset, which a link header with its tags holds below 256
-        n->kept_ip_off[descriptor] = (uint8_t)di->ip_off;
         mi->desc_args.index = descriptor;
         Dma.rx_post(n->u.dma[0]);
-        if (whole && di->ip_version == 6u)
-        {
-            net_ip6_whole(n, row);
-        }
-        else if (whole)
-        {
-            net_ip4_whole(n, row);
-        }
     }
 }
 
@@ -5150,11 +4650,9 @@ void protocore_net_pass(void)
                                    p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
             }
         }
-        net_reass_expired(n);
         Tick.flush(n->u.tick);
     }
     net_arp_flush(n);
-    net_gateway_pass(n);
     net6_pass(n);
     net_tcp_timers(n);
     net_pmtu4_pass(n);
@@ -5253,7 +4751,6 @@ static embed_bool net_units_up(struct IdemipNetStorage *n)
     n->v6_up = EMBED_FALSE;
     n->hop_limit6 = 0u;
     n->retrans6_ms = 0u;
-    n->link_mtu6 = 0u;
     n->router_share_key = protocore_platform_rand_u32();
 #if !PROTOCORE_NET_IID_EUI64
     // The clear above took the keys out of Iid, and the next identifier seeds it again. A key of this boot that no
@@ -6185,24 +5682,15 @@ void protocore_net_recved(const protocore_pcb *p, uint16_t len)
     {
         return;
     }
-    NetSend *const s = &n->send[p->index];
-    // Explicit cast narrows the difference of two 16-bit values, which the test holds at zero or more
-    s->unread = len < s->unread ? (uint16_t)(s->unread - len) : 0u;
-    // RFC 9293 sec 3.8.6.2.2 MUST-39: the right edge of the window moves by one segment or by half of the buffer, and
-    // by no less. TcpOut holds the rule, and asks for the ACK that tells the peer of the new edge.
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    const uint16_t mss = net_mss(n);
-    net_out_load(n);
-    to->wnd_args = (TcpOutWndArgs){.rcv_buff = PROTOCORE_NET_RCV_WND, .rcv_user = s->unread, .eff_snd_mss = mss};
-    TcpOut.wnd_open(n->u.tcp_out);
-    const embed_bool update = (embed_bool)(to->status == IDEMIP_OK && to->res.wnd_update);
-    const TcpOutReply reply = to->reply;
-    net_out_keep(n);
+    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    const uint32_t before = tp->vars.rcv_wnd;
+    const uint32_t after = before + len > PROTOCORE_NET_RCV_WND ? PROTOCORE_NET_RCV_WND : before + len;
+    tp->vars.rcv_wnd = after;
     net_tcb_store(n, p->index);
-    if (update)
+    // RFC 9293 sec 3.8.6.2.2: the receiver tells the peer of a window that opened by one MSS or more, or from zero.
+    if (before == 0u || (after - before) >= net_mss(n) || after == PROTOCORE_NET_RCV_WND)
     {
-        // Explicit cast keeps the eight control bits of the reply
-        (void)net_tcp_send(n, reply.seq, reply.ack, (uint8_t)reply.flags, NULL, 0u, p->tos, p->ttl);
+        (void)net_tcp_send(n, tp->vars.snd_nxt, tp->vars.rcv_nxt, IDEMIP_TCP_ACK, NULL, 0u, p->tos, p->ttl);
     }
 }
 

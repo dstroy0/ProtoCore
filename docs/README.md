@@ -599,10 +599,6 @@ src/
 │   │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   │   ├── quic_packet.c
 │   │   │   │   │   └── quic_packet.h
-│   │   │   │   ├── quic_pn/
-│   │   │   │   │   ├── CMakeLists.txt
-│   │   │   │   │   ├── quic_pn.c
-│   │   │   │   │   └── quic_pn.h
 │   │   │   │   ├── quic_server/
 │   │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   │   ├── quic_server.c

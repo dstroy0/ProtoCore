@@ -1170,7 +1170,6 @@ test/unit/src/network_drivers/presentation/codec/multipart/test_multipart/test_m
 test/unit/src/network_drivers/presentation/http/http2/test_h2_frame/test_h2_frame.c	13
 test/unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn/test_h3_conn.c	1
 test/unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server/test_h3_server.c	1
-test/unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn/test_quic_conn.c	5
 test/unit/src/network_drivers/presentation/http/http3/test_dtls_tls13/test_dtls_tls13.c	2
 test/unit/src/network_drivers/presentation/http/http3/test_h3_frame/test_h3_frame.c	15
 test/unit/src/network_drivers/presentation/http/http3/test_qpack/test_qpack.c	16

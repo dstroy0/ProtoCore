@@ -4235,7 +4235,6 @@ protocore_env(native_h3_conn
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -4281,7 +4280,6 @@ protocore_env(native_h3_e2e
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -4405,7 +4403,6 @@ protocore_env(native_h3_server
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
     "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http_fields/http_fields.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "BODY_BUF_SIZE=512"
     "PROTOCORE_ENFORCE_HOST_HEADER=0"
@@ -5132,92 +5129,6 @@ protocore_env(native_idemip_net_dhcp6
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h).
-protocore_env(native_idemip_net_frag_small
-  SUITE unit/ports/idemip/test_idemip_net_fragments
-  SOURCES
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_UDP=1"
-    "PROTOCORE_RX_BUFFERS=8"
-    "IDEMIP_TX_DESCRIPTORS=2"
-    "IDEMIP_TCP_PCBS=2"
-    "IDEMIP_IP4_REASS_FRAGS=2"
-    "IDEMIP_IP6_REASS_FRAGS=2"
-    "IDEMIP_TCP_OOSEQ_SEGS=1"
-    "IDEMIP_ARP_PENDING=1"
-    "IDEMIP_ND6_PENDING=0"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# The fragments that the idemIP adapter takes on the host, over IPv4 and IPv6.
-protocore_env(native_idemip_net_fragments
-  SUITE unit/ports/idemip/test_idemip_net_fragments
-  SOURCES
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_UDP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# The IPv4 gateways of the idemIP adapter on the host, against the peer.
-protocore_env(native_idemip_net_gateway4
-  SUITE unit/ports/idemip/test_idemip_net_gateway4
-  SOURCES
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_UDP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
 # The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store.
 protocore_env(native_idemip_net_iid
   SUITE unit/ports/idemip/test_idemip_net_iid
@@ -5329,33 +5240,6 @@ protocore_env(native_idemip_net_nd6
 # Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway.
 protocore_env(native_idemip_net_pmtu4
   SUITE unit/ports/idemip/test_idemip_net_pmtu4
-  SOURCES
-    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
-    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
-    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
-    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
-    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
-    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-  DEFINES
-    "PROTOCORE_HAS_NET_STACK=1"
-    "PROTOCORE_ENABLE_UDP=1"
-    "PROTOCORE_ENABLE_TCP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
-# Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router.
-protocore_env(native_idemip_net_pmtu6
-  SUITE unit/ports/idemip/test_idemip_net_pmtu6
   SOURCES
     "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
     "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
@@ -8536,7 +8420,6 @@ protocore_env(native_quic_conn
     "${PROTOCORE_ROOT}/src/crypto/mac/hmac_sha384/hmac_sha384.c"
     "${PROTOCORE_ROOT}/src/crypto/kdf/hkdf_sha384/hkdf_sha384.c"
     "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
@@ -8614,26 +8497,6 @@ protocore_env(native_quic_packet_rfc
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# QUIC packet numbers: the packets that came, the ones in flight, ACK ranges and loss.
-protocore_env(native_quic_pn
-  SUITE unit/src/network_drivers/presentation/http/http3/test_quic_pn
-  SOURCES
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_frame/quic_frame.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_varint/quic_varint.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
-  DEFINES
-    "PROTOCORE_ENABLE_HTTP3=1"
-    "PROTOCORE_ENABLE_UDP=1"
-  LIBS
-    pc_idemip
-  INCLUDES
-    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
-    "${PROTOCORE_ROOT}/test/support"
-    "${PROTOCORE_ROOT}/src"
-    "${PROTOCORE_ROOT}/."
-    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
-)
-
 # HTTP/3 server glue (network_drivers/presentation/http/http3/quic_server): the UDP-facing pool that routes datagrams by Destination Connection ID to a pool of QuicConn + H3Conn engines.
 protocore_env(native_quic_server
   SUITE unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server
@@ -8677,7 +8540,6 @@ protocore_env(native_quic_server
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
     "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
-    "${PROTOCORE_ROOT}/src/network_drivers/presentation/http/http3/quic_pn/quic_pn.c"
   DEFINES
     "PROTOCORE_ENABLE_HTTP3=1"
     "PROTOCORE_HAS_NET_STACK=1"

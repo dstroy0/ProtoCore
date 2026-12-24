@@ -2738,8 +2738,7 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_conn/test_h3_conn"
@@ -2779,8 +2778,7 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
         "env/http/test_h3_e2e"
@@ -2877,8 +2875,7 @@
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<network_drivers/presentation/http/http_fields/http_fields.c>",
-        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server"
@@ -5186,8 +5183,7 @@
         "+<crypto/hash/sha384/sha384.c>",
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/quic_conn/test_quic_conn"
@@ -5235,21 +5231,6 @@
       ]
     },
     
-    "native_quic_pn": {
-      "desc": "QUIC packet numbers: the packets that came, the ones in flight, ACK ranges and loss.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_HTTP3=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
-      ],
-      "src": [
-        "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
-        "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
-      ],
-      "tests": [
-        "unit/src/network_drivers/presentation/http/http3/test_quic_pn"
-      ]
-    },
     "native_quic_packet_rfc": {
       "desc": "QUIC packet headers and packet-number coding (network_drivers/presentation/http/http3/quic_packet, RFC 9000 sec 17). The suite covers the client Initial, server Initial, Retry and short headers RFC 9001 Appendix A prints as hex, parsed field by field and two of them rebuilt; the Table 5 long packet types; the Fixed Bit requirement; the sec 17.2.1 Version Negotiation packet; the connection-ID and packet-number-length bounds; and the packet-number encode/decode worked examples of RFC 9000 Appendix A.2 and A.3.",
       "flags": [
@@ -5313,8 +5294,7 @@
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>",
-        "+<network_drivers/presentation/http/http3/quic_pn/quic_pn.c>"
+        "+<src/server/storage/mnt/mnt.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server"
@@ -9603,28 +9583,6 @@
         "unit/ports/idemip/test_idemip_net_dhcp6"
       ]
     },
-    
-    "native_idemip_net_gateway4": {
-      "desc": "The IPv4 gateways of the idemIP adapter on the host, against the peer. It covers the ICMP Redirect, the probe of a silent gateway and the way around a dead one.",
-      "flags": [
-        "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
-      ],
-      "src": [
-        "+<ports/idemip/idemip_net.c>",
-        "+<src/server/core/worker/worker.c>",
-        "+<src/shared/ip/ip.c>",
-        "+<src/shared/hex/hex.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<src/network_drivers/transport/net_addr/net_addr.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>"
-      ],
-      "tests": [
-        "unit/ports/idemip/test_idemip_net_gateway4"
-      ]
-    },
 
     "native_idemip_net_nd6": {
       "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection. It covers the RFC 8028 choice of the router and the source in a link with two prefixes.",
@@ -9763,29 +9721,6 @@
       ]
     },
 
-    "native_idemip_net_pmtu6": {
-      "desc": "Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router. It covers the Packet Too Big of RFC 8201 sec 4, the check of RFC 5927 sec 4.1, and the timeout of RFC 8201 sec 5.3. It covers the MTU option of a Router Advertisement (RFC 4861 sec 6.3.4), which bounds each TCP segment and each UDP datagram.",
-      "flags": [
-        "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_UDP=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
-      ],
-      "src": [
-        "+<ports/idemip/idemip_net.c>",
-        "+<src/server/core/worker/worker.c>",
-        "+<src/shared/ip/ip.c>",
-        "+<src/shared/hex/hex.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<src/network_drivers/transport/net_addr/net_addr.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>"
-      ],
-      "tests": [
-        "unit/ports/idemip/test_idemip_net_pmtu6"
-      ]
-    },
-
     "native_idemip_net_refusals": {
       "desc": "The errors of the idemIP adapter. Each public call runs before the stack starts, with a NULL argument, on a block of another kind, and with a full table.",
       "flags": [
@@ -9805,58 +9740,6 @@
       ],
       "tests": [
         "unit/ports/idemip/test_idemip_net_refusals"
-      ]
-    },
-    
-    "native_idemip_net_fragments": {
-      "desc": "The fragments that the idemIP adapter takes on the host, over IPv4 and IPv6. A datagram arrives whole in each order of its fragments (RFC 1122 sec 3.3.2, RFC 8200 sec 4.5), keeps the congestion mark of a fragment (RFC 3168 sec 5.3), and gives its buffers back. A timeout draws Time Exceeded, and the ICMP errors have a rate limit (RFC 4443 sec 2.4 (f)).",
-      "flags": [
-        "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
-      ],
-      "src": [
-        "+<ports/idemip/idemip_net.c>",
-        "+<src/server/core/worker/worker.c>",
-        "+<src/shared/ip/ip.c>",
-        "+<src/shared/hex/hex.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<src/network_drivers/transport/net_addr/net_addr.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>"
-      ],
-      "tests": [
-        "unit/ports/idemip/test_idemip_net_fragments"
-      ]
-    },
-    
-    "native_idemip_net_frag_small": {
-      "desc": "The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). It has 8 receive buffers and 2 fragments of each IP version. No frame that waits on ND stays in a receive buffer.",
-      "flags": [
-        "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_UDP=1",
-        "-DPROTOCORE_RX_BUFFERS=8",
-        "-DIDEMIP_TX_DESCRIPTORS=2",
-        "-DIDEMIP_TCP_PCBS=2",
-        "-DIDEMIP_IP4_REASS_FRAGS=2",
-        "-DIDEMIP_IP6_REASS_FRAGS=2",
-        "-DIDEMIP_TCP_OOSEQ_SEGS=1",
-        "-DIDEMIP_ARP_PENDING=1",
-        "-DIDEMIP_ND6_PENDING=0"
-      ],
-      "src": [
-        "+<ports/idemip/idemip_net.c>",
-        "+<src/server/core/worker/worker.c>",
-        "+<src/shared/ip/ip.c>",
-        "+<src/shared/hex/hex.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<src/network_drivers/transport/net_addr/net_addr.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>",
-        "+<src/server/storage/mnt/mnt.c>"
-      ],
-      "tests": [
-        "unit/ports/idemip/test_idemip_net_fragments"
       ]
     },
 
