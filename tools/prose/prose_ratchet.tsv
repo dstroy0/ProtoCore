@@ -1153,7 +1153,6 @@ test/unit/src/network_drivers/application/binary_asset_blobs/test_binary_asset_b
 test/unit/src/network_drivers/application/mdns_service/test_mdns_service/test_mdns_service.c	26
 test/unit/src/network_drivers/application/ntp_service/test_ntp_service/test_ntp_service.c	20
 test/unit/src/network_drivers/application/scp/test_scp/test_scp.c	28
-test/unit/src/network_drivers/application/scp/test_ssh_scp/test_ssh_scp.c	15
 test/unit/src/network_drivers/application/smb/test_pentest/test_pentest.c	20
 test/unit/src/network_drivers/application/smb/test_spnego/test_spnego.c	18
 test/unit/src/network_drivers/datalink/promisc/test_promisc/test_promisc.c	23

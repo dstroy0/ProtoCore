@@ -5856,14 +5856,17 @@
       ]
     },
     "native_scp_server": {
-      "desc": "The SCP server (application/scp/ssh_scp/ssh_scp.c). The suite covers the rcp SINK state machine over an exec \"scp -t <path>\" channel - ready ack, C<mode> <size> <name> control line, streamed data, end-of-record byte, final ack. The rcp protocol has no specification; the oracle is OpenSSH's observed control flow, stated as such in the suite. Nothing else in the matrix compiles this file.",
+      "desc": "The SCP server (application/scp/ssh_scp/ssh_scp.c) on a live connection of the host link. The suite runs each transfer of the rcp protocol: an upload of several files, a record of times, a target that is a file or a directory, a download that follows the window of the client, and each error with its record and its exit status (RFC 4254 sec 6.10). No document specifies rcp, and the oracle is the control flow of the OpenSSH client and server.",
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_SSH_MAX_CHANNELS=3",
         "-DPROTOCORE_ENABLE_MNT=1",
         "-DPROTOCORE_ENABLE_SSH_SCP=1",
         "-DPROTOCORE_ENABLE_MULTIPART=1",
-        "-DPROTOCORE_ENABLE_TCP=1"
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_MNT_RAM_FILES=8",
+        "-DPROTOCORE_MNT_RAM_FILE_SIZE=2048"
       ],
       "src": [
         "+<shared/ip/ip.c>",

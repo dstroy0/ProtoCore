@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """SFTP and SCP interop: move files to and from the SSH server of the device with the OpenSSH clients.
 
@@ -375,6 +375,21 @@ def run(args) -> bool:
                               "scp_" + local], route, args)  # fmt: skip
         pr.check(f"scp -O takes {local} back through the rcp source with each byte the same",
                  code == 0 and _same("scp_" + local, data), _last(err) if code else "")  # fmt: skip
+
+    # One command sends each file to one sink, with a record of times for each (-p). A target with no path is the root.
+    (_WORK / "second.txt").write_bytes(_SMALL[::-1])
+    code, out, err = _run([scp, "-O", "-p", "-P", str(args.port)] + _options(args) + ["small.txt", "second.txt",
+                          f"{remote}:"], route, args)  # fmt: skip
+    pr.check("scp -O -p puts two files in one command, into the root", code == 0, _last(err) if code else "")
+    code, out, err = _run([scp, "-O", "-P", str(args.port)] + _options(args) + [f"{remote}:/second.txt",
+                          "scp_second.txt"], route, args)  # fmt: skip
+    pr.check("the second file of the command comes back with each byte the same",
+             code == 0 and _same("scp_second.txt", _SMALL[::-1]), _last(err) if code else "")  # fmt: skip
+    code, out, err = _run([scp, "-O", "-P", str(args.port)] + _options(args) + [f"{remote}:/none", "scp_none"],
+                          route, args)  # fmt: skip
+    pr.check("scp -O of a missing file gives the error of the server and a bad status",
+             code not in (0, None) and "no such file" in err and not (_WORK / "scp_none").exists(),
+             _last(err))  # fmt: skip
 
     _raw_checks(pr, route, args)
 

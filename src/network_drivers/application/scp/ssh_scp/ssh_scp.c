@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -90,36 +90,50 @@ static const char SCP_ERR_CREATE[] = "\x02"
                                      "cannot create file\n";
 static const char SCP_ERR_WRITE[] = "\x02"
                                     "write error\n";
+static const char SCP_ERR_BUSY[] = "\x02"
+                                   "another transfer runs on this connection\n";
 
-static void protocore_scp_end(ScpConn *c); // called above its definition; static hides the header's
+// The first octet of a record that tells of a file that the source cannot send. The source goes on with its next file.
+#define SCP_RECORD_WARNING '\x01'
+// The first octet of a record with the times of the next file (scp -p). The stores of this library take no times.
+#define SCP_RECORD_TIMES 'T'
 
-// A refused send means that the peer left, and a peer that left sends nothing back. Thus the transfer ends, and writes
-// no more records into a channel that nobody reads.
-static void ack(ScpConn *c, uint8_t byte)
+// Sends one record to the client on @p channel. False when the connection refuses it, thus when the peer left.
+static embed_bool channel_put(uint8_t slot, uint32_t channel, const void *record, size_t len)
 {
-    SshConnectionV.chan.slot = c->slot;
-    SshConnectionV.chan.channel = c->channel;
-    SshConnectionV.chan.data = &byte;
-    SshConnectionV.chan.len = 1;
-    SshConnection.channel_send_data(protocore_ssh_connection_span());
-    if (SshConnectionV.i32 < 0)
-    {
-        protocore_scp_end(c);
-    }
-}
-/** @brief Send one complete error record. @p len is `sizeof(record) - 1`, resolved at compile time. */
-static void err_ack(ScpConn *c, const char *rec, size_t len)
-{
-    SshConnectionV.chan.slot = c->slot;
-    SshConnectionV.chan.channel = c->channel;
-    SshConnectionV.chan.data = (const uint8_t *)(rec);
+    SshConnectionV.chan.slot = slot;
+    SshConnectionV.chan.channel = channel;
+    SshConnectionV.chan.data = (const uint8_t *)record;
     SshConnectionV.chan.len = len;
     SshConnection.channel_send_data(protocore_ssh_connection_span());
-    if (SshConnectionV.i32 < 0)
-    {
-        protocore_scp_end(c);
-    }
+    return (embed_bool)(SshConnectionV.i32 >= 0);
 }
+
+// The program of @p channel ends: the exit status @p status (RFC 4254 sec 6.10), then EOF and CLOSE (sec 5.3). The
+// scp client reads the status, and a channel that closes with none is a lost connection to it.
+static void channel_end(uint8_t slot, uint32_t channel, uint32_t status)
+{
+    SshConnectionV.chan.slot = slot;
+    SshConnectionV.chan.channel = channel;
+    SshConnectionV.chan.exit_status = status;
+    SshConnection.channel_send_exit_status(protocore_ssh_connection_span());
+    SshConnectionV.chan.slot = slot;
+    SshConnectionV.chan.channel = channel;
+    SshConnection.channel_send_eof(protocore_ssh_connection_span());
+    SshConnectionV.chan.slot = slot;
+    SshConnectionV.chan.channel = channel;
+    SshConnection.channel_send_close(protocore_ssh_connection_span());
+}
+
+// The open channel @p channel of connection @p slot, or NULL.
+static SshChannel *channel_of(uint8_t slot, uint32_t channel)
+{
+    SshConnectionV.chan.slot = slot;
+    SshConnectionV.chan.id = channel;
+    SshConnection.chan_by_id(protocore_ssh_connection_span());
+    return SshConnectionV.found;
+}
+
 static void close_file(ScpConn *c)
 {
     if (c->fh >= 0)
@@ -129,28 +143,71 @@ static void close_file(ScpConn *c)
         c->fh = -1;
     }
 }
-// The program of the channel ends: the exit status @p status (RFC 4254 sec 6.10), then EOF and CLOSE (sec 5.3). The
-// scp client reads the status, and a channel that closes with none is a lost connection to it.
-static void scp_finish(ScpConn *c, uint32_t status)
+
+// The transfer stops: its file closes, its state ends, and its entry is free. This sends nothing.
+static void scp_stop(ScpConn *c)
 {
     close_file(c);
+    c->st = PROTOCORE_NONE;
     c->active = EMBED_FALSE;
-    SshConnectionV.chan.slot = c->slot;
-    SshConnectionV.chan.channel = c->channel;
-    SshConnectionV.chan.exit_status = status;
-    SshConnection.channel_send_exit_status(protocore_ssh_connection_span());
-    SshConnectionV.chan.slot = c->slot;
-    SshConnectionV.chan.channel = c->channel;
-    SshConnection.channel_send_eof(protocore_ssh_connection_span());
-    SshConnectionV.chan.slot = c->slot;
-    SshConnectionV.chan.channel = c->channel;
-    SshConnection.channel_send_close(protocore_ssh_connection_span());
 }
 
-// A transfer that failed, or a peer that left, ends with the exit status 1.
-static void protocore_scp_end(ScpConn *c)
+// The transfer ends with the exit status @p status.
+static void scp_finish(ScpConn *c, uint32_t status)
 {
+    scp_stop(c);
+    channel_end(c->slot, c->channel, status);
+}
+
+// The transfer fails: the client gets the error record @p record, then the exit status 1. When the peer left, the
+// record does not go out, and the transfer ends in the same way.
+static void scp_fail(ScpConn *c, const char *record, size_t len)
+{
+    (void)channel_put(c->slot, c->channel, record, len);
     scp_finish(c, 1u);
+}
+
+// Sends a part of the exchange. A refused send ends the transfer, because nobody reads the channel.
+static void scp_put(ScpConn *c, const void *record, size_t len)
+{
+    if (!channel_put(c->slot, c->channel, record, len))
+    {
+        scp_finish(c, 1u);
+    }
+}
+
+static void ack(ScpConn *c)
+{
+    static const uint8_t ACK_OK = PROTOCORE_SCP_ACK_OK;
+    scp_put(c, &ACK_OK, sizeof(ACK_OK));
+}
+
+// Asks the store for the facts of the path that the command names. False when nothing has that name.
+static embed_bool target_stat(const ScpConn *c, protocore_mnt_stat *st)
+{
+    Fs.path.root = SSH_SCP_CTX(protocore_ssh_scp_span())->root;
+    Fs.path.dir = c->dest;
+    Fs.path.name = "";
+    Fs.io.stat = st;
+    Fs.stat(protocore_filesystem_span());
+    return Fs.ok;
+}
+
+// Opens @p name in the path that the command names, or that path itself when @p name is empty.
+static void target_open(ScpConn *c, const char *name, protocore_mnt_mode mode)
+{
+    Fs.path.root = SSH_SCP_CTX(protocore_ssh_scp_span())->root;
+    Fs.path.dir = c->dest;
+    Fs.path.name = name;
+    Fs.io.mode = mode;
+    Fs.open(protocore_filesystem_span());
+    c->fh = Fs.i32;
+}
+
+// The length of the path that the command names. The parse of the command gives no empty path.
+static size_t target_len(const ScpConn *c)
+{
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest));
 }
 
 // --- the rcp SOURCE: a download -------------------------------------------------------------------
@@ -160,31 +217,19 @@ static void protocore_scp_end(ScpConn *c)
 // one 0. Any other byte opens an error record, and ends the transfer.
 
 // Open the file that the -f names, and wait for the sink. A file that is not there, or a directory, is an error record.
+// A path that ends with '/' names a directory, and never a file.
 static void source_open(ScpConn *c)
 {
-    uint8_t *work = protocore_ssh_scp_span();
     protocore_mnt_stat st = {0};
-    Fs.path.root = SSH_SCP_CTX(work)->root;
-    Fs.path.dir = c->dest;
-    Fs.path.name = "";
-    Fs.io.stat = &st;
-    Fs.stat(protocore_filesystem_span());
-    if (!Fs.ok || st.is_dir)
+    if (!target_stat(c, &st) || st.is_dir || c->dest[target_len(c) - 1u] == '/')
     {
-        err_ack(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
-        protocore_scp_end(c);
+        scp_fail(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
         return;
     }
-    Fs.path.root = SSH_SCP_CTX(work)->root;
-    Fs.path.dir = c->dest;
-    Fs.path.name = "";
-    Fs.io.mode = PROTOCORE_MNT_READ;
-    Fs.open(protocore_filesystem_span());
-    c->fh = Fs.i32;
+    target_open(c, "", PROTOCORE_MNT_READ);
     if (c->fh < 0)
     {
-        err_ack(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
-        protocore_scp_end(c);
+        scp_fail(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
         return;
     }
     c->remaining = st.size;
@@ -193,17 +238,9 @@ static void source_open(ScpConn *c)
 
 // The octets that the window of the peer takes now, of the @p want that the transfer has to send. Zero while the window
 // has no room, until the peer opens it with WINDOW_ADJUST.
-static uint32_t source_budget(const ScpConn *c, uint32_t want)
+static uint32_t source_budget(SshChannel *channel, uint32_t want)
 {
-    SshConnectionV.chan.slot = c->slot;
-    SshConnectionV.chan.id = c->channel;
-    SshConnection.chan_by_id(protocore_ssh_connection_span());
-    SshChannel *const ch = SshConnectionV.found;
-    if (ch == NULL)
-    {
-        return 0u;
-    }
-    SshConnectionV.flow.f = &ch->flow;
+    SshConnectionV.flow.f = &channel->flow;
     SshConnectionV.flow.want = want;
     SshConnection.flow_send_cap(protocore_ssh_connection_span());
     return SshConnectionV.u32;
@@ -211,31 +248,16 @@ static uint32_t source_budget(const ScpConn *c, uint32_t want)
 
 // Send the file as the window takes it, and the end-of-record byte after its last octet. The poll of the connection
 // calls this again until the file is out.
-static void source_pump(ScpConn *c)
+static void source_pump(ScpConn *c, SshChannel *channel)
 {
-    uint8_t *work = protocore_ssh_scp_span();
-    while (c->active && c->st == SRC_SEND)
+    uint8_t *const chunk = SSH_SCP_CTX(protocore_ssh_scp_span())->chunk;
+    while (c->st == SRC_SEND) // a refused send stops the transfer, and its state then ends
     {
-        if (c->remaining == 0u)
-        {
-            if (source_budget(c, 1u) == 0u)
-            {
-                return;
-            }
-            SshNetworkV.ssh_slot = c->slot;
-            SshNetwork.payload_region(protocore_ssh_network_span());
-            if (SshNetworkV.region == NULL)
-            {
-                return; // the wire is busy; the next poll sends the byte
-            }
-            c->st = SRC_FINAL;
-            ack(c, PROTOCORE_SCP_ACK_OK); // the end-of-record byte of the file
-            return;
-        }
+        const embed_bool file_out = (embed_bool)(c->remaining == 0u);
         // Explicit cast narrows the count, which the bound of PROTOCORE_SSH_SCP_CHUNK holds within 32 bits
-        const uint32_t want =
+        const uint32_t part =
             c->remaining < PROTOCORE_SSH_SCP_CHUNK ? (uint32_t)c->remaining : (uint32_t)PROTOCORE_SSH_SCP_CHUNK;
-        const uint32_t budget = source_budget(c, want);
+        const uint32_t budget = source_budget(channel, file_out ? 1u : part);
         if (budget == 0u)
         {
             return;
@@ -248,108 +270,241 @@ static void source_pump(ScpConn *c)
         {
             return;
         }
+        if (file_out)
+        {
+            c->st = SRC_FINAL;
+            ack(c); // the end-of-record byte of the file
+            return;
+        }
         Fs.io.handle = c->fh;
-        Fs.io.buf = SSH_SCP_CTX(work)->chunk;
+        Fs.io.buf = chunk;
         Fs.io.n = budget;
         Fs.read(protocore_filesystem_span());
         const int got = Fs.i32;
         if (got <= 0)
         {
-            err_ack(c, SCP_ERR_READ, sizeof(SCP_ERR_READ) - 1);
-            protocore_scp_end(c);
+            scp_fail(c, SCP_ERR_READ, sizeof(SCP_ERR_READ) - 1);
             return;
         }
-        SshConnectionV.chan.slot = c->slot;
-        SshConnectionV.chan.channel = c->channel;
-        SshConnectionV.chan.data = SSH_SCP_CTX(work)->chunk;
-        // Explicit cast widens the count of the read, which the test above holds above 0
-        SshConnectionV.chan.len = (size_t)got;
-        SshConnection.channel_send_data(protocore_ssh_connection_span());
-        if (SshConnectionV.i32 < 0)
-        {
-            // The window sized the send. Thus a refusal means that the peer left.
-            protocore_scp_end(c);
-            return;
-        }
-        // Explicit cast widens the count of the read, which the test above holds above 0
+        // Explicit casts widen the count of the read, which the test above holds above 0
         c->remaining -= (uint64_t)got;
+        scp_put(c, chunk, (size_t)got);
     }
 }
 
+// The control line of the file. PROTOCORE_SSH_SCP_CHUNK holds the longest one, and the assert above proves it.
+static void source_cline(ScpConn *c)
+{
+    uint8_t *const work = protocore_ssh_scp_span();
+    char *const line = (char *)SSH_SCP_CTX(work)->chunk;
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest), .byte = (uint8_t)'/');
+    const char *const name = slash != NULL ? slash + 1 : c->dest;
+    const size_t len = Scp.build_cline(work, 0644u, c->remaining, name, line, sizeof(SSH_SCP_CTX(work)->chunk));
+    c->st = SRC_CLINE;
+    scp_put(c, line, len);
+}
+
 // The bytes of the sink in a download. Each one is an ack. A 0 moves the exchange one step; any other byte opens an
-// error record of the sink, and the transfer ends.
+// error record of the sink, and the transfer ends. The poll of the connection sends the file.
 static void source_ack(ScpConn *c, const uint8_t *data, size_t len)
 {
-    uint8_t *work = protocore_ssh_scp_span();
     for (size_t at = 0u; at < len && c->active; at++)
     {
         if (data[at] != PROTOCORE_SCP_ACK_OK)
         {
-            protocore_scp_end(c);
-            return;
+            scp_finish(c, 1u);
         }
-        if (c->st == SRC_READY)
+        else if (c->st == SRC_READY)
         {
-            const char *const slash = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = c->dest,
-                                                 .cap = sizeof(c->dest), .byte = (uint8_t)'/');
-            const char *const name = slash != NULL ? slash + 1 : c->dest;
-            const size_t n = Scp.build_cline(work, 0644u, c->remaining, name, (char *)SSH_SCP_CTX(work)->chunk,
-                                             sizeof(SSH_SCP_CTX(work)->chunk));
-            if (n == 0u)
-            {
-                err_ack(c, SCP_ERR_NO_FILE, sizeof(SCP_ERR_NO_FILE) - 1);
-                protocore_scp_end(c);
-                return;
-            }
-            c->st = SRC_CLINE;
-            SshConnectionV.chan.slot = c->slot;
-            SshConnectionV.chan.channel = c->channel;
-            SshConnectionV.chan.data = SSH_SCP_CTX(work)->chunk;
-            SshConnectionV.chan.len = n;
-            SshConnection.channel_send_data(protocore_ssh_connection_span());
-            if (SshConnectionV.i32 < 0)
-            {
-                protocore_scp_end(c);
-                return;
-            }
+            source_cline(c);
         }
         else if (c->st == SRC_CLINE)
         {
             c->st = SRC_SEND;
-            source_pump(c);
         }
         else if (c->st == SRC_FINAL)
         {
             scp_finish(c, 0u); // the sink acked the last record
-            return;
         }
     }
 }
 
-// Each poll of the connection: a download sends the part of its file that the window of the peer takes now.
+// --- the rcp SINK: an upload ----------------------------------------------------------------------
+//
+// The sink sends one 0 when it is ready. The source then sends the control line of a file, and the sink acks it. The
+// source sends the octets of the file and one 0, and the sink acks that. The source goes on with its next file, and
+// its EOF ends the transfer (RFC 4254 sec 5.3).
+
+// True when each file goes into the directory that the command names. A path that ends with '/' names a directory, and
+// so does the name of a directory of the store. The client sends "." for a target with no path. That is the root.
+static embed_bool sink_takes_directory(ScpConn *c)
+{
+    if (c->dest[0] == '.' && c->dest[1] == '\0')
+    {
+        c->dest[0] = '/';
+    }
+    const size_t len = target_len(c);
+    if (c->dest[len - 1u] == '/')
+    {
+        return EMBED_TRUE;
+    }
+    protocore_mnt_stat st = {0};
+    if (!target_stat(c, &st) || !st.is_dir)
+    {
+        return EMBED_FALSE;
+    }
+    // The storage layer joins the path and the name of a file, and it adds no separator. The store found the path with
+    // the root of this server in front of it, inside the same bound. Thus the separator has room here.
+    c->dest[len] = '/';
+    c->dest[len + 1u] = '\0';
+    return EMBED_TRUE;
+}
+
+// Acts on one whole record in c->cl, which has no LF.
+static void sink_record(ScpConn *c)
+{
+    const size_t line_len = c->cl_len;
+    c->cl_len = 0u;
+    c->cl[line_len] = '\0';
+    if (c->cl[0] == SCP_RECORD_WARNING)
+    {
+        c->lost = EMBED_TRUE; // the source waits for no ack of this record
+        return;
+    }
+    if (c->cl[0] == SCP_RECORD_TIMES)
+    {
+        ack(c);
+        return;
+    }
+
+    uint8_t *const work = protocore_ssh_scp_span();
+    char *const leaf = SSH_SCP_CTX(work)->leaf;
+    uint32_t mode = 0u;
+    uint64_t size = 0u;
+    if (!Scp.parse_cline(work, c->cl, line_len, &mode, &size, leaf, sizeof(SSH_SCP_CTX(work)->leaf)))
+    {
+        // For example a D or an E record of a directory. This server takes no scp -r.
+        scp_fail(c, SCP_ERR_BAD_RECORD, sizeof(SCP_ERR_BAD_RECORD) - 1);
+        return;
+    }
+    target_open(c, c->dest_is_dir ? leaf : "", PROTOCORE_MNT_WRITE);
+    if (c->fh < 0)
+    {
+        scp_fail(c, SCP_ERR_CREATE, sizeof(SCP_ERR_CREATE) - 1);
+        return;
+    }
+    c->err = EMBED_FALSE;
+    c->remaining = size;
+    c->st = size == 0u ? WAIT_END : RECV;
+    ack(c); // the source sends the octets of the file
+}
+
+// Takes the octets of a control line up to its LF, while the line has room. Gives the count of octets that it used.
+static size_t sink_line(ScpConn *c, const uint8_t *data, size_t len)
+{
+    const uint8_t *const lf =
+        (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
+    const size_t take = lf != NULL ? (size_t)(lf - data) : len; // Explicit cast: lf is not before data
+    const size_t room = sizeof(c->cl) - 1u - c->cl_len;
+    const size_t keep = take < room ? take : room;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->cl + c->cl_len, .src = data, .bytes = keep);
+    c->cl_len = (uint16_t)(c->cl_len + keep); // Explicit cast: the room above bounds the sum
+    if (lf == NULL)
+    {
+        return take; // the whole line has not arrived yet
+    }
+    sink_record(c);
+    return take + 1u;
+}
+
+// Writes the octets of a file. Gives the count of octets that it used. A write that fails does not stop the source,
+// which sends the whole file before it reads. Thus the end of the file tells of the error.
+static size_t sink_file(ScpConn *c, const uint8_t *data, size_t len)
+{
+    const size_t take =
+        len < c->remaining ? len : (size_t)c->remaining; // Explicit cast: len bounds the rest of the file here
+    Fs.io.handle = c->fh;
+    Fs.io.wbuf = data;
+    Fs.io.n = take;
+    Fs.write(protocore_filesystem_span());
+    if (Fs.i32 != (int)take) // Explicit cast: a channel message bounds take below 2^31
+    {
+        c->err = EMBED_TRUE;
+    }
+    c->remaining -= take;
+    if (c->remaining == 0u)
+    {
+        c->st = WAIT_END;
+    }
+    return take;
+}
+
+// The octet behind a file. A 0 tells that the file is whole. Any other octet opens the record of a read error of the
+// source, and stays for the control line. Gives the count of octets that it used.
+static size_t sink_file_end(ScpConn *c, uint8_t end)
+{
+    close_file(c);
+    if (c->err)
+    {
+        scp_fail(c, SCP_ERR_WRITE, sizeof(SCP_ERR_WRITE) - 1);
+        return 1u;
+    }
+    c->st = WAIT_CLINE;
+    ack(c);
+    return end == PROTOCORE_SCP_ACK_OK ? 1u : 0u;
+}
+
+// --- what the channel layer calls ------------------------------------------------------------------
+
+// A download is in one of the last states of ScpSt, and an upload is in one of the others.
+static embed_bool is_download(const ScpConn *c)
+{
+    return (embed_bool)(c->st >= SRC_READY);
+}
+
+// Each poll of the connection. A download sends the part of its file that the window of the peer takes now. An upload
+// ends when the EOF of the client arrived, and it is good when no file is open and each file came whole.
 static void protocore_scp_on_poll(uint8_t slot)
 {
-    if (slot >= MAX_SSH_CONNS)
+    if (slot >= MAX_SSH_CONNS || !scp_conns[slot].active)
     {
         return;
     }
-    ScpConn *c = &scp_conns[slot];
-    if (c->active && c->st == SRC_SEND)
+    ScpConn *const c = &scp_conns[slot];
+    SshChannel *const channel = channel_of(slot, c->channel);
+    if (channel == NULL)
     {
-        source_pump(c);
+        scp_stop(c); // the client closed the channel in the transfer
+        return;
     }
+    if (is_download(c))
+    {
+        source_pump(c, channel);
+        return;
+    }
+    if (!channel->relay_eof)
+    {
+        return;
+    }
+    SshNetworkV.ssh_slot = slot;
+    SshNetwork.wire_busy(protocore_ssh_network_span());
+    if (SshNetworkV.ok)
+    {
+        return; // the next poll sends the status
+    }
+    const embed_bool whole = (embed_bool)(c->st == WAIT_CLINE && c->cl_len == 0u && !c->lost);
+    scp_finish(c, whole ? 0u : 1u);
 }
 
 // The SSH connection of this index closes. Thus the transfer stops, and the file that it writes closes. The channel
 // closes with the connection, and this sends no close of its own.
 static void protocore_scp_on_close(uint8_t slot)
 {
-    if (slot >= MAX_SSH_CONNS)
+    if (slot < MAX_SSH_CONNS)
     {
-        return;
+        scp_stop(&scp_conns[slot]);
     }
-    close_file(&scp_conns[slot]);
-    scp_conns[slot].active = EMBED_FALSE;
 }
 
 static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cmd, size_t cmd_len)
@@ -358,26 +513,29 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     {
         return;
     }
-    ScpConn *c = &scp_conns[slot];
+    ScpConn *const c = &scp_conns[slot];
+    // A connection has one entry. A second command on another channel does not take it from a transfer that runs.
+    if (c->active && c->channel != channel && channel_of(slot, c->channel) != NULL)
+    {
+        (void)channel_put(slot, channel, SCP_ERR_BUSY, sizeof(SCP_ERR_BUSY) - 1);
+        channel_end(slot, channel, 1u);
+        return;
+    }
     close_file(c);
     c->active = EMBED_TRUE;
     c->slot = slot;
     c->channel = channel;
     c->err = EMBED_FALSE;
-    c->cl_len = 0;
+    c->lost = EMBED_FALSE;
+    c->cl_len = 0u;
 
     // The parse writes into the field that keeps it. A parse into scratch and a copy would move a whole path two times.
-    // Then a second scan of the copy would find a length that the parse knows.
-    ScpMode scp_value = Scp.parse_cmd(protocore_ssh_scp_span(), cmd, cmd_len, c->dest, sizeof(c->dest));
-    ScpMode mode = scp_value;
+    const ScpMode mode = Scp.parse_cmd(protocore_ssh_scp_span(), cmd, cmd_len, c->dest, sizeof(c->dest));
     if (mode == SCP_MODE_SINK)
     {
-        // A '/' at the end makes the target a directory. It is also the separator that the join of the accessor uses.
-        // Thus the flag and the string agree, and neither needs a second build.
-        size_t pl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->dest, .cap = sizeof(c->dest));
-        c->dest_is_dir = (pl > 0 && c->dest[pl - 1] == '/');
+        c->dest_is_dir = sink_takes_directory(c);
         c->st = WAIT_CLINE;
-        ack(c, PROTOCORE_SCP_ACK_OK); // ready for the control line
+        ack(c); // ready for the control line
     }
     else if (mode == SCP_MODE_SOURCE)
     {
@@ -385,120 +543,41 @@ static void protocore_scp_on_open(uint8_t slot, uint32_t channel, const char *cm
     }
     else
     {
-        err_ack(c, SCP_ERR_BAD_CMD, sizeof(SCP_ERR_BAD_CMD) - 1);
-        protocore_scp_end(c);
+        scp_fail(c, SCP_ERR_BAD_CMD, sizeof(SCP_ERR_BAD_CMD) - 1);
     }
 }
 
 static void protocore_scp_on_data(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
 {
-    // The signature belongs to whoever dispatches this. Thus the borrow comes from the
-    // accessor and not a parameter.
-    uint8_t *work = protocore_ssh_scp_span();
-
     if (slot >= MAX_SSH_CONNS)
     {
         return;
     }
-    ScpConn *c = &scp_conns[slot];
+    ScpConn *const c = &scp_conns[slot];
     if (!c->active || c->channel != channel)
     {
         return;
     }
-    if (c->st == SRC_READY || c->st == SRC_CLINE || c->st == SRC_SEND || c->st == SRC_FINAL)
+    if (is_download(c))
     {
         source_ack(c, data, len);
         return;
     }
-
-    while (len > 0)
+    size_t at = 0u;
+    while (at < len && c->active)
     {
         if (c->st == WAIT_CLINE)
         {
-            // The control line ends at its LF. The bytes before the LF go into the line while it has room.
-            const uint8_t *lf =
-                (const uint8_t *)EMBED_CALL(memor.chr, MemoriaCfg, .src = data, .bytes = len, .val = '\n');
-            const size_t take = lf ? (size_t)(lf - data) : len;
-            const size_t room = sizeof(c->cl) - 1u - (size_t)c->cl_len;
-            const size_t keep = take < room ? take : room;
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = c->cl + c->cl_len, .src = data, .bytes = keep);
-            c->cl_len += keep;
-            const size_t used = lf ? take + 1u : take;
-            data += used;
-            len -= used;
-            if (!lf)
-            {
-                return; // the whole control line has not arrived yet
-            }
-            c->cl[c->cl_len] = '\0';
-
-            uint32_t mode = 0;
-            uint64_t size = 0;
-            embed_bool scp_ok = Scp.parse_cline(protocore_ssh_scp_span(), c->cl, c->cl_len, &mode, &size,
-                                                SSH_SCP_CTX(work)->leaf, sizeof(SSH_SCP_CTX(work)->leaf));
-            if (!scp_ok)
-            {
-                // e.g. a D/E directory record (no -r support)
-                err_ack(c, SCP_ERR_BAD_RECORD, sizeof(SCP_ERR_BAD_RECORD) - 1);
-                protocore_scp_end(c);
-                return;
-            }
-            // A directory target takes the control line's filename; a file target is the whole
-            // destination on its own. Either way the accessor gets the pieces and frames once.
-            Fs.path.root = SSH_SCP_CTX(work)->root;
-            Fs.path.dir = c->dest;
-            Fs.path.name = c->dest_is_dir ? SSH_SCP_CTX(work)->leaf : "";
-            Fs.io.mode = PROTOCORE_MNT_WRITE;
-            Fs.open(protocore_filesystem_span());
-            c->fh = Fs.i32;
-            if (c->fh < 0)
-            {
-                err_ack(c, SCP_ERR_CREATE, sizeof(SCP_ERR_CREATE) - 1);
-                protocore_scp_end(c);
-                return;
-            }
-            c->remaining = size;
-            c->st = (size == 0) ? WAIT_END : RECV;
-            c->cl_len = 0;
-            ack(c, PROTOCORE_SCP_ACK_OK); // proceed with the data
-            continue;
+            at += sink_line(c, data + at, len - at);
         }
-        if (c->st == RECV)
+        else if (c->st == RECV)
         {
-            size_t take = (len < c->remaining) ? len : (size_t)c->remaining;
-            Fs.io.handle = c->fh;
-            Fs.io.wbuf = data;
-            Fs.io.n = take;
-            Fs.write(protocore_filesystem_span());
-            if (Fs.i32 != (int)take)
-            {
-                c->err = EMBED_TRUE;
-            }
-            data += take;
-            len -= take;
-            c->remaining -= take;
-            if (c->remaining == 0)
-            {
-                c->st = WAIT_END;
-            }
-            continue;
+            at += sink_file(c, data + at, len - at);
         }
-        if (c->st == WAIT_END)
+        else
         {
-            data++; // consume the end-of-record byte (0)
-            len--;
-            close_file(c);
-            if (c->err)
-            {
-                err_ack(c, SCP_ERR_WRITE, sizeof(SCP_ERR_WRITE) - 1);
-                protocore_scp_end(c);
-                return;
-            }
-            ack(c, PROTOCORE_SCP_ACK_OK);
-            scp_finish(c, 0u);
-            return;
+            at += sink_file_end(c, data[at]);
         }
-        return; // PROTOCORE_NONE / unexpected
     }
 }
 

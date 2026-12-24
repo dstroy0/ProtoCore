@@ -1,21 +1,20 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// The SCP server's setup and its refusals (network_drivers/application/scp/ssh_scp/ssh_scp.c). test_scp covers
-// the rcp wire codec; this covers the server that drives it: what begin() binds, what it registers,
-// and what the two channel callbacks do with input they cannot act on.
+// The SCP server (network_drivers/application/scp/ssh_scp/ssh_scp.c). test_scp has the cases of the rcp records. This
+// suite has the cases of the server: what begin() binds, and each transfer on a live connection of the host link.
 //
-// The rcp protocol has no specification. The oracle for the SINK control flow is OpenSSH's observed
-// behaviour, stated in the module's own header.
-//
-// Every record the server sends goes out through SshConnection.channel_send_data, which needs an
-// SSH slot bound to a live stream and a TCP connection under it. Nothing in the matrix stands that
-// up on the host today. Thus the transfer itself - control line, streamed data, end-of-record ack -
-// is not driven here. What is driven is everything that happens before the first send, and every
-// path that returns without one.
+// No document specifies the rcp protocol. The oracle is the control flow of the OpenSSH scp client and server, which
+// the header of the module states. The channel messages are those of RFC 4254.
 
+#include "endian/endian.h"
 #include "network_drivers/application/scp/ssh_scp/ssh_scp.c"
+#include "network_drivers/presentation/ssh/ssh.h"
+#include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "network_drivers/transport/tcp/protocol/protocol.h"
+#include "network_drivers/transport/tcp/server/server.h"
 #include "server/storage/mnt_ram/mnt_ram.h"
+#include "test/core_setup/hal/host/host_peer.h"
 
 #include <unity.h>
 
@@ -62,8 +61,8 @@ void test_the_span_is_taken_once(void)
 // What begin binds
 // ---------------------------------------------------------------------------
 
-// The root is bound by name. Thus two servers naming different mounts end up over different storage.
-// The handle it hands back is what every later resolve is made against.
+// The server binds its root by name. Thus two servers that name different mounts have different storage. Each later
+// resolve uses the handle that the bind gives.
 void test_begin_binds_its_own_mount(void)
 {
     uint8_t *work = protocore_ssh_scp_span();
@@ -97,7 +96,8 @@ void test_the_root_of_the_service_is_an_absolute_directory(void)
     TEST_ASSERT_TRUE(st.is_dir);
 }
 
-// A handle table starts at -1, not 0: closing handle 0 would take a file another server had open.
+// Each entry starts with the handle -1. Handle 0 is valid, and a close of it takes a file that another server holds
+// open.
 void test_begin_marks_every_connection_as_holding_no_file(void)
 {
     SshScp.begin(protocore_ssh_scp_span());
@@ -107,8 +107,8 @@ void test_begin_marks_every_connection_as_holding_no_file(void)
     }
 }
 
-// The exec and data callbacks are what the channel layer dispatches through, and they are installed
-// once: a second begin rebinds the root without registering again.
+// The channel layer calls the server through its callbacks. The first begin installs them. A second begin binds the
+// root again, and installs nothing.
 void test_begin_registers_the_channel_callbacks_once(void)
 {
     uint8_t *work = protocore_ssh_scp_span();
@@ -149,14 +149,15 @@ void test_a_close_of_the_connection_closes_the_file_of_the_transfer(void)
 // What the callbacks refuse
 // ---------------------------------------------------------------------------
 
-// The connection table is fixed and indexed by the slot the channel layer names. Thus a slot past its
-// end is not a connection this server has.
+// The table has one entry for each SSH connection. An index past its end is not a connection of this server.
 void test_a_slot_past_the_table_is_not_touched(void)
 {
     SshScp.begin(protocore_ssh_scp_span());
     scp_conns[0].active = EMBED_FALSE;
     protocore_scp_on_open((uint8_t)MAX_SSH_CONNS, 1, "scp -t /", 8);
     protocore_scp_on_data((uint8_t)MAX_SSH_CONNS, 1, (const uint8_t *)"C0644 1 a\n", 10);
+    protocore_scp_on_poll((uint8_t)MAX_SSH_CONNS);
+    protocore_scp_on_close((uint8_t)MAX_SSH_CONNS);
     TEST_ASSERT_FALSE(scp_conns[0].active);
 }
 
@@ -199,4 +200,570 @@ void test_a_partial_control_line_is_held(void)
     TEST_ASSERT_EQUAL_UINT(10, scp_conns[0].cl_len);
     TEST_ASSERT_EQUAL_INT(-1, scp_conns[0].fh);
     TEST_ASSERT_TRUE(scp_conns[0].st == WAIT_CLINE);
+}
+
+// ---------------------------------------------------------------------------
+// The transfers, on a live connection
+// ---------------------------------------------------------------------------
+
+#define WIDE_WINDOW 32768u
+#define PEER_CHANNEL 7u // the id that the client gives to its end
+
+// What the server put on the channel since the last look.
+typedef struct
+{
+    uint8_t data[4096]; // the octets of each CHANNEL_DATA, one behind the other
+    size_t data_len;
+    unsigned statuses; // the count of exit-status requests
+    uint32_t status;   // the last one
+    unsigned eofs;
+    unsigned closes;
+} Answer;
+
+static Answer g_answer;
+static uint8_t g_octets[1500];
+static protocore_mnt_backend g_faulty; // the RAM store, with one entry that fails
+
+static uint32_t rd_u32(const uint8_t *at)
+{
+    return (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_32);
+}
+
+static size_t text_len(const char *text)
+{
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 512u);
+}
+
+// Reads each packet that the server sent. No key exchange ran. Thus each packet is in the clear, with no MAC (RFC
+// 4253 sec 6).
+static void answer_read(void)
+{
+    host_peer_pump();
+    size_t len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&len);
+    g_answer = (Answer){0};
+    for (size_t at = 0u; at < len;)
+    {
+        const uint8_t *const payload = sent + at + 5u;
+        switch (payload[0])
+        {
+        case SSH_MSG_CHANNEL_DATA:
+            TEST_ASSERT_EQUAL_UINT32(PEER_CHANNEL, rd_u32(payload + 1u));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_answer.data + g_answer.data_len, .src = payload + 9u,
+                       .bytes = rd_u32(payload + 5u));
+            g_answer.data_len += rd_u32(payload + 5u);
+            break;
+        case SSH_MSG_CHANNEL_REQUEST:
+            TEST_ASSERT_EQUAL_MEMORY("exit-status", payload + 9u, 11u);
+            g_answer.status = rd_u32(payload + 21u);
+            g_answer.statuses++;
+            break;
+        case SSH_MSG_CHANNEL_EOF:
+            g_answer.eofs++;
+            break;
+        case SSH_MSG_CHANNEL_CLOSE:
+            g_answer.closes++;
+            break;
+        default:
+            TEST_FAIL_MESSAGE("a message that no transfer sends");
+        }
+        at += 4u + rd_u32(sent + at);
+    }
+    tcp_capture_reset();
+}
+
+static void expect_data(const char *data, size_t len)
+{
+    answer_read();
+    TEST_ASSERT_EQUAL_size_t(len, g_answer.data_len);
+    TEST_ASSERT_EQUAL_MEMORY(data, g_answer.data, len);
+    TEST_ASSERT_EQUAL_UINT(0u, g_answer.closes);
+}
+
+static void expect_ack(void)
+{
+    expect_data("\0", 1u);
+}
+
+// The channel ended one time, with @p status.
+static void expect_end(uint32_t status)
+{
+    answer_read();
+    TEST_ASSERT_EQUAL_UINT(1u, g_answer.statuses);
+    TEST_ASSERT_EQUAL_UINT32(status, g_answer.status);
+    TEST_ASSERT_EQUAL_UINT(1u, g_answer.eofs);
+    TEST_ASSERT_EQUAL_UINT(1u, g_answer.closes);
+    TEST_ASSERT_FALSE(scp_conns[0].active);
+    TEST_ASSERT_EQUAL_INT(-1, scp_conns[0].fh);
+}
+
+static uint32_t channel_opens(uint32_t window)
+{
+    static const uint8_t SESSION[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u, 0u, 7u, 's', 'e', 's', 's', 'i', 'o', 'n'};
+    static uint8_t message[32];
+    static uint8_t reply[64];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = SESSION, .bytes = sizeof(SESSION));
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 12u, .val = PEER_CHANNEL, .width = MMGR_ENDIAN_32);
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 16u, .val = window, .width = MMGR_ENDIAN_32);
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 20u, .val = 32768u, .width = MMGR_ENDIAN_32);
+    SshConnectionV.chan.slot = 0u;
+    SshConnectionV.chan.payload = message;
+    SshConnectionV.chan.len = 24u;
+    SshConnectionV.chan.out = reply;
+    SshConnectionV.chan.cap = sizeof(reply);
+    SshConnection.channel_handle_open(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, reply[0]);
+    return rd_u32(reply + 5u);
+}
+
+// Binds SSH entry 0 to a socket that the host peer opened, and starts the server.
+static void server_starts(void)
+{
+    host_peer_begin();
+    ConnPoolV.life.conn_timeout_ms = CONN_TIMEOUT_MS;
+    ConnPool.init(protocore_conn_pool_span());
+    TcpListenerV.idx = 0;
+    TcpListenerV.bind.port = 2222;
+    TcpListenerV.bind.proto = PROTO_NONE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListenerV.bind.idle_ms = 0u;
+    TcpListener.add(protocore_tcp_listener_span());
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(2222u));
+    ssh_pkt_init(0);
+    ssh_sess[0].kexinit_sent = EMBED_FALSE;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+    SshNetworkV.ssh_slot = 0;
+    SshNetworkV.handle = 0;
+    SshNetworkV.stream.kind = SSH_STREAM_ACCEPTED;
+    SshNetwork.claim(protocore_ssh_network_span());
+    TEST_ASSERT_EQUAL_INT(0, SshNetworkV.i32);
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    SshScp.begin(protocore_ssh_scp_span());
+    tcp_capture_reset();
+}
+
+static void runs(uint32_t channel, const char *command)
+{
+    protocore_scp_on_open(0u, channel, command, text_len(command));
+}
+
+static void sends(uint32_t channel, const char *data, size_t len)
+{
+    protocore_scp_on_data(0u, channel, (const uint8_t *)data, len);
+}
+
+// Hands the EOF or the CLOSE of the client to the connection layer.
+static void client_ends(uint32_t channel, uint8_t type, void (*const handle)(const uint8_t *))
+{
+    static uint8_t message[5];
+    static uint8_t reply[16];
+    message[0] = type;
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = message + 1u, .val = channel, .width = MMGR_ENDIAN_32);
+    SshConnectionV.chan.slot = 0u;
+    SshConnectionV.chan.payload = message;
+    SshConnectionV.chan.len = sizeof(message);
+    SshConnectionV.chan.out = reply;
+    SshConnectionV.chan.cap = sizeof(reply);
+    handle(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+}
+
+static void sends_eof(uint32_t channel)
+{
+    client_ends(channel, SSH_MSG_CHANNEL_EOF, SshConnection.channel_handle_eof);
+    protocore_scp_on_poll(0u);
+}
+
+static void file_put(const char *name, const void *data, size_t len)
+{
+    Fs.path.root = SSH_SCP_CTX(protocore_ssh_scp_span())->root;
+    Fs.path.dir = "/";
+    Fs.path.name = name;
+    Fs.io.mode = PROTOCORE_MNT_WRITE;
+    Fs.open(protocore_filesystem_span());
+    const int handle = Fs.i32;
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(0, handle);
+    Fs.io.handle = handle;
+    Fs.io.wbuf = data;
+    Fs.io.n = len;
+    Fs.write(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(len, Fs.i32);
+    Fs.io.handle = handle;
+    Fs.close(protocore_filesystem_span());
+}
+
+static void expect_file(const char *name, const char *data)
+{
+    static char found[64];
+    Fs.path.root = SSH_SCP_CTX(protocore_ssh_scp_span())->root;
+    Fs.path.dir = "/";
+    Fs.path.name = name;
+    Fs.io.mode = PROTOCORE_MNT_READ;
+    Fs.open(protocore_filesystem_span());
+    const int handle = Fs.i32;
+    TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, handle, name);
+    Fs.io.handle = handle;
+    Fs.io.buf = found;
+    Fs.io.n = sizeof(found);
+    Fs.read(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(text_len(data), Fs.i32);
+    TEST_ASSERT_EQUAL_STRING_LEN(data, found, text_len(data));
+    Fs.io.handle = handle;
+    Fs.close(protocore_filesystem_span());
+}
+
+static void directory_make(const char *name)
+{
+    Fs.path.root = SSH_SCP_CTX(protocore_ssh_scp_span())->root;
+    Fs.path.dir = "/";
+    Fs.path.name = name;
+    Fs.mkdir(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+}
+
+// One scp command of the client can name many files. They all go to the one sink, and the EOF of the client ends it.
+void test_an_upload_takes_each_file_of_the_client(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -d -t /");
+    expect_ack();
+    sends(channel, "C0644 5 one\n", 12u);
+    expect_ack();
+    sends(channel, "he", 2u);
+    sends(channel, "llo\0", 4u);
+    expect_ack();
+    sends(channel, "C0600 0 none\n", 13u);
+    expect_ack();
+    sends(channel, "\0", 1u);
+    expect_ack();
+    sends(channel, "C0644 3 two\n", 12u);
+    sends(channel, "abc\0", 4u);
+    expect_data("\0\0", 2u);
+    protocore_scp_on_poll(0u);
+    TEST_ASSERT_TRUE(scp_conns[0].active);
+    sends_eof(channel);
+    expect_end(0u);
+    protocore_scp_on_poll(0u); // a poll with no transfer sends nothing
+    answer_read();
+    TEST_ASSERT_EQUAL_UINT(0u, g_answer.statuses);
+    expect_file("one", "hello");
+    expect_file("none", "");
+    expect_file("two", "abc");
+}
+
+// The target is a file name, or it names a directory in one of three ways. The client sends "." for a target with no
+// path.
+void test_the_target_names_a_file_or_a_directory(void)
+{
+    static const struct
+    {
+        const char *command;
+        const char *file;
+    } ROWS[] = {{"scp -t /name", "name"}, {"scp -t .", "leaf"},    {"scp -t .rc", ".rc"},
+                {"scp -t /old", "old"},   {"scp -t /d", "d/leaf"}, {"scp -t /d/", "d/leaf"}};
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        MntRam.format(suite_mnt_work);
+        server_starts();
+        directory_make("d");
+        file_put("old", "text", 4u);
+        const uint32_t channel = channel_opens(WIDE_WINDOW);
+        runs(channel, ROWS[row].command);
+        sends(channel, "C0644 2 leaf\n", 13u);
+        sends(channel, "ok\0", 3u);
+        expect_data("\0\0\0", 3u);
+        sends_eof(channel);
+        expect_end(0u);
+        expect_file(ROWS[row].file, "ok");
+    }
+}
+
+// scp -p sends the times of each file in a record of its own, and waits for its ack.
+void test_a_record_of_times_draws_an_ack(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -p -t /timed");
+    expect_ack();
+    sends(channel, "T1700000000 0 1700000001 0\n", 27u);
+    expect_ack();
+    sends(channel, "C0644 1 timed\nx\0", 16u);
+    expect_data("\0\0", 2u);
+    sends_eof(channel);
+    expect_end(0u);
+    expect_file("timed", "x");
+}
+
+// The source tells of a file that it cannot open, or that it cannot read to its end. The other files arrive, and the
+// exit status tells of the error.
+void test_an_error_of_the_source_gives_a_bad_status(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -t /");
+    expect_ack();
+    static const char GONE[] = "\x01scp: gone: No such file\n";
+    sends(channel, GONE, sizeof(GONE) - 1u);
+    answer_read();
+    TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);
+    sends(channel, "C0644 2 good\nok\0", 16u);
+    expect_data("\0\0", 2u);
+    sends_eof(channel);
+    expect_end(1u);
+    expect_file("good", "ok");
+
+    const uint32_t next = channel_opens(WIDE_WINDOW);
+    runs(next, "scp -t /");
+    static const char BAD[] = "C0644 2 bad\n..\x01scp: bad: I/O error\n";
+    sends(next, BAD, sizeof(BAD) - 1u);
+    expect_data("\0\0\0", 3u);
+    sends_eof(next);
+    expect_end(1u);
+}
+
+// An upload is not whole when the EOF of the client comes in a control line, in a file, or before its end byte.
+void test_an_upload_that_ends_early_has_a_bad_status(void)
+{
+    static const char *const SENT[] = {"C0644 5", "C0644 5 f\nab", "C0644 2 f\nab"};
+    for (size_t row = 0u; row < sizeof(SENT) / sizeof(SENT[0]); row++)
+    {
+        server_starts();
+        const uint32_t channel = channel_opens(WIDE_WINDOW);
+        runs(channel, "scp -t /");
+        sends(channel, SENT[row], text_len(SENT[row]));
+        sends_eof(channel);
+        expect_end(1u);
+    }
+}
+
+// Each failure gives one error record, then the exit status 1 and one end of the channel.
+void test_each_failure_gives_its_record_and_ends_the_channel(void)
+{
+    static const struct
+    {
+        const char *command;
+        const char *sent;
+        const char *answer; // behind the first ack, for a command that gets one
+    } ROWS[] = {
+        {"scp /f", "", "\x02unsupported scp command\n"},
+        {"scp -r -t /", "D0755 0 dir\n", "\x02unsupported scp record\n"},
+        {"scp -t /", "C0644 1 ../f\n",
+         "\x02"
+         "cannot create file\n"},
+        {"scp -f /gone", "", "\x02no such file\n"},
+        {"scp -f /", "", "\x02no such file\n"},
+        {"scp -f /f/", "", "\x02no such file\n"},
+    };
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        server_starts();
+        file_put("f", "x", 1u);
+        const uint32_t channel = channel_opens(WIDE_WINDOW);
+        runs(channel, ROWS[row].command);
+        sends(channel, ROWS[row].sent, text_len(ROWS[row].sent));
+        expect_end(1u);
+        const size_t acks = ROWS[row].sent[0] != '\0' ? 1u : 0u;
+        TEST_ASSERT_EQUAL_size_t(acks + text_len(ROWS[row].answer), g_answer.data_len);
+        TEST_ASSERT_EQUAL_MEMORY(ROWS[row].answer, g_answer.data + acks, text_len(ROWS[row].answer));
+    }
+}
+
+// The store is full in the file. The source sends the whole file before it reads. Thus the error comes behind its end.
+void test_a_full_store_gives_an_error_behind_the_file(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -t /full");
+    sends(channel, "C0644 3000 full\n", 16u);
+    sends(channel, (const char *)g_octets, sizeof(g_octets));
+    sends(channel, (const char *)g_octets, sizeof(g_octets));
+    expect_data("\0\0", 2u);
+    sends(channel, "\0", 1u);
+    expect_end(1u);
+    TEST_ASSERT_EQUAL_size_t(13u, g_answer.data_len);
+    TEST_ASSERT_EQUAL_MEMORY("\x02write error\n", g_answer.data, 13u);
+}
+
+// A download sends its control line, then the file as the window of the client takes it, then the end byte.
+void test_a_download_follows_the_window_of_the_client(void)
+{
+    static const char LINE[] = "C0644 1500 f\n";
+    for (size_t at = 0u; at < sizeof(g_octets); at++)
+    {
+        g_octets[at] = (uint8_t)(at * 7u); // Explicit cast keeps the low octet of the pattern
+    }
+    server_starts();
+    file_put("f", g_octets, sizeof(g_octets));
+    const uint32_t channel = channel_opens((uint32_t)(sizeof(LINE) - 1u + 1100u)); // Explicit cast of a small constant
+    runs(channel, "scp -f /f");
+    protocore_scp_on_poll(0u); // the sink is not ready
+    answer_read();
+    TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);
+    sends(channel, "\0", 1u);
+    expect_data(LINE, sizeof(LINE) - 1u);
+    sends(channel, "\0", 1u);
+    ssh_sess[0].kexinit_sent = EMBED_TRUE; // a key exchange stops the data of each channel (RFC 4253 sec 7.1)
+    protocore_scp_on_poll(0u);
+    answer_read();
+    TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);
+    ssh_sess[0].kexinit_sent = EMBED_FALSE;
+    protocore_scp_on_poll(0u);
+    expect_data((const char *)g_octets, 1100u);
+    sends(channel, "\0", 1u); // an ack that nothing asked for changes nothing
+    ssh_chan[0][channel].flow.peer_window += 400u;
+    protocore_scp_on_poll(0u);
+    expect_data((const char *)g_octets + 1100u, 400u);
+    ssh_chan[0][channel].flow.peer_window += 1u;
+    protocore_scp_on_poll(0u);
+    expect_ack();
+    sends(channel, "\0", 1u);
+    expect_end(0u);
+}
+
+// The path of a command can have no '/', and its file can be empty. The sink ends a download with an error byte.
+void test_the_sink_ends_a_download_with_an_error_byte(void)
+{
+    server_starts();
+    file_put("f", "", 0u);
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -f f");
+    sends(channel, "\0", 1u);
+    expect_data("C0644 0 f\n", 10u);
+    sends(channel, "\x01scp: no room\n", 14u);
+    expect_end(1u);
+    TEST_ASSERT_EQUAL_size_t(0u, g_answer.data_len);
+}
+
+static int open_fails(const char *path, int mode)
+{
+    (void)path;
+    (void)mode;
+    return -1;
+}
+
+static int read_fails(int handle, void *buf, size_t n)
+{
+    (void)handle;
+    (void)buf;
+    (void)n;
+    return -1;
+}
+
+static void store_mount(const protocore_mnt_backend *backend)
+{
+    MntV.args.backend = backend;
+    Mnt.mount(suite_mnt_work);
+}
+
+void test_a_fault_of_the_store_ends_a_download(void)
+{
+    server_starts();
+    file_put("f", "data", 4u);
+    const protocore_mnt_backend *const ram = MntRam.backend(suite_mnt_work);
+    g_faulty = *ram;
+    g_faulty.open = open_fails;
+    store_mount(&g_faulty);
+    uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -f /f");
+    expect_end(1u);
+    TEST_ASSERT_EQUAL_MEMORY("\x02no such file\n", g_answer.data, 14u);
+
+    g_faulty.open = ram->open;
+    g_faulty.read = read_fails;
+    channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -f /f");
+    sends(channel, "\0\0", 2u);
+    expect_data("C0644 4 f\n", 10u);
+    protocore_scp_on_poll(0u);
+    expect_end(1u);
+    TEST_ASSERT_EQUAL_MEMORY("\x02read error\n", g_answer.data, 12u);
+}
+
+// A second command on the channel of a transfer starts again.
+void test_a_second_command_on_the_same_channel_starts_again(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -t /f");
+    sends(channel, "C0644 2 f\na", 11u);
+    runs(channel, "scp -t /g");
+    sends(channel, "C0644 1 g\nb\0", 12u);
+    expect_data("\0\0\0\0\0", 5u);
+    sends_eof(channel);
+    expect_end(0u);
+    expect_file("g", "b");
+}
+
+// A connection has one transfer. A second command on it gets an error, and the first transfer goes on.
+void test_a_second_transfer_does_not_take_the_entry_of_the_first(void)
+{
+    static const char BUSY[] = "\x02"
+                               "another transfer runs on this connection\n";
+    server_starts();
+    const uint32_t first = channel_opens(WIDE_WINDOW);
+    const uint32_t second = channel_opens(WIDE_WINDOW);
+    runs(first, "scp -t /f");
+    sends(first, "C0644 2 f\na", 11u);
+    expect_data("\0\0", 2u);
+    runs(second, "scp -t /g");
+    answer_read();
+    TEST_ASSERT_EQUAL_size_t(sizeof(BUSY) - 1u, g_answer.data_len);
+    TEST_ASSERT_EQUAL_MEMORY(BUSY, g_answer.data, sizeof(BUSY) - 1u);
+    TEST_ASSERT_EQUAL_UINT32(1u, g_answer.status);
+    TEST_ASSERT_EQUAL_UINT(1u, g_answer.closes);
+    sends(first, "b\0", 2u);
+    expect_ack();
+    sends_eof(first);
+    expect_end(0u);
+    expect_file("f", "ab");
+}
+
+// The client closes the channel in a transfer. The entry goes to the next command, or the next poll frees it.
+void test_a_close_of_the_channel_frees_the_entry(void)
+{
+    server_starts();
+    const uint32_t first = channel_opens(WIDE_WINDOW);
+    const uint32_t second = channel_opens(WIDE_WINDOW);
+    runs(first, "scp -t /f");
+    sends(first, "C0644 2 f\na", 11u);
+    client_ends(first, SSH_MSG_CHANNEL_CLOSE, SshConnection.channel_handle_close);
+    tcp_capture_reset();
+    runs(second, "scp -t /g");
+    sends(second, "C0644 2 g\na", 11u);
+    expect_data("\0\0", 2u);
+    TEST_ASSERT_EQUAL_UINT32(second, scp_conns[0].channel);
+    client_ends(second, SSH_MSG_CHANNEL_CLOSE, SshConnection.channel_handle_close);
+    protocore_scp_on_poll(0u);
+    TEST_ASSERT_FALSE(scp_conns[0].active);
+    TEST_ASSERT_EQUAL_INT(-1, scp_conns[0].fh);
+}
+
+// The status of an upload waits while a key exchange stops the messages of the channels (RFC 4253 sec 7.1).
+void test_the_end_of_an_upload_waits_for_the_wire(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(WIDE_WINDOW);
+    runs(channel, "scp -t /");
+    expect_ack();
+    ssh_sess[0].kexinit_sent = EMBED_TRUE;
+    sends_eof(channel);
+    TEST_ASSERT_TRUE(scp_conns[0].active);
+    ssh_sess[0].kexinit_sent = EMBED_FALSE;
+    protocore_scp_on_poll(0u);
+    expect_end(0u);
+}
+
+// An ack that the channel does not take ends the transfer.
+void test_a_refused_ack_ends_the_transfer(void)
+{
+    server_starts();
+    const uint32_t channel = channel_opens(1u);
+    runs(channel, "scp -t /");
+    expect_ack();
+    sends(channel, "C0644 1 f\nx\0", 12u);
+    expect_end(1u);
 }
