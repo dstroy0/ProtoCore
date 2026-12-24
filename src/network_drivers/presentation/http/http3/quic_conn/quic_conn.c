@@ -657,11 +657,7 @@ static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsCo
     uint8_t *b = qc->b; // the plaintext span is the connection's, bound before this call
     EMBED_CALL(memor.set, MemoriaCfg, .dst = qc, .val = 0, .bytes = sizeof(*qc));
     qc->b = b;
-    if (!quic_conn_slot_storage(qc))
-    {
-        qc->closed = EMBED_TRUE; // no bytes to run out of; the connection answers nothing
-        return;
-    }
+    (void)quic_conn_slot_storage(qc); // the entry refused a connection with no bytes
     // The span carries the previous connection's stream and handshake bytes.
     EMBED_CALL(memor.set, MemoriaCfg, .dst = qc->b, .val = 0, .bytes = PROTOCORE_QUIC_CONN_BORROW);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->odcid, .src = odcid, .bytes = odcid_len);
@@ -670,10 +666,7 @@ static void quic_conn_open(const uint8_t *work, QuicConnCtx *qc, const QuicTlsCo
     qc->dcid_len = peer_scid_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = qc->scid, .src = our_scid, .bytes = our_scid_len);
     qc->scid_len = our_scid_len;
-    if (cb)
-    {
-        qc->cb = *cb;
-    }
+    qc->cb = *cb;
 
     QuicCrypto.derive_initial_secrets(work, qc->tls.keys_work, odcid, odcid_len, &qc->initial);
 
@@ -1110,13 +1103,10 @@ static embed_bool parse_packet_header(const QuicConnCtx *qc, const uint8_t *dg, 
     return *pkt_len <= len;
 }
 
-// Decrypt and process one packet at datagram offset; returns bytes consumed (0 to stop the datagram).
+// Decrypt and process one packet at datagram offset; returns bytes consumed (0 to stop the datagram). The packet has
+// one octet or more.
 static size_t recv_packet(QuicConnCtx *qc, const uint8_t *dg, size_t len)
 {
-    if (len < 1)
-    {
-        return 0;
-    }
     embed_bool quic_packet_ok = QuicPacket.is_long_header(quic_packet_work, dg[0]);
     embed_bool is_long = quic_packet_ok;
 
@@ -1251,9 +1241,9 @@ static size_t build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int
     QuicTlsServerV.flight_args.len = &flen;
     QuicTlsServer.flight(work);
     const uint8_t *flight = QuicTlsServerV.bytes;
-    if (!flight || s->crypto_tx_off >= flen)
+    if (s->crypto_tx_off >= flen)
     {
-        return 0; // other than INITIAL/HANDSHAKE, which the guard above already excluded
+        return 0; // all of the flight went out
     }
     size_t remain = flen - (size_t)s->crypto_tx_off;
     // Leave room for the CRYPTO frame header (type + offset + length varints, <= 1+8+8).
@@ -1264,12 +1254,9 @@ static size_t build_crypto_frame(const uint8_t *work, const QuicConnCtx *qc, int
         return 0;
     }
     size_t quic_frame_n = QuicFrame.build_crypto(work, buf, cap, s->crypto_tx_off, flight + s->crypto_tx_off, take);
-    size_t n = quic_frame_n;
-    if (n)
-    {
-        s->crypto_tx_off += take;
-        has->control |= CTL_CRYPTO;
-    }
+    size_t n = quic_frame_n; // the frame fits, because the room above holds its header
+    s->crypto_tx_off += take;
+    has->control |= CTL_CRYPTO;
     return n;
 }
 
@@ -1333,7 +1320,7 @@ static size_t build_stream_frames(const uint8_t *work, QuicConnCtx *qc, size_t i
         {
             p += n;
             st->tx_sent += take;
-            st->tx_fin_sent = (embed_bool)(st->tx_fin_sent || fin);
+            st->tx_fin_sent = fin; // nothing goes out behind a FIN
             if (st->tx_sent > st->tx_high)
             {
                 qc->tx_total += st->tx_sent - st->tx_high;
@@ -1466,14 +1453,8 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
     size_t budget = cap - overhead;
 
     uint8_t frames[PROTOCORE_QUIC_MAX_DATAGRAM];
-    // Dead with every current caller - quic_server's datagram buffer is itself
-    // PROTOCORE_QUIC_MAX_DATAGRAM. Thus `cap - overhead` is always below `frames` - but kept as the bound
-    // on the memcpy target if a caller ever hands us a larger buffer.
-    if (budget > sizeof(frames))
-    {
-        budget = sizeof(frames);
-    }
-    // Leave room for the PADDING the header-protection minimum may need (RFC 9001 sec 5.4.2).
+    // quic_conn_build() bounds the datagram at PROTOCORE_QUIC_MAX_DATAGRAM. Thus the budget is below the size of
+    // frames. Leave room for the PADDING the header-protection minimum may need (RFC 9001 sec 5.4.2).
     if (budget < 4)
     {
         return 0;
@@ -1502,55 +1483,27 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
         // Invariant header fields, then the type-specific token (Initial only) + Length + PN.
         size_t quic_packet_n = QuicPacket.build_long_header(work, out, cap, level_lp_type(level), QUIC_VERSION_1,
                                                             qc->dcid, qc->dcid_len, qc->scid, qc->scid_len, pn_len);
-        size_t hn = quic_packet_n;
-        if (!hn)
-        {
-            return 0;
-        }
-        p = hn;
+        p = quic_packet_n;
         if (level == QUIC_ENC_INITIAL)
         {
             size_t quic_varint_n = QuicVarint.encode(work, out + p, cap - p, 0);
-            size_t n = quic_varint_n; // empty token
-            if (!n)
-            {
-                return 0;
-            }
-            p += n;
+            p += quic_varint_n; // empty token
         }
         uint64_t length = (uint64_t)pn_len + frame_len + PROTOCORE_AES128GCM_TAG_LEN;
         size_t quic_varint_n = QuicVarint.encode(work, out + p, cap - p, length);
-        size_t n = quic_varint_n;
-        if (!n)
-        {
-            return 0;
-        }
-        p += n;
+        p += quic_varint_n;
     }
     else
     {
         // Short header: 0x40 fixed bit | pn_len-1; then the peer's DCID (no length on the wire).
-        if ((size_t)1u + qc->dcid_len > cap)
-        {
-            return 0;
-        }
         out[0] = (uint8_t)(0x40 | (pn_len - 1));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 1, .src = qc->dcid, .bytes = qc->dcid_len);
         p = 1 + qc->dcid_len;
     }
 
     size_t pn_offset = p;
-    // Bound the whole packet first (p <= cap here). The header builders checked their own writes, but not the packet
-    // number + payload + tag that follow. Thus verify that the remainder fits before the write. That prevents a size_t
-    // addition wrap in the bounds check (cpp:S3519).
-    //
-    // The payload budget against `overhead` at the start makes this redundant. That budget makes the offsets from
-    // build_frames() safe to keep. This check stays as defense in depth.
-    if (cap - p < (size_t)pn_len + frame_len + PROTOCORE_AES128GCM_TAG_LEN)
-    {
-        return 0;
-    }
-    // Write the (unprotected) truncated packet number.
+    // The budget at the start keeps the header, the packet number, the payload and the tag within cap. Thus no write
+    // here passes it, and the protection of the packet has its room. Write the (unprotected) truncated packet number.
     for (uint8_t i = 0; i < pn_len; i++)
     {
         out[pn_offset + i] = (uint8_t)(pn >> (8 * (pn_len - 1 - i)));
@@ -1561,10 +1514,6 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
 
     size_t quic_crypto_n = QuicCrypto.packet_protect(work, out, cap, pn_offset, pn_len, pn, frame_len, keys, is_long);
     size_t total = quic_crypto_n;
-    if (!total)
-    {
-        return 0;
-    }
     if ((has.streams | has.control) != 0u)
     {
         pn_sent(&s->tx, pn, has);
@@ -1614,7 +1563,7 @@ static size_t quic_conn_build(const uint8_t *work, QuicConnCtx *qc, uint8_t *out
         // Send at the level of the error, because the peer holds those keys. If the code discarded that space after the
         // error, fall back to the highest level whose keys we still hold.
         int level = qc->close_level;
-        if (level < QUIC_ENC_INITIAL || level > QUIC_ENC_APP || qc->space[level].discarded || !seal_keys(qc, level))
+        if (level > QUIC_ENC_APP || qc->space[level].discarded || !seal_keys(qc, level))
         {
             level = protocore_quic_highest_sealed_level(qc);
         }

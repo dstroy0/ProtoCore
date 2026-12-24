@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6801 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6817 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -49675,7 +49675,7 @@ A full directory of all **6801 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (79 tests)</b></summary>
+<summary><b>test_quic_conn (95 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake_and_stream</b></summary>
@@ -50051,6 +50051,9 @@ A full directory of all **6801 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT64(4, g_closed_id);`
       * `TEST_ASSERT_EQUAL_UINT64(0, g_qc.bidi.base);`
       * `TEST_ASSERT_EQUAL_HEX64(2, g_qc.bidi.ended);`
+      * `Assert equal uint (0, g_stream_len)`
+      * `Assert equal uint (0, queue_stream(4, "C", 1, EMBED_TRUE))`
+      * `Assert equal uint (1, queue_stream(4u * 70u, "C", 1, EMBED_FALSE))`
       * `Assert true (send_app() > 0)`
       * `TEST_ASSERT_EQUAL_UINT64(0, g_closed_id);`
       * `TEST_ASSERT_EQUAL_UINT64(2, g_qc.bidi.base);`
@@ -50459,6 +50462,167 @@ A full directory of all **6801 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX32(0u, g_qc.control_due & CTL_HANDSHAKE_DONE);`
       * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
       * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_entries_refuse_a_missing_operand</b> &mdash; <i>A context that no init opened has no octets, and thus no stream.</i></summary>
+
+    * **Objective**: A context that no init opened has no octets, and thus no stream.
+    * **Assertions**:
+      * `Assert false (QuicConnV.ok)`
+      * `Assert true message (QuicConnV.closed, "a connection that does not exist counts as open")`
+      * `Assert false (QuicConnV.ok)`
+      * `Assert false (QuicConnV.ok)`
+      * `Assert false (QuicConnV.ok)`
+      * `Assert equal uint (0, QuicConnV.n)`
+      * `Assert false (QuicConnV.ok)`
+      * `Assert equal uint (0, QuicConnV.n)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_streams_with_no_callbacks</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0, g_stream_len)`
+      * `Assert equal uint (2, queue_stream(0, "OK", 2, EMBED_TRUE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert null (entry_of(0))`
+      * `Assert equal uint (0, g_closed_count)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_server_streams_fill_the_table</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (i == 1u ? 0u : 1u, queue_stream(3u + 4u * i, "x", i == 1u ? 0u : 1u, EMBED_FALSE))`
+      * `Assert equal uint (0, queue_stream(400, "x", 1, EMBED_FALSE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert equal uint (1, queue_stream(11, "y", 1, EMBED_FALSE))`
+      * `Assert null (entry_of(3))`
+      * `Assert not null message (entry_of(7), "a stream with no data ended")`
+      * `Assert not null message (entry_of(11), "a stream with data that waits ended")`
+      * `Assert true (g_qc.bidi.limit >= limit)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_final_size_copies</b></summary>
+
+    * **Assertions**:
+      * `Assert false (g_qc.close_queued)`
+      * `Assert equal uint (3, g_stream_len)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_reset_keeps_an_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (3, queue_stream(0, "404", 3, EMBED_TRUE))`
+      * `Assert false (entry_of(0)->tx_reset)`
+      * `Assert equal uint (0, queue_stream(4, "", 0, EMBED_TRUE))`
+      * `Assert false (entry_of(4)->tx_reset)`
+      * `Assert null (entry_of(2))`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_ack_ecn_in_initial</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(QUIC_FT_ACK_ECN, g_qc.close_frame_type);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_frames_after_our_close</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0, g_stream_len)`
+      * `Assert true (QuicConnV.closed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_handshake_packet_before_its_keys</b></summary>
+
+    * **Assertions**:
+      * `Assert false (QuicConnV.ok)`
+      * `Assert false (g_qc.close_queued)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_reserved_bits</b></summary>
+
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_frames_wait_for_room</b> &mdash; <i>The header, the packet number, the tag and the PADDING take 1 + 4 + 1 + 16 + 4 octets.</i></summary>
+
+    * **Objective**: The header, the packet number, the tag and the PADDING take 1 + 4 + 1 + 16 + 4 octets.
+    * **Assertions**:
+      * `Assert true (send_app() > 0)`
+      * `Assert false (entry_of(0)->tx_reset_sent)`
+      * `Assert true ((g_qc.control_due & CTL_MAX_DATA) != 0u)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_RESET_STREAM, &f))`
+      * `Assert true (sent_frame(QUIC_FT_MAX_DATA, &f))`
+      * `Assert true (send_app() > 0)`
+      * `Assert false message (sent_frame(QUIC_FT_RESET_STREAM, &f), "a RESET_STREAM went out two times")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_crypto_waits_for_room</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(0, g_qc.space[QUIC_ENC_INITIAL].crypto_tx_off);`
+      * `Assert true (send_small(PROTOCORE_QUIC_MAX_DATAGRAM) > 0)`
+      * `Assert true (g_qc.space[QUIC_ENC_INITIAL].crypto_tx_off > 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_stop_sending_goes_out_one_time</b></summary>
+
+    * **Assertions**:
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_STOP_SENDING, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(0, f.stream_ctl.id);`
+      * `Assert equal uint (1, queue_stream(0, "4", 1, EMBED_FALSE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert false (sent_frame(QUIC_FT_STOP_SENDING, &f))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_stream_at_its_limit</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (4, queue_stream(0, "DATA", 4, EMBED_FALSE))`
+      * `Assert true (send_app() > 0)`
+      * `Assert equal uint (2, entry_of(0)->tx_sent)`
+      * `Assert equal uint (0, send_app())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_close_at_a_level_that_ended</b></summary>
+
+    * **Assertions**:
+      * `Assert true (g_qc.space[QUIC_ENC_INITIAL].discarded)`
+      * `Assert true (send_app() > 0)`
+      * `Assert true (sent_frame(QUIC_FT_CONNECTION_CLOSE, &f))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_handshake_space_waits_for_its_ack</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0, send_small(10))`
+      * `Assert false (g_qc.space[QUIC_ENC_HANDSHAKE].discarded)`
+      * `Assert true (send_small(PROTOCORE_QUIC_MAX_DATAGRAM) > 0)`
+      * `Assert true (g_qc.space[QUIC_ENC_HANDSHAKE].discarded)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_quic_conn_crypto_in_a_1rtt_packet</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (g_hs_done, "the handshake ended two times")`
+      * `Assert false (g_qc.close_queued)`
   </details>
 
   <details style="margin-left: 20px;">
