@@ -670,3 +670,250 @@ void test_proppatch_does_not_echo_injected_markup(void)
     TEST_ASSERT_EQUAL_size_t(0, webdav_n);
     TEST_ASSERT_EQUAL_STRING("", tiny);
 }
+
+// The count of @p want in @p document.
+static unsigned count_of(const char *document, const char *want)
+{
+    const size_t step = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = MMGR_CARCER_MAX);
+    const char *at = document;
+    unsigned count = 0u;
+    while (at != NULL)
+    {
+        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX, .other = want,
+                        .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE);
+        if (at != NULL)
+        {
+            count++;
+            at += step;
+        }
+    }
+    return count;
+}
+
+// At each size of the buffer, the list is a whole document. The last entry leaves room for the end of it.
+void test_a_list_is_whole_at_each_size_of_the_buffer(void)
+{
+    static char buf[1200];
+    for (size_t cap = 400u; cap <= sizeof(buf); cap++)
+    {
+        size_t len = Webdav.ms_begin(webdav_work, buf, cap, 0u);
+        size_t before = 0u;
+        while (len != before)
+        {
+            before = len;
+            len = Webdav.ms_entry(webdav_work, buf, cap, len, "/a", EMBED_FALSE, 0u, NULL, NULL);
+        }
+        len = Webdav.ms_end(webdav_work, buf, cap, len);
+        TEST_ASSERT_TRUE(len < cap);
+        TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, "</D:multistatus>"));
+        TEST_ASSERT_EQUAL_UINT(count_of(buf, "<D:response>"), count_of(buf, "</D:response>"));
+    }
+    char none[1] = {'k'};
+    TEST_ASSERT_EQUAL_size_t(0u, Webdav.ms_entry(webdav_work, none, 0u, 0u, "/a", EMBED_FALSE, 0u, "", ""));
+    TEST_ASSERT_EQUAL_CHAR('k', none[0]);
+}
+
+// An href goes into the entry whole, or the entry does not go into the list. A cut href names another resource.
+void test_an_href_goes_in_whole(void)
+{
+    static char buf[2048];
+    static char href[102];
+    static char want[520];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = href, .val = (uint8_t)'&', .bytes = 100u);
+    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want, .src = "<D:href>", .cap = sizeof(want));
+    for (unsigned mark = 0u; mark < 100u; mark++)
+    {
+        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want + at, .src = "&amp;", .cap = sizeof(want) - at);
+    }
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = want + at, .src = "</D:href>", .cap = sizeof(want) - at);
+    (void)Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0u, href, EMBED_TRUE, 0u, "", "");
+    TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, want));
+    TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), href, "", 0u) > 0u);
+    TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, want));
+}
+
+// The answer to a PROPPATCH names each property, or it does not fit and its length is 0. At no size of the buffer does
+// it have a part of an element.
+void test_a_proppatch_answer_is_whole_or_absent(void)
+{
+    static const char BODY[] =
+        "<D:prop><Z:one/><Z:a-name-that-is-much-longer-than-the-end-of-the-document-and-that-does-"
+        "not-fit-when-the-end-still-does-because-it-has-more-characters-than-the-end-has-and-the-"
+        "end-has-about-one-hundred-and-thirty/></D:prop>";
+    static char buf[900];
+    embed_bool fitted = EMBED_FALSE;
+    for (size_t cap = 0u; cap <= sizeof(buf); cap++)
+    {
+        const size_t len = Webdav.proppatch_ms(webdav_work, buf, cap, "/f", BODY, sizeof(BODY) - 1u);
+        if (len == 0u)
+        {
+            TEST_ASSERT_FALSE(fitted);
+            continue;
+        }
+        fitted = EMBED_TRUE;
+        TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, "<Z:one/>"));
+        TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, "<Z:a-name"));
+        TEST_ASSERT_EQUAL_UINT(1u, count_of(buf, "</D:multistatus>"));
+    }
+    TEST_ASSERT_TRUE(fitted);
+}
+
+// The walk over a request body takes each form that a client can send, and finds the property "k" behind it. A body
+// that ends in the middle of a tag gives the properties before it.
+void test_the_walk_over_a_proppatch_body(void)
+{
+    static const struct
+    {
+        const char *body;
+        unsigned names; // the count of "<k/>" in the answer
+    } ROWS[] = {
+        {"<D:prop><k/></D:prop>", 1u},
+        {"<prop><k/></prop>", 1u},
+        {"<k/>", 0u}, // not in a prop
+        {"<D:prop/><k/>", 0u},
+        {"<!-- <D:prop> --><k/>", 0u},
+        {"<D:prop><!-- c --><k/></D:prop>", 1u},
+        {"<D:prop><?pi?><k/></D:prop>", 1u},
+        {"<D:prop><></><k/></D:prop>", 1u},
+        {"<D:prop>< /><k/></D:prop>", 1u},
+        {"<D:prop><k></k><k>v</k></D:prop>", 2u},
+        {"<D:prop><k \t/></D:prop>", 1u},
+        {"<D:prop><a <b/><k/></D:prop>", 1u},
+        {"<D:prop><k>v", 1u},
+        {"<D:prop><k>v</k", 1u},
+        {"<D:prop><k/><", 1u},
+        {"<D:prop><k/></", 1u},
+        {"<D:propx><k/></D:propx>", 0u},
+        {"text", 0u},
+    };
+    char buf[1024];
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        const size_t body_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROWS[row].body, .cap = MMGR_CARCER_MAX);
+        TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/f", ROWS[row].body, body_len) > 0u);
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(ROWS[row].names, count_of(buf, "<k/>"), ROWS[row].body);
+    }
+}
+
+// The answer has PROTOCORE_WEBDAV_MAX_PROPS properties at most.
+void test_a_proppatch_answer_has_a_limit(void)
+{
+    static char body[16u + 4u * (PROTOCORE_WEBDAV_MAX_PROPS + 3u)];
+    static char buf[2048];
+    size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body, .src = "<D:prop>", .cap = sizeof(body));
+    for (unsigned prop = 0u; prop < PROTOCORE_WEBDAV_MAX_PROPS + 3u; prop++)
+    {
+        at += EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = body + at, .src = "<k/>", .cap = sizeof(body) - at);
+    }
+    TEST_ASSERT_TRUE(Webdav.proppatch_ms(webdav_work, buf, sizeof(buf), "/f", body, at) > 0u);
+    TEST_ASSERT_EQUAL_UINT(PROTOCORE_WEBDAV_MAX_PROPS, count_of(buf, "<k/>"));
+}
+
+// Sec 8.3: a Destination is a URL with a host, or a path. A path keeps each "://" that it has.
+void test_a_destination_path_keeps_its_own_text(void)
+{
+    static const struct
+    {
+        const char *value;
+        const char *path; // NULL when the value names no path
+    } ROWS[] = {
+        {"/dav/a://b/c", "/dav/a://b/c"},
+        {"/http://h/x", "/http://h/x"},
+        {"http://h/x://y/z", "/x://y/z"},
+        {"http://h/", "/"},
+        {"http:/h", NULL},
+        {"p/q://h/x", NULL},
+        {"p", NULL},
+        {"", NULL},
+        {"http://", NULL},
+    };
+    char out[64];
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        const embed_bool ok = Webdav.dest_path(webdav_work, ROWS[row].value, out, sizeof(out));
+        TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].path != NULL, ok, ROWS[row].value);
+        if (ROWS[row].path != NULL)
+        {
+            TEST_ASSERT_EQUAL_STRING(ROWS[row].path, out);
+        }
+    }
+}
+
+// A lock on the root covers each resource, and no other lock takes an empty path. A drop of an empty path drops
+// nothing.
+void test_a_lock_of_the_root_and_of_no_path(void)
+{
+    DavLockTable t;
+    Webdav.lock_init(webdav_work, &t);
+    TEST_ASSERT_NULL(Webdav.lock_acquire(webdav_work, &t, "", "tok", EMBED_TRUE, EMBED_TRUE, 0u));
+    TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/", "tok", EMBED_TRUE, EMBED_TRUE, 0u));
+    TEST_ASSERT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok2", EMBED_TRUE, EMBED_FALSE, 0u));
+    TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, ""));
+    TEST_ASSERT_FALSE(Webdav.lock_can_write(webdav_work, &t, "/a", NULL, EMBED_TRUE));
+    Webdav.lock_drop(webdav_work, &t, "");
+    TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
+    Webdav.lock_drop(webdav_work, &t, "/");
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
+
+    // A lock of one resource, and a write to a name with no '/' in it
+    TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a/b", "tok", EMBED_TRUE, EMBED_FALSE, 0u));
+    TEST_ASSERT_NULL(Webdav.lock_acquire(webdav_work, &t, "/", "tok2", EMBED_TRUE, EMBED_TRUE, 0u));
+    TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/", "tok2", EMBED_TRUE, EMBED_FALSE, 0u));
+    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, &t, "x", NULL, EMBED_FALSE));
+    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, &t, "x", NULL, EMBED_TRUE));
+    Webdav.lock_drop(webdav_work, &t, "/a/bc");
+    TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a/b"));
+}
+
+// Sec 10.4.2: a state token is a Coded-URL, and thus it has its two angle brackets. The text alone presents no token.
+void test_a_token_needs_its_brackets(void)
+{
+    static const struct
+    {
+        const char *value;
+        embed_bool writes;
+    } ROWS[] = {
+        {"(<tok>)", EMBED_TRUE},   {"tok", EMBED_FALSE},      {"(tok)", EMBED_FALSE},
+        {"(<tok2>)", EMBED_FALSE}, {"(<atok>)", EMBED_FALSE}, {"([\"e\"])", EMBED_FALSE},
+    };
+    DavLockTable t;
+    Webdav.lock_init(webdav_work, &t);
+    TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a", "tok", EMBED_TRUE, EMBED_FALSE, 0u));
+    for (size_t row = 0u; row < sizeof(ROWS) / sizeof(ROWS[0]); row++)
+    {
+        TEST_ASSERT_EQUAL_MESSAGE(ROWS[row].writes,
+                                  Webdav.lock_can_write(webdav_work, &t, "/a", ROWS[row].value, EMBED_FALSE),
+                                  ROWS[row].value);
+    }
+}
+
+// Each lock call can get no table, no path or no token, and then it changes nothing.
+void test_lock_calls_with_no_argument(void)
+{
+    DavLockTable t;
+    Webdav.lock_init(webdav_work, NULL);
+    Webdav.lock_init(webdav_work, &t);
+    TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a", "one", EMBED_FALSE, EMBED_FALSE, 5u));
+    TEST_ASSERT_NOT_NULL(Webdav.lock_acquire(webdav_work, &t, "/a", "two", EMBED_FALSE, EMBED_FALSE, 5u));
+
+    TEST_ASSERT_NULL(Webdav.lock_refresh(webdav_work, NULL, "one", 9u));
+    TEST_ASSERT_NULL(Webdav.lock_refresh(webdav_work, &t, NULL, 9u));
+    TEST_ASSERT_EQUAL_PTR(&t.locks[1], Webdav.lock_refresh(webdav_work, &t, "two", 9u));
+    TEST_ASSERT_EQUAL_UINT32(5u, t.locks[0].expiry_s);
+
+    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, NULL, "/a", "one"));
+    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, &t, NULL, "one"));
+    TEST_ASSERT_NULL(Webdav.lock_of(webdav_work, &t, "/a", NULL));
+    TEST_ASSERT_EQUAL_PTR(&t.locks[1], Webdav.lock_of(webdav_work, &t, "/a", "two"));
+
+    Webdav.lock_drop(webdav_work, NULL, "/a");
+    Webdav.lock_drop(webdav_work, &t, NULL);
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, NULL, "/a"));
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, NULL));
+    TEST_ASSERT_NULL(Webdav.lock_find(webdav_work, &t, "/b"));
+    TEST_ASSERT_NOT_NULL(Webdav.lock_find(webdav_work, &t, "/a"));
+
+    TEST_ASSERT_TRUE(Webdav.lock_can_write(webdav_work, NULL, "/a", NULL, EMBED_FALSE)); // with no table, no lock
+    TEST_ASSERT_FALSE(Webdav.lock_can_write(webdav_work, &t, NULL, NULL, EMBED_FALSE));
+}

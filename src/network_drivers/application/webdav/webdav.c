@@ -15,6 +15,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/webdav/webdav.h"
 #include "shared/hex/hex.h"
+#include "verba_scribo/verba_scribo.h"
 
 // The entries that this file calls before their definitions. --- the entries
 // -----------------------------------------------------------
@@ -108,228 +109,228 @@ int protocore_webdav_depth(const uint8_t *work, const char *depth_hdr, int dflt)
     return dflt;
 }
 
-// Append a text and its NUL when they fit. If not, the result is false, and the buffer and *len do not change.
-static embed_bool app(char *buf, size_t cap, size_t *len, const char *s)
+// A document that grows in the buffer of the caller. The buffer always has a text with its NUL. After the first part
+// that does not fit, no other part goes in.
+typedef struct
 {
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap + 1);
-    if (*len + n + 1 > cap)
+    char *buf;
+    size_t cap;
+    size_t len;
+    embed_bool fits; ///< each part so far went in
+} DavDoc;
+
+static void doc_put(DavDoc *doc, const char *part, size_t part_len)
+{
+    if (!doc->fits || doc->len + part_len + 1u > doc->cap)
     {
-        return EMBED_FALSE;
+        doc->fits = EMBED_FALSE;
+        return;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + *len, .src = s, .bytes = n);
-    *len += n;
-    buf[*len] = '\0';
-    return EMBED_TRUE;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = doc->buf + doc->len, .src = part, .bytes = part_len);
+    doc->len += part_len;
+    doc->buf[doc->len] = '\0';
+}
+
+static void doc_text(DavDoc *doc, const char *part)
+{
+    doc_put(doc, part, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = doc->cap + 1u));
+}
+
+// Append @p value in base ten.
+static void doc_number(DavDoc *doc, uint32_t value)
+{
+    if (!doc->fits)
+    {
+        return;
+    }
+    const size_t at =
+        EMBED_CALL(verba_numerus.u32, VerbaNumerusCfg, .out = doc->buf, .cap = doc->cap, .at = doc->len, .val = value);
+    doc->fits =
+        (embed_bool)(EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = doc->buf, .cap = doc->cap, .at = at) != 0u);
+    doc->len = doc->fits ? at : doc->len;
+    doc->buf[doc->len] = '\0';
+}
+
+// The five characters that XML 1.0 sec 4.6 gives an entity.
+#define DAV_XML_MARKS "&<>\"'"
+
+static const char *xml_entity(char mark)
+{
+    switch (mark)
+    {
+    case '&':
+        return "&amp;";
+    case '<':
+        return "&lt;";
+    case '>':
+        return "&gt;";
+    case '"':
+        return "&quot;";
+    default:
+        return "&apos;";
+    }
+}
+
+// Append @p part with an entity in the place of each mark.
+static void doc_escaped(DavDoc *doc, const char *part)
+{
+    size_t rest = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = part, .cap = doc->cap + 1u);
+    while (rest > 0u)
+    {
+        const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = part, .cap = rest,
+                                      .other = DAV_XML_MARKS, .other_cap = sizeof(DAV_XML_MARKS));
+        doc_put(doc, part, run);
+        part += run;
+        rest -= run;
+        if (rest > 0u)
+        {
+            doc_text(doc, xml_entity(*part));
+            part++;
+            rest--;
+        }
+    }
 }
 
 size_t protocore_webdav_xml_escape(const uint8_t *work, char *dst, size_t cap, const char *src)
 {
     (void)work;
-
-    size_t o = 0;
-    if (cap == 0)
+    if (cap == 0u)
     {
-        return 0;
+        return 0u;
     }
-    for (const char *p = src; *p; p++)
-    {
-        const char *rep = NULL;
-        switch (*p)
-        {
-        case '&':
-            rep = "&amp;";
-            break;
-        case '<':
-            rep = "&lt;";
-            break;
-        case '>':
-            rep = "&gt;";
-            break;
-        case '"':
-            rep = "&quot;";
-            break;
-        case '\'':
-            rep = "&apos;";
-            break;
-        default:
-            break;
-        }
-        // The piece is the escape of the byte, or the byte itself. The terminator must still fit after it.
-        const char *const piece = rep ? rep : p;
-        const size_t piece_len = rep ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = rep, .cap = cap + 1) : 1u;
-        if (o + piece_len + 1 > cap)
-        {
-            break;
-        }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst + o, .src = piece, .bytes = piece_len);
-        o += piece_len;
-    }
-    dst[o] = '\0';
-    return o;
+    dst[0] = '\0';
+    DavDoc doc = {dst, cap, 0u, EMBED_TRUE};
+    doc_escaped(&doc, src);
+    return doc.len;
 }
+
+// The most characters of a header value that a search reads. The NUL of the value ends each search before that.
+#define DAV_VALUE_MAX 0xFFFFu
 
 embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destination, char *out, size_t cap)
 {
-    embed_bool ok = EMBED_FALSE;
-
     if (!destination || !out || cap == 0)
     {
         return EMBED_FALSE;
     }
 
-    // Skip an absolute-URI scheme + authority: after "://", advance to the first
-    // '/' (the path). An abs-path value ("/p/q") has no such part.
-    const char *p = destination;
-    const char *scheme = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = destination, .cap = MAX_VAL_LEN,
-                                    .other = "://", .other_cap = sizeof("://"), .ci = EMBED_FALSE);
-    if (scheme)
+    // The value is a path, or a URL whose path comes after "scheme://host". The first '/' tells them apart: it starts a
+    // path, and in a URL it comes after the ':' of the scheme.
+    const char *p =
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = destination, .cap = DAV_VALUE_MAX, .byte = (uint8_t)'/');
+    if (p == NULL)
     {
-        p = scheme + 3;
-        while (*p && *p != '/')
-        {
-            p++;
-        }
-        if (*p != '/')
-        {
-            ok = EMBED_FALSE; // authority with no path
-            return ok;
-        }
+        return EMBED_FALSE;
     }
-    else if (*p != '/')
+    if (p != destination)
     {
-        ok = EMBED_FALSE; // not an absolute path
-        return ok;
+        if (p[-1] != ':' || p[1] != '/')
+        {
+            return EMBED_FALSE;
+        }
+        p = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = p + 2, .cap = DAV_VALUE_MAX, .byte = (uint8_t)'/');
+        if (p == NULL)
+        {
+            return EMBED_FALSE; // a host with no path
+        }
     }
 
     HexV.io.text = p;
     // Explicit casts narrow the two lengths, which the two buffers bound
-    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = 0xFFFFu);
+    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = DAV_VALUE_MAX);
     HexV.io.out = out;
     HexV.io.cap = (uint32_t)cap;
     Hex.uri_decode(work);
     return (embed_bool)(HexV.i32 >= 0);
 }
 
+// The end of each multistatus document. An entry leaves room for it.
+#define DAV_MS_END "</D:multistatus>\n"
+
 size_t protocore_webdav_ms_begin(const uint8_t *work, char *buf, size_t cap, size_t len)
 {
     (void)work;
+    DavDoc doc = {buf, cap, len, EMBED_TRUE};
+    doc_text(&doc, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n");
+    return doc.len;
+}
 
-    app(buf, cap, &len, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n");
-    return len;
+// Append the property @p name with the text @p value. A resource with no such value has no such property.
+static void doc_property(DavDoc *doc, const char *name, const char *value)
+{
+    if (value == NULL || value[0] == '\0')
+    {
+        return;
+    }
+    doc_text(doc, "        <D:");
+    doc_text(doc, name);
+    doc_text(doc, ">");
+    doc_text(doc, value);
+    doc_text(doc, "</D:");
+    doc_text(doc, name);
+    doc_text(doc, ">\n");
 }
 
 size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, size_t len, const char *href,
                                  embed_bool is_collection, uint32_t size, const char *rfc1123_mtime,
                                  const char *content_type)
 {
-    // Build the whole <response> in a temp first, and then append it in one step. Thus a buffer that fills never has
-    // a part of an element.
-    char tmp[512];
-    size_t t = 0;
-    char esc[256];
+    (void)work;
+    const size_t end_len = sizeof(DAV_MS_END) - 1u;
+    DavDoc doc = {buf, cap > end_len ? cap - end_len : 0u, len, EMBED_TRUE};
 
-    Webdav.xml_escape(work, esc, sizeof(esc), href);
-    // Open the response element and write the escaped href. The block runs at most 27 + esc(<=255)
-    // + 66 == 348 bytes against tmp[512].
-    if (!app(tmp, sizeof(tmp), &t, "  <D:response>\n    <D:href>") || !app(tmp, sizeof(tmp), &t, esc) ||
-        !app(tmp, sizeof(tmp), &t, "</D:href>\n    <D:propstat>\n      <D:prop>\n        <D:resourcetype>"))
-    {
-        return len;
-    }
-
-    if (is_collection && !app(tmp, sizeof(tmp), &t, "<D:collection/>"))
-    {
-        return len;
-    }
-    if (!app(tmp, sizeof(tmp), &t, "</D:resourcetype>\n"))
-    {
-        return len;
-    }
-
+    doc_text(&doc, "  <D:response>\n    <D:href>");
+    doc_escaped(&doc, href);
+    doc_text(&doc, "</D:href>\n    <D:propstat>\n      <D:prop>\n        <D:resourcetype>");
+    doc_text(&doc, is_collection ? "<D:collection/>" : "");
+    doc_text(&doc, "</D:resourcetype>\n");
     if (!is_collection)
     {
-        char num[24];
-        unsigned long s = (unsigned long)size;
-        // The digits of the size, from the last to the first.
-        char rev[24];
-        int rn = 0;
-        do
-        {
-            rev[rn++] = (char)('0' + (int)(s % 10));
-            s /= 10;
-        } while (s && rn < (int)sizeof(rev));
-        // never reaches sizeof(rev)==24
-        int ni = 0;
-        while (rn > 0)
-        {
-            num[ni++] = rev[--rn];
-        }
-        num[ni] = '\0';
-        // The href block above tops out at <=381 bytes (<=348 plus the optional
-        // <D:collection/> + </D:resourcetype> close, though this branch only runs for
-        // !is_collection so it's really <=366). This fixed getcontentlength markup + a
-        // 10-digit uint32_t max add <=60 more. Thus the running total never nears tmp[512]
-        // and these atomic-append guards cannot fire.
-        if (!app(tmp, sizeof(tmp), &t, "        <D:getcontentlength>") || !app(tmp, sizeof(tmp), &t, num) ||
-            !app(tmp, sizeof(tmp), &t, "</D:getcontentlength>\n"))
-        {
-            return len;
-        }
-        // The content type comes last. By the sums above, the total is at most about 446 octets, and tmp has 512.
-        if (content_type && content_type[0] &&
-            (!app(tmp, sizeof(tmp), &t, "        <D:getcontenttype>") || !app(tmp, sizeof(tmp), &t, content_type) ||
-             !app(tmp, sizeof(tmp), &t, "</D:getcontenttype>\n")))
-        {
-            return len;
-        }
+        doc_text(&doc, "        <D:getcontentlength>");
+        doc_number(&doc, size);
+        doc_text(&doc, "</D:getcontentlength>\n");
+        doc_property(&doc, "getcontenttype", content_type);
     }
-
-    if (rfc1123_mtime && rfc1123_mtime[0] &&
-        (!app(tmp, sizeof(tmp), &t, "        <D:getlastmodified>") || !app(tmp, sizeof(tmp), &t, rfc1123_mtime) ||
-         !app(tmp, sizeof(tmp), &t, "</D:getlastmodified>\n")))
+    doc_property(&doc, "getlastmodified", rfc1123_mtime);
+    doc_text(&doc, "      </D:prop>\n      <D:status>HTTP/1.1 200 OK</D:status>\n"
+                   "    </D:propstat>\n  </D:response>\n");
+    if (doc.fits)
     {
-        return len;
+        return doc.len;
     }
-
-    if (!app(tmp, sizeof(tmp), &t,
-             "      </D:prop>\n      <D:status>HTTP/1.1 200 OK</D:status>\n"
-             "    </D:propstat>\n  </D:response>\n"))
+    // A part of an entry must not stay. The length does not change, and thus the caller stops the list.
+    if (doc.len != len)
     {
-        return len;
+        buf[len] = '\0';
     }
-
-    // app() appends the finished element only if it fits. If not, len does not change, and the caller stops the list.
-    app(buf, cap, &len, tmp);
     return len;
 }
 
 size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_t len)
 {
     (void)work;
-
-    app(buf, cap, &len, "</D:multistatus>\n");
-    return len;
+    DavDoc doc = {buf, cap, len, EMBED_TRUE};
+    doc_text(&doc, DAV_MS_END);
+    return doc.len;
 }
 
-// Echoes one property element that sits inside a <prop>, self-closed, into buf. It copies the open-tag content: the
+// Echoes one property element that sits inside a <prop>, self-closed, into @p doc. It copies the open-tag content: the
 // name, and its own xmlns and attributes. It drops a '/' at the end and the whitespace before it. It refuses a span
-// with a '<' in it. Thus a request cannot put an element into the answer. True when the echo went into buf.
-static embed_bool prop_tag_echo(const char *body, size_t start, size_t end, embed_bool self_closed, char *buf,
-                                size_t cap, size_t *len)
+// with a '<' in it. Thus a request cannot put an element into the answer. False for a span that names no property.
+static embed_bool prop_tag_echo(const char *body, size_t start, size_t end, embed_bool self_closed, DavDoc *doc)
 {
     const size_t open_end = self_closed ? end - 1 : end;
     const size_t trail = EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &body[start], .cap = open_end - start,
                                     .other = " \t\r\n", .other_cap = sizeof(" \t\r\n"), .ci = EMBED_FALSE);
     const size_t tl = open_end - start - trail;
-    char tag[256];
-    if (tl == 0 || tl >= sizeof(tag) ||
-        EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != NULL)
+    if (tl == 0 || EMBED_CALL(memor.chr, MemoriaCfg, .src = &body[start], .bytes = tl, .val = '<') != NULL)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tag, .src = &body[start], .bytes = tl);
-    tag[tl] = '\0';
-    return app(buf, cap, len, "        <") && app(buf, cap, len, tag) && app(buf, cap, len, "/>\n");
+    doc_text(doc, "        <");
+    doc_put(doc, &body[start], tl);
+    doc_text(doc, "/>\n");
+    return EMBED_TRUE;
 }
 
 // Gives the index after a property element: after its close tag, or after the open tag when the element closes
@@ -352,20 +353,16 @@ static size_t prop_value_skip(const char *body, size_t body_len, size_t end, emb
 size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap, const char *href, const char *body,
                                      size_t body_len)
 {
-    size_t len = 0;
-    if (cap)
+    if (cap == 0u)
     {
-        buf[0] = '\0'; // always a text with its NUL, also if nothing below fits
+        return 0u;
     }
-    char esc[256];
-    Webdav.xml_escape(work, esc, sizeof(esc), href);
-    if (!app(buf, cap, &len,
-             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n"
-             "  <D:response>\n    <D:href>") ||
-        !app(buf, cap, &len, esc) || !app(buf, cap, &len, "</D:href>\n    <D:propstat>\n      <D:prop>\n"))
-    {
-        return 0;
-    }
+    buf[0] = '\0';
+    DavDoc doc = {buf, cap, 0u, EMBED_TRUE};
+    doc_text(&doc, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<D:multistatus xmlns:D=\"DAV:\">\n"
+                   "  <D:response>\n    <D:href>");
+    doc_escaped(&doc, href);
+    doc_text(&doc, "</D:href>\n    <D:propstat>\n      <D:prop>\n");
 
     // Walk the request, and echo each element that is directly in a <prop> as a self-closed element. This covers each
     // <set> and <remove> block. The walk skips the propertyupdate, set, remove and prop elements. The answer below has
@@ -376,19 +373,20 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
     while (i < body_len && emitted < PROTOCORE_WEBDAV_MAX_PROPS)
     {
         const char *open = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + i, .bytes = body_len - i, .val = '<');
-        // With no '<' left, start goes to the end of the body. Thus the test for '>' below ends the walk.
-        size_t start = open != NULL ? (size_t)(open - body) + 1u : body_len;
+        if (open == NULL)
+        {
+            break;
+        }
+        size_t start = (size_t)(open - body) + 1u;
         const embed_bool closing = (start < body_len && body[start] == '/');
         if (closing)
         {
             start++;
         }
-        const char *gt = start < body_len ? EMBED_CALL(memor.chr, MemoriaCfg, .src = body + start,
-                                                       .bytes = body_len - start, .val = '>')
-                                          : NULL;
+        const char *gt = EMBED_CALL(memor.chr, MemoriaCfg, .src = body + start, .bytes = body_len - start, .val = '>');
         if (gt == NULL)
         {
-            break; // no tag left, or a tag with no '>'
+            break; // a tag with no '>'
         }
         const size_t end = (size_t)(gt - body);
         if (!closing && (body[start] == '?' || body[start] == '!'))
@@ -402,9 +400,8 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
             start + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = body + start, .cap = end - start,
                                .other = " \t\r\n/", .other_cap = sizeof(" \t\r\n/"));
         // The local name comes after the last ':' of the qualified name.
-        const char *colon = name_end > start ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = body + start,
-                                                          .cap = name_end - start, .byte = (uint8_t)':')
-                                             : NULL;
+        const char *colon = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = body + start, .cap = name_end - start,
+                                       .byte = (uint8_t)':');
         const size_t local = colon ? (size_t)(colon - body) + 1u : start;
         embed_bool is_prop = (name_end - local) == 4 && EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = &body[local],
                                                                    .other = "prop", .cap = 4, .ci = EMBED_FALSE) == 4;
@@ -430,7 +427,7 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
         if (in_prop)
         {
             // Echo this property element self-closed, then skip its value.
-            if (prop_tag_echo(body, start, end, self_closed, buf, cap, &len))
+            if (prop_tag_echo(body, start, end, self_closed, &doc))
             {
                 emitted++;
             }
@@ -440,28 +437,17 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
         i = end + 1;
     }
 
-    if (!app(buf, cap, &len,
-             "      </D:prop>\n      <D:status>HTTP/1.1 403 Forbidden</D:status>\n"
-             "    </D:propstat>\n  </D:response>\n</D:multistatus>\n"))
+    doc_text(&doc, "      </D:prop>\n      <D:status>HTTP/1.1 403 Forbidden</D:status>\n"
+                   "    </D:propstat>\n  </D:response>\n" DAV_MS_END);
+    if (!doc.fits)
     {
-        return 0;
+        buf[0] = '\0';
+        return 0u;
     }
-    return len;
+    return doc.len;
 }
 
 // ── lock manager (RFC 4918 §6-7) ───────────────────────────────────────────────────────────────
-
-// Copy src into dst[cap], NUL-terminated; false if it does not fit.
-static embed_bool dav_lock_copy(char *dst, size_t cap, const char *src)
-{
-    size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = cap);
-    if (n + 1 > cap)
-    {
-        return EMBED_FALSE;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = src, .bytes = n + 1);
-    return EMBED_TRUE;
-}
 
 // The length of a path without the '/' at its end. Thus "/a/" and "/a" are one resource. The root keeps its '/'.
 static size_t dav_lock_path_len(const char *path)
@@ -487,66 +473,35 @@ static embed_bool dav_lock_norm(char *dst, size_t cap, const char *path)
     return EMBED_TRUE;
 }
 
-// True if `child` equals `parent` or lies (at a segment boundary) under it. Both trailing-slash-normalized.
-static embed_bool dav_lock_same_or_under(const char *parent, const char *child)
+// True when the path of @p child_len characters at @p child is the path @p parent, or is under it. A path segment ends
+// at a '/'. Thus "/a" does not hold "/ab". Neither path is empty.
+static embed_bool dav_path_holds(const char *parent, size_t parent_len, const char *child, size_t child_len)
 {
-    size_t pn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = parent, .cap = PROTOCORE_DAV_LOCK_PATH_MAX);
-    if (EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = parent, .other = child, .cap = pn, .ci = EMBED_FALSE) != pn)
+    if (parent_len > child_len || EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = parent, .other = child,
+                                             .cap = parent_len, .ci = EMBED_FALSE) != parent_len)
     {
         return EMBED_FALSE;
     }
-    if (child[pn] == 0) // exactly equal
-    {
-        return EMBED_TRUE;
-    }
-    if (pn == 1 && parent[0] == '/') // root covers everything below it
-    {
-        return EMBED_TRUE;
-    }
-    return child[pn] == '/'; // only a real path-segment boundary. Thus "/a" does not cover "/ab"
+    return (embed_bool)(parent_len == child_len || child[parent_len] == '/' || parent[parent_len - 1u] == '/');
 }
 
-// Do two lock scopes overlap? A Depth-infinity lock's scope is its whole subtree.
-static embed_bool dav_lock_overlap(const char *pa, embed_bool ia, const char *pb, embed_bool ib)
+static size_t dav_lock_len(const DavLock *l)
 {
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = pa, .other = pb, .cap = PROTOCORE_DAV_LOCK_PATH_MAX,
-                   .ci = EMBED_FALSE))
-    {
-        return EMBED_TRUE;
-    }
-    if (ia && dav_lock_same_or_under(pa, pb)) // pb sits under the infinity lock pa
-    {
-        return EMBED_TRUE;
-    }
-    if (ib && dav_lock_same_or_under(pb, pa)) // pa sits under the infinity lock pb
-    {
-        return EMBED_TRUE;
-    }
-    return EMBED_FALSE;
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
 }
 
-// True when the scope of lock @p l covers the path of @p n characters at @p path.
+// True when the scope of lock @p l covers the path of @p n characters at @p path. The scope of a lock with Depth
+// infinity is its resource and each one under it.
 static embed_bool dav_lock_covers(const DavLock *l, const char *path, size_t n)
 {
-    const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
-    if (own == 0u || own > n ||
-        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = l->path, .other = path, .cap = own, .ci = EMBED_FALSE) != own)
-    {
-        return EMBED_FALSE;
-    }
-    return (embed_bool)(own == n || (l->depth_infinity && (path[own] == '/' || l->path[own - 1u] == '/')));
+    const size_t own = dav_lock_len(l);
+    return (embed_bool)(dav_path_holds(l->path, own, path, n) && (own == n || l->depth_infinity));
 }
 
 // True when the root of lock @p l is the path of @p n characters at @p path, or is under it.
 static embed_bool dav_lock_is_under(const DavLock *l, const char *path, size_t n)
 {
-    const size_t own = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = l->path, .cap = sizeof(l->path));
-    if (n == 0u || own < n ||
-        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = path, .other = l->path, .cap = n, .ci = EMBED_FALSE) != n)
-    {
-        return EMBED_FALSE;
-    }
-    return (embed_bool)(own == n || l->path[n] == '/' || path[n - 1u] == '/');
+    return (embed_bool)(n != 0u && dav_path_holds(path, n, l->path, dav_lock_len(l)));
 }
 
 // True when the If header has the token of lock @p l as a Coded-URL (RFC 4918 sec 10.4.2).
@@ -602,7 +557,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
     const DavLock *ptr = 0;
     (void)work;
 
-    if (!t || !path || !token)
+    if (!t || !path || !token || path[0] == '\0')
     {
         return NULL;
     }
@@ -619,11 +574,12 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
 
     // An exclusive request is in conflict with each lock that has a resource in common with it. A shared request is in
     // conflict only with an exclusive one. Thus two shared locks can be on one resource.
+    const size_t np_len = dav_lock_path_len(np);
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         const DavLock *l = &t->locks[i];
-        if (l->active && dav_lock_overlap(l->path, l->depth_infinity, np, depth_infinity) &&
-            (exclusive || l->exclusive))
+        if (l->active && (exclusive || l->exclusive) &&
+            (dav_lock_covers(l, np, np_len) || (depth_infinity && dav_lock_is_under(l, np, np_len))))
         {
             return NULL;
         }
@@ -636,8 +592,9 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
         {
             continue;
         }
-        (void)dav_lock_copy(l->path, sizeof(l->path), np); // np already fits (same cap)
-        (void)dav_lock_copy(l->token, sizeof(l->token), token);
+        // The two tests above hold the path and the token to these sizes.
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = l->path, .src = np, .cap = sizeof(l->path));
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = l->token, .src = token, .cap = sizeof(l->token));
         l->exclusive = exclusive;
         l->depth_infinity = depth_infinity;
         l->expiry_s = expiry_s;
