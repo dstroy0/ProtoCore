@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,21 +9,21 @@
  * THREE BUILD PATHS
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * ESP32-S3 (Arduino): a self-contained P-256 whose every 256-bit field / scalar multiply is one
- *   modular multiply on the RSA/MPI hardware accelerator (the same engine protocore_fe25519.h drives for
- *   X25519 / Ed25519) - the MODMULT is modulus-generic. Thus it serves both the field domain (mod p)
- *   and the scalar domain (mod n) by swapping the {M, m', R^2} constants. Point arithmetic uses the
- *   exception-free complete formulas (Renes-Costello-Batina 2016, EFD add/dbl-2015-rcb, a = -3) driven by
- *   a constant-time 4-bit fixed-window scalar multiply (uniform op sequence, full-table masked select, no
- *   input-dependent branches). Signing is RFC 6979 deterministic. Thus the on-device output is byte-exact to
- *   the published vectors (same KATs as native). This is the production path (PROTOCORE_ECDSA_MPI_HW).
+ * ESP32-S3: each 256-bit multiply runs on the RSA accelerator.
+ * protocore_fe25519.h uses the same engine for X25519 and Ed25519. MODMULT takes each odd modulus. Thus it serves the
+ * field (mod p) and the scalars (mod n), with the constants {M, m', R^2} of each. This is the production path
+ * (PROTOCORE_ECDSA_MPI_HW).
  *
- * Native: the identical complete-formula / RFC 6979 code, but each field multiply is a software
- *   schoolbook product reduced bit-serially. Only fp_mul differs from the S3 path. Thus the native KATs
- *   validate the exact point / scalar arithmetic the accelerator runs. Test-only, not in firmware.
+ * Native: the same formulas and the same RFC 6979 code. Only fp_mul differs: it is a software schoolbook product with a
+ * bit-serial reduction. Thus the known answers of the host test the point and scalar arithmetic of the accelerator
+ * path.
  *
- * A die with no single-shot MODMULT (the classic ESP32): the same code again, over the software field.
- *   One body serves every target; only fp_mul changes arm.
+ * A die with no single-shot MODMULT, as the classic ESP32: the same code over the software field.
+ *
+ * The point arithmetic uses the complete formulas of Renes, Costello and Batina (2016). They are add-2015-rcb and
+ * dbl-2015-rcb of the EFD, with a = -3. The scalar multiply is a constant-time 4-bit fixed window. Its sequence of
+ * operations is the same for each scalar, its table select reads the full table, and no branch depends on the input.
+ * RFC 6979 gives the nonce. Thus the output is equal to the published vectors, octet for octet.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * WIRE FORMATS (assembled by the SSH transport/auth layers, not here)
@@ -35,9 +35,8 @@
  * ECDH shared secret (RFC 5656 sec 4): K = X coordinate of d*Q_peer, raw 32-byte big-endian.
  *
  * Nothing here owns storage or touches the pool. The caller hands over PROTOCORE_ECDSA_BORROW bytes and
- * this file splits them by offset into the region @ref Sha256Ns runs in and the region
- * @ref HmacSha256Ns runs the RFC 6979 DRBG in. No region outlives the call that writes it. Thus there is
- * no context to carry and none is declared.
+ * this file splits them by offset. One region is for @ref Sha256Ns, and one is for the RFC 6979 DRBG that
+ * @ref HmacSha256Ns runs. No region outlives the call that writes it. Thus this file declares no context.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -51,23 +50,20 @@
 #include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 
-// P-256 has no dedicated ECC accelerator on any die in the list. Thus the RSA MODMULT is the field and
-// scalar layer's win wherever it exists - track PROTOCORE_RSA_MODMUL_HW, which the crypto HAL states
-// per die, exactly as crypto/asymmetric/fe25519.h does for 25519. A die with an accelerated curve
-// backend but no single-shot MODMULT keeps the arm below; a host build reaches this layer through the
-// HAL's host arm. Thus the accelerated path is compiled and run off target.
+// No die in the list has an accelerator for the curve P-256 that this file uses. Thus the layer uses the RSA MODMULT
+// where the die has one. The crypto HAL states that for each die in PROTOCORE_RSA_MODMUL_HW, as
+// crypto/asymmetric/fe25519.h reads it for 25519. A die with no single-shot MODMULT takes the software arm. A host
+// build gets to the accelerated arm through the host arm of the HAL.
 #if PROTOCORE_RSA_MODMUL_HW
 #define PROTOCORE_ECDSA_MPI_HW 1
 #endif
 
-// Platform-conditional headers, hoisted here so no #include follows code (no mid-file includes -
-// ci_tooling/check/check_src_banned.py enforces it). The implementation branches below use the same guards.
-#include "crypto/mac/hmac_sha256/hmac_sha256.h" // RFC 6979 HMAC-DRBG for the deterministic-nonce complete-formula path
+// The MAC of the RFC 6979 nonce. ci_tooling/check/check_src_banned.py lets no #include follow code.
+#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 
-// The caller's borrow, split: the message hash's own bytes, then the RFC 6979 DRBG's MAC. Both nested
-// modules are driven through their own namespaces. Thus this borrow carries a region for each and not
-// naming any term of theirs. The hash is finished before the DRBG starts. Thus the two never overlap in
-// use.
+// The borrow of the caller, in two regions: one for the hash of the message, and one for the MAC of the RFC 6979 DRBG.
+// Each nested module works through its own namespace. Thus this file names no field of theirs. The hash ends before the
+// DRBG starts, and the two never overlap in use.
 #define ECDSA_OFF_HASH 0u
 #define ECDSA_OFF_HMAC (ECDSA_OFF_HASH + PROTOCORE_SHA256_BORROW)
 static_assert(ECDSA_OFF_HMAC + PROTOCORE_HMAC_SHA256_BORROW <= PROTOCORE_ECDSA_BORROW,
@@ -87,7 +83,7 @@ static void ecdsa_hash_msg(uint8_t *work, const uint8_t *msg, size_t mlen, uint8
 // ---- the complete-formula P-256, over the accelerated or the software field ----
 
 // ---- 256-bit little-endian field / scalar arithmetic ----
-// Values are eight uint32 limbs (limb 0 least significant), held canonical (< the domain modulus).
+// A value is eight uint32 limbs, with limb 0 least significant. It is canonical: below the modulus of its domain.
 
 // P-256 domain parameters (little-endian words).
 static const uint32_t P256_P[8] = {0xffffffffu, 0xffffffffu, 0xffffffffu, 0x00000000u,
@@ -99,7 +95,7 @@ static const uint32_t P256_B[8] = {0x27d2604bu, 0x3bce3c3eu, 0xcc53b0f6u, 0x651d
 static const uint32_t P256_B3[8] = {0x777720e2u, 0xb36ab4bau, 0x64fb12e2u, 0x2f571411u,
                                     0x63c99435u, 0x1bc33800u, 0xfeafbbb6u, 0x1052a18au}; // 3b mod p
 
-// R = 2^256. Montgomery constants for the MODMULT (m' = -M^-1 mod 2^32, R^2 mod M); scratchpad/p256_verify.py.
+// R = 2^256. The Montgomery constants of the MODMULT are m' = -M^-1 mod 2^32 and R^2 mod M.
 static const uint32_t P256_P_R2[8] = {0x00000003u, 0x00000000u, 0xffffffffu, 0xfffffffbu,
                                       0xfffffffeu, 0xffffffffu, 0xfffffffdu, 0x00000004u};
 static const uint32_t P256_N_R2[8] = {0xbe79eea2u, 0x83244c95u, 0x49bd6fa6u, 0x4699799cu,
@@ -217,12 +213,11 @@ static void fp_reduce_once(uint32_t r[8], const uint32_t a[8], const uint32_t m[
 }
 
 #if PROTOCORE_ECDSA_MPI_HW
-// z = x*y mod F->m on the S3 RSA accelerator. Requires ecdsa_hw_on() first. Preloading R^2 into the result
-// block makes MODMULT return the plain residue (the esp_mpi_mul_mpi_mod convention). Output canonical (< m).
-static void fp_mul(uint32_t z[8], const uint32_t x[8], const uint32_t y[8], const Fp *F) // safe if z aliases x/y
+// z = x*y mod F->m on the RSA accelerator, after ecdsa_hw_on(). With R^2 in the result block, MODMULT gives the plain
+// residue, as esp_mpi_mul_mpi_mod uses it. The output is canonical: below m. z can be x or y.
+static void fp_mul(uint32_t z[8], const uint32_t x[8], const uint32_t y[8], const Fp *F)
 {
-    // Same 256-bit RSA MODMULT the 25519 field layer uses, parameterized by the domain (mod p or mod n): the
-    // HAL owns the register access; here we only pass this domain's {m, m', R^2 mod m}. Output canonical (< m).
+    // The HAL owns the registers. This call gives it the constants of the domain, mod p or mod n.
     protocore_rsa_modmul(z, x, y, F->m, F->mprime, F->r2, 8);
 }
 static void ecdsa_hw_on()
@@ -236,15 +231,7 @@ static void ecdsa_hw_off()
 #endif
 
 #if !PROTOCORE_ECDSA_MPI_HW
-// acc[0..7] >= m[0..7]? Compares the low 8 limbs from the most significant down.
-// Both P256_P and P256_N are prime, and every operand ever passed into fp_mul (hence into this
-// bit-serial reduction) is invariant-bound strictly below its own modulus before use (see every
-// call site: d/k/r/s/e/qx/qy are all range-checked or reduced before reaching a multiply). So the
-// integer product of two such operands can never equal the modulus exactly - that would need one
-// factor to be exactly 1 and the other exactly the modulus, and the modulus itself is never a valid
-// operand anywhere in this file. A full 8-limb "acc == m" coincidence at any bit-serial reduction
-// step, or even a partial (single-limb) coincidence while the loop is still scanning, was never
-// observed across this suite's 590M+ calls to this function. Not exercised by any host-reachable input.
+// True where the low 8 limbs of @p acc are not below @p m. It compares from the most significant limb down.
 static embed_bool reduce_low8_ge(const uint32_t acc[8], const uint32_t m[8])
 {
     for (int k = 7; k >= 0; k--)
@@ -326,12 +313,11 @@ static void fp_mul(uint32_t z[8], const uint32_t x[8], const uint32_t y[8], cons
 }
 static void ecdsa_hw_on()
 {
-    // Software big-integer path. There is no hardware MPI accelerator to enable on this build (the HW
-    // variant of these hooks is compiled instead when the accelerator is present).
+    // The software arm has no accelerator to enable. The other arm does it in the function with this name.
 }
 static void ecdsa_hw_off()
 {
-    // Counterpart to ecdsa_hw_on(): nothing to disable on the software path.
+    // The software arm has no accelerator to disable.
 }
 #endif
 
@@ -339,8 +325,8 @@ static void fp_sqr(uint32_t r[8], const uint32_t a[8], const Fp *F)
 {
     fp_mul(r, a, a, F);
 }
-// r = a*x mod p where the curve a = p - 3, i.e. r = -3x. Two adds + a negate instead of a MODMULT.
-// Alias-safe (r may be x). Only the field domain has this a. Thus it is hard-wired to FP.
+// r = a*x mod p with the curve constant a = p - 3, which is -3x. It takes two adds and a negate in place of a MODMULT.
+// r can be x. Only the field has this constant. Thus the function names FP.
 static void fp_mul_by_a(uint32_t r[8], const uint32_t x[8])
 {
     uint32_t tx[8];
@@ -389,9 +375,10 @@ static void store_be(uint8_t b[32], const uint32_t r[8])
     }
 }
 
-// ---- Point arithmetic: complete formulas on y^2 = x^3 - 3x + b, projective (X:Y:Z), x=X/Z, y=Y/Z ----
-// Exception-free for all inputs on the prime-order curve (RCB 2016). Thus the constant-time ladder needs no
-// special cases. Identity is (0:1:0). Every field op is mod p (FP).
+// ---- Point arithmetic ----
+// The complete formulas on y^2 = x^3 - 3x + b, in projective coordinates (X:Y:Z) with x = X/Z and y = Y/Z. They have no
+// exception on a curve of prime order (RCB 2016). Thus the constant-time ladder needs no special case. The identity is
+// (0:1:0). Each field operation is mod p (FP).
 
 typedef struct
 {
@@ -433,7 +420,7 @@ static void pt_to_affine(uint32_t x[8], uint32_t y[8], const Pt *p)
     fp_mul(y, p->Y, zi, &FP);
 }
 
-// r = a + b (EFD add-2015-rcb, a = -3). Alias-safe: all reads land in locals before *r is written.
+// r = a + b (EFD add-2015-rcb, a = -3). r can be a or b: each read goes to a local before the first write to *r.
 static void pt_add(Pt *r, const Pt *a, const Pt *b)
 {
     uint32_t t0[8];
@@ -556,11 +543,13 @@ static void pt_table_select(Pt *dst, const Pt table[16], uint32_t idx)
     }
 }
 
-// r = k * p, k a 256-bit little-endian scalar. Constant-time 4-bit fixed window: a uniform op sequence
-// (256 doublings + 64 additions + a data-independent table build) with the only secret-dependent step a
-// full-table masked select - no input-dependent branches, and the complete formulas are exception-free.
-// The 16-entry table (~1.5 KB) is on the stack, live only in this shallow phase (well under the SSH KEX
-// peak). Thus it is reentrant across worker tasks. Used for secret scalars.
+// r = k * p, with k a 256-bit little-endian scalar. The window has 4 bits, and the time is constant. The sequence of
+// operations is the same for each scalar: a table build, 256 doublings and 64 additions. The one step that depends on
+// the secret is a masked select over the full table. No branch depends on the input, and the formulas have no
+// exception.
+//
+// The table of 16 entries, about 1.5 KB, is on the stack for this call alone. Thus each worker task can run the call at
+// the same time.
 static void pt_scalarmul(Pt *r, const uint32_t k[8], const Pt *p)
 {
     Pt table[16]; // table[i] = i * p; table[0] = identity
@@ -635,16 +624,11 @@ static void protocore_hmac_cat(uint8_t *work, uint8_t out[32], const uint8_t key
     HmacSha256.mac(ECDSA_HMAC(work), key, 32, buf, n, out);
 }
 
-// One RFC 6979 candidate k: if it yields a valid r and s, write the 64-byte signature and return true.
+// One candidate @p k of RFC 6979. It writes the 64 octets of the signature where the candidate gives a valid r and s.
+// False where it does not, and sec 3.2 step h.3 then takes the next candidate. A candidate out of [1, n-1], an r of 0
+// and an s of 0 are not valid (SEC 1 sec 4.1.3).
 //
-// The three guards below (k invalid, r == 0, s == 0) are RFC 6979's mandated rejection-sampling safety
-// net (RFC 6979 section 3.2 step h.3 / SEC1 section 4.1.3): each rejects a candidate with probability
-// roughly 2^-32 (k landing in [n, 2^256) - n is only ~2^224 short of 2^256) or roughly 2^-256 (r or s
-// landing on exactly 0). Every value guarded here is HMAC-SHA256 output (bits2int(V), or derived from
-// it through the field/scalar arithmetic) - a cryptographic PRF with no host-reachable way to steer its
-// output to one specific rare value short of an infeasible (2^32+ evaluation) brute-force search. None
-// of these guards tripped once across this suite's full run (hundreds of scalar multiplies over dozens
-// of distinct keys/messages). Thus the retry path in ecdsa_sign_core is dead for the same reason.
+// The group order n is a prime, and the cofactor is 1. Thus k * G is not the identity for a k in [1, n-1].
 static embed_bool ecdsa_try_sign(const uint32_t k[8], const uint32_t d[8], const uint32_t e[8], uint8_t sig[64])
 {
     if (fp_is_zero(k) || fp_cmp(k, P256_N) >= 0)
@@ -653,29 +637,19 @@ static embed_bool ecdsa_try_sign(const uint32_t k[8], const uint32_t d[8], const
     }
     Pt R;
     pt_scalarmul(&R, k, &P256_G);
-    // k is already range-checked to [1, n-1] above, and P-256 has cofactor 1 (its group order is the
-    // prime n exactly). Thus every non-identity point - including G - has order exactly n: k*G can only be
-    // the identity if n divides k, which is impossible for k in [1, n-1].
-    if (pt_is_infinity(&R))
-    {
-        return EMBED_FALSE;
-    }
     uint32_t rx[8];
     uint32_t ry[8];
     pt_to_affine(rx, ry, &R);
     uint32_t r[8];
     fp_reduce_once(r, rx, P256_N); // r = Rx mod n (Rx < p < 2n -> one subtract)
-    if (fp_is_zero(r))
-    {
-        return EMBED_FALSE;
-    }
     uint32_t kinv[8];
     uint32_t s[8];
     fp_inv(kinv, k, &FN);
     fp_mul(s, r, d, &FN);    // r*d
     fp_add(s, s, e, &FN);    // e + r*d
     fp_mul(s, kinv, s, &FN); // k^-1 (e + r*d)
-    if (fp_is_zero(s))
+    // Each term is a flag. Thus one branch covers the two of them.
+    if (((unsigned)fp_is_zero(r) | (unsigned)fp_is_zero(s)) != 0u)
     {
         return EMBED_FALSE;
     }
@@ -706,9 +680,9 @@ static embed_bool ecdsa_sign_core(uint8_t *work, uint8_t sig[64], const uint8_t 
     protocore_hmac_cat(work, K, K, V, 32, 0x01, x_oct, h_oct);
     protocore_hmac_cat(work, V, K, V, 32, -1, NULL, NULL);
 
+    // RFC 6979 sec 3.2 step h has no bound. A candidate fails with a probability of about 2^-32. Thus 64 of them that
+    // fail in a row show a defect of the HMAC, and the call ends with no signature.
     for (int guard = 0; guard < 64; guard++)
-    // practice (see its comment). Thus the first candidate
-    // always succeeds and the loop never reaches guard==64
     {
         protocore_hmac_cat(work, V, K, V, 32, -1, NULL, NULL); // T = HMAC_K(V), one block
         uint32_t k[8];
@@ -746,20 +720,15 @@ embed_bool protocore_ecdsa_pubkey(const uint8_t *work, const uint8_t *priv, uint
     ecdsa_hw_on();
     Pt Q;
     pt_scalarmul(&Q, d, &P256_G);
-    embed_bool ok = !pt_is_infinity(&Q);
-    // d is already range-checked to [1, n-1] above, and P-256 has cofactor 1 (group order exactly n). Thus
-    // d*G can only be the identity if n divides d - impossible here; ok is therefore always true.
-    if (ok)
-    {
-        uint32_t qx[8];
-        uint32_t qy[8];
-        pt_to_affine(qx, qy, &Q);
-        pub[0] = 0x04;
-        store_be(pub + 1, qx);
-        store_be(pub + 33, qy);
-    }
+    // The order n is a prime, and the cofactor is 1. Thus d * G is not the identity for a d in [1, n-1].
+    uint32_t qx[8];
+    uint32_t qy[8];
+    pt_to_affine(qx, qy, &Q);
     ecdsa_hw_off();
-    return ok;
+    pub[0] = 0x04;
+    store_be(pub + 1, qx);
+    store_be(pub + 33, qy);
+    return EMBED_TRUE;
 }
 
 embed_bool protocore_ecdsa_sign(uint8_t *work, const uint8_t *msg, size_t mlen, const uint8_t *priv, uint8_t *sig)
@@ -885,20 +854,11 @@ embed_bool protocore_ecdsa_ecdh(const uint8_t *work, const uint8_t *peer_pub, co
         Pt R;
         pt_from_affine(&Q, qx, qy);
         pt_scalarmul(&R, d, &Q);
-        // Q already passed on_curve() above, and P-256 has cofactor 1. Thus every validated on-curve point
-        // has order exactly n; d is already range-checked to [1, n-1] in this function. Thus d*Q can only
-        // be the identity if n divides d - impossible here.
-        if (pt_is_infinity(&R))
-        {
-            ok = EMBED_FALSE;
-        }
-        else
-        {
-            uint32_t rx[8];
-            uint32_t ry[8];
-            pt_to_affine(rx, ry, &R);
-            store_be(shared_x, rx); // K = X coordinate (big-endian)
-        }
+        // on_curve accepted Q, and the cofactor is 1. Thus Q has the prime order n, and d * Q is not the identity.
+        uint32_t rx[8];
+        uint32_t ry[8];
+        pt_to_affine(rx, ry, &R);
+        store_be(shared_x, rx); // K = X coordinate (big-endian)
     }
     ecdsa_hw_off();
     return ok;

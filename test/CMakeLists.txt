@@ -3036,6 +3036,26 @@ protocore_env(native_dtls_tls13_rfc
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The nonce loop of the ECDSA sign (RFC 6979 sec 3.2 step h) over an HMAC of the suite.
+protocore_env(native_ecdsa_nonce
+  SUITE unit/src/crypto/asymmetric/ecdsa/test_ecdsa_nonce
+  SOURCES
+    "${PROTOCORE_ROOT}/src/crypto/asymmetric/ecdsa/ecdsa.c"
+    "${PROTOCORE_ROOT}/src/crypto/hash/sha256/sha256.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/crypto/cipher/chacha20/chacha20.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # CDN edge-cache engine (server/web/edge_cache).
 protocore_env(native_edge_cache
   SUITE unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch
