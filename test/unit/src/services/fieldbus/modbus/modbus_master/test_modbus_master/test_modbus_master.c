@@ -1,6 +1,7 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
+#include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/modbus/modbus/modbus.h"
 #include "services/fieldbus/modbus/modbus_master/modbus_master.h"
 #include <unity.h>
@@ -634,4 +635,134 @@ void test_fc16_17_guards()
     modbus_master_i32 =
         ModbusMaster.parse_mask_write_response(modbus_master_work, badfc, sizeof(badfc), NULL, NULL, NULL, &ex);
     TEST_ASSERT_EQUAL_INT(-1, modbus_master_i32);
+}
+
+// ---- each builder and each parser with one operand wrong -----------------------------------------------------------
+
+#define BUILDERS 8
+// The octets of the request that build_one makes.
+static const size_t BUILT[BUILDERS] = {12u, 12u, 12u, 15u, 12u, 17u, 14u, 21u};
+
+// Makes the request of one kind. A count of 0 takes the count that BUILT is for.
+static size_t build_one(size_t which, uint8_t *out, size_t cap, embed_bool data, uint16_t count)
+{
+    static const uint16_t WORDS[2] = {1u, 2u};
+    static const uint8_t BITS[9] = {1u, 0u, 1u, 0u, 0u, 0u, 0u, 0u, 1u};
+    const uint16_t *const words = data ? WORDS : NULL;
+    const uint8_t *const bits = data ? BITS : NULL;
+    switch (which)
+    {
+    case 0:
+        return ModbusMaster.build_read(modbus_master_work, 0x03, 1, 1, 0, count != 0u ? count : 2u, out, cap);
+    case 1:
+        return ModbusMaster.build_read_bits(modbus_master_work, 0x01, 1, 1, 0, count != 0u ? count : 2u, out, cap);
+    case 2:
+        return ModbusMaster.build_write_single_coil(modbus_master_work, 1, 1, 0, data, out, cap);
+    case 3:
+        return ModbusMaster.build_write_multiple_coils(modbus_master_work, 1, 1, 0, bits, count != 0u ? count : 9u, out,
+                                                       cap);
+    case 4:
+        return ModbusMaster.build_write_single(modbus_master_work, 1, 1, 0, 7u, out, cap);
+    case 5:
+        return ModbusMaster.build_write_multiple(modbus_master_work, 1, 1, 0, words, count != 0u ? count : 2u, out,
+                                                 cap);
+    case 6:
+        return ModbusMaster.build_mask_write(modbus_master_work, 1, 1, 0, 1u, 2u, out, cap);
+    default:
+        return ModbusMaster.build_read_write_multiple(modbus_master_work, 1, 1, 0, 1u, 0, words,
+                                                      count != 0u ? count : 2u, out, cap);
+    }
+}
+
+// No buffer, a buffer one octet short, a list that is absent and a count past the limit of the function give 0.
+void test_each_builder_refuses_a_wrong_operand(void)
+{
+    static const uint16_t PAST[BUILDERS] = {126u, 2001u, 0u, 1969u, 0u, 124u, 0u, 122u};
+    static uint8_t out[512];
+    for (size_t which = 0u; which < BUILDERS; which++)
+    {
+        TEST_ASSERT_EQUAL_size_t(BUILT[which], build_one(which, out, BUILT[which], EMBED_TRUE, 0u));
+        TEST_ASSERT_EQUAL_size_t(0u, build_one(which, out, BUILT[which] - 1u, EMBED_TRUE, 0u));
+        TEST_ASSERT_EQUAL_size_t(0u, build_one(which, NULL, sizeof(out), EMBED_TRUE, 0u));
+        if (PAST[which] != 0u)
+        {
+            TEST_ASSERT_EQUAL_size_t(0u, build_one(which, out, sizeof(out), EMBED_TRUE, PAST[which]));
+        }
+        const embed_bool has_list = which == 3u || which == 5u || which == 7u;
+        TEST_ASSERT_EQUAL_size_t(has_list ? 0u : BUILT[which], build_one(which, out, sizeof(out), EMBED_FALSE, 0u));
+    }
+}
+
+#define PARSERS 4
+// A whole response of each kind.
+static const uint8_t RESPONSE[PARSERS][14] = {
+    {0, 1, 0, 0, 0, 7, 1, 0x03, 4, 0, 1, 0, 2, 0},
+    {0, 1, 0, 0, 0, 4, 1, 0x01, 1, 0x05, 0, 0, 0, 0},
+    {0, 1, 0, 0, 0, 6, 1, 0x10, 0, 9, 0, 2, 0, 0},
+    {0, 1, 0, 0, 0, 8, 1, 0x16, 0, 9, 0, 1, 0, 2},
+};
+
+// Reads a response with no place for any result.
+static int parse_one(size_t which, const uint8_t *adu, size_t len)
+{
+    switch (which)
+    {
+    case 0:
+        return ModbusMaster.parse_response(modbus_master_work, adu, len, NULL, 4u, NULL);
+    case 1:
+        return ModbusMaster.parse_read_bits_response(modbus_master_work, adu, len, 3u, NULL, 8u, NULL);
+    case 2:
+        return ModbusMaster.parse_write_response(modbus_master_work, adu, len, NULL, NULL);
+    default:
+        return ModbusMaster.parse_mask_write_response(modbus_master_work, adu, len, NULL, NULL, NULL, NULL);
+    }
+}
+
+// Each parser takes its response with no place for a result. It refuses no response, one that is too short, another
+// protocol and another function. An exception response gives 0.
+void test_each_parser_refuses_a_wrong_response(void)
+{
+    static const int WANT[PARSERS] = {2, 3, 2, 1};
+    uint8_t adu[14];
+    for (size_t which = 0u; which < PARSERS; which++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = adu, .src = RESPONSE[which], .bytes = sizeof(adu));
+        TEST_ASSERT_EQUAL_INT(WANT[which], parse_one(which, adu, sizeof(adu)));
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, NULL, sizeof(adu)));
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, 8u));
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, 9u));
+        for (size_t octet = 2u; octet < 4u; octet++)
+        {
+            adu[octet] = 1u;
+            TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
+            adu[octet] = 0u;
+        }
+        const uint8_t function = adu[7];
+        adu[7] = 0x2B;
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
+        adu[7] = function | 0x80u;
+        TEST_ASSERT_EQUAL_INT(0, parse_one(which, adu, sizeof(adu)));
+    }
+}
+
+// The count of bits comes from the request, and a count that no request has is wrong.
+void test_a_bit_count_that_no_request_has_is_refused(void)
+{
+    static const uint16_t BAD[2] = {0u, 2001u};
+    for (size_t i = 0u; i < 2u; i++)
+    {
+        TEST_ASSERT_EQUAL_INT(
+            -1, ModbusMaster.parse_read_bits_response(modbus_master_work, RESPONSE[1], 14u, BAD[i], NULL, 8u, NULL));
+    }
+}
+
+// The caller's list has fewer places than the response has bits. The parse fills the places and stops.
+void test_a_short_list_takes_the_first_bits(void)
+{
+    uint8_t bits[3] = {9u, 9u, 9u};
+    TEST_ASSERT_EQUAL_INT(
+        2, ModbusMaster.parse_read_bits_response(modbus_master_work, RESPONSE[1], 14u, 3u, bits, 2u, NULL));
+    TEST_ASSERT_EQUAL_UINT8(1u, bits[0]);
+    TEST_ASSERT_EQUAL_UINT8(0u, bits[1]);
+    TEST_ASSERT_EQUAL_UINT8(9u, bits[2]);
 }
