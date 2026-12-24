@@ -8,6 +8,65 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A JWT of a user with the name exp has no end, and an OIDC claim can come from a nested object
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a JWT has `"sub":"exp"` in front of its `exp`. The verify then finds no `exp`, and the token has no
+  end. An ID Token has a nested object in front of its claims, for example a profile that the user can write. The verify
+  then takes the `sub`, the `aud` or the `exp` of that object.
+- **Root cause:** both modules looked for the name of a claim as a text at any place in the payload.
+- **Fix:** both modules read the members of the outer object only. The JWT verifier uses the JSON reader, and thus
+  `PROTOCORE_ENABLE_JWT` needs `PROTOCORE_ENABLE_JSON`. A date that is there and is no number refuses the token. A `crit`
+  header does also (RFC 7515 sec 4.1.11). A token ends at its `exp`, and not one second after it. The cases
+  `test_a_claim_is_a_member_of_the_outer_object` and `test_a_nested_member_is_no_claim` cover it.
+
+## The Haas codec gives an empty reply before the reply is complete
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the buffer has the end of the last reply and the first part of the next one. The parser then gives a
+  reply with one empty field. A number of parts past 32 bits becomes a small number.
+- **Root cause:** a frame with no end went to the parser of the other form of a frame. The sum of the digits had no limit.
+- **Fix:** a frame with no end is not a reply, and the parser refuses a number past 32 bits. The cases
+  `test_a_frame_with_no_complete_payload_is_refused` and `test_a_number_past_32_bits_is_refused` cover it.
+
+## A UDP handler gets the first part of a datagram that is too long
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a datagram has more bytes than `PROTOCORE_UDP_RX_BUF_SIZE`. The handler gets the first bytes of it,
+  and nothing tells the handler that the end is absent. Thus the handler reads the message as one with an error.
+- **Root cause:** the receive path cut the datagram to the size of the buffer.
+- **Fix:** the receive path drops the datagram, and UDP allows that. The case
+  `test_a_datagram_longer_than_the_buffer_is_dropped` covers it.
+
+## A 3964R station that yields does not send its block
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the two stations of a SIMATIC link start to send at the same time. The station with the low priority
+  yields and receives. Its own block then never goes out, and the application gets no report of that.
+- **Root cause:** the link went to the idle state after the receive, and it did not go back to its own block.
+- **Fix:** the link has the block until the receive ends and then starts it, as the manual of the CP 341 says. The case
+  `test_the_station_that_yields_sends_its_block_after_the_receive` covers it.
+
+## A number on the wire overflows in the Redis, NATS, ADS, SCPI and IEC 60870 codecs
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a Redis or a NATS length past 64 bits becomes a small number. The reader then takes the wrong bytes as
+  the next message. An ADS write with a length near two to the 32 passes the test of the buffer, and the copy goes past
+  the buffer. A SCPI or a Redis number with a large exponent holds the processor for millions of steps.
+- **Root cause:** each codec added to the count with no test of its limit. The Redis reader also ignored a number that it
+  could not read, and gave the value 0 for it.
+- **Fix:** each codec tests the limit before it adds, and refuses the number. The conversions of MMgr give the decimal
+  numbers, and they limit the exponent. The tests of the five files cover each limit.
+
+## A NATS subject can put a second operation on the wire
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** an application puts a text from outside into a subject. A text with a space moves the fields of the
+  operation. A text with a line end starts a second operation, and the server does it.
+- **Root cause:** the code copied each field with no test of its content.
+- **Fix:** each operation refuses a field that is empty or that has a space, a tab or a line end. The case
+  `test_builders_refuse_a_field_that_breaks_the_line` covers it.
+
 ## A single TCP segment gets no acknowledgment
 
 - **Status:** FIXED 2026-12-24. A test of the TOS of an acknowledgment found it.
