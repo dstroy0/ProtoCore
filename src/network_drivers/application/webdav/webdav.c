@@ -226,6 +226,10 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
                 return ok;
             }
             c = (char)((hi << 4) | lo);
+            if (c == '\0')
+            {
+                return EMBED_FALSE; // the path would end here, and name another resource
+            }
             p += 2;
         }
         if (o + 1 >= cap)
