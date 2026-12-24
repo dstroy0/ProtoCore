@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`f1f3540`](https://github.com/dstroy0/ProtoCore/commit/f1f3540a0cb0f190aff156a0c7f898bdc86451e9))
 - update CHANGELOG.md [skip ci] ([`cbdabba`](https://github.com/dstroy0/ProtoCore/commit/cbdabba00f472d4d3669b7c61483fb2526110cef))
 - update CHANGELOG.md [skip ci] ([`94cd43a`](https://github.com/dstroy0/ProtoCore/commit/94cd43a09b2164779983a480fcec2c54c435eb30))
 - update test report + coverage [skip ci] ([`e67e847`](https://github.com/dstroy0/ProtoCore/commit/e67e8471b0dd4e0efe609ddbe181b9f44cfa9b38))
@@ -43,6 +44,11 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The dependency idemIP is at 7c28d00. ([`c60115d`](https://github.com/dstroy0/ProtoCore/commit/c60115d95195ad3c574ad12e441a94a107f29e35))
+- The tests of the file server and the OPC UA server cover their last branches, and the code has no open analyzer finding. ([`9aadeaf`](https://github.com/dstroy0/ProtoCore/commit/9aadeaf409350d3d5c4378d67a7163f59a7783b7))
+- The parser of an IPv4 address refuses an octet with a zero in front, and a text that is not an address changes nothing. ([`1ba703b`](https://github.com/dstroy0/ProtoCore/commit/1ba703b85f023b1204db72e0ec29d50568cf77d1))
+- The SMB client writes passwords, names and paths as UTF-16, and its session keys stay in the secure pool. ([`951a2df`](https://github.com/dstroy0/ProtoCore/commit/951a2df23e338030e96c6b8e393560d0d3af16a0))
+- The MQTT client sends each packet whole and in order, repeats a message until its acknowledgement, and sends DISCONNECT before the close. ([`81aec9a`](https://github.com/dstroy0/ProtoCore/commit/81aec9a96aef95e9d9d7d13471fcb6e3977873db))
 - The dependency idemIP is at 1a056f7. ([`456f2b7`](https://github.com/dstroy0/ProtoCore/commit/456f2b75b76f1f9d6d1af44189453b19a5742e15))
 - The file server obeys If-Range, the weight of gzip and the three date forms, and a body that ends early closes the connection. ([`c5e6df9`](https://github.com/dstroy0/ProtoCore/commit/c5e6df965707f5cd96d1a6b619f4a61d004de622))
 - An answer to a request that does not parse has no header of the client that had the connection before. ([`93d9692`](https://github.com/dstroy0/ProtoCore/commit/93d96922235157027bd6c029963dc739ea4b48b9))
