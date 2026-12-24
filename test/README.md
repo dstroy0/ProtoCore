@@ -793,7 +793,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7169 test cases**, in **397** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7163 test cases**, in **397** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -54410,7 +54410,7 @@ A full directory of all **7169 test cases**, in **397** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_tls (19 tests)</b></summary>
+<summary><b>test_quic_tls (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_server_flight_order</b> &mdash; <i>sec 4.4.4: verify_data is Hash.length octets, 32 for SHA-256</i></summary>
@@ -54581,64 +54581,6 @@ A full directory of all **7169 test cases**, in **397** test suite directories. 
       * `Assert true (g_qt.hrr_sent)`
       * `Assert equal int (QTLS_FAILED, g_qt.state)`
       * `TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_transport_parameters_that_do_not_decode_are_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert true (at > 0u)`
-      * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `TEST_ASSERT_EQUAL_UINT8(47, g_qt.alert); // illegal_parameter`
-      * `Assert null (QuicTlsServerV.peer)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_key_share_of_small_order_is_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `TEST_ASSERT_EQUAL_UINT8(47, g_qt.alert); // illegal_parameter`
-      * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `TEST_ASSERT_EQUAL_UINT8(47, g_qt.alert);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_pqc_a_wrong_hybrid_share</b></summary>
-
-    * **Assertions**:
-      * `Assert true (at + 32u < g_ch_len)`
-      * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure`
-      * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_certificate_that_does_not_fit_ends_the_handshake</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (i == 0u ? QTLS_WAIT_FINISHED : QTLS_FAILED, g_qt.state)`
-      * `Assert equal uint (PROTOCORE_H3_CRYPTO_BUF, g_qt.flight_hs_len)`
-      * `TEST_ASSERT_EQUAL_UINT8(80, g_qt.alert); // internal_error`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_finished_of_a_wrong_length_is_refused</b> &mdash; <i>At the Initial level the first message is a ClientHello.</i></summary>
-
-    * **Objective**: At the Initial level the first message is a ClientHello.
-    * **Assertions**:
-      * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `TEST_ASSERT_EQUAL_UINT8(ALERT[i], g_qt.alert);`
-      * `Assert equal int (QTLS_FAILED, g_qt.state)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_level_with_no_flight_and_no_key</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (0u, n)`
-      * `Assert null (QuicTlsServerV.bytes)`
-      * `Assert null (QuicTlsServerV.pkt_keys)`
   </details>
 
 </details>
