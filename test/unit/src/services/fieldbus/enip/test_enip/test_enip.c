@@ -1,14 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the EtherNet/IP encapsulation codec (services/fieldbus/enip/enip.h).
 //
-// The governing text is the ODVA EtherNet/IP specification, Volume 2 chapter 2: a 24-octet
-// encapsulation header whose fields are all little-endian, a published command-code registry, and
-// the Common Packet Format item-type registry. test_register_session_octets is the load-bearing
-// case: RegisterSession is the first message every originator sends, its 28 octets are fully
-// determined by that layout, and each expected octet below is placed from the field table rather
-// than copied out of the builder.
+// The source is the ODVA EtherNet/IP specification, Volume 2 chapter 2. It gives an encapsulation header of 24 octets,
+// and each field of it is little-endian. It also gives the command codes and the item types of the Common Packet
+// Format. RegisterSession is the first message that an originator sends. The case test_register_session_octets compares
+// its 28 octets with the table of the fields.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/enip/enip.h"
@@ -89,8 +87,8 @@ void test_register_session_octets(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(ZEROS, buf + 12, 8);
 }
 
-// UnRegisterSession and ListIdentity carry no command-specific data. Thus both are the bare header.
-// UnRegisterSession names the session it closes; ListIdentity is sent before any session exists.
+// UnRegisterSession and ListIdentity have no data after the header. UnRegisterSession names the session that it
+// closes. An originator sends ListIdentity before it has a session.
 void test_headers_without_command_data(void)
 {
     uint8_t buf[64];
@@ -125,19 +123,23 @@ void test_headers_without_command_data(void)
 void test_send_rr_data_common_packet_format(void)
 {
     static const uint8_t CIP[4] = {0x0E, 0x03, 0x20, 0x01};
+    // The header has SendRRData, 20 octets of command data, the session handle 0x87654321 and the status. The sender
+    // context of 8 octets and the options follow. The data has the interface handle of CIP, a timeout of 10 s and a
+    // count of two items. The Null Address item has no octets, and the Unconnected Data item has the 4 octets of the
+    // CIP message.
     static const uint8_t WANT[44] = {
-        0x6F, 0x00,                                     // SendRRData
-        0x14, 0x00,                                     // 20 octets of command data
-        0x21, 0x43, 0x65, 0x87,                         // session handle 0x87654321 little-endian
-        0x00, 0x00, 0x00, 0x00,                         // status
-        0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, // sender context
-        0x00, 0x00, 0x00, 0x00,                         // options
-        0x00, 0x00, 0x00, 0x00,                         // interface handle (CIP)
-        0x0A, 0x00,                                     // timeout 10 s
-        0x02, 0x00,                                     // CPF item count
-        0x00, 0x00, 0x00, 0x00,                         // Null Address item, length 0
-        0xB2, 0x00, 0x04, 0x00,                         // Unconnected Data item, length 4
-        0x0E, 0x03, 0x20, 0x01,                         // the CIP message
+        0x6F, 0x00,                                     //
+        0x14, 0x00,                                     //
+        0x21, 0x43, 0x65, 0x87,                         //
+        0x00, 0x00, 0x00, 0x00,                         //
+        0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, //
+        0x00, 0x00, 0x00, 0x00,                         //
+        0x00, 0x00, 0x00, 0x00,                         //
+        0x0A, 0x00,                                     //
+        0x02, 0x00,                                     //
+        0x00, 0x00, 0x00, 0x00,                         //
+        0xB2, 0x00, 0x04, 0x00,                         //
+        0x0E, 0x03, 0x20, 0x01,                         //
     };
     uint8_t buf[64];
     EnipV.build_send_rr_data_args.buf = buf;
@@ -179,8 +181,8 @@ void test_send_rr_data_common_packet_format(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(CIP, cip, sizeof(CIP));
 }
 
-// Every header field survives a build/parse round trip, including the eight context octets the
-// target must echo so an originator can match a reply to its request.
+// Each header field comes back from a parse of the message with the same value. The target must echo the eight octets
+// of the context, because an originator uses them to match a reply to its request.
 void test_header_round_trip(void)
 {
     EipHeader h;
@@ -222,8 +224,8 @@ void test_header_round_trip(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, data, sizeof(DATA));
 }
 
-// A header whose Length field claims more data than arrived is refused and not handing out a
-// slice past the end of the buffer.
+// The parse refuses a header whose Length is past the octets that arrived. Thus it gives no data past the end of the
+// buffer.
 void test_parse_refuses_a_truncated_message(void)
 {
     static const uint8_t DATA[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -336,7 +338,7 @@ void test_list_identity_item(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(NAME, (const uint8_t *)id.product_name, sizeof(NAME));
     TEST_ASSERT_EQUAL_HEX8(0x03u, id.state);
 
-    // An item whose declared length stops short of the name is refused, not read past.
+    // The parse refuses an item that ends inside the name.
     block[4] = 33;
     EnipV.parse_list_identity_args.data = block;
     EnipV.parse_list_identity_args.data_len = sizeof(block);
@@ -345,17 +347,17 @@ void test_list_identity_item(void)
     TEST_ASSERT_FALSE(EnipV.ok);
 }
 
-// A CPF block holding no item of the wanted type is a refusal, not a silent zero-length slice.
+// The walk refuses a CPF block with no item of the type that the caller asks for.
 void test_cpf_walk_refuses_a_missing_item(void)
 {
-    // interface handle(4) + timeout(2) + count(2)=1 + a Connected Data item carrying two octets.
+    // interface handle(4) + timeout(2) + count(2)=1 + a Connected Data item with two octets.
     static const uint8_t DATA[16] = {
         0x00, 0x00, 0x00, 0x00, // interface handle
         0x00, 0x00,             // timeout
         0x01, 0x00,             // one item
         0xB1, 0x00, 0x02, 0x00, // Connected Data item, length 2
         0xAA, 0xBB,             //
-        0x00, 0x00,             // trailing octets the walk must not mistake for an item
+        0x00, 0x00,             // two octets after the last item, and they are no item
     };
     const uint8_t *cip = (const uint8_t *)1;
     size_t cip_len = 99;
@@ -366,7 +368,7 @@ void test_cpf_walk_refuses_a_missing_item(void)
     Enip.parse_send_rr_data(enip_work);
     TEST_ASSERT_FALSE(EnipV.ok);
 
-    // An item whose declared length runs past the block is refused too.
+    // The walk also refuses an item with a length past the block.
     static const uint8_t OVERRUN[12] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0xB2, 0x00, 0xFF, 0x00};
     EnipV.parse_send_rr_data_args.data = OVERRUN;
     EnipV.parse_send_rr_data_args.data_len = sizeof(OVERRUN);
@@ -455,4 +457,140 @@ void test_builders_refuse_a_short_buffer(void)
     EnipV.build_args.data_len = 4;
     Enip.build(enip_work);
     TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+}
+
+// A message with no context of the sender has eight octets of zero there. Each builder gives 0 for each capacity below
+// its message.
+void test_builders_with_no_sender_context(void)
+{
+    static const uint8_t ZERO[8] = {0};
+    static const size_t SIZE[4] = {28u, 24u, 40u, 24u};
+    void (*const EACH[4])(const uint8_t *) = {Enip.build_register_session, Enip.build_unregister_session,
+                                              Enip.build_send_rr_data, Enip.build_list_identity};
+    uint8_t buf[64];
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        for (size_t cap = 0u; cap <= sizeof(buf); cap++)
+        {
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = 0xA5, .bytes = sizeof(buf));
+            EnipV.build_register_session_args = (EnipBuildRegisterSessionArgs){.buf = buf, .cap = cap};
+            EnipV.build_unregister_session_args = (EnipBuildUnregisterSessionArgs){.buf = buf, .cap = cap};
+            EnipV.build_send_rr_data_args = (EnipBuildSendRrDataArgs){.buf = buf, .cap = cap};
+            EnipV.build_list_identity_args = (EnipBuildListIdentityArgs){.buf = buf, .cap = cap};
+            EACH[k](enip_work);
+            TEST_ASSERT_EQUAL_size_t(cap < SIZE[k] ? 0u : SIZE[k], EnipV.n);
+        }
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, buf + 12, sizeof(ZERO));
+    }
+}
+
+// The length field of the header has 16 bits, and the length of the message must fit it.
+void test_a_payload_past_the_length_field_is_refused(void)
+{
+    static uint8_t cip[0x10000];
+    static uint8_t buf[0x10100];
+    EipHeader h = {.command = EIP_CMD_SEND_RR_DATA};
+    EnipV.build_args =
+        (EnipBuildArgs){.buf = buf, .cap = sizeof(buf), .h = &h, .data = cip, .data_len = sizeof(cip) - 1u};
+    Enip.build(enip_work);
+    TEST_ASSERT_EQUAL_size_t((size_t)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);
+    EnipV.build_args.data_len = sizeof(cip);
+    Enip.build(enip_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+    EnipV.build_args.data_len = 1u;
+    EnipV.build_args.data = NULL;
+    Enip.build(enip_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+    EnipV.build_args.h = NULL;
+    Enip.build(enip_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+
+    EnipV.build_send_rr_data_args =
+        (EnipBuildSendRrDataArgs){.buf = buf, .cap = sizeof(buf), .cip = cip, .cip_len = 0xFFFFu - 16u};
+    Enip.build_send_rr_data(enip_work);
+    TEST_ASSERT_EQUAL_size_t((size_t)EIP_HEADER_SIZE + 0xFFFFu, EnipV.n);
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[2]);
+    TEST_ASSERT_EQUAL_HEX8(0xFFu, buf[3]);
+    EnipV.build_send_rr_data_args.cip_len++;
+    Enip.build_send_rr_data(enip_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+    EnipV.build_send_rr_data_args.cip = NULL;
+    Enip.build_send_rr_data(enip_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+    EnipV.build_send_rr_data_args.buf = NULL;
+    Enip.build_send_rr_data(enip_work);
+    TEST_ASSERT_EQUAL_size_t(0u, EnipV.n);
+}
+
+// Each reader gives its answer with no place for the optional results, and refuses an absent operand.
+void test_readers_with_absent_operands(void)
+{
+    uint8_t buf[24] = {0};
+    EipHeader h;
+    EnipV.parse_args = (EnipParseArgs){.buf = buf, .len = sizeof(buf), .out = &h};
+    Enip.parse(enip_work);
+    TEST_ASSERT_TRUE(EnipV.ok);
+    EnipV.parse_args.out = NULL;
+    Enip.parse(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+    EnipV.parse_args = (EnipParseArgs){.buf = NULL, .len = sizeof(buf), .out = &h};
+    Enip.parse(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+
+    // One item: unconnected data with one octet.
+    static const uint8_t RR[13] = {0, 0, 0, 0, 0, 0, 1, 0, 0xB2, 0x00, 1, 0, 0x55};
+    EnipV.parse_send_rr_data_args = (EnipParseSendRrDataArgs){.data = RR, .data_len = sizeof(RR)};
+    Enip.parse_send_rr_data(enip_work);
+    TEST_ASSERT_TRUE(EnipV.ok);
+    // Each length below the whole message is an error.
+    for (size_t len = 0u; len < sizeof(RR); len++)
+    {
+        EnipV.parse_send_rr_data_args.data_len = len;
+        Enip.parse_send_rr_data(enip_work);
+        TEST_ASSERT_FALSE(EnipV.ok);
+    }
+    EnipV.parse_send_rr_data_args = (EnipParseSendRrDataArgs){.data = NULL, .data_len = sizeof(RR)};
+    Enip.parse_send_rr_data(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+}
+
+// An identity item comes behind another item. Each length below the whole message is an error, and so is an item that
+// is too short for its fields or for its name.
+void test_an_identity_that_ends_early_is_refused(void)
+{
+    uint8_t msg[2 + 4 + 1 + 4 + 36] = {2, 0, 0x99, 0, 1, 0, 0x77, 0x0C, 0, 36, 0};
+    uint8_t *const item = msg + 11;
+    EipIdentity id;
+    item[32] = 2u; // the length of the name
+    item[33] = 'P';
+    item[34] = 'C';
+    item[35] = 3u; // the state
+    EnipV.parse_list_identity_args = (EnipParseListIdentityArgs){.data = msg, .data_len = sizeof(msg), .out = &id};
+    Enip.parse_list_identity(enip_work);
+    TEST_ASSERT_TRUE(EnipV.ok);
+    TEST_ASSERT_EQUAL_UINT8(2u, id.product_name_len);
+    TEST_ASSERT_EQUAL_UINT8(3u, id.state);
+    for (size_t len = 0u; len < sizeof(msg); len++)
+    {
+        EnipV.parse_list_identity_args.data_len = len;
+        Enip.parse_list_identity(enip_work);
+        TEST_ASSERT_FALSE(EnipV.ok);
+    }
+    EnipV.parse_list_identity_args.data_len = sizeof(msg);
+    msg[7] = 0x0Du; // no item is an identity
+    Enip.parse_list_identity(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+    msg[7] = 0x0Cu;
+    item[32] = 3u; // the name takes the place of the state
+    Enip.parse_list_identity(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+    msg[9] = 32u; // the item ends before the length of the name
+    Enip.parse_list_identity(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+    EnipV.parse_list_identity_args.out = NULL;
+    Enip.parse_list_identity(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
+    EnipV.parse_list_identity_args = (EnipParseListIdentityArgs){.data = NULL, .data_len = sizeof(msg), .out = &id};
+    Enip.parse_list_identity(enip_work);
+    TEST_ASSERT_FALSE(EnipV.ok);
 }
