@@ -2350,7 +2350,22 @@ static embed_bool net_tcb_reclaim(struct IdemipNetStorage *n)
     return EMBED_TRUE;
 }
 
-// The deadlines of each TCB: the RFC 6298 retransmission timer and the TIME-WAIT timeout of RFC 9293 sec 3.10.8.
+// The deadline of the delayed ACK of the loaded TCB @p tcb passed (RFC 9293 sec 3.8.6.3), and no segment carried the
+// ACK before it. A lone segment of the peer gets its ACK here. Without it, the peer sends the segment again.
+static void net_tcp_delack(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
+{
+    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
+    net_out_load(n);
+    TcpOut.delack_expire(n->u.tcp_out);
+    const TcpOutReply reply = to->reply;
+    net_out_keep(n);
+    net_tcb_store(n, tcb);
+    // Explicit cast keeps the eight control bits of the reply
+    (void)net_tcp_send(n, reply.seq, reply.ack, (uint8_t)reply.flags, NULL, 0u, p->tos, p->ttl);
+}
+
+// The deadlines of each TCB: the RFC 6298 retransmission timer, the delayed ACK of RFC 9293 sec 3.8.6.3, and the
+// TIME-WAIT timeout of sec 3.10.8.
 static void net_tcp_timers(struct IdemipNetStorage *n)
 {
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
@@ -2371,6 +2386,13 @@ static void net_tcp_timers(struct IdemipNetStorage *n)
                 net_pcb_free(n, p, EMBED_TRUE);
                 free_tcbs++;
             }
+            continue;
+        }
+        if (tp->ctl.ack_deadline != IDEMIP_TCP_TIMER_OFF && (int32_t)(n->now_ms - tp->ctl.ack_deadline) >= 0)
+        {
+            // The other deadlines of the TCB wait for the next pass.
+            net_tcp_delack(n, p, tcb);
+            net_tcp_output(n, tcb);
             continue;
         }
         if (tp->ctl.persist_deadline != IDEMIP_TCP_TIMER_OFF && (int32_t)(n->now_ms - tp->ctl.persist_deadline) >= 0)
