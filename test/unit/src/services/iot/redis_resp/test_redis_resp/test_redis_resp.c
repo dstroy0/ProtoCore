@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RESP codec (services/iot/redis_resp/redis_resp.h).
@@ -514,4 +514,113 @@ void test_multi_argument_command(void)
         off += RespV.n;
     }
     TEST_ASSERT_EQUAL_UINT(sizeof(WANT) - 1, off);
+}
+
+// "Integers": the sign is optional, and both signs are legal. A value past 64 bits has no Integers form.
+void test_an_integer_has_a_sign_and_a_bound(void)
+{
+    TEST_ASSERT_TRUE(parse_z(":+5\r\n"));
+    TEST_ASSERT_EQUAL_INT64(5, RespV.reply.ival);
+    static const char *const BAD[] = {":-\r\n",
+                                      ":+\r\n",
+                                      ":+-5\r\n",
+                                      ":/\r\n",
+                                      ":9223372036854775808\r\n",
+                                      ":-9223372036854775809\r\n",
+                                      ":18446744073709551617\r\n",
+                                      ":99999999999999999999999\r\n"};
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
+    }
+}
+
+// A length past 64 bits wraps to 1 in the first of these, and the reader must not take the octet that follows. The
+// others have no number, or a count that no reply can have.
+void test_a_length_that_is_no_length_is_refused(void)
+{
+    static const char *const BAD[] = {"$18446744073709551617\r\nx\r\n",
+                                      "$x\r\n\r\n",
+                                      "$-2\r\n\r\n",
+                                      "$1\r\nxyz\r\n",
+                                      "$1\r\nx\ry\r\n",
+                                      "*x\r\n",
+                                      "*-2\r\n",
+                                      "~-1\r\n",
+                                      "%x\r\n",
+                                      "%4611686018427387904\r\n"};
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
+    }
+    TEST_ASSERT_TRUE(parse_z("%4611686018427387903\r\n"));
+    TEST_ASSERT_EQUAL_INT64(INT64_MAX - 1, RespV.reply.count);
+}
+
+// "Verbatim strings": exactly three octets of encoding and a colon come first.
+void test_a_verbatim_string_needs_its_encoding(void)
+{
+    TEST_ASSERT_TRUE(parse_z("=4\r\nmkd:\r\n"));
+    TEST_ASSERT_FALSE(parse_z("=3\r\ntxt\r\n"));
+    TEST_ASSERT_FALSE(parse_z("=5\r\ntext:\r\n"));
+}
+
+// "Doubles": the signs, the fraction, the exponent and the three special forms, in each letter case.
+void test_doubles_in_each_form(void)
+{
+    struct
+    {
+        const char *wire;
+        double value;
+    } static const CASES[] = {
+        {",+1.5\r\n", 1.5},    {",-1.5\r\n", -1.5},     {",25e-1\r\n", 2.5},
+        {",25E+1\r\n", 250.0}, {",0e9999999\r\n", 0.0}, {",1e-9999999\r\n", 0.0},
+    };
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(parse_z(CASES[i].wire), CASES[i].wire);
+        TEST_ASSERT_TRUE_MESSAGE(CASES[i].value == RespV.reply.dval, CASES[i].wire);
+    }
+    TEST_ASSERT_TRUE(parse_z(",+INF\r\n"));
+    TEST_ASSERT_TRUE(RespV.reply.dval > 1e308);
+    TEST_ASSERT_TRUE(parse_z(",9e9999999\r\n"));
+    TEST_ASSERT_TRUE(RespV.reply.dval > 1e308);
+    static const char *const BAD[] = {",\r\n",     ", 1\r\n",   ",+\r\n",    ",.\r\n",  ",abc\r\n",
+                                      ",1.5x\r\n", ",1e\r\n",   ",1e+\r\n",  ",in\r\n", ",infx\r\n",
+                                      ",1 2\r\n",  ",0x10\r\n", ",-nan\r\n", ",xyz\r\n"};
+    for (size_t i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++)
+    {
+        TEST_ASSERT_FALSE_MESSAGE(parse_z(BAD[i]), BAD[i]);
+        TEST_ASSERT_EQUAL_UINT(0u, RespV.n);
+    }
+}
+
+// Each capacity below the size of the command and its NUL gives no command. An argument length near the end of size_t
+// must not wrap the bound.
+void test_encode_refuses_each_short_buffer(void)
+{
+    static const char *const ARGV[2] = {"LLEN", "mylist"};
+    static const char WANT[] = "*2\r\n$4\r\nLLEN\r\n$6\r\nmylist\r\n";
+    char out[sizeof(WANT)];
+    RespV.command.argv = ARGV;
+    RespV.command.argv_len = NULL;
+    RespV.command.argc = 2;
+    RespV.out.buf = out;
+    for (size_t cap = 1u; cap <= sizeof(out); cap++)
+    {
+        RespV.out.cap = cap;
+        Resp.encode_command(redis_resp_work);
+        TEST_ASSERT_EQUAL(cap == sizeof(out), RespV.ok);
+    }
+    TEST_ASSERT_EQUAL_STRING(WANT, out);
+
+    static const size_t HUGE_LEN[2] = {4u, SIZE_MAX - 1u};
+    char wide[64];
+    RespV.command.argv_len = HUGE_LEN;
+    RespV.out.buf = wide;
+    RespV.out.cap = sizeof(wide);
+    Resp.encode_command(redis_resp_work);
+    TEST_ASSERT_FALSE(RespV.ok);
 }
