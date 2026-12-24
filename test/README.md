@@ -64329,6 +64329,9 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
   <details style="margin-left: 20px;">
     <summary><b>test_a_control_line_past_the_buffer_draws_an_error</b></summary>
 
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(text_len(REFUSAL), g_answer.data_len);`
+      * `Assert equal memory (REFUSAL, g_answer.data, text_len(REFUSAL))`
   </details>
 
   <details style="margin-left: 20px;">
