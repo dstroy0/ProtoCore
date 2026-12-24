@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`38793cc`](https://github.com/dstroy0/ProtoCore/commit/38793cc4d266f34f7f99bdf17b90108dd798bd38))
 - update CHANGELOG.md [skip ci] ([`bcdb3bf`](https://github.com/dstroy0/ProtoCore/commit/bcdb3bfc986a14d5eeb46ce4a31d761a84cd9c87))
 - update CHANGELOG.md [skip ci] ([`1b77346`](https://github.com/dstroy0/ProtoCore/commit/1b77346983584a71635d48397dfb851744604cac))
 - update CHANGELOG.md [skip ci] ([`2e472cb`](https://github.com/dstroy0/ProtoCore/commit/2e472cba93810618b5d45a962b105d45f58eb5b4))
@@ -25,6 +26,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A pooled connection releases its TLS keys at each end, and a full event queue leaves none of them for the next one. ([`fa19cca`](https://github.com/dstroy0/ProtoCore/commit/fa19cca0314b2a5d2900991521e63d2986dbfdca))
+- A segment of a peer that stays alone gets its ACK after 200 ms, and the peer does not send it again. ([`ed3e19c`](https://github.com/dstroy0/ProtoCore/commit/ed3e19ccd033ddaf03125f5333a546175c7a121d))
 - The port takes idemIP main, and a host drops an IPv6 packet with too many options. ([`23d657e`](https://github.com/dstroy0/ProtoCore/commit/23d657e20f7309c9fae6b7433355b851fd4cf856))
 - The SSH client gives back only a connection and an entry that it holds. ([`a61920f`](https://github.com/dstroy0/ProtoCore/commit/a61920fc3ac9e18ac1e99c59edfb13dea802fbcc))
 - An event stream sends each line of its data in a field of its own, and refuses a line end in a name. ([`b22803c`](https://github.com/dstroy0/ProtoCore/commit/b22803caf3b10af4b0aadb3b23b96f177c9d5ab2))
