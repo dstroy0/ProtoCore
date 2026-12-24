@@ -1,13 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNP3 (IEEE 1815) link, transport and application codec (services/energy/dnp3/dnp3.h).
 //
-// The load-bearing case is test_crc16_dnp_published_check_value. IEEE 1815 protects every link block
-// with CRC-16/DNP (poly 0x3D65, init 0x0000, reflected in and out, final XOR 0xFFFF), whose
-// catalogued check value - the CRC of the nine ASCII octets "123456789" - is 0xEA82. An outstation
-// answers nothing whose block CRCs it cannot reproduce. Thus pinning that one number is what makes
-// every framing assertion here mean anything on a real bus.
+// IEEE 1815 protects each link block with CRC-16/DNP: poly 0x3D65, init 0x0000, reflected in and out, final XOR 0xFFFF.
+// The catalogue gives 0xEA82 for the nine ASCII octets "123456789", and test_crc16_dnp_published_check_value compares
+// that value. An outstation does not answer a block with a wrong CRC.
 //
 // The field positions are IEEE 1815's own link-frame layout (0x0564, LEN, CTRL, DEST and SRC
 // little-endian, a CRC after the 8-octet header and after each <= 16-octet data block, low octet
@@ -477,6 +475,13 @@ void test_object_header_count_forms_and_prefix_code(void)
     TEST_ASSERT_EQUAL_UINT32(3u, h.count);
     TEST_ASSERT_EQUAL_UINT8(1u, h.prefix_code);
     TEST_ASSERT_EQUAL_UINT8(DNP3_RANGE_COUNT_1, h.range_code);
+    TEST_ASSERT_NULL(h.objects);
+
+    // The octets behind the header are the objects.
+    static const uint8_t WITH_OBJECT[6] = {1, 2, 0x07, 1, 0x81, 0x00};
+    TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(WITH_OBJECT, sizeof(WITH_OBJECT), &h));
+    TEST_ASSERT_EQUAL_PTR(WITH_OBJECT + 4, h.objects);
+    TEST_ASSERT_EQUAL_UINT(2u, h.objects_len);
 
     static const uint8_t C2[5] = {2, 2, 0x08, 0x34, 0x12};
     TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(C2, sizeof(C2), &h));
@@ -587,4 +592,110 @@ void test_analog_output_block_float(void)
 
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob_float(buf, DNP3_AOB_LEN - 1, 1.0f));
     TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_aob_float(NULL, sizeof(buf), 1.0f));
+}
+
+// A length near the top of size_t does not wrap the test of the buffer.
+void test_application_length_that_does_not_fit_is_refused(void)
+{
+    static const uint8_t OBJECTS[3] = {0x3C, 0x02, 0x06};
+    static const size_t LENGTHS[] = {5u, SIZE_MAX, SIZE_MAX - 1u, SIZE_MAX - 3u};
+    uint8_t out[8] = {0};
+    for (size_t i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, 6u, 0xC0u, 0x01u, OBJECTS, LENGTHS[i]));
+        TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, 8u, 0xC0u, 0x81u, 0u, OBJECTS, LENGTHS[i]));
+    }
+    TEST_ASSERT_EACH_EQUAL_HEX8(0x00, out, sizeof(out));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, 1u, 0xC0u, 0x01u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, 3u, 0xC0u, 0x81u, 0u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(out, sizeof(out), 0xC0u, 0x01u, NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(out, sizeof(out), 0xC0u, 0x81u, 0u, NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_request(NULL, sizeof(out), 0xC0u, 0x01u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_app_response(NULL, sizeof(out), 0xC0u, 0x81u, 0u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(2u, protocore_dnp3_build_app_request(out, 2u, 0xC0u, 0x01u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(4u, protocore_dnp3_build_app_response(out, 4u, 0xC0u, 0x81u, 0u, NULL, 0u));
+}
+
+// Each range form needs all its octets. A header that ends the fragment has no objects behind it.
+void test_object_header_cut_short_is_refused(void)
+{
+    static const struct
+    {
+        uint8_t qualifier;
+        size_t whole;
+    } EACH[] = {{0x00, 5u}, {0x01, 7u}, {0x02, 11u}, {0x06, 3u}, {0x07, 4u}, {0x08, 5u}, {0x09, 7u}};
+    uint8_t buf[11] = {30, 1};
+    Dnp3ObjectHeader h;
+    for (size_t i = 0u; i < sizeof(EACH) / sizeof(EACH[0]); i++)
+    {
+        buf[2] = EACH[i].qualifier;
+        for (size_t len = 0u; len <= EACH[i].whole; len++)
+        {
+            TEST_ASSERT_EQUAL(len == EACH[i].whole, protocore_dnp3_parse_object_header(buf, len, &h));
+        }
+        TEST_ASSERT_NULL(h.objects);
+        TEST_ASSERT_EQUAL_UINT(0u, h.objects_len);
+    }
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(NULL, sizeof(buf), &h));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(buf, sizeof(buf), NULL));
+}
+
+// A range that stops before its start has no object, in each of the three widths. The full range of 32 bits has 2^32
+// objects, and the count cannot give that number.
+void test_object_header_range_with_no_count_is_refused(void)
+{
+    static const uint8_t ONE[] = {30, 1, 0x00, 5, 4};
+    static const uint8_t TWO[] = {30, 1, 0x01, 0x00, 0x01, 0xFF, 0x00};
+    static const uint8_t FOUR[] = {30, 1, 0x02, 1, 0, 0, 0, 0, 0, 0, 0};
+    static const uint8_t FULL[] = {30, 1, 0x02, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const uint8_t LARGEST[] = {30, 1, 0x02, 1, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF};
+    Dnp3ObjectHeader h;
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(ONE, sizeof(ONE), &h));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(TWO, sizeof(TWO), &h));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(FOUR, sizeof(FOUR), &h));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_object_header(FULL, sizeof(FULL), &h));
+    TEST_ASSERT_TRUE(protocore_dnp3_parse_object_header(LARGEST, sizeof(LARGEST), &h));
+    TEST_ASSERT_EQUAL_UINT32(UINT32_MAX, h.count);
+}
+
+// A transport segment can have no application octets, and a call with an absent argument changes nothing.
+void test_transport_empty_segment_and_absent_arguments(void)
+{
+    static const uint8_t DATA[2] = {0xC0, 0x01};
+    uint8_t out[4];
+    uint8_t fragment[8];
+    Dnp3TransportRx rx;
+    TEST_ASSERT_EQUAL_UINT(1u, protocore_dnp3_build_transport_segment(out, 1u, EMBED_TRUE, EMBED_TRUE, 0u, NULL, 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_transport_segment(out, 4u, EMBED_TRUE, EMBED_TRUE, 0u, NULL, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_dnp3_build_transport_segment(NULL, 4u, EMBED_TRUE, EMBED_TRUE, 0u, DATA, 2u));
+
+    protocore_dnp3_transport_rx_init(NULL, fragment, sizeof(fragment));
+    protocore_dnp3_transport_rx_init(&rx, fragment, sizeof(fragment));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(NULL, out, 1u));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, NULL, 1u));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, out, 0u));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_COMPLETE, protocore_dnp3_transport_feed(&rx, out, 1u));
+    TEST_ASSERT_EQUAL_UINT(0u, rx.len);
+    protocore_dnp3_transport_rx_init(&rx, NULL, sizeof(fragment));
+    TEST_ASSERT_EQUAL_INT(DNP3_TR_IGNORED, protocore_dnp3_transport_feed(&rx, out, 1u));
+}
+
+// The length of the user data is an optional output of the frame parser. User data needs a buffer.
+void test_frame_and_application_header_absent_arguments(void)
+{
+    static const uint8_t DATA[3] = {0xC0, 0xC0, 0x01};
+    uint8_t frame[32];
+    uint8_t user[8];
+    Dnp3Frame f;
+    Dnp3AppHeader app;
+    const size_t n = protocore_dnp3_build_frame(frame, sizeof(frame), 0xC4u, 1u, 2u, DATA, sizeof(DATA));
+    TEST_ASSERT_EQUAL_UINT(DNP3_HEADER_BLOCK_LEN + sizeof(DATA) + DNP3_CRC_LEN, n);
+    TEST_ASSERT_TRUE(protocore_dnp3_parse_frame(frame, n, &f, user, sizeof(user), NULL));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(DATA, user, sizeof(DATA));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(frame, n, &f, NULL, sizeof(user), NULL));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_frame(frame, n, &f, user, sizeof(DATA) - 1u, NULL));
+
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(NULL, 2u, &app));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(DATA, 2u, NULL));
+    TEST_ASSERT_FALSE(protocore_dnp3_parse_app_header(DATA, 1u, &app));
 }

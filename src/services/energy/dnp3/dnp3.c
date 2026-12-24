@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -250,7 +250,8 @@ uint8_t protocore_dnp3_app_control(embed_bool fir, embed_bool fin, embed_bool co
 size_t protocore_dnp3_build_app_request(uint8_t *out, size_t cap, uint8_t app_control, uint8_t fc,
                                         const uint8_t *objects, size_t obj_len)
 {
-    if (!out || (obj_len && !objects) || cap < 2 + obj_len)
+    // A sum with the length of the caller can wrap, and the difference cannot.
+    if (!out || (obj_len && !objects) || cap < 2u || obj_len > cap - 2u)
     {
         return 0;
     }
@@ -266,7 +267,7 @@ size_t protocore_dnp3_build_app_request(uint8_t *out, size_t cap, uint8_t app_co
 size_t protocore_dnp3_build_app_response(uint8_t *out, size_t cap, uint8_t app_control, uint8_t fc, uint16_t iin,
                                          const uint8_t *objects, size_t obj_len)
 {
-    if (!out || (obj_len && !objects) || cap < 4 + obj_len)
+    if (!out || (obj_len && !objects) || cap < 4u || obj_len > cap - 4u)
     {
         return 0;
     }
@@ -435,7 +436,6 @@ embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, size_t len, Dn
         start = buf[p];
         stop = buf[p + 1];
         p += 2;
-        count = stop - start + 1;
         break;
     case DNP3_RANGE_START_STOP_2:
         if (len < p + 4)
@@ -445,7 +445,6 @@ embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, size_t len, Dn
         start = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + p, .width = MMGR_ENDIAN_16);
         stop = (uint16_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + p + 2, .width = MMGR_ENDIAN_16);
         p += 4;
-        count = stop - start + 1;
         break;
     case DNP3_RANGE_START_STOP_4:
         if (len < p + 8)
@@ -455,7 +454,6 @@ embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, size_t len, Dn
         start = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + p, .width = MMGR_ENDIAN_32);
         stop = (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = buf + p + 4, .width = MMGR_ENDIAN_32);
         p += 8;
-        count = stop - start + 1;
         break;
     case DNP3_RANGE_NO_RANGE:
         break; // all objects; no range field follows
@@ -488,6 +486,15 @@ embed_bool protocore_dnp3_parse_object_header(const uint8_t *buf, size_t len, Dn
         break;
     default:
         return EMBED_FALSE; // an unsupported qualifier range form
+    }
+    if (range_code <= DNP3_RANGE_START_STOP_4) // the three forms with a start and a stop have the codes 0, 1 and 2
+    {
+        // A range that ends before its start has no object. The count of the full range of 32 bits does not fit.
+        if (stop < start || stop - start == UINT32_MAX)
+        {
+            return EMBED_FALSE;
+        }
+        count = stop - start + 1u;
     }
     out->group = buf[0];
     out->variation = buf[1];
