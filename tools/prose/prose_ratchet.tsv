@@ -68,7 +68,7 @@ src/crypto/asymmetric/bignum/bignum.c	5
 src/crypto/asymmetric/bignum/bignum.h	11
 src/crypto/asymmetric/curve25519/curve25519.c	27
 src/crypto/asymmetric/curve25519/curve25519.h	13
-src/crypto/asymmetric/ecdsa/ecdsa.c	28
+src/crypto/asymmetric/ecdsa/ecdsa.c	1
 src/crypto/asymmetric/ecdsa/ecdsa.h	9
 src/crypto/asymmetric/ed25519/ed25519.c	15
 src/crypto/asymmetric/ed25519/ed25519.h	5
@@ -1107,7 +1107,7 @@ test/unit/ports/host/test_host_hw_reg/test_host_hw_reg.c	25
 test/unit/ports/host/test_host_sha_hal/test_host_sha_hal.c	14
 test/unit/src/crypto/aead/test_ssh_aesgcm/test_ssh_aesgcm.c	12
 test/unit/src/crypto/asymmetric/test_bignum_group14/test_bignum_group14.c	7
-test/unit/src/crypto/asymmetric/test_rsa_kat/test_rsa_kat.c	23
+test/unit/src/crypto/asymmetric/test_rsa_kat/test_rsa_kat.c	2
 test/unit/src/crypto/asymmetric/test_ssh_ed25519/test_ssh_ed25519.c	12
 test/unit/src/crypto/cipher/test_aes_block/test_aes_block.c	9
 test/unit/src/crypto/cipher/test_ssh_chachapoly/test_ssh_chachapoly.c	22
