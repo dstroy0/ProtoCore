@@ -136,11 +136,8 @@ src/network_drivers/application/ntp_service/ntp_service.h	7
 src/network_drivers/application/nts/nts.h	7
 src/network_drivers/application/ptp/ptp.c	2
 src/network_drivers/application/ptp/ptp.h	10
-src/network_drivers/application/smb/ntlm/ntlm.c	11
 src/network_drivers/application/smb/ntlm/ntlm.h	3
 src/network_drivers/application/smb/ntlmssp/ntlmssp.h	7
-src/network_drivers/application/smb/smb2/smb2.h	16
-src/network_drivers/application/smb/smb_client/smb_client.h	16
 src/network_drivers/application/smb/spnego/spnego.c	1
 src/network_drivers/application/smb/spnego/spnego.h	2
 src/network_drivers/application/upload_service/upload_service.c	5
