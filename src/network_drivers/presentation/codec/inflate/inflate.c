@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,9 +22,18 @@
 
 EMBED_BEGIN_DECLS
 
-#define PROTOCORE_MAXBITS 15    // max bits in a Huffman code
-#define PROTOCORE_MAXLCODES 288 // max literal/length codes
-#define PROTOCORE_MAXDCODES 32  // max distance codes (30 used; 32 for safety)
+// The longest Huffman code, and the places of the two tables. The fixed literal table has 288 codes (RFC 1951
+// sec 3.2.6).
+#define PROTOCORE_MAXBITS 15
+#define PROTOCORE_MAXLCODES 288
+#define PROTOCORE_MAXDCODES 32
+
+// RFC 1951 sec 3.2.7: a dynamic block has 286 literal and length codes at most, and 30 distance codes at most. The
+// 5-bit counts can name 288 and 32. Thus the decoder refuses a count past these bounds, as zlib does.
+#define PROTOCORE_HLIT_MAX 286
+#define PROTOCORE_HDIST_MAX 30
+static_assert(PROTOCORE_HLIT_MAX <= PROTOCORE_MAXLCODES, "PROTOCORE_HLIT_MAX must fit the literal table");
+static_assert(PROTOCORE_HDIST_MAX <= PROTOCORE_MAXDCODES, "PROTOCORE_HDIST_MAX must fit the distance table");
 
 // Huffman decoding table: count[len] = #codes of that length, symbol[] = symbols
 // in canonical order. Both point into the caller's table scratch.
@@ -78,8 +87,8 @@ static int bits(State *s, int need)
     return (int)(val & ((1L << need) - 1));
 }
 
-// Decode one symbol using the canonical Huffman table. Returns the symbol, or -1
-// on end-of-input / an invalid code.
+// Decodes one symbol with the canonical Huffman table. -1 where the input ends, and for a code that the table does not
+// have.
 static int decode(State *s, const Huffman *h)
 {
     int code = 0;
@@ -183,8 +192,9 @@ static InflateResult codes(State *s, const Huffman *lencode, const Huffman *dist
                 return INFLATE_ERR_MALFORMED;
             }
 
+            // Each distance code has PROTOCORE_HDIST_MAX symbols at most. Thus a symbol that decodes names a distance.
             symbol = decode(s, distcode);
-            if (symbol < 0 || symbol >= 30)
+            if (symbol < 0)
             {
                 return INFLATE_ERR_MALFORMED;
             }
@@ -282,7 +292,7 @@ static InflateResult dynamic(State *s, Huffman *lencode, Huffman *distcode, shor
     {
         return INFLATE_ERR_MALFORMED;
     }
-    if (nlen > PROTOCORE_MAXLCODES || ndist > PROTOCORE_MAXDCODES)
+    if (nlen > PROTOCORE_HLIT_MAX || ndist > PROTOCORE_HDIST_MAX)
     {
         return INFLATE_ERR_MALFORMED;
     }
@@ -445,7 +455,7 @@ void protocore_inflate_raw(const uint8_t *work)
         }
         else
         {
-            InflateV.value = INFLATE_ERR_MALFORMED; // type 3 is reserved
+            InflateV.value = INFLATE_ERR_MALFORMED; // RFC 1951 sec 3.2.3: type 3 is an error
             return;
         }
 

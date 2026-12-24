@@ -375,6 +375,16 @@ void test_too_many_codes_are_refused(void)
     expect_stream_malformed();
 }
 
+// RFC 1951 sec 3.2.7: each code length of the code length code is 0. Thus no code gives the lengths of the block.
+void test_an_empty_code_length_code_is_refused(void)
+{
+    stream_begin(2u);
+    put_field(0u, 14u);
+    put_field(0u, 4u * 3u);
+    put_field(0u, 16u);
+    expect_stream_malformed();
+}
+
 // The input ends inside the code lengths of the code length code, inside the code lengths, and inside a repeat count.
 void test_a_cut_dynamic_header_is_refused(void)
 {
