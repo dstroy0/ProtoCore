@@ -790,7 +790,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6783 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6790 test cases**, in **395** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -7784,7 +7784,7 @@ A full directory of all **6783 test cases**, in **395** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (107 tests)</b></summary>
+<summary><b>test_connection (114 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8359,6 +8359,8 @@ A full directory of all **6783 test cases**, in **395** test suite directories. 
       * `Assert equal int (0, SshNetworkV.i32)`
       * `Assert equal int (0, SshConnectionV.i32)`
       * `Assert true message (find_bytes(sent, sent_len, (const char *)want, wn)`
+      * `Assert equal int (0, SshConnectionV.i32)`
+      * `Assert equal int (-1, SshConnectionV.i32)`
       * `Assert equal int (-1, SshConnectionV.i32)`
       * `Assert equal int (-1, SshConnectionV.i32)`
   </details>
@@ -8942,6 +8944,95 @@ A full directory of all **6783 test cases**, in **395** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));`
       * `TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(rfwd_conn));`
       * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(before + 3u, host_peer_rcv_nxt(rfwd_conn), "octets of the client are lost");`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_a_forwarded_connection_with_no_room_is_closed</b></summary>
+
+    * **Assertions**:
+      * `Assert true (rfwd_bridge_pending() >= 0)`
+      * `Assert equal uint (PROTOCORE_SSH_RFWD_BRIDGE_MAX, forwarded_sockets())`
+      * `Assert equal uint message (PROTOCORE_SSH_RFWD_BRIDGE_MAX, forwarded_sockets(), "no bridge is left")`
+      * `Assert true (rfwd_bridge_pending() >= 0)`
+      * `Assert equal uint message (1u, forwarded_sockets(), "no channel is left")`
+      * `Assert true (rfwd_bridge_pending() >= 0)`
+      * `Assert equal uint message (1u, forwarded_sockets(), "no memory is left")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward</b> &mdash; <i>A cast narrows the index, which is less than MAX_LISTENERS.</i></summary>
+
+    * **Objective**: A cast narrows the index, which is less than MAX_LISTENERS.
+    * **Assertions**:
+      * `Assert true (rfwd_bridge_pending() >= 0)`
+      * `Assert less than uint (MAX_LISTENERS, entry)`
+      * `Assert equal uint (1u, forwarded_sockets())`
+      * `Assert false message (listener_pool[entry].active, "the listener of the forward has no owner")`
+      * `Assert equal uint message (0u, forwarded_sockets(), "the socket of the forward has no owner")`
+      * `Assert true (rfwd_bridge_pending() >= 0)`
+      * `Assert true message (listener_pool[entry].active, "the listener of the application closed")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "", 2022, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
+      * `Assert true (find_bytes(sent, sent_len, "0.0.0.0", 7u) >= 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ch >= 0)`
+      * `Assert false (ssh_chan[0][ch].eof_sent)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `Assert true (ssh_chan[0][ch].eof_sent)`
+      * `Assert true (ssh_chan[0][ch].close_sent)`
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_FALSE))`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_2_a_long_answer_of_a_target_reaches_the_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (ch >= 0)`
+      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(answer), host_peer_send(rfwd_conn, answer, sizeof(answer)));`
+      * `TEST_ASSERT_EQUAL_UINT32(window - sizeof(answer), ssh_chan[0][ch].flow.peer_window);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(answer), host_peer_send(target, answer, sizeof(answer)));`
+      * `TEST_ASSERT_EQUAL_UINT32(window, ssh_chan[0][0].flow.peer_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(window - sizeof(answer), ssh_chan[0][0].flow.peer_window);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(UPLOAD_OCTETS, sent);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_room_for_waiting_messages_has_a_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, PROTOCORE_SSH_HELD_CAP - 1u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, 10u))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, PROTOCORE_SSH_HELD_CAP - 2u))`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, 10u))`
+      * `TEST_ASSERT_EQUAL_UINT32(9u, flow->local_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);`
+      * `Assert equal int (-1, outcome)`
+      * `Assert equal int (0, SshConnectionV.i32)`
   </details>
 
   <details style="margin-left: 20px;">

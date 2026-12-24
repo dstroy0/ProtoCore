@@ -869,7 +869,7 @@ void protocore_ssh_auth_handle_info_response(uint8_t *work)
 
 // Answers the message that SshAuthV names into @p reply: a USERAUTH_REQUEST, or the answer of the client to a
 // keyboard-interactive prompt (RFC 4256 sec 3.4). Returns 0, or -1 when the caller must close the connection.
-static int32_t userauth_answer(uint8_t *work, uint8_t i, mmgr_span reply)
+static int32_t userauth_answer(const uint8_t *work, uint8_t i, mmgr_span reply)
 {
     // RFC 4252 sec 5.1: the server ignores a request that arrives after SUCCESS, with no reply. It is not an error. An
     // answer to a prompt after SUCCESS is such a request too.

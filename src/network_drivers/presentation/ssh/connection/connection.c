@@ -1887,6 +1887,10 @@ void protocore_ssh_connection_channel_send_close(const uint8_t *work)
 // Both are CHANNEL_REQUEST with want_reply FALSE. Thus no answer comes back, and the channel closes
 // after them. The code builds them in the span of the framer, as each other message of this layer.
 
+// byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-status", boolean FALSE, uint32 exit_status.
+#define EXIT_STATUS_LEN 25u
+static_assert(SSH_WIRE_CAP - SSH_WIRE_PAYLOAD_OFF >= EXIT_STATUS_LEN, "the wire span holds an exit-status request");
+
 void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
@@ -1913,11 +1917,6 @@ void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work)
     protocore_ssh_wr_cstr(&w, "exit-status");
     EMBED_CALL(byteio.put, OctetusCfg, .write_span = &w, .byte = 0); // want_reply FALSE
     EMBED_CALL(byteio.put_be, OctetusCfg, .write_span = &w, .value = exit_status, .bytes = 4);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
-    {
-        SshConnectionV.i32 = -1;
-        return;
-    }
     SshNetworkV.ssh_slot = i;
     SshNetworkV.msg.plen = w.pos;
     SshNetwork.write_msg_at(protocore_ssh_network_span());
@@ -2214,20 +2213,14 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
         ConnPoolV.io.buf = buf;
         ConnPoolV.io.cap = budget;
         ConnPool.read(protocore_conn_pool_span());
-        const size_t n = ConnPoolV.n;
-        if (n == 0u)
-        {
-            break;
-        }
+        // The budget is within the bytes that wait, and only this read takes them. Thus the read gives some. The wire
+        // and the window have room for them. Thus the send fails only on a closed stream, and the wire then takes no
+        // other message.
         SshConnectionV.chan.slot = br->ssh_slot;
         SshConnectionV.chan.channel = br->channel;
         SshConnectionV.chan.data = buf;
-        SshConnectionV.chan.len = n;
+        SshConnectionV.chan.len = ConnPoolV.n;
         SshConnection.channel_send_data(protocore_ssh_connection_span());
-        if (SshConnectionV.i32 < 0)
-        {
-            break; // channel gone: retry next poll
-        }
     }
 }
 
@@ -2462,13 +2455,31 @@ void protocore_ssh_connection_forward_begin(const uint8_t *work)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
 
+    // Each open forward ends here. A listener or a socket with no owner would hold its entry of the pool for good.
     for (int i = 0; i < PROTOCORE_SSH_RFWD_MAX; i++)
     {
-        SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].active = EMBED_FALSE;
+        SshRFwdBind *const bind = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i];
+        if (bind->active)
+        {
+            SshServerV.handle = bind->listener_idx;
+            SshServer.rfwd_listener_close(protocore_ssh_server_span());
+        }
+        bind->active = EMBED_FALSE;
     }
     for (int i = 0; i < PROTOCORE_SSH_RFWD_BRIDGE_MAX; i++)
     {
-        SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbridge[i].active = EMBED_FALSE;
+        SshRFwdBridge *const br = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbridge[i];
+        // After a restart of the server, the entry can belong to another connection. That one stays open.
+        if (br->active && !br->ended)
+        {
+            ConnPoolV.slot = br->conn_slot;
+            ConnPool.proto_of(protocore_conn_pool_span());
+            if (ConnPoolV.proto == PROTO_SSH_RFWD)
+            {
+                ConnPool.close(protocore_conn_pool_span());
+            }
+        }
+        br->active = EMBED_FALSE;
     }
     SshConnectionV.forward_data_cb = on_forward_data;
     protocore_ssh_connection_set_forward_data_cb(work);
@@ -2545,20 +2556,12 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
             SshNetworkV.read_args.out = buf;
             SshNetworkV.read_args.cap = budget;
             SshNetwork.chan_read(protocore_ssh_network_span());
-            size_t n = SshNetworkV.n;
-            if (n == 0)
-            {
-                break;
-            }
+            // The read and the send cannot fail here, for the reasons that rbridge_pump_to_client gives.
             SshConnectionV.chan.slot = ssh_slot;
             SshConnectionV.chan.channel = ch;
             SshConnectionV.chan.data = buf;
-            SshConnectionV.chan.len = n;
+            SshConnectionV.chan.len = SshNetworkV.n;
             protocore_ssh_connection_channel_send_data(work);
-            if (SshConnectionV.i32 < 0)
-            {
-                break; // sized to the window. Thus this should send; retry next poll
-            }
         }
 
         // The target is not open, and is fully drained. Thus this direction sends no more. Thus half-close it with
