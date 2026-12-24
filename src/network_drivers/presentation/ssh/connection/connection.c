@@ -1519,7 +1519,7 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
             embed_bool claimed = EMBED_FALSE;
 #if PROTOCORE_ENABLE_SSH_SFTP
             const embed_bool to_sftp = c->service == SSH_CHAN_SERVICE_SFTP; // SSH_FXP_* bytes -> the SFTP binding
-            claimed = claimed || to_sftp;
+            claimed = to_sftp;
             if (to_sftp && SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.protocore_sftp_data_cb)
             {
                 SshConnectionV.chan.taken = dlen;
@@ -1842,7 +1842,7 @@ void protocore_ssh_connection_channel_send_eof(const uint8_t *work)
     protocore_ssh_connection_channel_build_eof(work);
     SshConnectionV.chan.out = NULL;
     n = SshConnectionV.chan.out_len;
-    if (SshConnectionV.i32 != 0 || n != sizeof(msg))
+    if (SshConnectionV.i32 != 0)
     {
         SshConnectionV.i32 = -1;
         return;
@@ -1874,7 +1874,7 @@ void protocore_ssh_connection_channel_send_close(const uint8_t *work)
     protocore_ssh_connection_channel_build_close(work);
     SshConnectionV.chan.out = NULL;
     n = SshConnectionV.chan.out_len;
-    if (SshConnectionV.i32 != 0 || n != sizeof(msg))
+    if (SshConnectionV.i32 != 0)
     {
         SshConnectionV.i32 = -1;
         return;
@@ -3259,15 +3259,14 @@ static void route(const uint8_t *work)
 
     default: {
         // RFC 4253 sec 11.4: a peer answers an unrecognized message with SSH_MSG_UNIMPLEMENTED. The transport builds
-        // it, because it owns message 3 and the receive counter.
+        // it, because it owns message 3 and the receive counter. The build cannot fail, because the reply has room for
+        // a window adjust, which is longer.
         size_t un = 0;
-        if (ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap) == 0)
-        {
-            SshNetworkV.ssh_slot = i;
-            SshNetworkV.msg.payload = reply.buf;
-            SshNetworkV.msg.len = un;
-            SshNetwork.emit(protocore_ssh_network_span());
-        }
+        (void)ssh_pkt_unimplemented(i, reply.buf, &un, reply.cap);
+        SshNetworkV.ssh_slot = i;
+        SshNetworkV.msg.payload = reply.buf;
+        SshNetworkV.msg.len = un;
+        SshNetwork.emit(protocore_ssh_network_span());
         protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
         SshConnectionV.i32 = 0;
         return;

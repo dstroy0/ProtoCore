@@ -905,8 +905,9 @@ void test_sec6_7_truncated_is_refused(void)
 static uint32_t direct_reason;
 
 // RFC 4254 sec 7.2: a direct-tcpip open carries the host to connect to, its port, and the origin of the request.
-// The reply to it is the first octet of out. A failure also leaves its reason code in direct_reason.
-static uint8_t open_direct_tcpip(const char *host, uint16_t port)
+// The reply to it is the first octet of out. A failure also leaves its reason code in direct_reason. The open is on
+// SSH connection @p slot.
+static uint8_t open_direct_tcpip_on(uint8_t slot, const char *host, uint16_t port)
 {
     uint8_t pkt[128];
     size_t n = 0;
@@ -925,9 +926,15 @@ static uint8_t open_direct_tcpip(const char *host, uint16_t port)
 
     uint8_t out[64];
     size_t olen = 0;
-    (void)channel_handle_open(0, pkt, n, out, &olen, sizeof(out));
+    (void)channel_handle_open(slot, pkt, n, out, &olen, sizeof(out));
     direct_reason = rd_u32(out + 5);
     return out[0];
+}
+
+// The same open on SSH connection 0.
+static uint8_t open_direct_tcpip(const char *host, uint16_t port)
+{
+    return open_direct_tcpip_on(0, host, port);
 }
 
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -2901,6 +2908,8 @@ void test_a_send_in_a_key_exchange_fails_and_changes_nothing(void)
     TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_exit_status, local));
     TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_eof, local));
     TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_close, local));
+    SshConnectionV.chan.signal_name = "TERM";
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_exit_signal, local));
     TEST_ASSERT_EQUAL_INT(-1, send_open_forwarded());
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(window, ssh_chan[0][local].flow.peer_window, "a refused send took peer window");
     TEST_ASSERT_FALSE_MESSAGE(ssh_chan[0][local].eof_sent, "a refused EOF counts as sent");
@@ -3501,6 +3510,456 @@ void test_the_room_for_waiting_messages_has_a_bound(void)
     SshNetwork.release(protocore_ssh_network_span());
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// A bridge whose socket closed before the answer of the client. The client then confirms the channel. The call gives
+// the channel. The bridge has no socket, and it waits for the next pump to end its channel.
+static int bridge_with_no_socket(void)
+{
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    const int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    host_peer_close(rfwd_conn);
+    host_peer_pump();
+    Session.tick(protocore_session_span());
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    ssh_sess[0].authed = EMBED_TRUE;
+    ssh_sess[0].held_len = 0u;
+    return ch;
+}
+
+// Give the data event of each entry of the connection pool to the bridges, as the server does it.
+static void bridges_data(void)
+{
+    for (uint8_t slot = 0u; slot < MAX_CONNS; slot++)
+    {
+        SshConnectionV.fwd.conn_slot = slot;
+        SshConnection.rfwd_bridge_data(protocore_ssh_connection_span());
+    }
+}
+#endif
+
+// RFC 4254 sec 5.2: a forwarded socket that closed takes no octet, and its channel gets new window all the same. An
+// open, a reset or a second begin can come before the pump that ends the channel. Each of them drops the bridge.
+void test_s7_2_a_bridge_with_no_socket_holds_no_client_back(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    int ch = bridge_with_no_socket();
+    bridges_data();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(UPLOAD_OCTETS, client_uploads(ch, UPLOAD_OCTETS), "the window shut");
+    connection_poll();
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].close_sent);
+    rfwd_bridge_end();
+
+    ch = bridge_with_no_socket();
+    ssh_chan[0][ch].open = EMBED_FALSE; // each end sent its CLOSE
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].open);
+    pump();
+    TEST_ASSERT_FALSE_MESSAGE(ssh_chan[0][ch].close_sent, "the old bridge ended the new channel");
+    rfwd_bridge_end();
+
+    ch = bridge_with_no_socket();
+    ssh_chan[0][ch].open = EMBED_FALSE;
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+    pump();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(seq, ssh_pkt[0].seq_no_send, "a message went out on a closed channel");
+    rfwd_bridge_end();
+
+    (void)bridge_with_no_socket();
+    rfwd_bridge_end();
+    (void)bridge_with_no_socket();
+    SshForward.begin(NULL);
+    TEST_ASSERT_EQUAL_UINT(0u, forwarded_sockets());
+    ssh_sess[0].authed = EMBED_FALSE;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.3: a channel sends its EOF and its CLOSE one time. A bridge that ends sends only the part that did not
+// go out yet.
+void test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    int ch = bridge_with_no_socket();
+    ssh_chan[0][ch].eof_sent = EMBED_TRUE;
+    uint32_t seq = ssh_pkt[0].seq_no_send;
+    pump();
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].close_sent);
+    TEST_ASSERT_EQUAL_UINT32(seq + 1u, ssh_pkt[0].seq_no_send);
+    rfwd_bridge_end();
+
+    ch = bridge_with_no_socket();
+    ssh_chan[0][ch].eof_sent = EMBED_TRUE;
+    ssh_chan[0][ch].close_sent = EMBED_TRUE;
+    seq = ssh_pkt[0].seq_no_send;
+    pump();
+    TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
+    ssh_sess[0].authed = EMBED_FALSE;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.1: the octets of a forwarded socket wait until the client confirms the channel. A poll in that wait
+// keeps the bridge.
+void test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const char ASK[] = "GET / HTTP/1.0";
+    const int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+    TEST_ASSERT_EQUAL_size_t(sizeof(ASK), host_peer_send(rfwd_conn, ASK, sizeof(ASK)));
+    host_peer_pump();
+    bridges_data();
+    bridges_poll();
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(seq, ssh_pkt[0].seq_no_send, "octets went out before the answer");
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].pending);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    const uint32_t window = ssh_chan[0][ch].flow.peer_window;
+    bridges_poll();
+    TEST_ASSERT_EQUAL_UINT32(window - sizeof(ASK), ssh_chan[0][ch].flow.peer_window);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// One pass moves a bounded count of parts from a target. A small packet size of the client (RFC 4254 sec 5.1) makes
+// each part small. The next passes move the rest.
+void test_s7_2_one_pass_moves_a_bounded_count_of_parts(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+#define PART_OCTETS 10u
+#define ANSWER_OCTETS 100u
+    static const uint8_t answer[ANSWER_OCTETS] = {0};
+    int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    SshFlow *flow = &ssh_chan[0][ch].flow;
+    flow->peer_max_pkt = PART_OCTETS;
+    uint32_t window = flow->peer_window;
+    TEST_ASSERT_EQUAL_size_t(sizeof(answer), host_peer_send(rfwd_conn, answer, sizeof(answer)));
+    host_peer_pump();
+    bridges_poll();
+    TEST_ASSERT_LESS_THAN_UINT32(ANSWER_OCTETS, window - flow->peer_window);
+    for (unsigned turn = 0u; turn < ANSWER_OCTETS / PART_OCTETS; turn++)
+    {
+        bridges_poll();
+    }
+    TEST_ASSERT_EQUAL_UINT32(ANSWER_OCTETS, window - flow->peer_window);
+    rfwd_bridge_end();
+
+    stream_claim();
+    SshForward.begin(NULL);
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    host_peer_pump();
+    flow = &ssh_chan[0][0].flow;
+    flow->peer_max_pkt = PART_OCTETS;
+    window = flow->peer_window;
+    TEST_ASSERT_EQUAL_size_t(sizeof(answer), host_peer_send(host_peer_conn_to(8080u), answer, sizeof(answer)));
+    host_peer_pump();
+    pump();
+    TEST_ASSERT_LESS_THAN_UINT32(ANSWER_OCTETS, window - flow->peer_window);
+    for (unsigned turn = 0u; turn < ANSWER_OCTETS / PART_OCTETS; turn++)
+    {
+        pump();
+    }
+    TEST_ASSERT_EQUAL_UINT32(ANSWER_OCTETS, window - flow->peer_window);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.3: after the CLOSE of each end, the pump drops the socket of a tunnel that the server dialed. After
+// its own CLOSE, a channel that waits for the CLOSE of the client sends no message.
+void test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    SshForward.begin(NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    host_peer_pump();
+    const int target = host_peer_conn_to(8080u);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, target);
+    ssh_chan[0][0].eof_sent = EMBED_TRUE;
+    ssh_chan[0][0].relay_eof = EMBED_TRUE;
+    ssh_chan[0][0].close_sent = EMBED_TRUE;
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+    pump();
+    TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
+    TEST_ASSERT_FALSE(host_peer_fin_seen(target));
+    ssh_chan[0][0].open = EMBED_FALSE;
+    pump();
+    TEST_ASSERT_TRUE_MESSAGE(host_peer_fin_seen(target), "the socket of the closed tunnel stays open");
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// The stack can refuse a write to a dialed target while its store has room. The octets then wait for a later pass. An
+// accepted socket that the peer reset has no room, and the octets go nowhere.
+void test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    SshForward.begin(NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    host_peer_pump();
+    ssh_sess[0].authed = EMBED_TRUE;
+    ssh_sess[0].held_len = 0u;
+    const int target = host_peer_conn_to(8080u);
+    TEST_ASSERT_TRUE(host_peer_segments(host_peer_stack_pcb(target), 0u));
+    const uint32_t before = host_peer_rcv_nxt(target);
+    TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(0, 3u));
+    TEST_ASSERT_NOT_EQUAL_UINT16_MESSAGE(0u, ssh_sess[0].held_len, "the octets do not wait");
+
+    // A message that is larger than the room for the messages that wait ends the connection.
+    static uint8_t message[PROTOCORE_SSH_HELD_CAP];
+    ssh_sess[0].held_len = 0u;
+    message[0] = SSH_MSG_CHANNEL_DATA;
+    wr_u32(message + 1, 0u);
+    wr_u32(message + 5, 3u);
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)));
+    TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(target));
+    host_peer_hold(target, EMBED_FALSE);
+    rfwd_bridge_end();
+
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    const int ch = rfwd_bridge_pending();
+    TEST_ASSERT_TRUE(ch >= 0);
+    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
+    host_peer_reset(rfwd_conn);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(0u, ssh_sess[0].held_len, "octets wait for a socket that is gone");
+    ssh_sess[0].authed = EMBED_FALSE;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4344 sec 3.1: near the end of the sequence numbers, no packet goes out. Each send then fails, and the window of
+// a channel stays as it was.
+void test_a_send_with_no_sequence_number_left_fails(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    const uint32_t local = open_session(7u, 32768u);
+    SshFlow *const flow = &ssh_chan[0][local].flow;
+    ssh_sess[0].authed = EMBED_TRUE;
+    ssh_sess[0].held_len = 0u;
+    ssh_pkt[0].seq_no_send = SSH_SEQ_CLOSE_THRESHOLD;
+    TEST_ASSERT_EQUAL_INT(-1, send_on(SshConnection.channel_send_data, local));
+    TEST_ASSERT_EQUAL_INT(-1, send_open_forwarded());
+    flow->local_window = 10u;
+    SshConnectionV.chan.slot = 0;
+    SshConnection.resume(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);
+    ssh_pkt[0].seq_no_send = 0u;
+    SshConnectionV.chan.slot = 0;
+    SshConnection.resume(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);
+    ssh_sess[0].authed = EMBED_FALSE;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4253 sec 7.1: the messages of a key exchange wait until its end. A message behind one that waits also waits. No
+// refill goes out in the exchange, or while a re-key waits. A message that waits and is malformed ends the connection.
+void test_the_messages_of_a_key_exchange_keep_their_order(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    const uint32_t local = open_session(7u, 32768u);
+    SshFlow *const flow = &ssh_chan[0][local].flow;
+    uint8_t message[10] = {SSH_MSG_CHANNEL_DATA};
+    wr_u32(message + 1, local);
+    wr_u32(message + 5, 1u);
+    ssh_sess[0].held_len = 0u;
+    SshConnectionV.chan.slot = 0;
+    ssh_sess[0].authed = EMBED_FALSE;
+    SshConnection.resume(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
+
+    ssh_sess[0].authed = EMBED_TRUE;
+    flow->local_window = 10u;
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)));
+    const uint16_t one = ssh_sess[0].held_len;
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT16(one, ssh_sess[0].held_len);
+    TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);
+    kex_window(EMBED_FALSE);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)));
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(2u * one, ssh_sess[0].held_len, "a message went ahead of one that waits");
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);
+
+    flow->local_window = 10u;
+    ssh_sess[0].rekey_waits = EMBED_TRUE;
+    connection_poll();
+    TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);
+    ssh_sess[0].rekey_waits = EMBED_FALSE;
+
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, 3u));
+    kex_window(EMBED_FALSE);
+    SshConnectionV.chan.slot = 0;
+    SshConnection.resume(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_INT(-1, SshConnectionV.i32);
+    ssh_sess[0].held_len = 0u;
+    ssh_sess[0].authed = EMBED_FALSE;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.2: extended data draws no refill while a re-key waits.
+void test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits(void)
+{
+    const uint32_t local = open_session(7u, 32768u);
+    uint8_t out[16];
+    size_t olen = 99u;
+    const uint32_t most = (SSH_CHAN_WINDOW / 4u) * 3u;
+    ssh_sess[0].rekey_waits = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(0, extended_data(local, most, 13u + most, out, sizeof(out), &olen));
+    ssh_sess[0].rekey_waits = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_size_t(0u, olen);
+}
+
+// RFC 4254 sec 5.3 and sec 6.5: the EOF of the client ends an SFTP channel one time. A channel that sent its EOF sends
+// only the CLOSE, and a channel that sent its CLOSE sends nothing.
+void test_s6_5_an_sftp_channel_ends_one_time(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    const uint32_t local = open_session(5u, 1000u);
+    ssh_chan[0][local].service = SSH_CHAN_SERVICE_SFTP;
+    ssh_chan[0][local].eof_sent = EMBED_TRUE;
+    uint8_t pkt[5] = {SSH_MSG_CHANNEL_EOF};
+    wr_u32(pkt + 1, local);
+    TEST_ASSERT_EQUAL_INT(0, channel_handle_eof(0, pkt, sizeof(pkt)));
+    TEST_ASSERT_TRUE(ssh_chan[0][local].close_sent);
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+    TEST_ASSERT_EQUAL_INT(0, channel_handle_eof(0, pkt, sizeof(pkt)));
+    TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.1: a client rejects a forward request from a server. A forwarded-tcpip channel at the client end has
+// no accepted socket, and the pump takes it as a tunnel that this end dialed.
+void test_sec7_1_a_client_refuses_a_forward_request(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    SshForward.begin(NULL);
+    uint8_t out[16];
+    size_t olen = 0u;
+    const uint32_t local = open_session(7u, 32768u);
+    ssh_pkt[0].is_client = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
+    ssh_chan[0][local].type = SSH_CHAN_FORWARDED_TCPIP;
+    ssh_chan[0][local].relay_eof = EMBED_TRUE;
+    pump();
+    TEST_ASSERT_TRUE(ssh_chan[0][local].eof_sent);
+    TEST_ASSERT_TRUE(ssh_chan[0][local].close_sent);
+    ssh_pkt[0].is_client = EMBED_FALSE;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.1: the window that an open offers is never more than the window of this library. With no address of
+// the peer, the open names an empty originator, and a pool entry of another protocol stays open at a second begin.
+void test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
+    SshConnectionV.fwd.window = SSH_CHAN_WINDOW + 1u;
+    const int large = send_open_forwarded();
+    SshConnectionV.fwd.window = 0u;
+    TEST_ASSERT_TRUE(large >= 0);
+    TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, ssh_chan[0][large].flow.local_window);
+
+    SshConnectionV.chan.slot = 0;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    kex_window(EMBED_FALSE);
+    rfwd_window = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(-1, rfwd_bridge_pending());
+    rfwd_window = EMBED_FALSE;
+    kex_window(EMBED_FALSE);
+    const TcpConn *const entry = pool_entry_of(rfwd_conn);
+    // Explicit cast narrows the index, which is less than MAX_CONNS.
+    const uint8_t slot = (uint8_t)(entry - conn_pool);
+    protocore_pcb *const pcb = conn_pool[slot].pcb;
+    conn_pool[slot].pcb = NULL;
+    SshConnectionV.fwd.conn_slot = slot;
+    SshConnection.rfwd_bridge_open(protocore_ssh_connection_span());
+    conn_pool[slot].pcb = pcb;
+    TEST_ASSERT_TRUE(SshConnectionV.ok);
+
+    conn_pool[slot].proto = PROTO_NONE;
+    SshForward.begin(NULL);
+    TEST_ASSERT_EQUAL_PTR_MESSAGE(pcb, conn_pool[slot].pcb, "the connection of another protocol closed");
+    conn_pool[slot].proto = PROTO_SSH_RFWD;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.1: a forward belongs to the connection that asked for it. A pump, a cancel, data or a reset of another
+// SSH connection changes none of its parts.
+void test_sec7_1_a_forward_belongs_to_one_connection(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD && MAX_SSH_CONNS > 1
+    const int ch = bridge_with_no_socket();
+    uint8_t out[16];
+    size_t olen = 0u;
+    TEST_ASSERT_EQUAL_INT(0, global_request(1, "cancel-tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
+    SshConnectionV.chan.slot = 1;
+    SshConnection.channel_init(protocore_ssh_connection_span());
+    ssh_chan[1][ch].open = EMBED_FALSE;
+    SshConnectionV.fwd.slot = 1;
+    SshConnection.forward_pump(protocore_ssh_connection_span());
+    TEST_ASSERT_FALSE(ssh_chan[0][ch].close_sent);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip_on(1, "10.0.0.5", 8080));
+    SshConnectionV.fwd.slot = 1;
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+    const int late = host_peer_connect(2022u);
+    TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(-1, late, "the listener of the forward closed");
+    pump();
+    TEST_ASSERT_TRUE(ssh_chan[0][ch].close_sent);
+    ssh_sess[0].authed = EMBED_FALSE;
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has one SSH connection, or no port forward");
 #endif
 }
 
