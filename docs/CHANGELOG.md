@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`27c1f15`](https://github.com/dstroy0/ProtoCore/commit/27c1f15c779690042ffca77888f0106c3069948d))
+- update CHANGELOG.md [skip ci] ([`495c9c6`](https://github.com/dstroy0/ProtoCore/commit/495c9c63fbc5fa08e776414c26aa5622507982f8))
 - update CHANGELOG.md [skip ci] ([`3490ba8`](https://github.com/dstroy0/ProtoCore/commit/3490ba87f3a81382bfb6e824bb5786f79d3627be))
 - update CHANGELOG.md [skip ci] ([`38793cc`](https://github.com/dstroy0/ProtoCore/commit/38793cc4d266f34f7f99bdf17b90108dd798bd38))
 - update CHANGELOG.md [skip ci] ([`bcdb3bf`](https://github.com/dstroy0/ProtoCore/commit/bcdb3bfc986a14d5eeb46ce4a31d761a84cd9c87))
@@ -27,6 +29,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The SSH, base64, Modbus and OPC UA code has one copy of each repeated block. ([`2f88494`](https://github.com/dstroy0/ProtoCore/commit/2f884947ca4f565145a7dc4ececcf885fc9c63b9))
+- The ESP die profiles with the same sizes take them from one header. ([`3da5008`](https://github.com/dstroy0/ProtoCore/commit/3da50084539a8088684158a32c4161ab9c36a1b2))
+- The CSRF gate and a plain listener of a TLS build each have their own cases. ([`ad3ed50`](https://github.com/dstroy0/ProtoCore/commit/ad3ed50935e1075b241f8f943a899a1205675352))
+- The Telnet console reads each line of a segment, and the HTTP client steps over interim responses to the final one. ([`7760f05`](https://github.com/dstroy0/ProtoCore/commit/7760f05b0c4956dd862db469bb1c98fc064bf00b))
 - The pool and the HTTP step keep no second receive ring, and the WebDAV example fits the classic ESP32 again. ([`5516950`](https://github.com/dstroy0/ProtoCore/commit/5516950b6902c7aa8225f77f090725c738108fa7))
 - A datagram that comes in fragments gets to its socket, over IPv4 and IPv6, and ICMPv6 errors have a rate limit. ([`274edab`](https://github.com/dstroy0/ProtoCore/commit/274edab1145f2a0ebcd29049d0d72661c8099248))
 - A pooled connection releases its TLS keys at each end, and a full event queue leaves none of them for the next one. ([`fa19cca`](https://github.com/dstroy0/ProtoCore/commit/fa19cca0314b2a5d2900991521e63d2986dbfdca))
@@ -79,6 +85,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`1a38cc7`](https://github.com/dstroy0/ProtoCore/commit/1a38cc70439330a08b49eb76b2c2d35f7d6d2f59))
 - update the ESP32 build footprint table [skip ci] ([`d67c7f4`](https://github.com/dstroy0/ProtoCore/commit/d67c7f4118b06c78db46f5b6a4c38164b49660b7))
 - update the ESP32 build footprint table [skip ci] ([`63c0bf1`](https://github.com/dstroy0/ProtoCore/commit/63c0bf1b4043beb40aab156fd88e37acb7d928b1))
 - update the ESP32 build footprint table [skip ci] ([`c61b8d2`](https://github.com/dstroy0/ProtoCore/commit/c61b8d218a62e19a1ca6c007e4d0474469f679d0))
