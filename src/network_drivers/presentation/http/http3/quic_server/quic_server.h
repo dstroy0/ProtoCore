@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,13 +47,21 @@ EMBED_BEGIN_DECLS
 #endif
 
 /**
+ * @brief One field of an HTTP/3 request, given to the application on the poll thread before the request itself.
+ *
+ * The texts have no NUL, and are valid only during the call.
+ */
+typedef void (*QuicServerFieldFn)(void *app, uint32_t conn_id, uint64_t stream_id, const char *name, size_t name_len,
+                                  const char *value, size_t value_len);
+
+/**
  * @brief A completed HTTP/3 request handed to the application on the poll thread.
  *
  * Reply synchronously with protocore_quic_server_respond(@p conn_id, @p stream_id, ...) (typically from inside
  * this call). @p body / @p body_len are valid only during the call.
  */
-typedef void (*QuicServerRequestFn)(void *app, uint32_t conn_id, uint64_t stream_id, const char *method,
-                                    const char *path, const char *authority, const uint8_t *body, size_t body_len);
+typedef void (*QuicServerRequestFn)(void *app, uint32_t conn_id, uint64_t stream_id, const uint8_t *body,
+                                    size_t body_len);
 
 /** @brief Server configuration: the Ed25519 leaf certificate + its key, and a randomness source. */
 typedef struct
@@ -69,6 +77,7 @@ typedef struct
 {
     uint16_t port;                  ///< the UDP port a begin binds
     const QuicServerConfig *cfg;    ///< the certificate, its key, and the randomness source
+    QuicServerFieldFn on_field;     ///< what each field of a request goes to, on the poll thread
     QuicServerRequestFn on_request; ///< what a completed request is delivered to, on the poll thread
     void *app;                      ///< the opaque pointer that callback is given back
 } QuicBeginArgs;

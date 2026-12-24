@@ -1180,17 +1180,30 @@ void protocore_http_poll_slot(uint8_t *work)
             HttpConn.reset(protocore_http_conn_span());
         }
     }
-    else if (http_pool[i].parse_state == PARSE_ERROR)
+    else
     {
-        send_text(i, 400, PROTOCORE_MIME_TEXT_PLAIN, "Bad Request");
+        HttpV.slot = i;
+        Http.answer_refusal(work);
     }
-    else if (http_pool[i].parse_state == PARSE_ENTITY_TOO_LARGE)
+}
+
+void protocore_http_answer_refusal(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t slot = HttpV.slot;
+    switch (http_pool[slot].parse_state)
     {
-        send_text(i, 413, PROTOCORE_MIME_TEXT_PLAIN, "Payload Too Large");
-    }
-    else if (http_pool[i].parse_state == PARSE_URI_TOO_LONG)
-    {
-        send_text(i, 414, PROTOCORE_MIME_TEXT_PLAIN, "URI Too Long");
+    case PARSE_ERROR:
+        send_text(slot, 400, PROTOCORE_MIME_TEXT_PLAIN, "Bad Request");
+        break;
+    case PARSE_ENTITY_TOO_LARGE:
+        send_text(slot, 413, PROTOCORE_MIME_TEXT_PLAIN, "Payload Too Large");
+        break;
+    case PARSE_URI_TOO_LONG:
+        send_text(slot, 414, PROTOCORE_MIME_TEXT_PLAIN, "URI Too Long");
+        break;
+    default:
+        break; // the request is not complete, or it has no refusal
     }
 }
 

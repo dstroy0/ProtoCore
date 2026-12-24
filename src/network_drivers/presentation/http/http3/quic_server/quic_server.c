@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -82,6 +82,7 @@ typedef struct
  * @var QuicServerCtx::ring_head   producer (udp / ingest) advances
  * @var QuicServerCtx::ring_tail   consumer (poll) advances
  * @var QuicServerCtx::cfg         the installed certificate, key and randomness source
+ * @var QuicServerCtx::on_field    what each field of a request goes to
  * @var QuicServerCtx::on_request  what a completed request is delivered to
  * @var QuicServerCtx::app         the opaque pointer that callback is given back
  * @var QuicServerCtx::port        the bound UDP port
@@ -93,6 +94,7 @@ typedef struct
     embed_atomic_usize ring_head;
     embed_atomic_usize ring_tail;
     QuicServerConfig cfg;
+    QuicServerFieldFn on_field;
     QuicServerRequestFn on_request;
     void *app;
     uint16_t port;
@@ -276,15 +278,27 @@ static QuicSlot *alloc_slot(uint8_t *work)
     return NULL;
 }
 
+// The HTTP/3 engine gives each field of a request here. Forward it to the application by conn id.
+static void protocore_h3_on_field(void *app, uint8_t * /*h3*/, uint64_t stream_id, const char *name, size_t name_len,
+                                  const char *value, size_t value_len)
+{
+    uint8_t *work = protocore_quic_server_span();
+    const QuicSlot *s = (QuicSlot *)app;
+    if (QSRV_CTX(work)->on_field)
+    {
+        QSRV_CTX(work)->on_field(QSRV_CTX(work)->app, s->id, stream_id, name, name_len, value, value_len);
+    }
+}
+
 // The HTTP/3 engine surfaces a completed request here. Forward it to the application by conn id.
-static void protocore_h3_on_request(void *app, uint8_t * /*h3*/, uint64_t stream_id, const char *method,
-                                    const char *path, const char *authority, const uint8_t *body, size_t body_len)
+static void protocore_h3_on_request(void *app, uint8_t * /*h3*/, uint64_t stream_id, const uint8_t *body,
+                                    size_t body_len)
 {
     uint8_t *work = protocore_quic_server_span();
     const QuicSlot *s = (QuicSlot *)app;
     if (QSRV_CTX(work)->on_request)
     {
-        QSRV_CTX(work)->on_request(QSRV_CTX(work)->app, s->id, stream_id, method, path, authority, body, body_len);
+        QSRV_CTX(work)->on_request(QSRV_CTX(work)->app, s->id, stream_id, body, body_len);
     }
 }
 
@@ -359,6 +373,7 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
     QuicConn.init(s->qc);
 
     H3ConnV.bind.qc = s->qc;
+    H3ConnV.app_args.on_field = protocore_h3_on_field;
     H3ConnV.app_args.on_request = protocore_h3_on_request;
     H3ConnV.app_args.app = s;
     H3Conn.init(s->h3);
@@ -494,6 +509,7 @@ static void begin(uint8_t *work)
         return;
     }
     QSRV_CTX(work)->cfg = *cfg;
+    QSRV_CTX(work)->on_field = QuicServer.begin_args.on_field;
     QSRV_CTX(work)->on_request = QuicServer.begin_args.on_request;
     QSRV_CTX(work)->app = QuicServer.begin_args.app;
     QSRV_CTX(work)->port = QuicServer.begin_args.port ? QuicServer.begin_args.port : PROTOCORE_HTTP3_PORT;

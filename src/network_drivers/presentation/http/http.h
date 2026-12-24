@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -97,6 +97,8 @@ typedef struct
  *                                 add @c method_args.token to a comma-separated Allow list, skipping a repeat
  * @var HttpNs::match_and_execute
  *                                 run a completed request on @c slot through the route table
+ * @var HttpNs::answer_refusal
+ *                                 answer the request on @c slot that the parser refused: 400, 413 or 414
  * @var HttpNs::set_not_found
  *                                 install the handler a request runs when no route matched
  * @var HttpNs::poll_slot
@@ -139,6 +141,7 @@ typedef struct
     void (*const req_is_head)(const uint8_t *work);
     void (*const allow_append)(const uint8_t *work);
     void (*const match_and_execute)(uint8_t *work);
+    void (*const answer_refusal)(const uint8_t *work);
     void (*const set_not_found)(uint8_t *work);
     void (*const poll_slot)(uint8_t *work);
     void (*const reset)(uint8_t *work);
@@ -155,6 +158,7 @@ void protocore_http_match_path_params(const uint8_t *work);
 void protocore_http_req_is_head(const uint8_t *work);
 void protocore_http_allow_append(const uint8_t *work);
 void protocore_http_match_and_execute(uint8_t *work);
+void protocore_http_answer_refusal(const uint8_t *work);
 void protocore_http_set_not_found(uint8_t *work);
 void protocore_http_poll_slot(uint8_t *work);
 void protocore_http_reset(uint8_t *work);
@@ -173,6 +177,7 @@ static const HttpNs Http __attribute__((unused)) = {
     .req_is_head = protocore_http_req_is_head,
     .allow_append = protocore_http_allow_append,
     .match_and_execute = protocore_http_match_and_execute,
+    .answer_refusal = protocore_http_answer_refusal,
     .set_not_found = protocore_http_set_not_found,
     .poll_slot = protocore_http_poll_slot,
     .reset = protocore_http_reset,

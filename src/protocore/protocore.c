@@ -284,6 +284,7 @@ int32_t proto_begin(const WebServerConfig *cfg)
         // records whether it came up and protocore_quic_server_poll() reads its own answer.
         QuicServer.begin_args.port = s_inst.h3_port;
         QuicServer.begin_args.cfg = &h3cfg;
+        QuicServer.begin_args.on_field = protocore_h3_server_field;
         QuicServer.begin_args.on_request = protocore_h3_server_request;
         QuicServer.begin_args.app = NULL;
         QuicServer.begin(protocore_quic_server_span());

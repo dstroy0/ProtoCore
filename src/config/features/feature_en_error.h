@@ -225,24 +225,22 @@
     ((size_t)MAX_CONNS * ((size_t)PROTOCORE_H2_MAX_FRAME + 2u * (size_t)PROTOCORE_H2_HDR_BLOCK + 16u))
 #endif
 
-// One borrow for each HTTP/3 connection from the same persistent end. It is in groups by field, and not by stream:
-// every reassembly buffer, then every :path, every :authority and every :method. In groups, each stride is a power of
-// two, and stream i gets to its bytes with a shift. With a stride by stream, the stride is their sum, and the access is
-// a multiply. Proved by a static_assert in h3_conn.c.
+// One borrow for each HTTP/3 connection from the same persistent end: the context, and then one reassembly buffer for
+// each stream. The size of a buffer is a power of two. Thus stream i gets to its bytes with a shift. Proved by a
+// static_assert in h3_conn.c.
 //
 // The context leads the borrow, as the digest context leads sha256's: it carries no key material. Thus it belongs with
-// the stream bytes and not in the secure arena. Proved against sizeof(H3ConnCtx) by a static_assert in h3_conn.c.
+// the stream bytes and not in the secure arena. It has one record for each stream. Proved against sizeof(H3ConnCtx) by
+// a static_assert in h3_conn.c.
 #ifndef PROTOCORE_H3_CONN_CTX
-#define PROTOCORE_H3_CONN_CTX 672
+#define PROTOCORE_H3_CONN_CTX (128u + (size_t)PROTOCORE_H3_MAX_STREAMS * 32u)
 #endif
 // After the per-stream regions, there are four that a dispatch reads one at a time, and that no stream owns. They are
 // the body for the handler, the QPACK scratch, and the encoded block of the header decode. The fourth is the buffer for
 // the response build. H3_OFF_BODY through H3_OFF_OUT in h3_conn.c.
 #ifndef PROTOCORE_H3_CONN_BORROW
 #define PROTOCORE_H3_CONN_BORROW                                                                                       \
-    ((size_t)PROTOCORE_H3_CONN_CTX +                                                                                   \
-     (size_t)PROTOCORE_H3_MAX_STREAMS * ((size_t)PROTOCORE_H3_STREAM_BUF + PROTOCORE_H3_PATH_LEN +                     \
-                                         PROTOCORE_H3_AUTHORITY_LEN + PROTOCORE_H3_METHOD_LEN) +                       \
+    ((size_t)PROTOCORE_H3_CONN_CTX + (size_t)PROTOCORE_H3_MAX_STREAMS * (size_t)PROTOCORE_H3_STREAM_BUF +              \
      2u * (size_t)PROTOCORE_H3_STREAM_BUF + (size_t)PROTOCORE_H3_QPACK_SCRATCH + (size_t)PROTOCORE_H3_QPACK_BLOCK)
 #endif
 #ifndef PROTOCORE_WORK_H3_CONN
@@ -250,16 +248,16 @@
 #endif
 
 // The whole QUIC/HTTP3 server: its control state, the connection pool and the ingest ring. All come from the one span
-// that protocore.c gives it. The measured sizes are 96 bytes of control state, and 88 for each pool entry. Each ring
+// that protocore.c gives it. The measured sizes are 104 bytes of control state, and 88 for each pool entry. Each ring
 // entry has one buffered datagram plus its peer, whose text takes PROTOCORE_IP_STR_MAX octets: an IPv6 peer fits. The
 // static_assert in quic_server.c proves that the three regions fit.
 //
-// 11488 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 8, and scales with both
+// 11496 bytes for the default PROTOCORE_QUIC_MAX_CONNS of 2 and PROTOCORE_QUIC_INGEST_RING of 8, and scales with both
 // and with PROTOCORE_QUIC_MAX_DATAGRAM. Entry records and datagrams, and no key material of its own. Thus the plaintext
 // end.
 #ifndef PROTOCORE_QUIC_SERVER_BORROW
 #define PROTOCORE_QUIC_SERVER_BORROW                                                                                   \
-    (96u + (size_t)PROTOCORE_QUIC_MAX_CONNS * 88u +                                                                    \
+    (104u + (size_t)PROTOCORE_QUIC_MAX_CONNS * 88u +                                                                   \
      (size_t)PROTOCORE_QUIC_INGEST_RING * ((size_t)PROTOCORE_QUIC_MAX_DATAGRAM + 56u))
 #endif
 
@@ -1171,11 +1169,11 @@
 // plaintext borrow beside it (PROTOCORE_QUIC_CONN_BORROW). Only these carry key material.
 //
 // One for each connection. It comes from the persistent end, and thus it lasts as long as the connection. Measured at
-// 13904 bytes: the QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two transcript contexts
-// (TLS13_TRANSCRIPT_BORROW each). Thus it tracks both. Proved against sizeof(QuicConnCtx) by a static_assert in
-// quic_conn.c.
+// 13456 bytes and one record of 56 for each stream. The QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two
+// transcript contexts (TLS13_TRANSCRIPT_BORROW each). Thus it tracks both. Proved against sizeof(QuicConnCtx) by a
+// static_assert in quic_conn.c.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
-#define PROTOCORE_QUIC_CONN_CTX_BORROW 13952
+#define PROTOCORE_QUIC_CONN_CTX_BORROW (13504u + (size_t)PROTOCORE_QUIC_MAX_STREAMS * 56u)
 #endif
 
 // The modexp is the largest term. A build compiles one backend or the other, and never both. The software arm also

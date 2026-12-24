@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -117,11 +117,26 @@ static void feed(const uint8_t *dg, size_t len, const char *ip, uint16_t port, u
 }
 
 static char g_method[16], g_path[64];
-static void app_request(void *, uint32_t conn_id, uint64_t sid, const char *method, const char *path, const char *,
-                        const uint8_t *, size_t)
+// Keep the value of the field when its name is @p want.
+static void keep_field(char *dst, size_t cap, const char *want, const char *name, size_t nlen, const char *value,
+                       size_t vlen)
 {
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_method), .src = (method), .cap = (sizeof(g_method)));
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (g_path), .src = (path), .cap = (sizeof(g_path)));
+    const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 32u);
+    if (nlen == want_len && EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = want, .bytes = nlen) == 0)
+    {
+        TEST_ASSERT_LESS_THAN(cap, vlen);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dst, .src = value, .bytes = vlen);
+        dst[vlen] = '\0';
+    }
+}
+
+static void app_field(void *, uint32_t, uint64_t, const char *name, size_t nlen, const char *value, size_t vlen)
+{
+    keep_field(g_method, sizeof(g_method), ":method", name, nlen, value, vlen);
+    keep_field(g_path, sizeof(g_path), ":path", name, nlen, value, vlen);
+}
+static void app_request(void *, uint32_t conn_id, uint64_t sid, const uint8_t *, size_t)
+{
     QuicServer.stream.conn_id = conn_id;
     QuicServer.stream.stream_id = sid;
     QuicServer.resp.status = 200;
@@ -443,6 +458,7 @@ void test_quic_server_http3_get()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -586,6 +602,7 @@ void test_idle_connection_reaped()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -634,6 +651,7 @@ void test_quic_server_input_guards()
 
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = NULL;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -642,6 +660,7 @@ void test_quic_server_input_guards()
     config(&scfg, NULL);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -654,6 +673,7 @@ void test_quic_server_input_guards()
     scfg.rng = test_rng;
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -695,6 +715,7 @@ void test_ingest_ring_drops_past_capacity()
     config(&scfg, bulk_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -719,6 +740,7 @@ void test_ingest_ring_drops_past_capacity()
     QuicServer.stop(protocore_quic_server_span());
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -744,6 +766,7 @@ void test_quic_server_pool_full()
     config(&scfg, bulk_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -769,6 +792,7 @@ void test_quic_server_replies_to_the_captured_peer()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -803,6 +827,7 @@ void test_quic_server_answers_an_ipv6_peer()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -833,6 +858,7 @@ void test_quic_server_respond_unknown_id_with_active_conn()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -863,6 +889,7 @@ void test_quic_server_begin_default_port()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = 0;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -878,6 +905,7 @@ void test_quic_server_route_header_edges()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -938,6 +966,7 @@ void test_quic_server_close_reaped_before_idle()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = app_field;
     QuicServer.begin_args.on_request = app_request;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());
@@ -979,6 +1008,7 @@ void test_quic_server_on_request_null()
     config(&scfg, test_rng);
     QuicServer.begin_args.port = H3_PORT;
     QuicServer.begin_args.cfg = &scfg;
+    QuicServer.begin_args.on_field = NULL;
     QuicServer.begin_args.on_request = NULL;
     QuicServer.begin_args.app = NULL;
     QuicServer.begin(protocore_quic_server_span());

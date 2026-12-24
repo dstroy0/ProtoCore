@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -487,6 +487,8 @@ void test_h3_request_served_by_route()
     size_t bp = qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":method", 7, "GET", 3);
     bp += qpack_n;
+    qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":scheme", 7, "https", 5);
+    bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":path", 5, "/hello", 6);
     bp += qpack_n;
     qpack_n = Qpack.encode_header(qpack_work, block + bp, sizeof(block) - bp, ":authority", 10, "h3.test", 7);
@@ -527,56 +529,135 @@ static void h_empty(uint8_t slot, HttpReq *)
     send_empty(slot, 204);
 }
 
+// A connection that the server does not have. The answer goes nowhere, and QuicServer keeps its status.
+#define CID 0xDEADBEEFu
+
+typedef struct
+{
+    const char *name;
+    const char *value;
+} Field;
+
+static void give(uint64_t sid, const char *name, const char *value)
+{
+    protocore_h3_server_field(NULL, CID, sid, name, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 64u),
+                              value, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 1024u));
+}
+
+// Run one request with the ordinary fields of @p more, which a NULL name ends. The result is the status.
+static int ask(const char *method, const char *path, const Field *more, const uint8_t *body, size_t body_len)
+{
+    QuicServer.resp.status = 0;
+    g_handler_ran = EMBED_FALSE;
+    give(0, ":method", method);
+    give(0, ":scheme", "https");
+    give(0, ":authority", "h3.test");
+    give(0, ":path", path);
+    for (; more != NULL && more->name != NULL; more++)
+    {
+        give(0, more->name, more->value);
+    }
+    protocore_h3_server_request(NULL, CID, 0, body, body_len);
+    return QuicServer.resp.status;
+}
+
+// The HTTP/1.1 server refuses a text past its field. HTTP/3 gives the same status, and the handler does not run.
+void test_h3_a_request_past_a_bound_is_refused()
+{
+    static char text[BODY_BUF_SIZE + 2];
+    fill();
+    on_http("/*", HTTP_GET, h_empty);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = (uint8_t)'p', .bytes = sizeof(text) - 1u);
+    text[0] = '/';
+    text[MAX_PATH_LEN] = '\0';
+    g_empty_ran = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_INT(414, ask("GET", text, NULL, NULL, 0));
+    text[1] = '?';
+    text[MAX_PATH_LEN] = 'p';
+    text[MAX_QUERY_LEN + 2] = '\0';
+    TEST_ASSERT_EQUAL_INT(414, ask("GET", text, NULL, NULL, 0));
+    text[MAX_QUERY_LEN + 2] = 'p';
+    TEST_ASSERT_EQUAL_INT(400, ask("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "/x", NULL, NULL, 0));
+    TEST_ASSERT_EQUAL_INT(413, ask("GET", "/x", NULL, (const uint8_t *)text, BODY_BUF_SIZE + 1u));
+    const Field large[] = {{"content-length", "4294967296"}, {NULL, NULL}};
+    TEST_ASSERT_EQUAL_INT(413, ask("GET", "/x", large, NULL, 0));
+    TEST_ASSERT_FALSE(g_empty_ran);
+    TEST_ASSERT_EQUAL_INT(204, ask("GET", "/x", NULL, (const uint8_t *)text, BODY_BUF_SIZE));
+    TEST_ASSERT_TRUE(g_empty_ran);
+}
+
+// RFC 9114 sec 4.1.2, 4.2 and 4.3: a malformed request gets a 400, and the handler does not run.
+void test_h3_a_malformed_request_is_refused()
+{
+    static const Field BAD[][2] = {{{"connection", "close"}, {NULL, NULL}}, {{"te", "gzip"}, {NULL, NULL}},
+                                   {{"Accept", "*/*"}, {NULL, NULL}},       {{":path", "/b"}, {NULL, NULL}},
+                                   {{"content-length", "5"}, {NULL, NULL}}, {{"content-length", "x"}, {NULL, NULL}},
+                                   {{"accept", " a"}, {NULL, NULL}},        {{":new", "a"}, {NULL, NULL}}};
+    fill();
+    on_http("/hello", HTTP_GET, h_hello);
+    for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(400, ask("GET", "/hello", BAD[k], (const uint8_t *)"body", 4), BAD[k][0].name);
+        TEST_ASSERT_FALSE(g_handler_ran);
+    }
+    // Sec 4.3.1: a request without its :method, and one without a field.
+    give(0, ":scheme", "https");
+    give(0, ":path", "/hello");
+    protocore_h3_server_request(NULL, CID, 0, NULL, 0);
+    TEST_ASSERT_EQUAL_INT(400, QuicServer.resp.status);
+    QuicServer.resp.status = 0;
+    protocore_h3_server_request(NULL, CID, 0, NULL, 0);
+    TEST_ASSERT_EQUAL_INT(400, QuicServer.resp.status);
+    TEST_ASSERT_FALSE(g_handler_ran);
+}
+
+static char g_seen[4][64];
+static size_t g_seen_body;
+static void h_fields(uint8_t slot, HttpReq *req)
+{
+    static const char *const NAMES[4] = {"Host", "Cookie", "X-Token", "User-Agent"};
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        const char *const value = HttpParser.get_header(protocore_http_parser_span(), req, NAMES[k]);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = g_seen[k], .src = value != NULL ? value : "none",
+                   .cap = sizeof(g_seen[k]));
+    }
+    g_seen_body = req->body_len;
+    send_text(slot, 200, "text/plain", "ok");
+}
+
+// The handler reads each header of the request, as with HTTP/1.1 and HTTP/2. A request that never ended leaves none of
+// its fields in the next one.
+void test_h3_the_handler_reads_the_headers()
+{
+    fill();
+    on_http("/fields", HTTP_POST, h_fields);
+    give(4, ":method", "GET");
+    give(4, "user-agent", "from the request before");
+    const Field more[] = {
+        {"cookie", "id=7"}, {"x-token", "abc"}, {"content-length", "4"}, {"te", "trailers"}, {NULL, NULL}};
+    TEST_ASSERT_EQUAL_INT(200, ask("POST", "/fields", more, (const uint8_t *)"body", 4));
+    TEST_ASSERT_EQUAL_STRING("h3.test", g_seen[0]);
+    TEST_ASSERT_EQUAL_STRING("id=7", g_seen[1]);
+    TEST_ASSERT_EQUAL_STRING("abc", g_seen[2]);
+    TEST_ASSERT_EQUAL_STRING("none", g_seen[3]);
+    TEST_ASSERT_EQUAL_UINT(4, g_seen_body);
+}
+
 void test_h3_dispatch_edges()
 {
     fill();
     on_http("/hello", HTTP_GET, h_hello);
     on_http("/empty", HTTP_GET, h_empty);
 
-    const uint32_t CID = 0xDEADBEEF;
-
     TEST_ASSERT_FALSE(protocore_h3_cert(NULL, sizeof(CERT), SERVER_SEED, 443));
     TEST_ASSERT_FALSE(protocore_h3_cert(CERT, 0, SERVER_SEED, 443));
     TEST_ASSERT_FALSE(protocore_h3_cert(CERT, sizeof(CERT), NULL, 443));
 
-    char long_method[32];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_method), .val = (uint8_t)('A'), .bytes = (sizeof(long_method) - 1));
-    long_method[sizeof(long_method) - 1] = 0;
-    protocore_h3_server_request(NULL, CID, 0, long_method, "/hello", "h3.test", NULL, 0);
-
-    g_handler_ran = EMBED_FALSE;
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/hello?a=1&b=2", "h3.test", NULL, 0);
+    TEST_ASSERT_EQUAL_INT(200, ask("GET", "/hello?a=1&b=2", NULL, NULL, 0));
     TEST_ASSERT_TRUE(g_handler_ran);
-
-    char long_query[256];
-    long_query[0] = '/';
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (long_query + 1), .src = ("hello?"), .bytes = (6));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_query + 7), .val = (uint8_t)('q'),
-               .bytes = (sizeof(long_query) - 8));
-    long_query[sizeof(long_query) - 1] = 0;
-    protocore_h3_server_request(NULL, CID, 0, "GET", long_query, "h3.test", NULL, 0);
-
-    char long_path[256];
-    long_path[0] = '/';
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_path + 1), .val = (uint8_t)('p'), .bytes = (sizeof(long_path) - 2));
-    long_path[sizeof(long_path) - 1] = 0;
-    protocore_h3_server_request(NULL, CID, 0, "GET", long_path, "h3.test", NULL, 0);
-
-    char long_auth[128];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (long_auth), .val = (uint8_t)('h'), .bytes = (sizeof(long_auth) - 1));
-    long_auth[sizeof(long_auth) - 1] = 0;
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/hello", long_auth, NULL, 0);
-
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/hello", NULL, NULL, 0);
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/hello", "", NULL, 0);
-
-    static const uint8_t BODY[16] = {'h', 'e', 'l', 'l', 'o', '-', 'b', 'o', 'd', 'y', '!', '!', '!', '!', '!', '!'};
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/hello", "h3.test", BODY, sizeof(BODY));
-
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/hello", "h3.test", BODY, 0);
-
     g_empty_ran = EMBED_FALSE;
-    protocore_h3_server_request(NULL, CID, 0, "GET", "/empty", "h3.test", NULL, 0);
+    TEST_ASSERT_EQUAL_INT(204, ask("GET", "/empty", NULL, NULL, 0));
     TEST_ASSERT_TRUE(g_empty_ran);
 
     http_resp_sink[0] = NULL;

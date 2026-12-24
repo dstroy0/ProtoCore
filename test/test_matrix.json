@@ -2699,7 +2699,8 @@
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
         "+<shared/ip/ip.c>",
         "+<shared/hex/hex.c>",
-        "+<ports/portable/portable_platform.c>"
+        "+<ports/portable/portable_platform.c>",
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server"
@@ -2873,7 +2874,8 @@
         "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
         "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<network_drivers/transport/net_addr/net_addr.c>"
+        "+<network_drivers/transport/net_addr/net_addr.c>",
+        "+<network_drivers/presentation/http/http_fields/http_fields.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server"

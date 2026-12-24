@@ -616,6 +616,10 @@ src/
 │   │   │   │   │   ├── quic_varint.c
 │   │   │   │   │   └── quic_varint.h
 │   │   │   │   └── CMakeLists.txt
+│   │   │   ├── http_fields/
+│   │   │   │   ├── CMakeLists.txt
+│   │   │   │   ├── http_fields.c
+│   │   │   │   └── http_fields.h
 │   │   │   ├── http_parser/
 │   │   │   │   ├── CMakeLists.txt
 │   │   │   │   ├── http_parser.c
@@ -2969,7 +2973,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_H3_CRYPTO_BUF` | `2048` | Maximum bytes of one QUIC/TLS handshake CRYPTO flight (RFC 9001). |
 | `PROTOCORE_H3_MAX_STREAMS` | `8` | Maximum concurrent request streams per HTTP/3 connection. |
 | `PROTOCORE_H3_QPACK_BLOCK` | `256` | Bytes of the QPACK field section of a response: the prefix, :status, content-type and content-length. |
-| `PROTOCORE_H3_QPACK_SCRATCH` | `512` | The decode buffer of a QPACK field section, and the encode buffer of a response field section. |
 | `PROTOCORE_HMMD_BAUD` | `115200` | HMMD UART baud rate (the module's factory default is 115200). |
 | `PROTOCORE_HMMD_UART` | `2` | UART unit of the HMMD wires. |
 | `PROTOCORE_HOTSWAP_FAIL_THRESHOLD` | `3` | Consecutive I/O failures that declare a removable volume gone. |
