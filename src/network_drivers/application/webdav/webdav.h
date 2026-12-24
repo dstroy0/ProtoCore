@@ -13,27 +13,20 @@ EMBED_BEGIN_DECLS
  * @brief WebDAV wire format (RFC 4918): method classification, header parsing,
 and the 207 Multi-Status XML builder.
  *
- * Mirrors the CoAP/SNMP split: this header declares the pure, host-testable core
- * (no sockets, no filesystem - unit-tested in env:native_webdav). The
- * filesystem-backed request handling (PROPFIND directory walk, PUT/MKCOL/DELETE/
- * COPY/MOVE, GET via the file-serving path) lives in server/io/webdav_handler.h
- * and runs only on a build with a real filesystem.
+ * This header declares the part with no socket and no file system, and a host test runs it. The part that serves a
+ * request from a file system is in server/io/webdav_handler/webdav_handler.h.
  *
- * Scope: class 1 (PROPFIND Depth 0/1, PROPPATCH, PUT, DELETE, MKCOL, COPY, MOVE)
- * plus OPTIONS and class 2 LOCK/UNLOCK, now enforced by a small lock table (see
- * the lock manager below): a locked resource rejects a write that does not present
- * the matching token in its If header (423 Locked). PROPPATCH is answered 207 with every requested property refused 403
- * (read-only live properties, no dead-property store). The filesystem-backed
- * handler streams a PUT body straight to the file (PC's stream-body
- * hook). Thus uploads are not bounded by BODY_BUF_SIZE.
+ * The scope is class 1 of RFC 4918, with a PROPFIND of Depth 0 or 1, and class 2 with its locks. A write to a locked
+ * resource needs the lock token in its If header, or it gets a 423. The server stores no property. Thus a PROPPATCH
+ * gets a 207 with a 403 for each property. A PUT body goes straight to the file, and BODY_BUF_SIZE does not bound it.
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
  */
 
-// PROTOCORE_WEBDAV_BORROW - the bytes this module runs out of - is stated in protocore_config.h, which sums
-// it into its arena. Its size and its offset are each a static_assert. Thus a feature
-// combination that does not fit fails to compile and not overrunning at run time.
+// PROTOCORE_WEBDAV_BORROW, the bytes of this module, has its value in protocore_config.h, which adds it to its arena.
+// Its size and its offset are each a static_assert. Thus a feature combination that does not fit fails to compile, and
+// does not overrun at run time.
 
 /** @brief Depth: infinity sentinel (a lone constant). */
 #define PROTOCORE_DAV_DEPTH_INFINITY 0x7fffffff
@@ -41,10 +34,10 @@ and the 207 Multi-Status XML builder.
 /** @brief Maximum concurrent locks (fixed - a small structural bound, not a per-board tunable). */
 #define PROTOCORE_DAV_LOCK_MAX 8
 
-/** @brief Maximum locked-path length, including the NUL. */
+/** @brief Maximum length of the path of a lock, with the NUL. */
 #define PROTOCORE_DAV_LOCK_PATH_MAX 128
 
-/** @brief Maximum lock-token length, including the NUL (e.g. "opaquelocktoken:xxxxxxxx-pc"). */
+/** @brief Maximum length of a lock token, with the NUL (e.g. "opaquelocktoken:xxxxxxxx-pc"). */
 #define PROTOCORE_DAV_LOCK_TOKEN_MAX 48
 
 /** @brief WebDAV request methods recognized by the server. */
@@ -56,11 +49,11 @@ EMBED_ENUM_BYTE(WebDavMethod, DAV_M_OPTIONS, DAV_M_GET, DAV_M_HEAD, DAV_M_PUT, D
 /** @brief One active lock (RFC 4918 §6.4). */
 typedef struct
 {
-    char path[PROTOCORE_DAV_LOCK_PATH_MAX];   ///< the locked resource path (trailing slash normalized off)
+    char path[PROTOCORE_DAV_LOCK_PATH_MAX];   ///< the path of the resource, with no '/' at its end
     char token[PROTOCORE_DAV_LOCK_TOKEN_MAX]; ///< the lock token (an opaquelocktoken URI)
     embed_bool exclusive;                     ///< exclusive-write (true) or shared (false)
     embed_bool depth_infinity; ///< the lock covers the whole subtree (Depth: infinity) vs just the resource
-    embed_bool active;         ///< false = free slot
+    embed_bool active;         ///< false = this entry is free
     uint32_t expiry_s;         ///< monotonic second the lock expires (0 = no timeout); swept by _sweep
 } DavLock;
 
@@ -141,7 +134,7 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
  */
 size_t protocore_webdav_ms_begin(const uint8_t *work, char *buf, size_t cap, size_t len);
 /**
- * @brief Append one `<response>` describing a resource.
+ * @brief Append one `<response>` for a resource.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf Buf
  * @param cap Cap
@@ -166,19 +159,19 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
  */
 size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_t len);
 /**
- * @brief Build a complete 207 Multi-Status body answering a PROPPATCH. The .
+ * @brief Build the whole 207 Multi-Status body of the answer to a PROPPATCH.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param buf destination buffer (whole document, NUL-terminated)
  * @param cap buffer capacity
  * @param href the resource path (XML-escaped here)
- * @param body the PROPPATCH request body (not required to be NUL-terminated)
+ * @param body the PROPPATCH request body (it can have no NUL)
  * @param body_len length of body
  * @return bytes written, or 0 if the document did not fit @p cap.
  */
 size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap, const char *href, const char *body,
                                      size_t body_len);
 /**
- * @brief Reset a lock table (no locks held).
+ * @brief Reset a lock table. It then has no lock.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  */
@@ -205,7 +198,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
  */
 size_t protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uint32_t now_s);
 /**
- * @brief Refresh a held lock's timeout to new_expiry_s, keyed by token (a .
+ * @brief Set the end of the lock with token @p token to @p new_expiry_s (RFC 4918 sec 9.10.2).
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param token Token
@@ -215,7 +208,7 @@ size_t protocore_webdav_lock_sweep(const uint8_t *work, DavLockTable *t, uint32_
 const DavLock *protocore_webdav_lock_refresh(const uint8_t *work, DavLockTable *t, const char *token,
                                              uint32_t new_expiry_s);
 /**
- * @brief Find a lock covering path: one on path itself, or a Depth-infinity .
+ * @brief Find a lock that covers @p path: one on it, or one with Depth infinity above it.
  * @param work PROTOCORE_WEBDAV_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param t T
  * @param path Path

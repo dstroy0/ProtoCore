@@ -783,7 +783,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6626 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6631 test cases**, in **390** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -18663,7 +18663,7 @@ A full directory of all **6626 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_file_serving (26 tests)</b></summary>
+<summary><b>test_file_serving (27 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_missing_file_returns_404</b></summary>
@@ -18773,6 +18773,14 @@ A full directory of all **6626 test cases**, in **390** test suite directories. 
       * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `Assert not null (((char *)(size_t)EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = (tcp_captured())`
       * `TEST_ASSERT_NOT_NULL(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_serve_static_reads_the_escapes_of_a_path</b></summary>
+
+    * **Assertions**:
+      * `Assert true (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured()`
+      * `Assert true message (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured()`
   </details>
 
   <details style="margin-left: 20px;">
@@ -23929,7 +23937,7 @@ A full directory of all **6626 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_hex (9 tests)</b></summary>
+<summary><b>test_hex (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_digit_tables_are_ascii</b></summary>
@@ -23977,6 +23985,30 @@ A full directory of all **6626 test cases**, in **390** test suite directories. 
       * `Assert equal string ("00017f80feffa55a", text)`
       * `TEST_ASSERT_EQUAL_INT32((int32_t)sizeof(IN), HexV.i32);`
       * `Assert equal memory (IN, back, sizeof(IN))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_uri_path_reads_and_writes_its_escapes</b> &mdash; <i>Explicit casts narrow the lengths of the texts above</i></summary>
+
+    * **Objective**: Explicit casts narrow the lengths of the texts above
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)coded, uri_run(Hex.uri_encode, ROW[k][0], plain, sizeof(uri_out)));`
+      * `Assert equal string (ROW[k][1], uri_out)`
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)plain, uri_run(Hex.uri_decode, ROW[k][1], coded, sizeof(uri_out)));`
+      * `Assert equal string (ROW[k][0], uri_out)`
+      * `TEST_ASSERT_EQUAL_INT32(-1, uri_run(Hex.uri_encode, ROW[k][0], plain, cap));`
+      * `TEST_ASSERT_EQUAL_INT32(want, uri_run(Hex.uri_decode, ROW[k][1], coded, cap));`
+      * `TEST_ASSERT_EQUAL_INT32(5, uri_run(Hex.uri_decode, "a%2f%2Fb+", 9u, sizeof(uri_out)));`
+      * `Assert equal string ("a//b+", uri_out)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_bad_uri_escape_is_refused</b> &mdash; <i>Explicit cast narrows the length of a text above</i></summary>
+
+    * **Objective**: Explicit cast narrows the length of a text above
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(-1, uri_run(Hex.uri_decode, BAD[k], (uint32_t)strlen(BAD[k]), sizeof(uri_out)),`
+      * `TEST_ASSERT_EQUAL_INT32(-1, uri_run(Hex.uri_decode, "%41", 2u, sizeof(uri_out)));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -73154,7 +73186,7 @@ A full directory of all **6626 test cases**, in **390** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (57 tests)</b></summary>
+<summary><b>test_webdav_handler (59 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -73511,6 +73543,30 @@ A full directory of all **6626 test cases**, in **390** test suite directories. 
       * `Assert true (protocore_resp_status(423))`
       * `Assert true (protocore_resp_status(204))`
       * `Assert false (tree_has("/dav/src"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_with_escapes_is_one_file</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/my file.txt", "text"))`
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (tree_content_eq("/dav/50% off", "text"))`
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert true (answer_has("<D:href>/dav/50%25%20off</D:href>"))`
+      * `Assert true (answer_has("<D:href>/dav/a%20b/</D:href>"))`
+      * `Assert true message (answer_has(BAD[k][1]), BAD[k][0])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_list_leaves_out_a_name_past_the_url</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(207))`
+      * `Assert true (answer_has("<D:href>/dav/z.txt</D:href>"))`
+      * `Assert false (answer_has("%25"))`
   </details>
 
   <details style="margin-left: 20px;">

@@ -26,6 +26,7 @@
 #include "server/clock/clock.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 #include "server/io/webdav_handler/webdav_handler.h"
+#include "shared/hex/hex.h" // Hex.uri_decode, Hex.uri_encode: the names in a URL
 #include "shared/mime/mime.h"
 #include "verba_scribo/verba_scribo.h"
 
@@ -100,6 +101,9 @@ typedef struct
     // reads the second one.
     char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
     char coded[PROTOCORE_DAV_LOCK_TOKEN_MAX + 2u];
+
+    // The path of the request after the mount prefix, without its escapes. No escape is shorter than its octet.
+    char plain[MAX_PATH_LEN];
 } DavCtx;
 
 // The time of a lock in seconds, which each answer to a LOCK gives (RFC 4918 sec 10.7).
@@ -217,9 +221,10 @@ static embed_bool dav_join(const char *root, const char *sub, char *out, size_t 
     return wn > 0 && wn < (int)cap;
 }
 
-// Map a WebDAV request path to its on-disk path under the mount @p r. Strips the mount prefix, rejects traversal, joins
-// onto the FS root, and drops a '/' at the end. Returns 0 on success, else the HTTP error code (403 traversal, 414 too
-// long). It is the single source of the path check. The request handler and the streaming-PUT begin hook share it.
+// Map a WebDAV request path to its on-disk path under the mount @p r. Strips the mount prefix, reads the escapes,
+// rejects traversal, joins onto the FS root, and drops a '/' at the end. Returns 0 on success, else the HTTP error code
+// (400 bad escape, 403 traversal, 414 too long). It is the single source of the path check. The request handler and the
+// streaming-PUT begin hook share it.
 static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, size_t cap)
 {
     size_t plen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->path, .cap = MAX_PATH_LEN);
@@ -234,7 +239,18 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
     // the end of reqpath.
     const char *sub =
         (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = reqpath, .cap = MAX_PATH_LEN) >= plen) ? reqpath + plen : "";
-    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN - plen, .other = "..",
+    char *const plain = WEBDAV_HANDLER_CTX(protocore_webdav_handler_span())->plain;
+    HexV.io.text = sub;
+    // Explicit cast narrows the length, which MAX_PATH_LEN bounds
+    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
+    HexV.io.out = plain;
+    HexV.io.cap = MAX_PATH_LEN;
+    Hex.uri_decode(protocore_webdav_handler_span());
+    if (HexV.i32 < 0)
+    {
+        return 400;
+    }
+    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = plain, .cap = MAX_PATH_LEN, .other = "..",
                    .other_cap = sizeof(".."), .ci = EMBED_FALSE))
     {
         return 403;
@@ -242,7 +258,7 @@ static int dav_resolve_path(const HttpRoute *r, const char *reqpath, char *out, 
     MntV.args.id = r->mnt_id;
     Mnt.root_of(protocore_webdav_handler_span());
     const char *root = MntV.text;
-    if (!dav_join(root, sub, out, cap))
+    if (!dav_join(root, plain, out, cap))
     {
         return 414;
     }
@@ -371,7 +387,7 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
         char fs_path[256];
         if (dav_resolve_path(r, req->path, fs_path, sizeof(fs_path)) != 0)
         {
-            return EMBED_FALSE; // traversal / too long - let it buffer; the handler answers 403/414
+            return EMBED_FALSE; // let it buffer; the handler answers 400, 403 or 414
         }
         DavPut *d = &WEBDAV_HANDLER_CTX(work)->put[slot];
         d->active = EMBED_FALSE;
@@ -632,18 +648,25 @@ static size_t dav_list_children(uint8_t *work, int d, size_t cap, size_t len, co
         {
             return len;
         }
+        // The href of a child is the href of the collection and the name with its escapes (RFC 4918 sec 8.3). The two
+        // octets at the end of the buffer are for the '/' of a collection and the NUL.
         char chref[MAX_PATH_LEN + 80];
-        size_t sb_chref = 0;
-        sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref,
-                              .text = self_href);
-        sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref,
-                              .text = WEBDAV_HANDLER_CTX(work)->child);
-        sb_chref = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref,
-                              .text = cst.is_dir ? "/" : "");
-        if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = chref, .cap = sizeof(chref), .at = sb_chref) == 0)
+        size_t at = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = chref, .src = self_href, .cap = sizeof(chref));
+        const char *const child = WEBDAV_HANDLER_CTX(work)->child;
+        HexV.io.text = child;
+        // Explicit casts narrow the two lengths, which the two buffers bound
+        HexV.io.n =
+            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = child, .cap = PROTOCORE_FILESYSTEM_PATH_MAX);
+        HexV.io.out = chref + at;
+        HexV.io.cap = (uint32_t)(sizeof(chref) - at - 1u);
+        Hex.uri_encode(work);
+        if (HexV.i32 < 0)
         {
-            chref[0] = '\0';
+            continue; // a name past the longest URL that a request can have: no client can ask for it
         }
+        at += (size_t)HexV.i32; // Explicit cast widens the length, which the test above holds at zero or more
+        chref[at] = cst.is_dir ? '/' : '\0';
+        chref[at + 1u] = '\0';
         char cmtbuf[40];
         FileServingV.http_rfc1123_args.epoch = (int64_t)cst.mtime;
         FileServingV.http_rfc1123_args.out = cmtbuf;
@@ -806,7 +829,7 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
     int rc = dav_resolve_path(r, req->path, fs_path, sizeof(fs_path));
     if (rc != 0)
     {
-        dav_send_status(slot_id, rc, ""); // 403 traversal / 414 too long
+        dav_send_status(slot_id, rc, ""); // 400 bad escape / 403 traversal / 414 too long
         return;
     }
 

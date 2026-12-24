@@ -108,8 +108,7 @@ int protocore_webdav_depth(const uint8_t *work, const char *depth_hdr, int dflt)
     return dflt;
 }
 
-// Append a NUL-terminated string if it fits; returns false (leaving *len and the
-// NUL terminator intact) when it would overflow.
+// Append a text and its NUL when they fit. If not, the result is false, and the buffer and *len do not change.
 static embed_bool app(char *buf, size_t cap, size_t *len, const char *s)
 {
     size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap + 1);
@@ -179,7 +178,7 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
     }
 
     // Skip an absolute-URI scheme + authority: after "://", advance to the first
-    // '/' (the path). An abs-path value ("/p/q") is used as-is.
+    // '/' (the path). An abs-path value ("/p/q") has no such part.
     const char *p = destination;
     const char *scheme = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = destination, .cap = MAX_VAL_LEN,
                                     .other = "://", .other_cap = sizeof("://"), .ci = EMBED_FALSE);
@@ -202,46 +201,13 @@ embed_bool protocore_webdav_dest_path(const uint8_t *work, const char *destinati
         return ok;
     }
 
-    // Percent-decode into out. A while loop so the %XX case can consume its two
-    // extra hex digits without mutating a for-loop counter.
-    size_t o = 0;
-    while (*p)
-    {
-        char c = *p;
-        if (c == '%')
-        {
-            HexV.args.ch = p[1];
-            Hex.val(work);
-            const int hi = HexV.i8;
-            int lo = -1;
-            if (hi >= 0)
-            {
-                HexV.args.ch = p[2];
-                Hex.val(work);
-                lo = HexV.i8;
-            }
-            if (hi < 0 || lo < 0)
-            {
-                ok = EMBED_FALSE; // malformed escape
-                return ok;
-            }
-            c = (char)((hi << 4) | lo);
-            if (c == '\0')
-            {
-                return EMBED_FALSE; // the path would end here, and name another resource
-            }
-            p += 2;
-        }
-        if (o + 1 >= cap)
-        {
-            ok = EMBED_FALSE; // no room for char + NUL
-            return ok;
-        }
-        out[o++] = c;
-        p++;
-    }
-    out[o] = '\0';
-    return EMBED_TRUE;
+    HexV.io.text = p;
+    // Explicit casts narrow the two lengths, which the two buffers bound
+    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = p, .cap = 0xFFFFu);
+    HexV.io.out = out;
+    HexV.io.cap = (uint32_t)cap;
+    Hex.uri_decode(work);
+    return (embed_bool)(HexV.i32 >= 0);
 }
 
 size_t protocore_webdav_ms_begin(const uint8_t *work, char *buf, size_t cap, size_t len)
@@ -256,8 +222,8 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
                                  embed_bool is_collection, uint32_t size, const char *rfc1123_mtime,
                                  const char *content_type)
 {
-    // Build the whole <response> in a temp first so the append is atomic: a
-    // partial element is never left in the document when the buffer fills.
+    // Build the whole <response> in a temp first, and then append it in one step. Thus a buffer that fills never has
+    // a part of an element.
     char tmp[512];
     size_t t = 0;
     char esc[256];
@@ -284,7 +250,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
     {
         char num[24];
         unsigned long s = (unsigned long)size;
-        // minimal itoa to avoid pulling in snprintf in the pure core
+        // The digits of the size, from the last to the first.
         char rev[24];
         int rn = 0;
         do
@@ -309,9 +275,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
         {
             return len;
         }
-        // content_type block. The append-overflow arm is unreachable per the budget above (running
-        // total <=~446 < tmp[512]); gcov lumps the multi-app OR onto one line. Thus the whole merged
-        // guard is excluded from coverage and not carrying a misplaced per-line branch marker.
+        // The content type comes last. By the sums above, the total is at most about 446 octets, and tmp has 512.
         if (content_type && content_type[0] &&
             (!app(tmp, sizeof(tmp), &t, "        <D:getcontenttype>") || !app(tmp, sizeof(tmp), &t, content_type) ||
              !app(tmp, sizeof(tmp), &t, "</D:getcontenttype>\n")))
@@ -334,8 +298,7 @@ size_t protocore_webdav_ms_entry(const uint8_t *work, char *buf, size_t cap, siz
         return len;
     }
 
-    // Atomic commit: app() appends the finished element only if it fits and leaves
-    // len unchanged on no-room. Thus the caller sees an unchanged len and stops adding.
+    // app() appends the finished element only if it fits. If not, len does not change, and the caller stops the list.
     app(buf, cap, &len, tmp);
     return len;
 }
@@ -349,8 +312,8 @@ size_t protocore_webdav_ms_end(const uint8_t *work, char *buf, size_t cap, size_
 }
 
 // Echoes one property element that sits inside a <prop>, self-closed, into buf. It copies the open-tag content: the
-// name, and its own xmlns and attributes. It drops a trailing '/' and the whitespace before it. It refuses a span that
-// holds '<', so that nothing is injected. True when the echo went into buf.
+// name, and its own xmlns and attributes. It drops a '/' at the end and the whitespace before it. It refuses a span
+// with a '<' in it. Thus a request cannot put an element into the answer. True when the echo went into buf.
 static embed_bool prop_tag_echo(const char *body, size_t start, size_t end, embed_bool self_closed, char *buf,
                                 size_t cap, size_t *len)
 {
@@ -392,7 +355,7 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
     size_t len = 0;
     if (cap)
     {
-        buf[0] = '\0'; // always a valid C-string, even if nothing below fits
+        buf[0] = '\0'; // always a text with its NUL, also if nothing below fits
     }
     char esc[256];
     Webdav.xml_escape(work, esc, sizeof(esc), href);
@@ -404,10 +367,9 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
         return 0;
     }
 
-    // Walk the request and echo every element that sits directly inside a <prop>
-    // (across all <set>/<remove> blocks) as a self-closed element. The wrappers
-    // (propertyupdate / set / remove / prop) are skipped; only the properties are
-    // reflected, each refused 403 below.
+    // Walk the request, and echo each element that is directly in a <prop> as a self-closed element. This covers each
+    // <set> and <remove> block. The walk skips the propertyupdate, set, remove and prop elements. The answer below has
+    // a 403 for each property.
     int emitted = 0;
     embed_bool in_prop = EMBED_FALSE;
     size_t i = 0;
@@ -431,7 +393,7 @@ size_t protocore_webdav_proppatch_ms(const uint8_t *work, char *buf, size_t cap,
         const size_t end = (size_t)(gt - body);
         if (!closing && (body[start] == '?' || body[start] == '!'))
         {
-            i = end + 1; // a processing instruction, a comment or a declaration
+            i = end + 1; // a "<?" instruction, a comment or a declaration
             continue;
         }
         const embed_bool self_closed = (end > start && body[end - 1] == '/');
@@ -655,8 +617,8 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
         return NULL;
     }
 
-    // Conflict: an exclusive request clashes with any overlapping lock; a shared one only with an
-    // overlapping exclusive lock (two shared locks may coexist).
+    // An exclusive request is in conflict with each lock that has a resource in common with it. A shared request is in
+    // conflict only with an exclusive one. Thus two shared locks can be on one resource.
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         const DavLock *l = &t->locks[i];
@@ -815,7 +777,7 @@ embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTab
 
     if (!t)
     {
-        return EMBED_TRUE; // no table => nothing is locked
+        return EMBED_TRUE; // with no table there is no lock
     }
     if (!path)
     {
@@ -859,9 +821,8 @@ embed_bool protocore_webdav_if_token(const uint8_t *work, const char *if_header,
         return EMBED_FALSE;
     }
     // The state tokens live inside a condition list "( ... )"; take the first Coded-URL "<...>" within it
-    // (which also skips the tagged-list resource URL that precedes the '(').
-    // The terminator is what bounds the scans: finding it first is what makes the remaining length
-    // at each marker a readable extent and not an assumption about the caller's buffer.
+    // (which also skips the tagged-list resource URL that precedes the '('). The length of the header bounds each
+    // search below.
     const size_t if_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = if_header, .cap = SIZE_MAX);
     const char *lp = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = if_header, .cap = if_len, .other = "(",
                                 .other_cap = sizeof("("), .ci = EMBED_FALSE);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -480,6 +480,33 @@ void test_serve_static_directory_and_overlong_path()
     mock_mnt_reset();
 }
 
+// RFC 3986 sec 2.1: a browser sends a space in a name as %20. A bad escape and a hidden ".." get a 404.
+void test_serve_static_reads_the_escapes_of_a_path()
+{
+    static const char *const BAD[] = {"GET /esc/a%2 HTTP/1.1\r\nHost: x\r\n\r\n",
+                                      "GET /esc/my%20page.htm%00.png HTTP/1.1\r\nHost: x\r\n\r\n",
+                                      "GET /esc/%2e%2e/my%20page.htm HTTP/1.1\r\nHost: x\r\n\r\n"};
+    mock_mnt_reset();
+    mock_mnt_add_text("/www/my page.htm", "page", 0);
+    mock_mnt_add_text("/my page.htm", "root", 0);
+    FileServingV.serve_static_args.url_prefix = "/esc";
+    FileServingV.serve_static_args.file_sys = g_fs;
+    FileServingV.serve_static_args.fs_root = "/www";
+    FileServing.serve_static(protocore_file_serving_span());
+    feed_and_handle(0, "GET /esc/my%20page.htm HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "200 OK", .other_cap = MMGR_CARCER_MAX));
+    for (unsigned k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
+    {
+        rearm(0);
+        feed_and_handle(0, BAD[k]);
+        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(),
+                                            .cap = PROTOCORE_NET_HOST_TXCAP, .other = "404 ",
+                                            .other_cap = MMGR_CARCER_MAX),
+                                 BAD[k]);
+    }
+}
+
 void test_serve_static_gzip_negotiation_misses()
 {
     mock_mnt_reset();
@@ -913,6 +940,7 @@ int main()
     RUN_TEST(test_serve_static_root_join_variants);
     RUN_TEST(test_serve_static_empty_prefix_mount);
     RUN_TEST(test_serve_static_directory_and_overlong_path);
+    RUN_TEST(test_serve_static_reads_the_escapes_of_a_path);
     RUN_TEST(test_serve_static_gzip_negotiation_misses);
     RUN_TEST(test_serve_static_head_and_cors_headers);
     RUN_TEST(test_serve_static_inm_non_matching_forms);

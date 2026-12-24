@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -86,6 +86,10 @@ typedef struct
  *                       render a byte run as hex characters plus a NUL
  * @var HexNs::decode
  *                       read a hex run back into bytes
+ * @var HexNs::uri_decode
+ *                       read the path of a URI, with its escapes, into plain text
+ * @var HexNs::uri_encode
+ *                       write plain text as the path of a URI
  *
  * u32 writes no `0x` prefix, no NUL, and no leading zeros, which is the form the HTTP/1.1 chunked
  * size line takes. Zero renders as a single "0" and @c io.out needs room for 8 characters.
@@ -93,6 +97,11 @@ typedef struct
  * encode needs @c io.out to hold 2 * @c io.n + 1; the caller owns that bound, since a byte run has
  * no self-describing end. decode refuses an odd length or a result larger than @c io.cap without
  * writing anything; a bad digit stops the run where it is found.
+ *
+ * uri_decode and uri_encode read @c io.n characters at @c io.text, and write at most @c io.cap at @c io.out with the
+ * NUL (RFC 3986 sec 2.1). The result in @c i32 is the length, or -1 when the text does not fit. uri_decode also
+ * refuses a '%' with no two hex digits after it. It refuses the escape of a NUL, because that octet ends the text.
+ * uri_encode leaves the '/' between two segments as it is.
  */
 typedef struct
 {
@@ -115,6 +124,8 @@ typedef struct
     void (*const u32)(const uint8_t *work);
     void (*const encode)(const uint8_t *work);
     void (*const decode)(const uint8_t *work);
+    void (*const uri_decode)(const uint8_t *work);
+    void (*const uri_encode)(const uint8_t *work);
 } HexNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -124,6 +135,8 @@ void protocore_hex_val(const uint8_t *work);
 void protocore_hex_u32(const uint8_t *work);
 void protocore_hex_encode(const uint8_t *work);
 void protocore_hex_decode(const uint8_t *work);
+void protocore_hex_uri_decode(const uint8_t *work);
+void protocore_hex_uri_encode(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `Hex.digit(work)` resolves to a named function and
@@ -135,6 +148,8 @@ static const HexNs Hex __attribute__((unused)) = {
     .u32 = protocore_hex_u32,
     .encode = protocore_hex_encode,
     .decode = protocore_hex_decode,
+    .uri_decode = protocore_hex_uri_decode,
+    .uri_encode = protocore_hex_uri_encode,
 };
 
 EMBED_END_DECLS

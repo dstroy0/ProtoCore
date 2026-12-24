@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,6 +28,7 @@
 #include "protocore.h"
 
 #include "server/storage/filesystem/filesystem.h" // The protocore_fs_* accessor owns the root, the join and the .. guard.
+#include "shared/hex/hex.h"                       // Hex.uri_decode: the escapes of a request path.
 #include "shared/http_date/http_date.h"           // HttpDate.format: the IMF-fixdate of a file.
 #include "shared/mime/mime.h"                     // The mime_type call, and PROTOCORE_MIME_*.
 #include "shared/time_compat/time_compat.h"       // TimeCompat.gmtime: the UTC fields of the date of a file.
@@ -856,7 +857,9 @@ void protocore_file_serving_serve_static(const uint8_t *work)
     r->mnt_id = MntV.u8;
 }
 
-void protocore_file_serving_serve_static_request(uint8_t *work)
+// Answer the static request in FileServingV. @p plain has room for MAX_PATH_LEN characters, and it takes the path
+// without its escapes.
+static void serve_static_plain(uint8_t *work, char *plain)
 {
     uint8_t slot_id = FileServingV.serve_static_request_args.slot_id;
     const HttpReq *req = FileServingV.serve_static_request_args.req;
@@ -879,8 +882,22 @@ void protocore_file_serving_serve_static_request(uint8_t *work)
                           ? req->path + plen
                           : "";
 
+    // A browser sends the escape of each octet that a URL cannot have, such as a space (RFC 3986 sec 2.1).
+    HexV.io.text = sub;
+    // Explicit cast narrows the length, which MAX_PATH_LEN bounds
+    HexV.io.n = (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN);
+    HexV.io.out = plain;
+    HexV.io.cap = MAX_PATH_LEN;
+    Hex.uri_decode(work);
+    if (HexV.i32 < 0)
+    {
+        send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "Not Found");
+        return;
+    }
+    sub = plain;
+
     // Reject path traversal before the first filesystem call.
-    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN - plen, .other = "..",
+    if (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = sub, .cap = MAX_PATH_LEN, .other = "..",
                    .other_cap = sizeof(".."), .ci = EMBED_FALSE))
     {
         send_text(slot_id, 404, PROTOCORE_MIME_TEXT_PLAIN, "Not Found");
@@ -973,6 +990,19 @@ void protocore_file_serving_serve_static_request(uint8_t *work)
     FileServingV.serve_file_internal_args.content_type = ctype;
     FileServingV.serve_file_internal_args.content_encoding = NULL;
     protocore_file_serving_serve_file_internal(work);
+}
+
+void protocore_file_serving_serve_static_request(uint8_t *work)
+{
+    char *const plain = (char *)protocore_plain_guard()->temporary_buf_alloc(MAX_PATH_LEN, protocore_plain_owner());
+    if (plain == NULL)
+    {
+        send_text(FileServingV.serve_static_request_args.slot_id, 503, PROTOCORE_MIME_TEXT_PLAIN,
+                  "Service Unavailable");
+        return;
+    }
+    serve_static_plain(work, plain);
+    protocore_plain_guard()->buf_release(plain, protocore_plain_owner());
 }
 /** @brief The operands and the outcome. */
 FileServingVars FileServingV;
