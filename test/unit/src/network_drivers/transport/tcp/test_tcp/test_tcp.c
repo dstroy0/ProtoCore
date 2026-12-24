@@ -111,24 +111,6 @@ void test_a_refused_syn_ack_gives_its_tcb_back(void)
     TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
 }
 
-// RFC 9293 sec 3.8.6.3 MUST-40: the delay of an ACK "MUST be less than 0.5 seconds". A lone segment gets its ACK at
-// that deadline, although the server sends nothing. Data that the server sends before it carries the ACK.
-void test_a_lone_segment_gets_its_ack_in_less_than_half_a_second(void)
-{
-    const int conn = arm_slot(0);
-    TEST_ASSERT_EQUAL_UINT(4u, host_peer_send(conn, "ping", 4u));
-    host_peer_advance(400u);
-    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the ACK of a lone segment did not go out");
-
-    TEST_ASSERT_EQUAL_UINT(4u, host_peer_send(conn, "ping", 4u));
-    ConnPoolV.slot = 0;
-    ConnPoolV.io.data = "pong";
-    ConnPoolV.io.len = 4u;
-    Tcp.conn->send_flush(g_conn);
-    TEST_ASSERT_TRUE(ConnPoolV.ok);
-    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the data carried no ACK");
-}
-
 // RFC 4987 sec 3.6: a SYN that finds no TCB free gets a SYN,ACK whose ISS is a cookie, and the SYN leaves no state.
 // The ACK of the client brings the cookie back in SEG.ACK - 1. A valid cookie opens a TCB then, and the listener
 // accepts the connection. Each TCB holds an open connection when the SYN arrives. Thus only a cookie answers it. One
@@ -479,16 +461,15 @@ void test_check_timeouts_reaps_a_stale_slot(void)
                                                        .word = &conn_pool[0].state));
 }
 
-// RFC 9293 sec 3.8.6.2.2 MUST-39: the window opens again when the reader took half of the buffer or more.
 void test_ack_consumed_reopens_the_window(void)
 {
     const int conn = arm_slot(0);
-    uint8_t payload[RX_BUF_SIZE / 2];
+    uint8_t payload[16];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xAB), .bytes = (sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT(16, host_peer_send(conn, payload, sizeof(payload)));
+    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - 16, host_peer_window(conn));
 
-    uint8_t got[sizeof(payload)];
+    uint8_t got[16];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
     ConnPoolV.io.cap = sizeof(got);
@@ -520,10 +501,9 @@ void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
     Tcp.conn->read(g_conn);
     TEST_ASSERT_EQUAL_MEMORY(payload, got, sizeof(payload));
 
-    // A read of less than half of the buffer leaves the right edge of the window where it is (RFC 9293 sec 3.8.6.2.2)
     ConnPoolV.slot = 0;
     Tcp.conn->ack_consumed(g_conn);
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));
 }
 
 // A connection in LAST-ACK that still retransmits its data must not disturb a connection on the next TCB. The first

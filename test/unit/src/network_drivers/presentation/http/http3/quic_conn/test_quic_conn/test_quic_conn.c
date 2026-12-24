@@ -3,10 +3,9 @@
 //
 #include "crypto/asymmetric/curve25519/curve25519.h"
 #include "crypto/hash/sha256/sha256.h"
-// This suite asserts on the engine's own state - the packet-number spaces, the stream table, the
-// Probe Timeout - which the golden shape keeps private to quic_conn.c. It compiles that translation
-// unit into itself and not widening the header. Thus quic_conn.h stays the public contract and
-// every assertion below reads the real thing. The env's src list drops quic_conn.c to match.
+// The packet number spaces, the stream table and the Probe Timeout are private to quic_conn.c. This suite reads them.
+// Thus it compiles that file into itself, and quic_conn.h stays the public contract. The src list of the env does not
+// have quic_conn.c.
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.c"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
@@ -31,8 +30,8 @@ static uint8_t quic_tp_work[16]; // the borrow an entry takes; QuicTp never read
 
 static uint8_t quic_varint_work[16]; // the borrow an entry takes; QuicVarint never reads it
 
-// The two spans each connection under test runs out of: the context (secure on a device, plain
-// storage here) and the bytes it owes its streams.
+// Each connection of the suite takes two spans. One has the context, which is in secure storage on a device and in
+// plain storage here. The other has the bytes that it owes its streams.
 static uint8_t g_qc_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
 static uint8_t g_qc_b[PROTOCORE_QUIC_CONN_BORROW];
 static uint8_t g_qc2_ctx[PROTOCORE_QUIC_CONN_CTX_BORROW];
@@ -42,8 +41,7 @@ static uint8_t g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 #define g_qc (*QUIC_CTX(g_qc_ctx))
 #define g_qc2 (*QUIC_CTX(g_qc2_ctx))
 
-// The byte span that goes with a connection's context span. A helper is handed the context and has
-// to bind both. Thus the pairing lives here and not at every call.
+// The byte span that goes with the context span of a connection. A helper gets the context, and it must bind both.
 static uint8_t *qc_span(const QuicConnCtx *qc)
 {
     return (qc == QUIC_CTX(g_qc2_ctx)) ? g_qc2_b : g_qc_b;
@@ -854,7 +852,7 @@ void test_pto_retransmits_flight()
     TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, sh[0]);
 
     g_qc.space[QUIC_ENC_INITIAL].discarded = EMBED_TRUE;
-    (void)QuicPn.lose(quic_frame_work, &g_qc.space[QUIC_ENC_HANDSHAKE].tx);
+    (void)pn_lose(&g_qc.space[QUIC_ENC_HANDSHAKE].tx);
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = 1000 + 10 * PROTOCORE_QUIC_PTO_MS;
     QuicConn.on_timeout(g_qc_ctx);
@@ -1799,7 +1797,7 @@ void test_quic_conn_null_callbacks()
     QuicConnV.init_args.peer_scid_len = (uint8_t)(sizeof(CLIENT_SCID));
     QuicConnV.init_args.our_scid = SERVER_SCID;
     QuicConnV.init_args.our_scid_len = (uint8_t)(sizeof(SERVER_SCID));
-    QuicConnV.cb.on_stream_data = NULL; // this connection is opened with no hooks at all
+    QuicConnV.cb.on_stream_data = NULL; // this connection has no hooks
     QuicConnV.cb.on_handshake_done = NULL;
     QuicConnV.cb.app = NULL;
     QuicConn.init(g_qc_ctx);
@@ -3034,7 +3032,7 @@ void test_quic_conn_pto_outstanding_per_space()
     {
         init_conn(&g_qc, &cb);
 
-        QuicPn.sent(quic_frame_work, &g_qc.space[levels[i]].tx, 3, (QuicPnContent){.control = CTL_CRYPTO});
+        pn_sent(&g_qc.space[levels[i]].tx, 3, (QuicPnContent){.control = CTL_CRYPTO});
         QuicConnV.bind.b = g_qc_b;
         QuicConnV.timeout_args.now_ms = 1000;
         QuicConn.on_timeout(g_qc_ctx);
@@ -3052,7 +3050,7 @@ void test_quic_conn_pto_outstanding_per_space()
     TEST_ASSERT_EQUAL_UINT8(3, g_qc.pto_count); // only an ACK takes the backoff away
 
     init_conn(&g_qc, &cb);
-    QuicPn.sent(quic_frame_work, &g_qc.space[QUIC_ENC_APP].tx, 3, (QuicPnContent){.control = CTL_CRYPTO});
+    pn_sent(&g_qc.space[QUIC_ENC_APP].tx, 3, (QuicPnContent){.control = CTL_CRYPTO});
     g_qc.space[QUIC_ENC_APP].discarded = EMBED_TRUE;
     QuicConnV.bind.b = g_qc_b;
     QuicConnV.timeout_args.now_ms = 1000;
@@ -3116,4 +3114,175 @@ void test_quic_conn_pto_requeues_handshake_done_once()
     QuicConnV.timeout_args.now_ms = g_qc.pto_deadline_ms + 1;
     QuicConn.on_timeout(g_qc_ctx);
     TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);
+}
+
+// ---------------------------------------------------------------------------
+// One packet number space. RFC 9000 sec 13.1 and 19.3 give the ACK side: an endpoint acknowledges the packets that it
+// processed, and no other. RFC 9002 sec 6.1.1 gives the loss side: three later packets make an earlier one lost.
+// ---------------------------------------------------------------------------
+
+static QuicPnRx g_rx;
+static QuicPnTx g_tx;
+
+static void space_begin(void)
+{
+    g_rx = (QuicPnRx){.largest = 0u};
+    g_tx = (QuicPnTx){.sent = {{.pn = 0u}}};
+}
+
+static QuicPnContent stream(uint32_t bit)
+{
+    return (QuicPnContent){.streams = 1u << bit};
+}
+
+void test_pn_first_packet_is_new()
+{
+    space_begin();
+    TEST_ASSERT_FALSE(pn_duplicate(&g_rx, 0u));
+    pn_came(&g_rx, 0u);
+    TEST_ASSERT_TRUE(pn_duplicate(&g_rx, 0u));
+    TEST_ASSERT_FALSE(pn_duplicate(&g_rx, 1u));
+}
+
+// The first packet that came can have any number. The module does not know the numbers before it, and they are new.
+void test_pn_first_packet_with_a_high_number()
+{
+    space_begin();
+    pn_came(&g_rx, 1000u);
+    TEST_ASSERT_EQUAL_UINT64(1000u, g_rx.largest);
+    TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);
+    TEST_ASSERT_FALSE(pn_duplicate(&g_rx, 999u));
+    TEST_ASSERT_TRUE(pn_duplicate(&g_rx, 1000u));
+}
+
+void test_pn_packets_out_of_order()
+{
+    space_begin();
+    pn_came(&g_rx, 5u);
+    pn_came(&g_rx, 3u);
+    pn_came(&g_rx, 6u);
+    TEST_ASSERT_EQUAL_UINT64(6u, g_rx.largest);
+    TEST_ASSERT_EQUAL_HEX64(0xBu, g_rx.seen); // 6, 5 and 3
+    TEST_ASSERT_FALSE(pn_duplicate(&g_rx, 4u));
+    TEST_ASSERT_TRUE(pn_duplicate(&g_rx, 3u));
+}
+
+// Sec 12.3: an endpoint can drop a packet that is too old to know if it came before.
+void test_pn_window_edges()
+{
+    space_begin();
+    pn_came(&g_rx, 0u);
+    pn_came(&g_rx, 63u);
+    TEST_ASSERT_EQUAL_HEX64(0x8000000000000001u, g_rx.seen);
+    TEST_ASSERT_FALSE(pn_duplicate(&g_rx, 1u));
+    pn_came(&g_rx, 64u);
+    TEST_ASSERT_EQUAL_HEX64(3u, g_rx.seen);
+    TEST_ASSERT_TRUE(pn_duplicate(&g_rx, 0u));
+    TEST_ASSERT_FALSE(pn_duplicate(&g_rx, 1u));
+
+    // A step of the full window leaves only the new packet.
+    pn_came(&g_rx, 128u);
+    TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);
+    pn_came(&g_rx, 64u); // outside of the window
+    TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);
+}
+
+void test_pn_table_has_room_until_it_is_full()
+{
+    space_begin();
+    for (uint64_t pn = 0u; pn < PROTOCORE_QUIC_INFLIGHT; pn++)
+    {
+        TEST_ASSERT_TRUE(pn_room(&g_tx));
+        pn_sent(&g_tx, pn, stream(0u));
+    }
+    TEST_ASSERT_FALSE(pn_room(&g_tx));
+    pn_sent(&g_tx, 99u, stream(7u)); // a full table does not change
+    TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);
+}
+
+void test_pn_ack_removes_only_what_it_has()
+{
+    space_begin();
+    pn_sent(&g_tx, 0u, stream(0u));
+    pn_sent(&g_tx, 1u, stream(1u));
+    pn_sent(&g_tx, 2u, (QuicPnContent){.control = 4u});
+    const QuicAckFrame ack = {.largest = 1u};
+    const QuicPnVerdict verdict = pn_acked(&g_tx, &ack);
+    TEST_ASSERT_TRUE(verdict.progress);
+    TEST_ASSERT_EQUAL_HEX32(0u, verdict.lost.streams);
+    TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);
+    TEST_ASSERT_EQUAL_HEX32(4u, pn_waiting(&g_tx).control);
+
+    // The same ACK again removes nothing.
+    TEST_ASSERT_FALSE(pn_acked(&g_tx, &ack).progress);
+}
+
+// Sec 19.3.1: the next range ends at smallest - gap - 2.
+void test_pn_ack_ranges()
+{
+    space_begin();
+    for (uint64_t pn = 0u; pn < 9u; pn++)
+    {
+        pn_sent(&g_tx, pn, stream((uint32_t)pn)); // Explicit cast: nine bits of the mask
+    }
+    // 8 and 7, then 4, then 2 and 1. The packets 6, 5, 3 and 0 are not in a range.
+    static const uint8_t RANGES[4] = {1u, 0u, 0u, 1u};
+    const QuicAckFrame ack = {
+        .largest = 8u, .range_count = 2u, .first_range = 1u, .ranges = RANGES, .ranges_len = sizeof(RANGES)};
+    const QuicPnVerdict verdict = pn_acked(&g_tx, &ack);
+    TEST_ASSERT_TRUE(verdict.progress);
+    TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), verdict.lost.streams); // three or more before 8
+    TEST_ASSERT_EQUAL_HEX32(1u << 6, pn_waiting(&g_tx).streams);
+}
+
+// What the module writes in an ACK frame, the module reads again as the same packets.
+void test_pn_ranges_round_trip()
+{
+    space_begin();
+    static const uint64_t CAME[6] = {3u, 4u, 7u, 9u, 10u, 11u};
+    for (size_t i = 0u; i < 6u; i++)
+    {
+        pn_came(&g_rx, CAME[i]);
+    }
+    uint8_t frame[64];
+    const size_t n = QuicFrame.build_ack_ranges(quic_frame_work, frame, sizeof(frame), g_rx.largest, g_rx.seen);
+    TEST_ASSERT_TRUE(n > 0u);
+    QuicFrameHeader f;
+    TEST_ASSERT_EQUAL_UINT(n, QuicFrame.parse(quic_frame_work, frame, n, &f));
+    TEST_ASSERT_EQUAL_UINT64(2u, f.ack.range_count);
+    for (uint64_t pn = 0u; pn < 13u; pn++)
+    {
+        space_begin();
+        pn_sent(&g_tx, pn, stream(0u));
+        embed_bool came = EMBED_FALSE;
+        for (size_t i = 0u; i < 6u; i++)
+        {
+            came = (embed_bool)(came || CAME[i] == pn);
+        }
+        TEST_ASSERT_EQUAL(came, pn_acked(&g_tx, &f.ack).progress);
+    }
+}
+
+void test_pn_loss_needs_three_later_packets()
+{
+    space_begin();
+    pn_sent(&g_tx, 0u, stream(0u));
+    QuicAckFrame ack = {.largest = 2u};
+    TEST_ASSERT_EQUAL_HEX32(0u, pn_acked(&g_tx, &ack).lost.streams);
+    TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);
+    ack.largest = 3u;
+    TEST_ASSERT_EQUAL_HEX32(1u, pn_acked(&g_tx, &ack).lost.streams);
+    TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams);
+}
+
+void test_pn_lose_and_forget()
+{
+    space_begin();
+    pn_sent(&g_tx, 0u, (QuicPnContent){.streams = 3u, .control = 1u});
+    pn_sent(&g_tx, 1u, (QuicPnContent){.streams = 1u});
+    pn_forget(&g_tx, (QuicPnContent){.streams = 1u});
+    const QuicPnContent left = pn_lose(&g_tx);
+    TEST_ASSERT_EQUAL_HEX32(2u, left.streams);
+    TEST_ASSERT_EQUAL_HEX32(1u, left.control);
+    TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams | pn_waiting(&g_tx).control);
 }

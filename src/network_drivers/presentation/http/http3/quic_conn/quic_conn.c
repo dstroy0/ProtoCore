@@ -18,7 +18,6 @@
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "network_drivers/presentation/http/http3/quic_frame/quic_frame.h"
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
-#include "network_drivers/presentation/http/http3/quic_pn/quic_pn.h" // the packets that came, and the ones in flight
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "server/core/worker/worker.h" // the context span is key material
@@ -41,6 +40,207 @@ enum
     STREAM_CLIENT_UNI = 2,
     STREAM_SERVER_UNI = 3
 };
+
+// ---------------------------------------------------------------------------
+// The packets of one number space: the ones that came, and the ones that wait for an ACK
+// ---------------------------------------------------------------------------
+//
+// An endpoint acknowledges the packets that it processed, and no other (RFC 9000 sec 13.1). QuicPnRx keeps the largest
+// number and the 63 numbers before it. The ACK frame then has the exact ranges.
+//
+// An endpoint sends the content of a lost packet again (RFC 9000 sec 13.3). QuicPnTx keeps, for each packet that
+// elicits an ACK, what the packet had. An ACK or a loss thus gives the streams and the control frames that it is about.
+// A full table stops new data. That bounds the packets in flight, as a congestion window does (RFC 9002 sec 7).
+
+// RFC 9002 sec 6.1.1: an ACK of a packet this much later shows that a packet got lost.
+#define PN_REORDER 3u
+
+// The packets that came in one number space. All zero is a space that got no packet.
+typedef struct
+{
+    uint64_t largest; ///< the largest number
+    uint64_t seen;    ///< bit k: the packet @c largest - k came
+} QuicPnRx;
+
+// What a packet had, or a union over some packets.
+typedef struct
+{
+    uint32_t streams; ///< bit k: data or a control frame of the stream entry k
+    uint32_t control; ///< the control frames of the connection, one bit each; the caller defines them
+} QuicPnContent;
+
+// One sent packet that waits for its ACK.
+typedef struct
+{
+    uint64_t pn;
+    QuicPnContent has; ///< zero in the two members is a free entry
+} QuicPnSent;
+
+// The sent packets of one number space that wait for an ACK. All zero is an empty table.
+typedef struct
+{
+    QuicPnSent sent[PROTOCORE_QUIC_INFLIGHT];
+} QuicPnTx;
+
+// What one ACK frame did.
+typedef struct
+{
+    embed_bool progress; ///< it acknowledged a packet that waited
+    QuicPnContent lost;  ///< what the packets had that it shows as lost
+} QuicPnVerdict;
+
+// The numbers that QuicPnRx keeps: the largest one, and 63 before it.
+#define RX_WINDOW 64u
+
+// True when @p pn came before, or is more than 63 below the largest (RFC 9000 sec 12.3).
+static embed_bool pn_duplicate(const QuicPnRx *rx, uint64_t pn)
+{
+    if (rx->seen == 0u || pn > rx->largest)
+    {
+        return EMBED_FALSE;
+    }
+    const uint64_t age = rx->largest - pn;
+    return (embed_bool)(age >= RX_WINDOW || ((rx->seen >> age) & 1u) != 0u);
+}
+
+// Note that the packet @p pn came and that the engine processed it.
+static void pn_came(QuicPnRx *rx, uint64_t pn)
+{
+    if (rx->seen == 0u || pn > rx->largest)
+    {
+        const uint64_t step = pn - rx->largest;
+        // C does not define a shift by the width of the type. A step past the window leaves none of the old numbers.
+        const uint64_t kept = step < RX_WINDOW ? rx->seen << step : 0u;
+        rx->seen = kept | 1u;
+        rx->largest = pn;
+        return;
+    }
+    const uint64_t age = rx->largest - pn;
+    if (age < RX_WINDOW)
+    {
+        rx->seen |= (uint64_t)1u << age;
+    }
+}
+
+// True when the entry has a packet.
+static embed_bool taken(const QuicPnSent *entry)
+{
+    return (embed_bool)((entry->has.streams | entry->has.control) != 0u);
+}
+
+static QuicPnContent join(QuicPnContent left, QuicPnContent right)
+{
+    return (QuicPnContent){.streams = left.streams | right.streams, .control = left.control | right.control};
+}
+
+// True when the table has a free entry.
+static embed_bool pn_room(const QuicPnTx *tx)
+{
+    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        if (!taken(&tx->sent[i]))
+        {
+            return EMBED_TRUE;
+        }
+    }
+    return EMBED_FALSE;
+}
+
+// Note the sent packet @p pn. The build of a packet examines pn_room first.
+static void pn_sent(QuicPnTx *tx, uint64_t pn, QuicPnContent has)
+{
+    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        if (!taken(&tx->sent[i]))
+        {
+            tx->sent[i] = (QuicPnSent){.pn = pn, .has = has};
+            return;
+        }
+    }
+}
+
+// True when the ACK frame acknowledges @p pn. QuicFrame.parse examined the ranges: each varint is there, and no range
+// goes below zero (RFC 9000 sec 19.3.1).
+static embed_bool in_ranges(const QuicAckFrame *ack, uint64_t pn)
+{
+    uint64_t high = ack->largest;
+    uint64_t low = high - ack->first_range;
+    const uint8_t *at = ack->ranges;
+    size_t left = ack->ranges_len;
+    if (pn > high)
+    {
+        return EMBED_FALSE;
+    }
+    while (pn < low && left > 0u)
+    {
+        uint64_t gap = 0u;
+        uint64_t length = 0u;
+        size_t used = 0u;
+        (void)QuicVarint.decode(quic_varint_work, at, left, &gap, &used);
+        at += used;
+        left -= used;
+        (void)QuicVarint.decode(quic_varint_work, at, left, &length, &used);
+        at += used;
+        left -= used;
+        high = low - gap - 2u;
+        low = high - length;
+    }
+    return (embed_bool)(pn >= low && pn <= high);
+}
+
+// Take an ACK frame: remove what it acknowledges, and what it shows as lost.
+static QuicPnVerdict pn_acked(QuicPnTx *tx, const QuicAckFrame *ack)
+{
+    QuicPnVerdict verdict = {.progress = EMBED_FALSE};
+    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        QuicPnSent *const entry = &tx->sent[i];
+        if (!taken(entry))
+        {
+            continue;
+        }
+        if (in_ranges(ack, entry->pn))
+        {
+            verdict.progress = EMBED_TRUE;
+            *entry = (QuicPnSent){.pn = 0u};
+        }
+        else if (ack->largest >= PN_REORDER && entry->pn <= ack->largest - PN_REORDER)
+        {
+            verdict.lost = join(verdict.lost, entry->has);
+            *entry = (QuicPnSent){.pn = 0u};
+        }
+    }
+    return verdict;
+}
+
+// The union of what the packets in the table have.
+static QuicPnContent pn_waiting(const QuicPnTx *tx)
+{
+    QuicPnContent all = {.streams = 0u, .control = 0u};
+    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        all = join(all, tx->sent[i].has);
+    }
+    return all;
+}
+
+// Remove every packet as lost, and give the union of what they had.
+static QuicPnContent pn_lose(QuicPnTx *tx)
+{
+    const QuicPnContent all = pn_waiting(tx);
+    *tx = (QuicPnTx){.sent = {{.pn = 0u}}};
+    return all;
+}
+
+// Remove the bits of @p has from every packet. A packet with no bit left is free.
+static void pn_forget(QuicPnTx *tx, QuicPnContent has)
+{
+    for (size_t i = 0u; i < PROTOCORE_QUIC_INFLIGHT; i++)
+    {
+        tx->sent[i].has.streams &= ~has.streams;
+        tx->sent[i].has.control &= ~has.control;
+    }
+}
 
 // The control frames of the connection that go out again after a loss, one bit each in QuicPnContent.
 enum
@@ -356,7 +556,7 @@ static void settle_stream(QuicConnCtx *qc, size_t i)
 {
     QuicStream *const st = &qc->streams[i];
     const uint64_t id = st->id;
-    if (id == UINT64_MAX || (QuicPn.waiting(quic_frame_work, &qc->space[QUIC_ENC_APP].tx).streams & (1u << i)) != 0u)
+    if (id == UINT64_MAX || (pn_waiting(&qc->space[QUIC_ENC_APP].tx).streams & (1u << i)) != 0u)
     {
         return;
     }
@@ -429,7 +629,7 @@ static void send_again(QuicConnCtx *qc, int level, QuicPnContent lost)
             st->stop_sent = EMBED_FALSE;
         }
     }
-    QuicPn.forget(quic_frame_work, &qc->space[level].tx, lost);
+    pn_forget(&qc->space[level].tx, lost);
 }
 
 // Count bytes of the client against its limit, and raise the limit when less than half of the step remains (sec 4.2).
@@ -642,7 +842,7 @@ static void reset_stream(QuicConnCtx *qc, QuicStream *st, uint64_t error_code)
     st->tx_reset = EMBED_TRUE;
     st->reset_error = error_code;
     const QuicPnContent has = {.streams = 1u << (st - qc->streams)};
-    QuicPn.forget(quic_frame_work, &qc->space[QUIC_ENC_APP].tx, has);
+    pn_forget(&qc->space[QUIC_ENC_APP].tx, has);
 }
 
 // The client ends its side of a stream with no more data. A request with no answer until now gets none (RFC 9114 sec
@@ -717,7 +917,7 @@ static void handle_ack(QuicConnCtx *qc, int level, const QuicFrameHeader *f)
     {
         s->largest_acked = (int64_t)f->ack.largest;
     }
-    const QuicPnVerdict verdict = QuicPn.acked(quic_frame_work, &s->tx, &f->ack);
+    const QuicPnVerdict verdict = pn_acked(&s->tx, &f->ack);
     if (verdict.progress)
     {
         // Forward progress: reset the PTO backoff and re-evaluate the timer (RFC 9002 sec 6.2).
@@ -973,7 +1173,7 @@ static size_t recv_packet(QuicConnCtx *qc, const uint8_t *dg, size_t len)
         return 0;
     }
 
-    if (QuicPn.duplicate(quic_packet_work, &qc->space[level].rx, pn))
+    if (pn_duplicate(&qc->space[level].rx, pn))
     {
         return pkt_len; // sec 12.3: a packet has effect one time
     }
@@ -990,7 +1190,7 @@ static size_t recv_packet(QuicConnCtx *qc, const uint8_t *dg, size_t len)
     const PacketVerdict verdict = process_frames(qc, level, plain, pt);
     if (!verdict.gap)
     {
-        QuicPn.came(quic_packet_work, &qc->space[level].rx, pn);
+        pn_came(&qc->space[level].rx, pn);
         qc->space[level].ack_eliciting_rx = (embed_bool)(qc->space[level].ack_eliciting_rx || verdict.ack_eliciting);
     }
 
@@ -1196,7 +1396,7 @@ static size_t build_frames(const uint8_t *work, QuicConnCtx *qc, int level, uint
         qc->path_due = (embed_bool)(n == 0u);
         p += n;
     }
-    if (!QuicPn.room(work, &s->tx))
+    if (!pn_room(&s->tx))
     {
         return p; // new data waits until an ACK or a timeout makes room
     }
@@ -1367,7 +1567,7 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
     }
     if ((has.streams | has.control) != 0u)
     {
-        QuicPn.sent(work, &s->tx, pn, has);
+        pn_sent(&s->tx, pn, has);
     }
     s->next_pn++;
     return total;
@@ -1464,7 +1664,7 @@ static uint32_t pto_period(uint8_t count)
 // True when the space has data in flight that needs an ACK, and its keys are still live.
 static embed_bool space_outstanding(const QuicPnSpace *s)
 {
-    const QuicPnContent waits = QuicPn.waiting(quic_frame_work, &s->tx);
+    const QuicPnContent waits = pn_waiting(&s->tx);
     return (embed_bool)(!s->discarded && (waits.streams | waits.control) != 0u);
 }
 
@@ -1504,7 +1704,7 @@ static void quic_conn_timeout(QuicConnCtx *qc, uint32_t now_ms)
     {
         if (space_outstanding(&qc->space[level]))
         {
-            send_again(qc, level, QuicPn.lose(quic_frame_work, &qc->space[level].tx));
+            send_again(qc, level, pn_lose(&qc->space[level].tx));
         }
     }
     if (qc->pto_count < 8)

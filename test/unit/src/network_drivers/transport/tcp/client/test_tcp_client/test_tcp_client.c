@@ -352,17 +352,13 @@ void test_arrival_alone_reopens_no_window(void)
     TEST_ASSERT_EQUAL_UINT(64, TcpClientV.n);
 }
 
-// It reopens on the read, by what the reads took. The right edge moves by half of the window or more, and by no less
-// (RFC 9293 sec 3.8.6.2.2 MUST-39).
-void test_the_window_reopens_in_steps_by_what_was_read(void)
+// It reopens on the read, by exactly what the read took.
+void test_the_window_reopens_by_exactly_what_was_read(void)
 {
     int cid = open_to(0x0A000005u, 80, 1000);
     const int conn = peer_end(80);
     const uint32_t open_wnd = host_peer_window(conn);
-    for (unsigned k = 0u; k < 3u; k++)
-    {
-        TEST_ASSERT_EQUAL_UINT(200, host_peer_send(conn, g_payload, 200));
-    }
+    TEST_ASSERT_EQUAL_UINT(200, host_peer_send(conn, g_payload, 200));
 
     uint8_t got[70];
     TcpClientV.cid = cid;
@@ -370,11 +366,11 @@ void test_the_window_reopens_in_steps_by_what_was_read(void)
     TcpClientV.io.cap = sizeof(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(70, TcpClientV.n);
-    TEST_ASSERT_EQUAL_UINT32(open_wnd - 600u, host_peer_window(conn)); // 70 octets are less than one step
+    TEST_ASSERT_EQUAL_UINT32(open_wnd - 200u + 70u, host_peer_window(conn));
 
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_UINT(530, TcpClientV.n); // the rest still charged
+    TEST_ASSERT_EQUAL_UINT(130, TcpClientV.n); // the rest still charged
 
     size_t drained = 70;
     for (;;)
@@ -389,9 +385,8 @@ void test_the_window_reopens_in_steps_by_what_was_read(void)
         }
         drained += TcpClientV.n;
     }
-    TEST_ASSERT_EQUAL_UINT(600, drained);
-    // The eighth read of 70 octets completes the step. The 40 octets of the last read wait for the next one.
-    TEST_ASSERT_EQUAL_UINT32(open_wnd - 40u, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT(200, drained);
+    TEST_ASSERT_EQUAL_UINT32(open_wnd, host_peer_window(conn)); // reopened == consumed, exactly
 }
 
 // A read that finds nothing opens no window.

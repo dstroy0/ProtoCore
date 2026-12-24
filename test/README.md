@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **459 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **454 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -249,15 +249,11 @@ The native test matrix has **459 environments**, one for each feature. [`harness
 | `native_idemip_net_congestion` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_NET_SND_BYTES=23360u` | `unit/ports/idemip/test_idemip_net_congestion` | The congestion control of TCP in the idemIP adapter on the host. |
 | `native_idemip_net_dhcp4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp4` | The DHCPv4 client of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_dhcp6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_dhcp6` | The DHCPv6 client of the idemIP adapter on the host, against the peer. |
-| `native_idemip_net_frag_small` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_RX_BUFFERS=8`, `IDEMIP_TX_DESCRIPTORS=2`, `IDEMIP_TCP_PCBS=2`, `IDEMIP_IP4_REASS_FRAGS=2`, `IDEMIP_IP6_REASS_FRAGS=2`, `IDEMIP_TCP_OOSEQ_SEGS=1`, `IDEMIP_ARP_PENDING=1`, `IDEMIP_ND6_PENDING=0` | `unit/ports/idemip/test_idemip_net_fragments` | The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). |
-| `native_idemip_net_fragments` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_fragments` | The fragments that the idemIP adapter takes on the host, over IPv4 and IPv6. |
-| `native_idemip_net_gateway4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_gateway4` | The IPv4 gateways of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_iid` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/ports/idemip/test_idemip_net_iid` | The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. |
 | `native_idemip_net_iid_eui64` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_NET_IID_EUI64=1` | `unit/ports/idemip/test_idemip_net_iid_eui64` | The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. |
 | `native_idemip_net_ip4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_ip4` | The IPv4 send path of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_nd6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_nd6` | The Neighbor Discovery of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_pmtu4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu4` | Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. |
-| `native_idemip_net_pmtu6` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_pmtu6` | Path MTU Discovery over IPv6 in the idemIP adapter on the host, against the peer as a router. |
 | `native_idemip_net_refusals` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_refusals` | The errors of the idemIP adapter. |
 | `native_idemip_net_static4` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/idemip/test_idemip_net_static4` | The static IPv4 address of the idemIP adapter on the host, against the peer. |
 | `native_idemip_net_tcp_icmp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/ports/idemip/test_idemip_net_tcp_icmp` | The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. |
@@ -290,13 +286,13 @@ The native test matrix has **459 environments**, one for each feature. [`harness
 | `native_log_frames` | `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_INFO` | `unit/src/shared/log/test_log` | Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor. |
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
 | `native_lonworks` | `PROTOCORE_ENABLE_LONWORKS=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/fieldbus/lonworks/test_lonworks` | LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
 | `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
 | `native_lwm2m_tlv_codec` | `PROTOCORE_ENABLE_LWM2M=1` | `unit/src/services/iot/lwm2m/test_lwm2m_tlv` | OMA LwM2M TLV codec (services/iot/lwm2m), OMA-TS-LightweightM2M_Core-V1_2-20201110-A sec 7.4.5. |
 | `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
 | `native_mbus` | `PROTOCORE_ENABLE_MBUS=1` | `unit/src/services/fieldbus/mbus/test_mbus` | Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus). |
 | `native_md_kat` | default | `unit/src/crypto/hash/test_smb_crypto` | MD4, MD5 and HMAC-MD5 (crypto/hash/md.h), the legacy digests NTLM needs. |
@@ -371,7 +367,6 @@ The native test matrix has **459 environments**, one for each feature. [`harness
 | `native_quic_crypto_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_crypto` | QUIC packet protection (network_drivers/presentation/http/http3/quic_crypto, RFC 9001 sec 5). |
 | `native_quic_frame_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_frame` | QUIC frame coding (network_drivers/presentation/http/http3/quic_frame, RFC 9000 sec 19). |
 | `native_quic_packet_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_packet` | QUIC packet headers and packet-number coding (network_drivers/presentation/http/http3/quic_packet, RFC 9000 sec 17). |
-| `native_quic_pn` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_pn` | QUIC packet numbers: the packets that came, the ones in flight, ACK ranges and loss. |
 | `native_quic_server` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/quic_server/test_quic_server` | HTTP/3 server glue (network_drivers/presentation/http/http3/quic_server): the UDP-facing pool that routes datagrams by Destination Connection ID to a pool of QuicConn + H3Conn engines. |
 | `native_quic_tls_pqc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_WORKER_TASK_STACK=16384`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_tls` | TLS 1.3 QUIC handshake with the X25519MLKEM768 post-quantum hybrid group (IANA 0x11ec, PROTOCORE_ENABLE_PQC_KEX=1). |
 | `native_quic_tls_rfc` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_quic_tls` | The TLS 1.3 server handshake state machine QUIC runs (network_drivers/presentation/http/http3/quic_tls, RFC 9001 / RFC 8446). |
@@ -393,14 +388,14 @@ The native test matrix has **459 environments**, one for each feature. [`harness
 | `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 | `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
 | `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
 | `native_sb_modbus` | `PROTOCORE_ENABLE_SOUTHBOUND=1`, `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/southbound/sb_modbus/test_sb_modbus` | Modbus-master southbound driver adapter (services/southbound/sb_modbus): binds the transport-agnostic Modbus TCP master codec into the southbound driver framework. |
@@ -496,14 +491,14 @@ The native test matrix has **459 environments**, one for each feature. [`harness
 | `native_system_esp` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_esp` | ESP packet transform with AES-256-GCM (services/system/esp). |
 | `native_system_ipsec_db` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_ipsec_db` | IPsec SPD + SAD (services/system/esp/ipsec_db). |
 | `native_tcp` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `env/transport/test_tcp_callbacks` | The TCP path a stack drives, run on the host against the pcb driver in test/core_setup/hal/host. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_tcp_client` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/transport/tcp/client/test_tcp_client` | tcp_client.h. |
 | `native_tcp_conn` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_conn` | tcp_conn.h. |
 | `native_tcp_evt` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp_evt` | tcp_evt.h. |
 | `native_tcp_listener` | `PROTOCORE_ENABLE_ACCEPT_THROTTLE=1`, `PROTOCORE_ENABLE_PER_IP_THROTTLE=1`, `PROTOCORE_ENABLE_IP_ALLOWLIST=1`, `PROTOCORE_ACCEPT_THROTTLE_MAX=3`, `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_MAX=2`, `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS=1000`, `PROTOCORE_PER_IP_THROTTLE_SLOTS=4`, `PROTOCORE_IP_ALLOWLIST_SLOTS=4`, `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_listener` | tcp_listener.h: the accept callback, listener lifecycle, per-listener event queues, and the accept-time gates. |
 | `native_tcp_ns` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/tcp/test_tcp` | tcp.h. |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_tcp_secure` | `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/transport/tcp/protocol/test_tcp_secure` | The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls. |
 | `native_telemetry` | `PROTOCORE_ENABLE_TELEMETRY=1` | `unit/src/services/iot/telemetry/test_telemetry` | Telemetry math (services/iot/telemetry): moving-window stats, rate-of-change, and totalizer. |
 | `native_telnet` | `PROTOCORE_ENABLE_TELNET=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/telnet/test_telnet` | Telnet server (RFC 854 IAC negotiation + line edits) wired through the real transport ring buffer; output checked via the tcp_write capture mock. |
@@ -791,7 +786,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6798 test cases**, in **396** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6772 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -27785,7 +27780,7 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_congestion (7 tests)</b></summary>
+<summary><b>test_idemip_net_congestion (2 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_window_grows_past_the_flight_of_a_timeout</b></summary>
@@ -27803,51 +27798,6 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `Assert not null (pcb)`
       * `TEST_ASSERT_EQUAL_UINT32(CONGESTION_STORAGE_SEGMENTS * CONGESTION_WRITE, host_peer_held(conn));`
       * `TEST_ASSERT_GREATER_OR_EQUAL_UINT32(((7u * CONGESTION_STORAGE_SEGMENTS) / 10u) * CONGESTION_WRITE,`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_probe_finds_a_window_whose_update_is_lost</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (0u, host_peer_probes())`
-      * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_NET_SND_BYTES, protocore_net_sndbuf(pcb));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_peer_that_answers_its_probes_keeps_the_connection</b></summary>
-
-    * **Assertions**:
-      * `Assert greater than uint (5u, probes)`
-      * `Assert less than uint (60u, probes)`
-      * `Assert equal ptr (pcb, host_peer_stack_pcb(conn))`
-      * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_NET_SND_BYTES, protocore_net_sndbuf(pcb));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_peer_that_answers_no_probe_loses_the_connection</b></summary>
-
-    * **Assertions**:
-      * `Assert null (host_peer_stack_pcb(conn))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_window_below_one_segment_does_not_stop_the_data</b></summary>
-
-    * **Assertions**:
-      * `Assert not null (pcb)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(pcb, s_text, (uint16_t)CONGESTION_WRITE, 0u))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_output(pcb))`
-      * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_NET_SND_BYTES, protocore_net_sndbuf(pcb));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_part_of_a_segment_goes_again</b></summary>
-
-    * **Assertions**:
-      * `Assert not null (pcb)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(pcb, s_text, (uint16_t)CONGESTION_WRITE, 0u))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_output(pcb))`
-      * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_NET_SND_BYTES, protocore_net_sndbuf(pcb));`
   </details>
 
 </details>
@@ -28014,145 +27964,6 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `Assert not equal (0u, host_peer_dhcp6_info_requests())`
       * `Assert false (protocore_net_ntp_server_get(&server))`
       * `Assert true (protocore_net_ntp_server_get(&server))`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_idemip_net_fragments (8 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_an_ipv4_datagram_arrives_whole_in_each_order_of_its_fragments</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_an_ipv6_packet_arrives_whole_in_each_order_of_its_fragments</b> &mdash; <i>RFC 6946: a packet with a Fragment header can have one fragment alone.</i></summary>
-
-    * **Objective**: RFC 6946: a packet with a Fragment header can have one fragment alone.
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_extension_headers_before_the_fragment_header_stay</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_each_datagram_gives_its_buffers_back</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_datagram_longer_than_a_frame_goes_to_no_socket</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (0u, s_heard)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_whole_datagram_keeps_the_congestion_mark</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (before + 1u, error.count)`
-      * `TEST_ASSERT_EQUAL_UINT8(CE, error.quoted_traffic);`
-      * `TEST_ASSERT_EQUAL_UINT16(header[i] + 1008u, error.quoted_len);`
-      * `Assert equal uint (before + 1u, host_peer_ip_error().count)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_timeout_answers_the_source_of_the_first_fragment</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint message (before, host_peer_ip_error().count, "no first fragment came")`
-      * `Assert equal uint (before + 1u, error.count)`
-      * `TEST_ASSERT_EQUAL_UINT8(type[i], error.type);`
-      * `TEST_ASSERT_EQUAL_UINT8(1u, error.code);`
-      * `Assert equal uint (0u, s_heard)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_errors_have_a_rate_limit</b></summary>
-
-    * **Assertions**:
-      * `Assert not equal uint (0u, answered)`
-      * `Assert less than uint message (64u, answered, "each datagram drew an error")`
-      * `Assert equal uint (before + answered + 1u, host_peer_ip_error().count)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_idemip_net_gateway4 (7 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_redirect_changes_the_first_hop_of_one_destination</b></summary>
-
-    * **Assertions**:
-      * `Assert true (reaches(GATEWAY4_FAR))`
-      * `TEST_ASSERT_NOT_EQUAL_HEX32(GATEWAY4_OTHER, before);`
-      * `Assert true (reaches(GATEWAY4_FAR + 1u))`
-      * `TEST_ASSERT_EQUAL_HEX32(before, host_peer_arp_target());`
-      * `TEST_ASSERT_EQUAL_HEX32(GATEWAY4_OTHER, host_peer_arp_target());`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_redirect_of_another_host_changes_nothing</b></summary>
-
-    * **Assertions**:
-      * `Assert true (reaches(GATEWAY4_FAR))`
-      * `TEST_ASSERT_NOT_EQUAL_HEX32(GATEWAY4_OTHER, host_peer_arp_target());`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_each_later_redirect_has_a_row</b> &mdash; <i>The one before the last lost its row, and it goes to the default gateway again.</i></summary>
-
-    * **Objective**: The one before the last lost its row, and it goes to the default gateway again.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(GATEWAY4_OTHER + (i % 100u), host_peer_arp_target());`
-      * `Assert true (reaches(GATEWAY4_FAR))`
-      * `TEST_ASSERT_NOT_EQUAL_HEX32(GATEWAY4_OTHER + 120u, host_peer_arp_target());`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_silent_gateway_gets_one_probe</b></summary>
-
-    * **Assertions**:
-      * `Assert true (reaches(GATEWAY4_FAR))`
-      * `Assert equal uint (0u, probes())`
-      * `Assert equal uint (0u, probes())`
-      * `Assert true (reaches(GATEWAY4_FAR))`
-      * `Assert equal uint (1u, host_peer_echo_requests(&target))`
-      * `TEST_ASSERT_EQUAL_HEX32(HOST_PEER_GATEWAY, target);`
-      * `Assert true (reaches(GATEWAY4_FAR))`
-      * `Assert equal uint (1u, probes())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_connection_through_the_gateway_draws_no_probe</b> &mdash; <i>With a mask of 32 bits, the peer is on another network.</i></summary>
-
-    * **Objective**: With a mask of 32 bits, the peer is on another network.
-    * **Assertions**:
-      * `Assert true (protocore_net_set_addr4(HOST_PEER_STACK_IP, 0xFFFFFFFFu, HOST_PEER_GATEWAY))`
-      * `Assert not null (pcb)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(pcb, "x", 1u, 0u))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_output(pcb))`
-      * `Assert equal uint (0u, probes())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_dead_gateway_gives_way_to_the_other_one</b></summary>
-
-    * **Assertions**:
-      * `Assert false (reaches(GATEWAY4_FAR))`
-      * `Assert true (arrived)`
-      * `Assert true (reaches(GATEWAY4_FAR))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_routes_come_back_with_the_link</b></summary>
-
-    * **Assertions**:
-      * `Assert true (reaches(GATEWAY4_FAR))`
   </details>
 
 </details>
@@ -28659,62 +28470,6 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_ERR_CONN, send_octets(pcb, (uint16_t)PMTU4_LONG))`
       * `Assert equal int (PROTOCORE_NET_OK, send_datagram(pcb))`
       * `Assert true (only_datagram()->df)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_idemip_net_pmtu6 (5 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_too_big_lowers_the_segment_size</b></summary>
-
-    * **Assertions**:
-      * `Assert true (host_peer_ipv6_up(NULL))`
-      * `Assert true (host_peer_too_bigs() >= 1u)`
-      * `Assert equal uint (2u * PMTU6_WRITE, tcp_captured_len())`
-      * `Assert equal uint (PMTU6_TEXT_MAX, host_peer_tcp_text_max())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_forged_too_big_is_ignored</b></summary>
-
-    * **Assertions**:
-      * `Assert true (host_peer_ipv6_up(NULL))`
-      * `Assert true (host_peer_too_bigs() >= 1u)`
-      * `Assert equal uint (PMTU6_WRITE, tcp_captured_len())`
-      * `Assert equal uint (PMTU6_WRITE, host_peer_tcp_text_max())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_estimate_returns_to_the_link_after_the_timeout</b></summary>
-
-    * **Assertions**:
-      * `Assert true (host_peer_ipv6_up(NULL))`
-      * `Assert equal uint (PMTU6_TEXT_MAX, host_peer_tcp_text_max())`
-      * `Assert equal uint (PMTU6_WRITE, host_peer_tcp_text_max())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_mtu_of_an_advertisement_bounds_a_segment</b></summary>
-
-    * **Assertions**:
-      * `Assert true (host_peer_ipv6_up(NULL))`
-      * `Assert equal uint (0u, host_peer_too_bigs())`
-      * `Assert equal uint (PMTU6_WRITE, tcp_captured_len())`
-      * `Assert equal uint (PMTU6_TEXT_MAX, host_peer_tcp_text_max())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_mtu_of_an_advertisement_bounds_a_datagram</b> &mdash; <i>Explicit cast narrows the length, which is below 65536</i></summary>
-
-    * **Objective**: Explicit cast narrows the length, which is below 65536
-    * **Assertions**:
-      * `Assert true (host_peer_ipv6_up(NULL))`
-      * `Assert not null (pcb)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, PMTU6_UDP_PORT))`
-      * `Assert not null (b)`
-      * `Assert equal int (past == 0u ? PROTOCORE_NET_OK : PROTOCORE_NET_ERR_CONN, sent)`
   </details>
 
 </details>
@@ -49667,7 +49422,7 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_conn (69 tests)</b></summary>
+<summary><b>test_quic_conn (79 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_full_handshake_and_stream</b></summary>
@@ -50453,6 +50208,109 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX32(CTL_HANDSHAKE_DONE, g_qc.control_due & CTL_HANDSHAKE_DONE);`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_first_packet_is_new</b></summary>
+
+    * **Assertions**:
+      * `Assert false (pn_duplicate(&g_rx, 0u))`
+      * `Assert true (pn_duplicate(&g_rx, 0u))`
+      * `Assert false (pn_duplicate(&g_rx, 1u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_first_packet_with_a_high_number</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(1000u, g_rx.largest);`
+      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
+      * `Assert false (pn_duplicate(&g_rx, 999u))`
+      * `Assert true (pn_duplicate(&g_rx, 1000u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_packets_out_of_order</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT64(6u, g_rx.largest);`
+      * `TEST_ASSERT_EQUAL_HEX64(0xBu, g_rx.seen); // 6, 5 and 3`
+      * `Assert false (pn_duplicate(&g_rx, 4u))`
+      * `Assert true (pn_duplicate(&g_rx, 3u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_window_edges</b> &mdash; <i>A step of the full window leaves only the new packet.</i></summary>
+
+    * **Objective**: A step of the full window leaves only the new packet.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX64(0x8000000000000001u, g_rx.seen);`
+      * `Assert false (pn_duplicate(&g_rx, 1u))`
+      * `TEST_ASSERT_EQUAL_HEX64(3u, g_rx.seen);`
+      * `Assert true (pn_duplicate(&g_rx, 0u))`
+      * `Assert false (pn_duplicate(&g_rx, 1u))`
+      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
+      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_table_has_room_until_it_is_full</b></summary>
+
+    * **Assertions**:
+      * `Assert true (pn_room(&g_tx))`
+      * `Assert false (pn_room(&g_tx))`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_ack_removes_only_what_it_has</b> &mdash; <i>The same ACK again removes nothing.</i></summary>
+
+    * **Objective**: The same ACK again removes nothing.
+    * **Assertions**:
+      * `Assert true (verdict.progress)`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, verdict.lost.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(4u, pn_waiting(&g_tx).control);`
+      * `Assert false (pn_acked(&g_tx, &ack).progress)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_ack_ranges</b> &mdash; <i>8 and 7, then 4, then 2 and 1.</i></summary>
+
+    * **Objective**: 8 and 7, then 4, then 2 and 1.
+    * **Assertions**:
+      * `Assert true (verdict.progress)`
+      * `TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), verdict.lost.streams); // three or more before 8`
+      * `TEST_ASSERT_EQUAL_HEX32(1u << 6, pn_waiting(&g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_ranges_round_trip</b></summary>
+
+    * **Assertions**:
+      * `Assert true (n > 0u)`
+      * `Assert equal uint (n, QuicFrame.parse(quic_frame_work, frame, n, &f))`
+      * `TEST_ASSERT_EQUAL_UINT64(2u, f.ack.range_count);`
+      * `Assert equal (came, pn_acked(&g_tx, &f.ack).progress)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_loss_needs_three_later_packets</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(0u, pn_acked(&g_tx, &ack).lost.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, pn_waiting(&g_tx).streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, pn_acked(&g_tx, &ack).lost.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_pn_lose_and_forget</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX32(2u, left.streams);`
+      * `TEST_ASSERT_EQUAL_HEX32(1u, left.control);`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, pn_waiting(&g_tx).streams | pn_waiting(&g_tx).control);`
+  </details>
+
 </details>
 
 <details>
@@ -51035,114 +50893,6 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `Assert false (quic_packet_ok)`
       * `Assert false (quic_packet_ok)`
       * `Assert false (quic_packet_ok)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_quic_pn (10 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_first_packet_is_new</b></summary>
-
-    * **Assertions**:
-      * `Assert false (QuicPn.duplicate(work, &g_rx, 0u))`
-      * `Assert true (QuicPn.duplicate(work, &g_rx, 0u))`
-      * `Assert false (QuicPn.duplicate(work, &g_rx, 1u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_first_packet_with_a_high_number</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT64(1000u, g_rx.largest);`
-      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
-      * `Assert false (QuicPn.duplicate(work, &g_rx, 999u))`
-      * `Assert true (QuicPn.duplicate(work, &g_rx, 1000u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_packets_out_of_order</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT64(6u, g_rx.largest);`
-      * `TEST_ASSERT_EQUAL_HEX64(0xBu, g_rx.seen); // 6, 5 and 3`
-      * `Assert false (QuicPn.duplicate(work, &g_rx, 4u))`
-      * `Assert true (QuicPn.duplicate(work, &g_rx, 3u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_window_edges</b> &mdash; <i>A step of the full window leaves only the new packet.</i></summary>
-
-    * **Objective**: A step of the full window leaves only the new packet.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX64(0x8000000000000001u, g_rx.seen);`
-      * `Assert false (QuicPn.duplicate(work, &g_rx, 1u))`
-      * `TEST_ASSERT_EQUAL_HEX64(3u, g_rx.seen);`
-      * `Assert true (QuicPn.duplicate(work, &g_rx, 0u))`
-      * `Assert false (QuicPn.duplicate(work, &g_rx, 1u))`
-      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
-      * `TEST_ASSERT_EQUAL_HEX64(1u, g_rx.seen);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_table_has_room_until_it_is_full</b></summary>
-
-    * **Assertions**:
-      * `Assert true (QuicPn.room(work, &g_tx))`
-      * `Assert false (QuicPn.room(work, &g_tx))`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.waiting(work, &g_tx).streams);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_ack_removes_only_what_it_has</b> &mdash; <i>The same ACK again removes nothing.</i></summary>
-
-    * **Objective**: The same ACK again removes nothing.
-    * **Assertions**:
-      * `Assert true (verdict.progress)`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, verdict.lost.streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.waiting(work, &g_tx).streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(4u, QuicPn.waiting(work, &g_tx).control);`
-      * `Assert false (QuicPn.acked(work, &g_tx, &ack).progress)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_ack_ranges</b> &mdash; <i>8 and 7, then 4, then 2 and 1.</i></summary>
-
-    * **Objective**: 8 and 7, then 4, then 2 and 1.
-    * **Assertions**:
-      * `Assert true (verdict.progress)`
-      * `TEST_ASSERT_EQUAL_HEX32((1u << 5) | (1u << 3) | (1u << 0), verdict.lost.streams); // three or more before 8`
-      * `TEST_ASSERT_EQUAL_HEX32(1u << 6, QuicPn.waiting(work, &g_tx).streams);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_ranges_round_trip</b></summary>
-
-    * **Assertions**:
-      * `Assert true (n > 0u)`
-      * `Assert equal uint (n, QuicFrame.parse(work, frame, n, &f))`
-      * `TEST_ASSERT_EQUAL_UINT64(2u, f.ack.range_count);`
-      * `Assert equal (came, QuicPn.acked(work, &g_tx, &f.ack).progress)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_loss_needs_three_later_packets</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0u, QuicPn.acked(work, &g_tx, &ack).lost.streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.waiting(work, &g_tx).streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, QuicPn.acked(work, &g_tx, &ack).lost.streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, QuicPn.waiting(work, &g_tx).streams);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_lose_and_forget</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(2u, left.streams);`
-      * `TEST_ASSERT_EQUAL_HEX32(1u, left.control);`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, QuicPn.waiting(work, &g_tx).streams | QuicPn.waiting(work, &g_tx).control);`
   </details>
 
 </details>
@@ -64441,7 +64191,7 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp (34 tests)</b></summary>
+<summary><b>test_tcp (33 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_refused_syn_ack_gives_its_tcb_back</b></summary>
@@ -64449,17 +64199,6 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
     * **Assertions**:
       * `Assert true message (host_peer_syn_refused(80u), "a SYN found no free TCB")`
       * `Assert not equal int (-1, host_peer_connect(80u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_lone_segment_gets_its_ack_in_less_than_half_a_second</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (4u, host_peer_send(conn, "ping", 4u))`
-      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the ACK of a lone segment did not go out");`
-      * `Assert equal uint (4u, host_peer_send(conn, "ping", 4u))`
-      * `Assert true (ConnPoolV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, host_peer_unacked(conn), "the data carried no ACK");`
   </details>
 
   <details style="margin-left: 20px;">
@@ -64685,15 +64424,14 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
     <summary><b>test_ack_consumed_reopens_the_window</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (sizeof(payload), host_peer_send(conn, payload, sizeof(payload)))`
-      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));`
+      * `Assert equal uint (16, host_peer_send(conn, payload, sizeof(payload)))`
+      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - 16, host_peer_window(conn));`
       * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_connection_over_ipv6_is_accepted_and_carries_text</b> &mdash; <i>A read of less than half of the buffer leaves the right edge of the window where it is (RFC 9293 sec 3.8.6.2.2)</i></summary>
+    <summary><b>test_a_connection_over_ipv6_is_accepted_and_carries_text</b></summary>
 
-    * **Objective**: A read of less than half of the buffer leaves the right edge of the window where it is (RFC 9293 sec 3.8.6.2.2)
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(NULL))`
       * `Assert not equal int (-1, conn)`
@@ -64702,7 +64440,7 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(peer6, conn_pool[0].pcb->remote_ip.bytes, 16);`
       * `Assert equal uint (sizeof(payload), host_peer_send(conn, payload, sizeof(payload)))`
       * `Assert equal memory (payload, got, sizeof(payload))`
-      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -64996,16 +64734,15 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_window_reopens_in_steps_by_what_was_read</b> &mdash; <i>The eighth read of 70 octets completes the step.</i></summary>
+    <summary><b>test_the_window_reopens_by_exactly_what_was_read</b></summary>
 
-    * **Objective**: The eighth read of 70 octets completes the step.
     * **Assertions**:
       * `Assert equal uint (200, host_peer_send(conn, g_payload, 200))`
       * `Assert equal uint (70, TcpClientV.n)`
-      * `TEST_ASSERT_EQUAL_UINT32(open_wnd - 600u, host_peer_window(conn)); // 70 octets are less than one step`
-      * `Assert equal uint (530, TcpClientV.n)`
-      * `Assert equal uint (600, drained)`
-      * `TEST_ASSERT_EQUAL_UINT32(open_wnd - 40u, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(open_wnd - 200u + 70u, host_peer_window(conn));`
+      * `Assert equal uint (130, TcpClientV.n)`
+      * `Assert equal uint (200, drained)`
+      * `TEST_ASSERT_EQUAL_UINT32(open_wnd, host_peer_window(conn)); // reopened == consumed, exactly`
   </details>
 
   <details style="margin-left: 20px;">
@@ -65121,24 +64858,22 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_window_reopens_in_steps_by_the_bytes_consumed</b> &mdash; <i>Bytes still unread stay charged against the window.</i></summary>
+    <summary><b>test_window_reopens_by_exactly_the_bytes_consumed</b> &mdash; <i>Bytes still unread stay charged against the window.</i></summary>
 
     * **Objective**: Bytes still unread stay charged against the window.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200, host_peer_window(conn));`
       * `Assert equal uint (80, ConnPoolV.n)`
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));`
-      * `Assert equal uint (sizeof(rest), ConnPoolV.n)`
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600 + WINDOW_STEP, host_peer_window(conn));`
-      * `Assert equal uint (600 - WINDOW_STEP, ConnPoolV.n)`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200 + 80, host_peer_window(conn));`
+      * `Assert equal uint (120, ConnPoolV.n)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_ack_with_nothing_consumed_issues_no_window_update</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 32, host_peer_window(conn));`
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 32, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -65146,8 +64881,7 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
 
     * **Objective**: The window that opened again is the window now, less what the unread octets left of it.
     * **Assertions**:
-      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(consumed_total, opened);`
-      * `TEST_ASSERT_LESS_THAN_UINT32(WINDOW_STEP, consumed_total - opened);`
+      * `TEST_ASSERT_EQUAL_UINT32(consumed_total, host_peer_window(conn) + delivered_total - RING_USABLE);`
       * `Assert true (ConnPoolV.n <= RING_USABLE)`
   </details>
 
@@ -65170,9 +64904,8 @@ A full directory of all **6798 test cases**, in **396** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));`
       * `Assert equal uint (64, ConnPoolV.n)`
       * `Assert equal uint (64, ConnPoolV.n)`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 64);`
-      * `Assert equal uint (WINDOW_STEP, ConnPoolV.n)`
       * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 64);`
   </details>
 
   <details style="margin-left: 20px;">

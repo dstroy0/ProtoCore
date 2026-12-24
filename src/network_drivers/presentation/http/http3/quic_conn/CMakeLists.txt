@@ -11,7 +11,6 @@ protocore_add_module(network_drivers/presentation/http/http3/quic_conn
     network_drivers/presentation/http/http3/quic_crypto
     network_drivers/presentation/http/http3/quic_frame
     network_drivers/presentation/http/http3/quic_packet
-    network_drivers/presentation/http/http3/quic_pn
     network_drivers/presentation/http/http3/quic_tls
     network_drivers/presentation/http/http3/quic_varint
 )
