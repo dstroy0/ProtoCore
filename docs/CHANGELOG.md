@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`cbdabba`](https://github.com/dstroy0/ProtoCore/commit/cbdabba00f472d4d3669b7c61483fb2526110cef))
 - update CHANGELOG.md [skip ci] ([`94cd43a`](https://github.com/dstroy0/ProtoCore/commit/94cd43a09b2164779983a480fcec2c54c435eb30))
 - update test report + coverage [skip ci] ([`e67e847`](https://github.com/dstroy0/ProtoCore/commit/e67e8471b0dd4e0efe609ddbe181b9f44cfa9b38))
 - update CHANGELOG.md [skip ci] ([`82e8580`](https://github.com/dstroy0/ProtoCore/commit/82e85804dcfeb6648153d3fda525554d7fcc4807))
@@ -42,6 +43,10 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The dependency idemIP is at 1a056f7. ([`456f2b7`](https://github.com/dstroy0/ProtoCore/commit/456f2b75b76f1f9d6d1af44189453b19a5742e15))
+- The file server obeys If-Range, the weight of gzip and the three date forms, and a body that ends early closes the connection. ([`c5e6df9`](https://github.com/dstroy0/ProtoCore/commit/c5e6df965707f5cd96d1a6b619f4a61d004de622))
+- An answer to a request that does not parse has no header of the client that had the connection before. ([`93d9692`](https://github.com/dstroy0/ProtoCore/commit/93d96922235157027bd6c029963dc739ea4b48b9))
+- The JSON reader gives a string or a number whole or not at all, and the writer puts each piece whole. ([`b50ea99`](https://github.com/dstroy0/ProtoCore/commit/b50ea9964258c3f29352c660c549bd582f0b4c68))
 - The TLS client cuts no server name and no protocol name, and a client with no TLS 1.3 gets a protocol_version alert. ([`fb78abf`](https://github.com/dstroy0/ProtoCore/commit/fb78abf96f5afc6670203d9980a91a160851f45c))
 - The dependency idemIP is at 1285023. ([`c12251f`](https://github.com/dstroy0/ProtoCore/commit/c12251f58909cd6dfcbb68fd2f08dbaf280b01e7))
 - The SMB client signs each SMB 3.1.1 session, sends no data in the clear when the caller wants encryption, and reads the answer behind STATUS_PENDING. ([`2073912`](https://github.com/dstroy0/ProtoCore/commit/2073912f63f3ccfa72ae81468540374817def60c))
@@ -129,6 +134,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`a07dc8d`](https://github.com/dstroy0/ProtoCore/commit/a07dc8dd49868466c3e702c7ca80c7fe0a44a01d))
 - update the ESP32 build footprint table [skip ci] ([`c1c016b`](https://github.com/dstroy0/ProtoCore/commit/c1c016b0286f71b217325e8fa79fbd5be0c1c239))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`ba6c065`](https://github.com/dstroy0/ProtoCore/commit/ba6c0654e85f8ff281a61c8003dc1a169bf144d5))
 - update the ESP32 build footprint table [skip ci] ([`1c9254c`](https://github.com/dstroy0/ProtoCore/commit/1c9254c4932be495da3052f35a48a6d358525706))
