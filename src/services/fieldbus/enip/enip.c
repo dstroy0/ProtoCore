@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -182,15 +182,15 @@ void protocore_enip_build_send_rr_data(const uint8_t *work)
     const uint8_t *cip = EnipV.build_send_rr_data_args.cip;
     size_t cip_len = EnipV.build_send_rr_data_args.cip_len;
 
-    if (!buf || (cip_len && !cip) || cip_len > 0xFFFF)
+    // command data: interface handle(4) + timeout(2) + CPF{ count(2) + null item(4) + unconn item(4+cip) }
+    const size_t fixed_len = 4 + 2 + 2 + 4 + 4;
+    if (!buf || (cip_len && !cip) || cip_len > 0xFFFF - fixed_len) // the length field has 16 bits
     {
         EnipV.n = 0;
         return;
     }
-    // command data: interface handle(4) + timeout(2) + CPF{ count(2) + null item(4) + unconn item(4+cip) }
-    size_t data_len = 4 + 2 + 2 + 4 + 4 + cip_len;
-    size_t total = EIP_HEADER_SIZE + data_len;
-    if (total > cap || data_len > 0xFFFF)
+    const size_t data_len = fixed_len + cip_len;
+    if (EIP_HEADER_SIZE + data_len > cap)
     {
         EnipV.n = 0;
         return;
@@ -211,13 +211,8 @@ void protocore_enip_build_send_rr_data(const uint8_t *work)
     EnipV.build_args.h = &h;
     EnipV.build_args.data = NULL;
     EnipV.build_args.data_len = 0;
-    protocore_enip_build(work);
+    protocore_enip_build(work); // the 24-octet header alone, and it fits
     EnipV.build_args.h = NULL;
-    if (EnipV.n == 0) // writes only the 24-octet header, length 0
-    {
-        EnipV.n = 0;
-        return;
-    }
     // Patch the length field (offset 2) to the real command-data length.
     put16(buf + 2, (uint16_t)data_len);
 
@@ -299,7 +294,7 @@ void protocore_enip_parse_list_identity(const uint8_t *work)
                 return;
             }
             uint8_t name_len = it[32];
-            if ((size_t)ilen < (size_t)34 + name_len) // + the name + the trailing state octet
+            if ((size_t)ilen < (size_t)34 + name_len) // + the name + the state octet at the end
             {
                 EnipV.ok = EMBED_FALSE;
                 return;
