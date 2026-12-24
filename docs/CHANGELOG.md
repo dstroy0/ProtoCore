@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`c815570`](https://github.com/dstroy0/ProtoCore/commit/c81557061e4ca441f6e17a1210068abd598fe4a4))
+- update CHANGELOG.md [skip ci] ([`1015529`](https://github.com/dstroy0/ProtoCore/commit/10155295e97ecb5ed0401022dfa7ecb03fd7be1f))
 - update CHANGELOG.md [skip ci] ([`9bfaf12`](https://github.com/dstroy0/ProtoCore/commit/9bfaf127e3f2067e252b740f1fdbd566586407be))
 - update CHANGELOG.md [skip ci] ([`de9c673`](https://github.com/dstroy0/ProtoCore/commit/de9c673796f9896db0003f99486d52b9e7b7aaf7))
 - update test report + coverage [skip ci] ([`5deb718`](https://github.com/dstroy0/ProtoCore/commit/5deb718fd0df24bd2e99e140432752d484abf597))
@@ -15,6 +17,9 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Both SSH roles offer the strict key exchange, and a packet from an attacker in the first exchange ends the connection. ([`851a195`](https://github.com/dstroy0/ProtoCore/commit/851a195b43e7e75785f79e666d73599bc360c79e))
+- An SFTP server answers a request only when the send buffer has room, and a large download does not stop. ([`19b9673`](https://github.com/dstroy0/ProtoCore/commit/19b967394d3d940117e1240f56b30af859500c76))
+- An SSH server that starts a key exchange answers the messages in flight after it, and it waits for a pause in the data. ([`0744135`](https://github.com/dstroy0/ProtoCore/commit/07441350fd73369bda80077b4f5e5a2fb40ca9ae))
 - An SSH server counts the packets of its re-key limit from the last key exchange, and not from the start of the connection. ([`7689f0a`](https://github.com/dstroy0/ProtoCore/commit/7689f0a39e321a7ae0cc336e4f258156b6db8e41))
 - The SSH layer sends no channel message in a key exchange, and each octet, EOF and CLOSE goes out after it. ([`d903ae6`](https://github.com/dstroy0/ProtoCore/commit/d903ae671556391724399a5b5ac16ae48912ab1a))
 - Take idemIP 470d48d. ([`1191d3a`](https://github.com/dstroy0/ProtoCore/commit/1191d3aeda69e504be159c9ba44383c98257f40b))
@@ -45,6 +50,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`07f192a`](https://github.com/dstroy0/ProtoCore/commit/07f192a1b2615b9b026d649fe2c9593cc3077308))
 - update the ESP32 build footprint table [skip ci] ([`88339f6`](https://github.com/dstroy0/ProtoCore/commit/88339f683ce83a61876da786a510768306ec58a5))
 - update the ESP32 build footprint table [skip ci] ([`3f91157`](https://github.com/dstroy0/ProtoCore/commit/3f9115746231ecf778d807e6202d6a5bc0910ad8))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`18078a0`](https://github.com/dstroy0/ProtoCore/commit/18078a033f8154258901fab552168c0969829782))
