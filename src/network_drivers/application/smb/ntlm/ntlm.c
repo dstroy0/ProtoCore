@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,10 +95,10 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
     return EMBED_TRUE;
 }
 
-// HMAC-MD5 over a two-part message (the key here is always the 16-byte NTOWFv2, < 64 bytes,
-// so no key-shortening is needed).
-static void protocore_hmac_md5_2(const uint8_t key[16], const uint8_t *m1, size_t l1, const uint8_t *m2, size_t l2,
-                                 uint8_t out[16])
+// HMAC-MD5 over a message of two parts. The key is the NTOWFv2 of 16 octets, which fits one MD5 block as it is. The
+// digest runs in @p digest_work, a borrow of PROTOCORE_MD_BORROW octets.
+static void protocore_hmac_md5_2(uint8_t *digest_work, const uint8_t key[16], const uint8_t *m1, size_t l1,
+                                 const uint8_t *m2, size_t l2, uint8_t out[16])
 {
     uint8_t ipad[64];
     uint8_t opad[64];
@@ -109,39 +109,27 @@ static void protocore_hmac_md5_2(const uint8_t key[16], const uint8_t *m1, size_
         opad[i] = (uint8_t)(k ^ 0x5c);
     }
     uint8_t inner[16];
-    mmgr_span w = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_MD_BORROW, protocore_secure_owner()),
-        .cap = PROTOCORE_MD_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
-    {
-        return;
-    }
-    Md.md5_init(w.buf);
+    Md.md5_init(digest_work);
     MdV.update_args.data = ipad;
     MdV.update_args.len = 64;
-    Md.update(w.buf);
+    Md.update(digest_work);
     MdV.update_args.data = m1;
     MdV.update_args.len = l1;
-    Md.update(w.buf);
-    if (m2 && l2)
-    {
-        MdV.update_args.data = m2;
-        MdV.update_args.len = l2;
-        Md.update(w.buf);
-    }
+    Md.update(digest_work);
+    MdV.update_args.data = m2;
+    MdV.update_args.len = l2;
+    Md.update(digest_work);
     MdV.final_args.out = inner;
-    Md.final(w.buf);
-    Md.md5_init(w.buf);
+    Md.final(digest_work);
+    Md.md5_init(digest_work);
     MdV.update_args.data = opad;
     MdV.update_args.len = 64;
-    Md.update(w.buf);
+    Md.update(digest_work);
     MdV.update_args.data = inner;
     MdV.update_args.len = 16;
-    Md.update(w.buf);
+    Md.update(digest_work);
     MdV.final_args.out = out;
-    Md.final(w.buf);
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
+    Md.final(digest_work);
 }
 
 size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const uint8_t *server_challenge,
@@ -173,28 +161,24 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = temp + k, .src = target_info, .bytes = ti_len);
     k += ti_len;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = temp + k, .val = 0,
-               .bytes = 4); // Z(4) trailer; temp_len (line 83) already accounts for it. Thus k is done
+               .bytes = 4); // Z(4) ends temp, and temp_len counts it
 
+    // A full pool gives no proof and no session key. Then there is no response.
+    uint8_t *const digest_work =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_MD_BORROW, protocore_secure_owner());
+    if (digest_work == NULL)
+    {
+        return 0;
+    }
     uint8_t ntproof[16];
-    protocore_hmac_md5_2(owf, server_challenge, 8, temp, temp_len, ntproof);
+    protocore_hmac_md5_2(digest_work, owf, server_challenge, 8, temp, temp_len, ntproof);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = ntproof, .bytes = 16); // out = NTProofStr || temp
+    // SessionBaseKey = HMAC-MD5(NTOWFv2, NTProofStr) (MS-NLMP sec 3.3.2)
     if (session_key)
     {
-        mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                                 .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
-                                     PROTOCORE_MD_BORROW, protocore_secure_owner()),
-                                 .cap = PROTOCORE_MD_BORROW);
-        if (EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
-        {
-            MdV.hmac_args.key = owf;
-            MdV.hmac_args.key_len = 16;
-            MdV.hmac_args.msg = ntproof;
-            MdV.hmac_args.msg_len = 16;
-            MdV.hmac_args.out = session_key;
-            Md.hmac_md5(w.buf);
-        }
-        protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
+        protocore_hmac_md5_2(digest_work, owf, ntproof, 8, ntproof + 8, 8, session_key);
     }
+    protocore_secure_guard()->buf_release(digest_work, protocore_secure_owner());
     return protocore_resp_len;
 }
 
@@ -207,9 +191,9 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
     {
         return 0;
     }
-    // Walk the AV_PAIR list (AvId u16, AvLen u16, Value[AvLen]), copying it and, if an MsvAvFlags pair
-    // (AvId 6) is present, OR-ing bit 0x2 into its 32-bit LE value in place. Track the EOL position so a
-    // missing pair can be inserted there.
+    // Copy the AV_PAIR list (AvId u16, AvLen u16, Value[AvLen]) and walk the copy. An MsvAvFlags pair (AvId 6) gets
+    // the bit 0x2 in its 32-bit LE value. The walk keeps the offset of the EOL, where a new pair goes when the list
+    // has none.
     if (ti_len > out_cap)
     {
         return 0;
@@ -242,9 +226,8 @@ size_t protocore_ntlm_set_mic_flag(const uint8_t *work, const uint8_t *target_in
     {
         return ti_len;
     }
-    // Insert a fresh MsvAvFlags pair (AvId 6, AvLen 4, value 0x00000002). A well-formed list has an EOL
-    // (AvId 0) terminator - splice the pair in just before it; a fixture without one (or that ran off the
-    // end) gets the pair appended at the tail, matching the pre-MIC pass-through leniency (never fail here).
+    // Put a new MsvAvFlags pair (AvId 6, AvLen 4, value 0x00000002) in the list. It goes in front of the EOL (AvId 0).
+    // A list with no EOL gets the pair at its end.
     if (ti_len + 8 > out_cap)
     {
         return 0;
@@ -271,7 +254,7 @@ void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const u
 {
     (void)work;
 
-    // HMAC-MD5(session_key, neg || chal || auth), streamed. The key is 16 bytes (< 64), no shortening.
+    // HMAC-MD5(session_key, neg || chal || auth), as a stream. The key of 16 octets fits one MD5 block as it is.
     uint8_t ipad[64];
     uint8_t opad[64];
     for (int i = 0; i < 64; i++)

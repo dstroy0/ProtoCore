@@ -4183,9 +4183,18 @@ send the READ / WRITE commands in a loop, in parts of the size of `PROTOCORE_SMB
 short read or at STATUS_END_OF_FILE, and a write makes the file size in the handle larger. Thus a device gets a
 small open/read/write/close interface, as POSIX has.
 
+An SMB 3.1.1 session has a signature on each message, also when the server does not require one (MS-SMB2
+§3.2.4.2.4). The client takes the last SESSION_SETUP response of a 3.1.1 server only with a correct
+signature. That shows a change to an earlier message on the way. An older dialect has signatures when the
+server requires them, and a guest session has none.
+
+The session or the share can turn on the encryption of SMB 3.1.1. `SmbConfig::encrypt` turns it on from
+TREE_CONNECT. A server with no cipher and a guest session then give `SMB_ERR_PROTOCOL`, and no request for
+the share goes out. When the server sends `STATUS_PENDING`, the client reads the final response after it.
+
 It works against a `send`/`recv` interface, and it does the Direct-TCP frame format itself. Thus a host test
 with a scripted mock SMB2 server covers the whole exchange from end to end: the handshake and the file
-transfer. That is `native_smb`, with 46 cases. One case is a write and then a read of the same bytes. On
+transfer. That is `native_smb`. One case is a write and then a read of the same bytes. On
 the device, it runs over `protocore_client`.
 
 **SMB 2.x message signatures.** The shared `protocore_sha256` / `protocore_hmac_sha256` (FIPS 180-4 + RFC 2104) come from `src/crypto`. A known answer test checks them against the FIPS and RFC 4231 vectors.

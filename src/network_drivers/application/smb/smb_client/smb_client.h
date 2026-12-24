@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_SMB_CLIENT_H
@@ -14,17 +14,16 @@ EMBED_BEGIN_DECLS
  * @brief SMB2 client dialogue engine (PROTOCORE_ENABLE_SMB) - drives the smb2 / ntlm / spnego wire
 codecs through a real session to open a file on a Windows share.
  *
- * The wire codecs (smb2.h, ntlm.h, ntlmssp.h, spnego.h) are pure builders/parsers; this ties them
- * into the actual exchange: NEGOTIATE, the two-round NTLMv2 SESSION_SETUP (SPNEGO-wrapped),
- * TREE_CONNECT to `\\server\share`, and CREATE to open the file - handing back a handle that
- * smb_read / smb_write / smb_close use. Like the SMTP engine it is written against a send/recv seam,
- * so the whole exchange is host-tested with a scripted mock SMB2 server (no real share).
+ * The wire codecs (smb2.h, ntlm.h, ntlmssp.h, spnego.h) build and parse messages. This module runs the exchange
+ * with them. The steps are NEGOTIATE, the two rounds of the NTLMv2 SESSION_SETUP in SPNEGO, TREE_CONNECT to
+ * `\\server\share`, and CREATE. The handle of the open file goes to smb_read, smb_write and smb_close. The module
+ * works against a send/recv seam. Thus a host test with a scripted mock SMB2 server covers the whole exchange.
  *
- * Direct-TCP framing (the 4-byte length prefix) is handled here: each request is framed before
- * `send`, each response is de-framed after `recv` (accumulating until a full message arrives).
+ * This module adds the 4-byte length prefix of Direct TCP to each request. It reads each response until the whole
+ * message is there, and takes the prefix away.
  *
- * @c work is PROTOCORE_SMB_CLIENT_BORROW bytes the CALLER took, at an address it knows. It is not held past the call,
-so nothing here aliases it. This module alone sets the layout of those bytes, and this file never names it.
+ * @c work is PROTOCORE_SMB_CLIENT_BORROW bytes the CALLER took, at an address it knows. The call does not keep it
+ * after it returns. This module alone sets the layout of those bytes, and this file never names it.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -35,7 +34,7 @@ EMBED_ENUM_BYTE(SmbResult, SMB_OK = 0,
                 SMB_ERR_ARG = -1,      ///< a required field was null/empty
                 SMB_ERR_IO = -2,       ///< a send/recv failed, timed out, or the peer closed mid-message
                 SMB_ERR_PROTOCOL = -3, ///< a malformed response, or an unexpected NT status
-                SMB_ERR_AUTH = -4,     ///< SESSION_SETUP was rejected (bad user/password/domain)
+                SMB_ERR_AUTH = -4,     ///< the server refuses the SESSION_SETUP (bad user/password/domain)
                 SMB_ERR_OVERFLOW = -5, ///< a message did not fit the work buffer (PROTOCORE_SMB_BUF)
 );
 
@@ -63,6 +62,8 @@ typedef struct
     embed_bool encrypt;      ///< request SMB 3.x transport encryption from the session on (client-forced, like
                              ///< smbclient -e): needed to reach a share whose server requires encryption, which
                              ///< rejects the unencrypted TREE_CONNECT before it can advertise the share flag.
+                             ///< A server with no cipher, or a guest session, gives SMB_ERR_PROTOCOL. No
+                             ///< request for the share then goes out.
     uint16_t cipher_pref;    ///< preferred Smb2Cipher to negotiate (moved to the front of the offer); 0 = default
                              ///< order (AES-128-GCM, AES-256-GCM, AES-128-CCM, AES-256-CCM).
 } SmbConfig;
@@ -75,7 +76,7 @@ typedef struct
     uint8_t file_id[16];
     uint64_t file_size;        ///< EndofFile from CREATE (the current size)
     uint64_t next_message_id;  ///< the MessageId for the next request on this handle
-    embed_bool signing_active; ///< the session negotiated SMB signing (server set SigningRequired, not guest/null)
+    embed_bool signing_active; ///< each message has a signature: SMB 3.1.1, or the server requires it; not guest/null
     Smb2SignAlgo signing_algo; ///< HMAC-SHA256 (SMB 2.x) or AES-CMAC (SMB 3.x), from the negotiated dialect
     uint8_t signing_key[16];   ///< the session signing key when @ref signing_active (2.x: NTLMv2 key; 3.x: KDF-derived)
     embed_bool encrypt_active; ///< SMB 3.x transport encryption is in force (server session or share required it)
@@ -119,7 +120,7 @@ SmbResult protocore_smb_client_smb_open(uint8_t *work, const SmbConfig *cfg, Smb
  */
 SmbResult protocore_smb_client_smb_close(uint8_t *work, SmbHandle *h, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
- * @brief Read up to cap bytes from offset of the open handle, looping READ .
+ * @brief Read up to cap bytes from offset of the open handle, with as many READ commands as that takes.
  * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param h H
  * @param offset Offset
@@ -134,7 +135,7 @@ SmbResult protocore_smb_client_smb_close(uint8_t *work, SmbHandle *h, SmbSendFn 
 SmbResult protocore_smb_client_smb_read(uint8_t *work, SmbHandle *h, uint64_t offset, uint8_t *out, size_t cap,
                                         size_t *out_len, SmbSendFn send, SmbRecvFn recv, void *ctx);
 /**
- * @brief Write len bytes at offset of the open handle, looping WRITE .
+ * @brief Write len bytes at offset of the open handle, with as many WRITE commands as that takes.
  * @param work PROTOCORE_SMB_CLIENT_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param h H
  * @param offset Offset

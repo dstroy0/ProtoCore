@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "crypto/hash/md/md.h"
@@ -9,6 +9,7 @@
 #include "network_drivers/application/smb/smb_client/smb_client.h"
 #include "network_drivers/application/smb/spnego/spnego.h"
 #include "numeros_scribo/numeros_scribo.h"
+#include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the KDF and of each AEAD
 
 #include <unity.h>
 
@@ -100,6 +101,9 @@ enum MockFault
     FAULT_DROP,
     FAULT_BAD_HEADER,
     FAULT_BAD_BODY,
+    FAULT_BAD_CONTEXT, // the offset of the negotiate contexts is past the message
+    FAULT_BAD_HASH,    // the server names a hash that the client did not offer
+    FAULT_NO_SIGNATURE,
 };
 
 enum SsSecBufMode
@@ -147,6 +151,24 @@ typedef struct
     embed_bool require_encrypt;
 
     embed_bool encrypt_share_only;
+    // A 3.1.1 server can name a cipher and require none.
+    embed_bool cipher_offered;
+    // A 3.1.1 server can take messages with no signature.
+    embed_bool signing_optional;
+    // The dialect of a server below 3.1.1, or 0 for 2.1.
+    uint16_t dialect;
+    // The flags of the last SESSION_SETUP response, and those of the TREE_CONNECT response.
+    uint16_t session_flags;
+    uint32_t share_flags;
+    // This request gets pending_count answers with STATUS_PENDING first.
+    int pending_at_req;
+    int pending_count;
+    // The ciphers of the NEGOTIATE request, in its order.
+    uint16_t offer[4];
+    // After this request, the mock takes the secure pool down to hold_room octets.
+    int hold_at_req;
+    size_t hold_room;
+    void *hold;
     uint16_t cipher;
     embed_bool enc_keys;
     uint8_t enc_c2s[PROTOCORE_SMB2_MAX_CIPHER_KEY_LEN];
@@ -267,6 +289,62 @@ static size_t build_neg_resp_311(uint8_t *resp, uint64_t msg_id, embed_bool offe
     return ctx + 48 + 16 + 12;
 }
 
+// The largest borrow that the secure pool can give now.
+static size_t secure_room(void)
+{
+    size_t lo = 0u;
+    size_t hi = protocore_secure_guard()->buf_available();
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo + 1u) / 2u;
+        void *const p = protocore_secure_guard()->temporary_buf_alloc(mid, protocore_secure_owner());
+        protocore_secure_guard()->buf_release(p, protocore_secure_owner());
+        if (p != NULL)
+        {
+            lo = mid;
+        }
+        else
+        {
+            hi = mid - 1u;
+        }
+    }
+    return lo;
+}
+
+// Give one response to the client, in a TRANSFORM_HEADER when the request came in one.
+static void mock_give(Mock *m, const uint8_t *resp, size_t rlen, embed_bool encrypted, embed_bool corrupt)
+{
+    if (!encrypted)
+    {
+        append_frame(m, resp, rlen);
+        return;
+    }
+    uint8_t enc[PROTOCORE_SMB_BUF + 128];
+    uint8_t nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN] = {0};
+    uint64_t ctr = m->enc_nonce++;
+    for (int i = 0; i < 8; i++)
+    {
+        nonce[i] = (uint8_t)(ctr >> (8 * i));
+    }
+    size_t el = Smb2.encrypt(smb2_work, m->cipher, m->enc_s2c, nonce, m->session_id, resp, rlen, enc, sizeof(enc));
+    if (corrupt)
+    {
+        enc[PROTOCORE_SMB2_TRANSFORM_HDR_LEN + 2] ^= 0xFF;
+    }
+    append_frame(m, enc, el);
+}
+
+// MS-SMB2 sec 3.3.4.2: the answer that the operation takes more time. It has no signature here.
+static void mock_give_pending(Mock *m, uint16_t command, uint64_t message_id, embed_bool encrypted)
+{
+    uint8_t wait[64 + 9] = {0};
+    Smb2.build_header(smb2_work, wait, sizeof(wait), (Smb2Command)command, 1, message_id, 0, m->session_id);
+    w32(wait + 8, PROTOCORE_SMB2_STATUS_PENDING);
+    wait[16] |= 0x03; // a response, with an AsyncId
+    w16(wait + 64, 9);
+    mock_give(m, wait, sizeof(wait), encrypted, EMBED_FALSE);
+}
+
 static int mock_send(void *c, const uint8_t *d, size_t n)
 {
     Mock *m = (Mock *)c;
@@ -330,11 +408,20 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
     case SMB2_NEGOTIATE:
         if (m->require_311)
         {
+            for (int i = 0; i < 4; i++)
+            {
+                m->offer[i] = rd16(msg + mlen - 8u + 2u * (size_t)i);
+            }
             if (m->cipher == 0)
             {
                 m->cipher = SMB2_ENCRYPTION_AES128_GCM;
             }
-            rlen = build_neg_resp_311(resp, h.message_id, m->require_encrypt || m->encrypt_share_only, m->cipher);
+            rlen = build_neg_resp_311(resp, h.message_id,
+                                      m->require_encrypt || m->encrypt_share_only || m->cipher_offered, m->cipher);
+            if (m->signing_optional)
+            {
+                w16(b + 2, SMB2_NEGOTIATE_SIGNING_ENABLED);
+            }
             break;
         }
         Smb2.build_header(smb2_work, resp, sizeof(resp), SMB2_NEGOTIATE, 1, h.message_id, 0, 0);
@@ -343,7 +430,7 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
         {
             w16(b + 2, SMB2_NEGOTIATE_SIGNING_REQUIRED);
         }
-        w16(b + 4, (uint16_t)SMB2_DIALECT_0210);
+        w16(b + 4, m->dialect ? m->dialect : (uint16_t)SMB2_DIALECT_0210);
         rlen = 128;
         break;
     case SMB2_SESSION_SETUP: {
@@ -401,7 +488,7 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
                                             m->sign_key);
                     m->sign_algo = SMB2_SIGN_ALGO_AES_CMAC;
                     m->signing = EMBED_TRUE;
-                    if (m->require_encrypt || m->encrypt_share_only)
+                    if (m->require_encrypt || m->encrypt_share_only || m->cipher_offered)
                     {
 
                         Smb2.derive_encryption_keys(smb2_work, base_key, (uint16_t)SMB2_DIALECT_0311, m->preauth.hash,
@@ -413,12 +500,19 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
                         }
                     }
                 }
+                else if (m->dialect == (uint16_t)SMB2_DIALECT_0300)
+                {
+                    Smb2.derive_signing_key(smb2_work, base_key, m->dialect, NULL, m->sign_key);
+                    m->sign_algo = SMB2_SIGN_ALGO_AES_CMAC;
+                    m->signing = m->require_signing;
+                }
                 else if (m->require_signing)
                 {
                     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (m->sign_key), .src = (base_key), .bytes = (16));
                     m->signing = EMBED_TRUE;
                 }
             }
+            w16(b + 2, (uint16_t)(rd16(b + 2) | m->session_flags));
             w32(resp + 8, m->auth_status);
             rlen = 72;
         }
@@ -437,6 +531,7 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
         }
         w16(b + 0, 16);
         b[2] = SMB2_SHARE_TYPE_DISK;
+        w32(b + 4, m->share_flags);
         rlen = 64 + 16;
         break;
     case SMB2_CREATE:
@@ -514,6 +609,14 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
         {
             w16(resp + 64, 0xFFFF);
         }
+        else if (m->fault_kind == FAULT_BAD_CONTEXT)
+        {
+            w32(resp + 64 + 60, 4000);
+        }
+        else if (m->fault_kind == FAULT_BAD_HASH)
+        {
+            w16(resp + 128 + 12, 0x0002);
+        }
     }
 
     if (m->require_311 && (h.command == SMB2_NEGOTIATE || (h.command == SMB2_SESSION_SETUP && m->ss_round == 1)))
@@ -528,32 +631,23 @@ static int mock_send(void *c, const uint8_t *d, size_t n)
         {
             resp[48] ^= 0xFF;
         }
+        if (m->fault_at_req == m->req_count && m->fault_kind == FAULT_NO_SIGNATURE)
+        {
+            resp[16] = (uint8_t)(resp[16] & ~SMB2_FLAGS_SIGNED);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = resp + 48, .val = 0, .bytes = 16);
+        }
+    }
+    for (int i = 0; m->pending_at_req == m->req_count && i < m->pending_count; i++)
+    {
+        mock_give_pending(m, (uint16_t)h.command, h.message_id, req_enc);
     }
     if (!drop)
     {
-        if (req_enc)
-        {
-
-            uint8_t enc[PROTOCORE_SMB_BUF + 128];
-            uint8_t nonce[PROTOCORE_SMB2_NONCE_FIELD_LEN] = {0};
-            uint64_t ctr = m->enc_nonce++;
-            for (int i = 0; i < 8; i++)
-            {
-                nonce[i] = (uint8_t)(ctr >> (8 * i));
-            }
-            size_t smb2_n =
-                Smb2.encrypt(smb2_work, m->cipher, m->enc_s2c, nonce, m->session_id, resp, rlen, enc, sizeof(enc));
-            size_t el = smb2_n;
-            if (m->corrupt_read_sig && h.command == SMB2_READ)
-            {
-                enc[PROTOCORE_SMB2_TRANSFORM_HDR_LEN + 2] ^= 0xFF;
-            }
-            append_frame(m, enc, el);
-        }
-        else
-        {
-            append_frame(m, resp, rlen);
-        }
+        mock_give(m, resp, rlen, req_enc, (embed_bool)(m->corrupt_read_sig && h.command == SMB2_READ));
+    }
+    if (m->hold_at_req == m->req_count)
+    {
+        m->hold = protocore_secure_guard()->temporary_buf_alloc(secure_room() - m->hold_room, protocore_secure_owner());
     }
     return (int)n;
 }
@@ -1972,4 +2066,301 @@ void test_open_encrypted_share_requires_client_force()
         SmbResult smb_client_value3 = SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m);
         TEST_ASSERT_EQUAL_INT(SMB_OK, smb_client_value3);
     }
+}
+
+// Open the file of @p cfg on @p m, and give the result.
+static SmbResult mock_open(Mock *m, const SmbConfig *cfg, SmbHandle *h)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = h, .val = 0, .bytes = sizeof(*h));
+    return SmbClient.smb_open(protocore_smb_client_span(), cfg, h, mock_send, mock_recv, m);
+}
+
+// A server of SMB 3.1.1 that knows the credentials of @p cfg.
+static Mock make_mock_311(const SmbConfig *cfg)
+{
+    Mock m = make_mock();
+    m.require_311 = EMBED_TRUE;
+    m.creds = cfg;
+    return m;
+}
+
+// MS-SMB2 sec 3.2.4.2.4 and sec 3.3.5.7: a 3.1.1 server ends the connection at a TREE_CONNECT with no signature. Thus
+// the client signs also where the server does not require it.
+void test_a_311_session_has_signatures_without_a_requirement()
+{
+    SmbConfig cfg = make_cfg();
+    Mock m = make_mock_311(&cfg);
+    m.signing_optional = EMBED_TRUE;
+    SmbHandle h;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_TRUE(h.signing_active);
+    TEST_ASSERT_EQUAL_INT(SMB_OK, SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(0, m.bad_req_sigs);
+}
+
+// Sec 3.2.5.3.1: the client takes the last SESSION_SETUP response of a 3.1.1 server only with a correct signature. Sec
+// 3.2.5.2: the NEGOTIATE response must name the hash of the preauth integrity. No request for the share goes out.
+void test_a_311_open_ends_at_a_changed_handshake()
+{
+    static const int AT[4] = {3, 3, 1, 1};
+    static const int KIND[4] = {FAULT_NO_SIGNATURE, FAULT_BAD_BODY, FAULT_BAD_CONTEXT, FAULT_BAD_HASH};
+    SmbConfig cfg = make_cfg();
+    for (int i = 0; i < 4; i++)
+    {
+        Mock m = make_mock_311(&cfg);
+        m.fault_at_req = AT[i];
+        m.fault_kind = KIND[i];
+        SmbHandle h;
+        TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h));
+        TEST_ASSERT_EQUAL_INT(AT[i], m.req_count);
+    }
+}
+
+// A guest session has no signature and no encryption key. The open completes, but not when the caller wants encryption.
+void test_a_guest_session_is_in_the_clear()
+{
+    SmbConfig cfg = make_cfg();
+    Mock m = make_mock_311(NULL);
+    m.cipher_offered = EMBED_TRUE;
+    m.session_flags = SMB2_SESSION_FLAG_IS_GUEST;
+    SmbHandle h;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_FALSE(h.signing_active);
+    TEST_ASSERT_FALSE(h.encrypt_active);
+
+    cfg.encrypt = EMBED_TRUE;
+    m = make_mock_311(NULL);
+    m.cipher_offered = EMBED_TRUE;
+    m.session_flags = SMB2_SESSION_FLAG_IS_GUEST;
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_EQUAL_INT(3, m.req_count);
+}
+
+// The caller wants encryption, and the server has none. The client then sends no request for the share.
+void test_a_server_with_no_cipher_gets_no_data()
+{
+    SmbConfig cfg = make_cfg();
+    cfg.encrypt = EMBED_TRUE;
+    Mock m = make_mock();
+    SmbHandle h;
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_EQUAL_INT(3, m.req_count);
+
+    m = make_mock_311(&cfg);
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_PROTOCOL, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_EQUAL_INT(3, m.req_count);
+}
+
+// Sec 3.2.5.5: the flag of the share turns encryption on from the CREATE. A server that names a cipher and requires no
+// encryption gets signatures only.
+void test_the_share_flag_turns_encryption_on()
+{
+    SmbConfig cfg = make_cfg();
+    Mock m = make_mock_311(&cfg);
+    m.cipher_offered = EMBED_TRUE;
+    SmbHandle h;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_FALSE(h.encrypt_active);
+    TEST_ASSERT_TRUE(h.signing_active);
+
+    m = make_mock_311(&cfg);
+    m.cipher_offered = EMBED_TRUE;
+    m.share_flags = SMB2_SHAREFLAG_ENCRYPT_DATA;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_TRUE(h.encrypt_active);
+    TEST_ASSERT_EQUAL_INT(SMB_OK, SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(0, m.bad_req_sigs);
+}
+
+// Sec 3.1.4.2: an SMB 3.0 session signs with AES-CMAC, and its key comes from fixed texts.
+void test_an_smb_30_session_signs_with_cmac()
+{
+    SmbConfig cfg = make_cfg();
+    Mock m = make_mock();
+    m.dialect = (uint16_t)SMB2_DIALECT_0300;
+    m.require_signing = EMBED_TRUE;
+    m.creds = &cfg;
+    SmbHandle h;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+    TEST_ASSERT_TRUE(h.signing_active);
+    TEST_ASSERT_EQUAL_INT(SMB2_SIGN_ALGO_AES_CMAC, h.signing_algo);
+    TEST_ASSERT_EQUAL_INT(SMB_OK, SmbClient.smb_close(protocore_smb_client_span(), &h, mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_INT(0, m.bad_req_sigs);
+}
+
+// Sec 3.2.5.1.5: a server sends STATUS_PENDING ahead of an answer that takes time. The client reads the final answer of
+// each request behind it, in the clear, with signatures and in an encrypted session. Two of them end the open.
+void test_a_pending_answer_comes_before_the_final_one()
+{
+    SmbConfig cfg = make_cfg();
+    for (int session = 0; session < 3; session++)
+    {
+        for (int request = 1; request <= 5; request++)
+        {
+            for (int count = 1; count <= 2; count++)
+            {
+                Mock m = session ? make_mock_311(&cfg) : make_mock();
+                m.require_encrypt = (embed_bool)(session == 2);
+                m.pending_at_req = request;
+                m.pending_count = count;
+                SmbHandle h;
+                const SmbResult opened = mock_open(&m, &cfg, &h);
+                if (count == 1)
+                {
+                    TEST_ASSERT_EQUAL_INT(SMB_OK, opened);
+                    TEST_ASSERT_EQUAL_INT(5, m.req_count);
+                }
+                else
+                {
+                    TEST_ASSERT_NOT_EQUAL_INT(SMB_OK, opened);
+                    TEST_ASSERT_EQUAL_INT(request, m.req_count);
+                }
+            }
+        }
+    }
+}
+
+// A TRANSFORM_HEADER takes octets of the same buffer. A file larger than the buffer goes out and comes back whole.
+void test_a_large_file_in_an_encrypted_session()
+{
+    static uint8_t data[4000];
+    static uint8_t back[4000];
+    for (size_t i = 0; i < sizeof(data); i++)
+    {
+        data[i] = (uint8_t)(i * 31u + (i >> 8));
+    }
+    SmbConfig cfg = make_cfg();
+    Mock m = make_mock_311(&cfg);
+    m.require_encrypt = EMBED_TRUE;
+    m.file_size = 0;
+    SmbHandle h;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+    size_t count = 0;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, SmbClient.smb_write(protocore_smb_client_span(), &h, 0, data, sizeof(data), &count,
+                                                      mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_size_t(sizeof(data), count);
+    m.rx_len = 0;
+    m.rx_pos = 0;
+    TEST_ASSERT_EQUAL_INT(SMB_OK, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, back, sizeof(back), &count,
+                                                     mock_send, mock_recv, &m));
+    TEST_ASSERT_EQUAL_size_t(sizeof(data), count);
+    TEST_ASSERT_EQUAL_MEMORY(data, back, sizeof(data));
+}
+
+// Each fault of the transport and of the message in an encrypted session has its own result, and the nonce of the
+// handle goes on. A handle that names no cipher sends nothing.
+void test_the_faults_of_an_encrypted_session()
+{
+    uint8_t buf[16];
+    size_t got = 0;
+    Canned cn;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cn, .val = 0, .bytes = sizeof(cn));
+    SmbHandle h = make_handle();
+    h.encrypt_active = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_OVERFLOW, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf),
+                                                               &got, canned_send, canned_recv, &cn));
+    h.enc_cipher = SMB2_ENCRYPTION_AES128_GCM;
+    cn.short_send = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_IO, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got,
+                                                         canned_send, canned_recv, &cn));
+    cn.short_send = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_IO, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf), &got,
+                                                         canned_send, canned_recv, &cn));
+    static const uint8_t LONG[4] = {0x00, 0x01, 0x00, 0x00};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cn.resp, .src = LONG, .bytes = sizeof(LONG));
+    cn.protocore_resp_len = sizeof(LONG);
+    TEST_ASSERT_EQUAL_INT(SMB_ERR_OVERFLOW, SmbClient.smb_read(protocore_smb_client_span(), &h, 0, buf, sizeof(buf),
+                                                               &got, canned_send, canned_recv, &cn));
+    TEST_ASSERT_EQUAL_UINT64(4u, h.enc_nonce);
+}
+
+// A pinned cipher goes to the front of the offer, and the others keep their order. A value that is no cipher changes
+// nothing.
+void test_a_pinned_cipher_is_the_first_of_the_offer()
+{
+    static const uint16_t PIN[4] = {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES256_CCM,
+                                    0x7777};
+    static const uint16_t OFFER[4][4] = {
+        {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_CCM,
+         SMB2_ENCRYPTION_AES256_CCM},
+        {SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES128_CCM,
+         SMB2_ENCRYPTION_AES256_CCM},
+        {SMB2_ENCRYPTION_AES256_CCM, SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM,
+         SMB2_ENCRYPTION_AES128_CCM},
+        {SMB2_ENCRYPTION_AES128_GCM, SMB2_ENCRYPTION_AES256_GCM, SMB2_ENCRYPTION_AES128_CCM,
+         SMB2_ENCRYPTION_AES256_CCM},
+    };
+    for (int i = 0; i < 4; i++)
+    {
+        SmbConfig cfg = make_cfg();
+        cfg.cipher_pref = PIN[i];
+        Mock m = make_mock_311(&cfg);
+        SmbHandle h;
+        TEST_ASSERT_EQUAL_INT(SMB_OK, mock_open(&m, &cfg, &h));
+        for (int j = 0; j < 4; j++)
+        {
+            TEST_ASSERT_EQUAL_HEX16(OFFER[i][j], m.offer[j]);
+        }
+    }
+}
+
+// The secure pool gives the borrow of each key derivation. With no room for it, the open ends and no key of zeros or of
+// old octets signs or encrypts a message.
+void test_a_full_secure_pool_ends_the_open()
+{
+    SmbConfig cfg = make_cfg();
+    // The digests of NTLM fit in the room that stays, and the KDF does not.
+    static const size_t ROOM[3] = {0u, PROTOCORE_MD_BORROW + 64u, 0u};
+    static const int AT[3] = {2, 2, 3};
+    for (int i = 0; i < 3; i++)
+    {
+        Mock m = make_mock_311(&cfg);
+        m.cipher_offered = EMBED_TRUE;
+        m.hold_at_req = AT[i];
+        m.hold_room = ROOM[i];
+        SmbHandle h;
+        const SmbResult opened = mock_open(&m, &cfg, &h);
+        protocore_secure_guard()->buf_release(m.hold, protocore_secure_owner());
+        TEST_ASSERT_NOT_NULL(m.hold);
+        TEST_ASSERT_EQUAL_INT(SMB_ERR_OVERFLOW, opened);
+        TEST_ASSERT_EQUAL_INT(AT[i], m.req_count);
+    }
+}
+
+// The target information of the server sets the size of the NTLM answer. Each size opens the file or gives an overflow.
+// No size sends a cut answer.
+void test_each_size_of_the_target_information()
+{
+    static uint8_t ti[PROTOCORE_SMB_BUF / 2];
+    size_t opened = 0;
+    size_t refused = 0;
+    for (size_t length = 8; length <= sizeof(ti); length++)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = ti, .val = 0x41, .bytes = sizeof(ti));
+        w16(ti, 2);
+        w16(ti + 2, (uint16_t)(length - 8u));
+        w32(ti + length - 4u, 0);
+        SmbConfig cfg = make_cfg();
+        Mock m = make_mock();
+        m.require_signing = EMBED_TRUE;
+        m.creds = &cfg;
+        m.chal_ti = ti;
+        m.chal_ti_len = length;
+        SmbHandle h;
+        const SmbResult result = mock_open(&m, &cfg, &h);
+        if (result == SMB_OK)
+        {
+            TEST_ASSERT_EQUAL_size_t(0u, refused);
+            TEST_ASSERT_EQUAL_INT(0, m.bad_req_sigs);
+            opened++;
+        }
+        else
+        {
+            TEST_ASSERT_EQUAL_INT(SMB_ERR_OVERFLOW, result);
+            TEST_ASSERT_EQUAL_INT(2, m.req_count);
+            refused++;
+        }
+    }
+    TEST_ASSERT_NOT_EQUAL(0u, opened);
+    TEST_ASSERT_NOT_EQUAL(0u, refused);
 }
