@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of ML-DSA (crypto/pqc/mldsa.h). The suite runs every case of the NIST ACVP vectors of FIPS 204, at the
@@ -10,6 +10,7 @@
 // fail through the pre-hash form. Thus the suite builds M' for such a case and signs it through the internal form.
 // The other tests change one field of a valid input, and ML-DSA must refuse each change.
 
+#include "crypto/hmac_drbg/hmac_drbg.h"
 #include "crypto/pqc/mldsa/mldsa.h"
 #include "crypto/pqc/pqc_prehash/pqc_prehash.h"
 #include "memoria_operor/memoria_operor.h"
@@ -18,6 +19,7 @@
 #include <unity.h>
 
 #include "acvp_reader.h"
+#include "test/core_setup/hal/host/host_noise_source.h"
 
 void setUp(void)
 {
@@ -420,4 +422,106 @@ void test_generator_keys_and_signatures(void)
         TEST_ASSERT_NOT_EQUAL(0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first_sig, .other = g_sig, .bytes = sig_len));
     }
     TEST_ASSERT_TRUE(MlDsa.keygen(g_work, PROTOCORE_MLDSA_44, g_pk, g_sk, NULL));
+}
+
+// Each pointer that a call needs. A NULL in any place gives EMBED_FALSE.
+void test_absent_buffers_refused(void)
+{
+    static uint8_t seed[PROTOCORE_MLDSA_SEED_BYTES];
+    const MlDsaMessage message = {.msg = seed, .msg_len = sizeof(seed), .form = PROTOCORE_MLDSA_PURE};
+    const uint8_t set = PROTOCORE_MLDSA_44;
+    TEST_ASSERT_FALSE(MlDsa.keygen_internal(NULL, set, seed, g_pk, g_sk));
+    TEST_ASSERT_FALSE(MlDsa.keygen_internal(g_work, set, NULL, g_pk, g_sk));
+    TEST_ASSERT_FALSE(MlDsa.keygen_internal(g_work, set, seed, NULL, g_sk));
+    TEST_ASSERT_FALSE(MlDsa.keygen_internal(g_work, set, seed, g_pk, NULL));
+    TEST_ASSERT_FALSE(MlDsa.keygen(NULL, set, g_pk, g_sk, NULL));
+    TEST_ASSERT_FALSE(MlDsa.keygen(g_work, set, NULL, g_sk, NULL));
+    TEST_ASSERT_FALSE(MlDsa.keygen(g_work, set, g_pk, NULL, NULL));
+    TEST_ASSERT_FALSE(MlDsa.key_check(NULL, set, g_sk, g_pk));
+    TEST_ASSERT_FALSE(MlDsa.key_check(g_work, set, NULL, g_pk));
+    TEST_ASSERT_FALSE(MlDsa.key_check(g_work, set, g_sk, NULL));
+    TEST_ASSERT_FALSE(MlDsa.key_check(g_work, 3u, g_sk, g_pk));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(NULL, set, g_sk, &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, set, NULL, &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, set, g_sk, NULL, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, set, g_sk, &message, NULL, NULL));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, 3u, g_sk, &message, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(NULL, set, g_sk, &message, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(g_work, set, NULL, &message, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(g_work, set, g_sk, NULL, g_sig));
+    TEST_ASSERT_FALSE(MlDsa.sign(g_work, set, g_sk, &message, NULL));
+    TEST_ASSERT_FALSE(MlDsa.mu(NULL, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_mu));
+    TEST_ASSERT_FALSE(MlDsa.mu(g_work, set, NULL, PROTOCORE_MLDSA44_PK_BYTES, &message, g_mu));
+    TEST_ASSERT_FALSE(MlDsa.mu(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, NULL, g_mu));
+    TEST_ASSERT_FALSE(MlDsa.mu(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, NULL));
+    TEST_ASSERT_FALSE(MlDsa.mu(g_work, 3u, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_mu));
+    TEST_ASSERT_FALSE(MlDsa.mu(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES - 1u, &message, g_mu));
+    TEST_ASSERT_FALSE(
+        MlDsa.verify(NULL, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_sig, PROTOCORE_MLDSA44_SIG_BYTES));
+    TEST_ASSERT_FALSE(
+        MlDsa.verify(g_work, set, NULL, PROTOCORE_MLDSA44_PK_BYTES, &message, g_sig, PROTOCORE_MLDSA44_SIG_BYTES));
+    TEST_ASSERT_FALSE(
+        MlDsa.verify(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, NULL, g_sig, PROTOCORE_MLDSA44_SIG_BYTES));
+    TEST_ASSERT_FALSE(
+        MlDsa.verify(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, NULL, PROTOCORE_MLDSA44_SIG_BYTES));
+}
+
+// A length with no message, and a length with no context. An empty message needs no pointer.
+void test_a_length_with_no_buffer_refused(void)
+{
+    static const uint8_t SEED[PROTOCORE_MLDSA_SEED_BYTES] = {1u};
+    MlDsaMessage message = {.msg = NULL, .msg_len = 1u, .form = PROTOCORE_MLDSA_PURE};
+    TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk));
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig));
+    message.msg_len = 0u;
+    message.ctx_len = 1u;
+    TEST_ASSERT_FALSE(MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig));
+    message.ctx_len = 0u;
+    TEST_ASSERT_TRUE(MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig));
+    TEST_ASSERT_TRUE(MlDsa.verify(g_work, PROTOCORE_MLDSA_44, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_sig,
+                                  PROTOCORE_MLDSA44_SIG_BYTES));
+}
+
+// FIPS 204 Algorithm 8 line 13: a z at the bound gamma1 or above is false. The octets 0 of a z give gamma1.
+void test_verify_refuses_a_large_z(void)
+{
+    static const uint8_t CTILDE[3] = {32u, 48u, 64u};
+    const AcvpRecord record = first_valid_pure();
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_sig + CTILDE[record.set], .val = 0u, .bytes = 3u);
+    TEST_ASSERT_FALSE(verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG]));
+}
+
+// FIPS 204 Algorithm 25: s1 and s2 have coefficients of -eta to eta. The octets 0xFF give one below -eta. The two
+// vectors start behind rho, K and tr. With eta 2, a polynomial of them has 96 octets, and s1 has four.
+void test_key_check_refuses_a_large_secret(void)
+{
+    static const uint8_t SEED[PROTOCORE_MLDSA_SEED_BYTES] = {2u};
+    static uint8_t again[PROTOCORE_MLDSA87_PK_BYTES];
+    const size_t s1 = 32u + 32u + 64u;
+    const size_t s2 = s1 + 4u * 96u;
+    TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk));
+    TEST_ASSERT_TRUE(MlDsa.key_check(g_work, PROTOCORE_MLDSA_44, g_sk, again));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(g_pk, again, PROTOCORE_MLDSA44_PK_BYTES);
+    const uint8_t first = g_sk[s1];
+    g_sk[s1] = 0xFFu;
+    TEST_ASSERT_FALSE(MlDsa.key_check(g_work, PROTOCORE_MLDSA_44, g_sk, again));
+    g_sk[s1] = first;
+    g_sk[s2] = 0xFFu;
+    TEST_ASSERT_FALSE(MlDsa.key_check(g_work, PROTOCORE_MLDSA_44, g_sk, again));
+}
+
+// SP 800-90C: with no entropy there is no key and no signature. The state of the generator goes away first. Thus the
+// next draw needs its noise source.
+void test_no_entropy_gives_no_key(void)
+{
+    static const uint8_t SEED[PROTOCORE_MLDSA_SEED_BYTES] = {3u};
+    const MlDsaMessage message = {.msg = SEED, .msg_len = sizeof(SEED), .form = PROTOCORE_MLDSA_PURE};
+    TEST_ASSERT_TRUE(MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk));
+    HmacDrbg.uninstantiate(protocore_hmac_drbg_span());
+    protocore_host_noise_mode(PROTOCORE_HOST_NOISE_SILENT);
+    const embed_bool key = MlDsa.keygen(g_work, PROTOCORE_MLDSA_44, g_pk, g_sk, NULL);
+    const embed_bool signature = MlDsa.sign(g_work, PROTOCORE_MLDSA_44, g_sk, &message, g_sig);
+    protocore_host_noise_mode(PROTOCORE_HOST_NOISE_SOUND);
+    TEST_ASSERT_FALSE(key);
+    TEST_ASSERT_FALSE(signature);
 }

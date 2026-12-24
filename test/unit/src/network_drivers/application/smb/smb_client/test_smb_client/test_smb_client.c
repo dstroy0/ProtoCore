@@ -2345,6 +2345,31 @@ void test_a_full_secure_pool_ends_the_open()
     }
 }
 
+// The pool is full before the login starts, or it has room for a part of the steps. Each size opens the file or gives
+// an overflow, and no step goes on with a key that it did not get.
+void test_each_size_of_the_secure_pool()
+{
+    SmbConfig cfg = make_cfg();
+    for (int at = 1; at <= 2; at++)
+    {
+        SmbResult opened = SMB_ERR_OVERFLOW;
+        for (size_t room = 0u; opened != SMB_OK; room += 16u)
+        {
+            Mock m = make_mock_311(&cfg);
+            m.cipher_offered = EMBED_TRUE;
+            m.hold_at_req = at;
+            m.hold_room = room;
+            SmbHandle h;
+            TEST_ASSERT_TRUE(room < secure_room());
+            opened = mock_open(&m, &cfg, &h);
+            protocore_secure_guard()->buf_release(m.hold, protocore_secure_owner());
+            TEST_ASSERT_NOT_NULL(m.hold);
+            TEST_ASSERT_TRUE(opened == SMB_OK || opened == SMB_ERR_OVERFLOW);
+            TEST_ASSERT_TRUE(m.req_count >= at);
+        }
+    }
+}
+
 // The target information of the server sets the size of the NTLM answer. Each size opens the file or gives an overflow.
 // No size sends a cut answer.
 void test_each_size_of_the_target_information()
