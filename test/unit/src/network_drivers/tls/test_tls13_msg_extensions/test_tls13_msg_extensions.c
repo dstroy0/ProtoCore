@@ -408,3 +408,163 @@ void test_a_hash_that_is_too_long_signs_nothing(void)
     Tls13Msg.build_cert_verify(tls13_msg_work);
     TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);
 }
+
+// ---------------------------------------------------------------------------
+// A message that ends at each of its octets
+// ---------------------------------------------------------------------------
+
+// An EncryptedExtensions (sec 4.3.1) whose list is the @p length octets at @p block. The length of the list says
+// @p named octets.
+static embed_bool encrypted_with(const uint8_t *block, size_t length, size_t named)
+{
+    static Tls13EncryptedExtensions found;
+    header_add(TLS_HS_ENCRYPTED_EXTENSIONS, 2u + length);
+    uint16_add(named);
+    octets_add(block, length);
+    Tls13MsgV.parse_encrypted_extensions_args.msg = g_message;
+    Tls13MsgV.parse_encrypted_extensions_args.len = g_length;
+    Tls13MsgV.parse_encrypted_extensions_args.out = &found;
+    Tls13Msg.parse_encrypted_extensions(tls13_msg_work);
+    return Tls13MsgV.ok;
+}
+
+// Sec 4.3.1: each extension of the answer has its whole body, and the list ends with the message. RFC 7301 sec 3.2: the
+// answer has exactly one name, and it is not empty.
+void test_encrypted_extensions_that_end_early_are_refused(void)
+{
+    static const uint8_t ALPN[] = {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x02, 'h', '2'};
+    static const uint8_t RAW_KEY[] = {0x00, 0x14, 0x00, 0x01, 0x02};
+    static const uint8_t UNKNOWN[] = {0x7A, 0x7A, 0x00, 0x01, 0x00};
+    static const struct
+    {
+        const uint8_t *block;
+        size_t length;
+        embed_bool whole;
+    } ROWS[3] = {{ALPN, sizeof(ALPN), EMBED_TRUE},
+                 {RAW_KEY, sizeof(RAW_KEY), EMBED_TRUE},
+                 {UNKNOWN, sizeof(UNKNOWN), EMBED_FALSE}};
+    for (size_t row = 0u; row < 3u; row++)
+    {
+        for (size_t length = 1u; length < ROWS[row].length; length++)
+        {
+            TEST_ASSERT_FALSE(encrypted_with(ROWS[row].block, length, length));
+            TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);
+            TEST_ASSERT_FALSE(encrypted_with(ROWS[row].block, length, ROWS[row].length));
+        }
+        TEST_ASSERT_EQUAL(ROWS[row].whole, encrypted_with(ROWS[row].block, ROWS[row].length, ROWS[row].length));
+    }
+
+    // A body with no length of the list
+    header_add(TLS_HS_ENCRYPTED_EXTENSIONS, 1u);
+    octets_add(UNKNOWN, 1u);
+    Tls13MsgV.parse_encrypted_extensions_args.len = g_length;
+    Tls13Msg.parse_encrypted_extensions(tls13_msg_work);
+    TEST_ASSERT_FALSE(Tls13MsgV.ok);
+
+    // The body of the ALPN answer has no list, half of a length, an empty list, or an empty name. The last three rows
+    // have a name past the list, a list of another length, and a second name.
+    static const uint8_t BODIES[7][11] = {
+        {0x00, 0x10, 0x00, 0x00},
+        {0x00, 0x10, 0x00, 0x01, 0x00},
+        {0x00, 0x10, 0x00, 0x02, 0x00, 0x00},
+        {0x00, 0x10, 0x00, 0x03, 0x00, 0x01, 0x00},
+        {0x00, 0x10, 0x00, 0x05, 0x00, 0x03, 0x09, 'h', '2'},
+        {0x00, 0x10, 0x00, 0x05, 0x00, 0x09, 0x02, 'h', '2'},
+        {0x00, 0x10, 0x00, 0x07, 0x00, 0x05, 0x02, 'h', '2', 0x01, 'x'},
+    };
+    for (size_t row = 0u; row < 7u; row++)
+    {
+        const size_t length = 4u + BODIES[row][3];
+        TEST_ASSERT_FALSE(encrypted_with(BODIES[row], length, length));
+        TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);
+    }
+}
+
+// Sec 4.2.11: each identity has its octets and its age inside the list of the identities.
+void test_a_ticket_offer_whose_identity_ends_early_is_refused(void)
+{
+    static const uint8_t OFFERS[5][11] = {
+        {0x00, 0x29, 0x00, 0x03, 0x00, 0x01, 0x00},                        // half of a length
+        {0x00, 0x29, 0x00, 0x04, 0x00, 0x02, 0x00, 0x09},                  // no octets of the identity
+        {0x00, 0x29, 0x00, 0x05, 0x00, 0x03, 0x00, 0x01, 'x'},             // no age
+        {0x00, 0x29, 0x00, 0x06, 0x00, 0x04, 0x00, 0x01, 'x', 0x00},       // one octet of the age
+        {0x00, 0x29, 0x00, 0x07, 0x00, 0x05, 0x00, 0x01, 'x', 0x00, 0x00}, // two octets of the age
+    };
+    for (size_t row = 0u; row < 5u; row++)
+    {
+        TEST_ASSERT_FALSE(client_with(OFFERS[row], 4u + OFFERS[row][3], EMBED_FALSE));
+    }
+}
+
+// Sec 4.2.8: a share of a group that this end does not have is not a share for it.
+void test_a_share_of_another_group_gives_no_key(void)
+{
+    static const uint8_t SHARE[] = {0x00, 0x33, 0x00, 0x08, 0x00, 0x06, 0x00, 0x17, 0x00, 0x02, 0xAA, 0xBB};
+    TEST_ASSERT_TRUE(client_with(SHARE, sizeof(SHARE), EMBED_FALSE));
+    TEST_ASSERT_FALSE(g_client.has_key_share);
+    TEST_ASSERT_FALSE(g_client.has_hybrid_share);
+}
+
+// Sec 4.6.1: a NewSessionTicket has each of its fields whole. The parse refuses it with a cut at each octet.
+void test_a_new_session_ticket_that_ends_early_is_refused(void)
+{
+    static const uint8_t BODY[] = {0x00, 0x00, 0x0E, 0x10, 0x11, 0x22, 0x33, 0x44,
+                                   0x01, 0x00, 0x00, 0x02, 0xAB, 0xCD, 0x00, 0x00};
+    static Tls13NewSessionTicket found;
+    for (size_t length = 0u; length <= sizeof(BODY); length++)
+    {
+        header_add(PROTOCORE_TLS_HS_NEW_TICKET, length);
+        octets_add(BODY, length);
+        Tls13MsgV.parse_new_session_ticket_args.msg = g_message;
+        Tls13MsgV.parse_new_session_ticket_args.len = g_length;
+        Tls13MsgV.parse_new_session_ticket_args.out = &found;
+        Tls13Msg.parse_new_session_ticket(tls13_msg_work);
+        TEST_ASSERT_EQUAL(length == sizeof(BODY), Tls13MsgV.ok);
+    }
+    TEST_ASSERT_EQUAL_size_t(2u, found.ticket_length);
+}
+
+// Write the hello that offers each extension of a client in @p cap octets. The result is its length.
+static size_t client_builds(size_t cap, size_t cookie_length)
+{
+    static const uint8_t OCTETS[64] = {0x5Au};
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &Tls13MsgV.build_client_hello_args, .val = 0,
+               .bytes = sizeof(Tls13MsgV.build_client_hello_args));
+    Tls13MsgV.build_client_hello_args.out = g_message;
+    Tls13MsgV.build_client_hello_args.cap = cap;
+    Tls13MsgV.build_client_hello_args.random = OCTETS;
+    Tls13MsgV.build_client_hello_args.session_id = OCTETS;
+    Tls13MsgV.build_client_hello_args.session_id_len = 32u;
+    Tls13MsgV.build_client_hello_args.share = OCTETS;
+    Tls13MsgV.build_client_hello_args.share_len = 32u;
+    Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
+    Tls13MsgV.build_client_hello_args.suite = PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256;
+    Tls13MsgV.build_client_hello_args.sni = "example.com";
+    Tls13MsgV.build_client_hello_args.alpn = "h2";
+    Tls13MsgV.build_client_hello_args.cookie = OCTETS;
+    Tls13MsgV.build_client_hello_args.cookie_len = cookie_length;
+    Tls13MsgV.build_client_hello_args.rpk_server_cert = EMBED_TRUE;
+    Tls13MsgV.build_client_hello_args.psk_identity = OCTETS;
+    Tls13MsgV.build_client_hello_args.psk_identity_length = 48u;
+    Tls13MsgV.build_client_hello_args.psk_binder_length = 32u;
+    Tls13Msg.build_client_hello(tls13_msg_work);
+    return Tls13MsgV.n;
+}
+
+// A hello that does not fit has no length. No buffer that is too short gets an octet past its end. Sec 4.2.2: a cookie
+// of no octets is no cookie, and the hello has no extension for it.
+void test_a_client_hello_past_its_buffer_is_not_built(void)
+{
+    const size_t whole = client_builds(sizeof(g_message), 16u);
+    TEST_ASSERT_NOT_EQUAL(0u, whole);
+    TEST_ASSERT_TRUE(client_parses(whole, EMBED_FALSE));
+    for (size_t cap = 0u; cap < whole; cap++)
+    {
+        g_message[cap] = 0xE7u;
+        TEST_ASSERT_EQUAL_size_t(0u, client_builds(cap, 16u));
+        TEST_ASSERT_EQUAL_HEX8(0xE7u, g_message[cap]);
+    }
+    TEST_ASSERT_EQUAL_size_t(whole, client_builds(whole, 16u));
+    // The extension of the cookie has 6 octets around it
+    TEST_ASSERT_EQUAL_size_t(whole - 22u, client_builds(sizeof(g_message), 0u));
+}

@@ -373,7 +373,8 @@ static embed_bool parse_pre_shared_key(const uint8_t *body, size_t body_length, 
     {
         uint8_t binder_length = 0u;
         const uint8_t *binder = NULL;
-        if (!r_u8(&reader, &binder_length) || binder_length < 32u || !r_take(&reader, binder_length, &binder))
+        (void)r_u8(&reader, &binder_length); // the loop has one octet or more
+        if (binder_length < 32u || !r_take(&reader, binder_length, &binder))
         {
             return EMBED_FALSE;
         }
@@ -736,6 +737,9 @@ void protocore_tls13_msg_build_server_hello(const uint8_t *work)
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }
 
+// The octets of the longest host_name and of the longest ProtocolName that a hello offers.
+#define TLS_NAME_MAX 255u
+
 void protocore_tls13_msg_build_client_hello(const uint8_t *work)
 {
     (void)work;
@@ -796,10 +800,12 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
     w_u16(&w, group);
     w_u16(&w, (uint16_t)share_len);
     w_bytes(&w, share, share_len);
-    // server_name: one host_name in a ServerNameList (RFC 6066 sec 3).
+    // server_name: one host_name in a ServerNameList (RFC 6066 sec 3). A name in the DNS has 255 octets at most. A cut
+    // name is the name of another server. Thus a longer name, or an empty one, gives no hello.
     if (sni)
     {
-        const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sni, .cap = 255);
+        const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = sni, .cap = TLS_NAME_MAX + 1u);
+        w.ok = (embed_bool)(w.ok && nl != 0u && nl <= TLS_NAME_MAX);
         w_u16(&w, TLS_EXT_SERVER_NAME);
         w_u16(&w, (uint16_t)(nl + 5));
         w_u16(&w, (uint16_t)(nl + 3));
@@ -807,10 +813,11 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
         w_u16(&w, (uint16_t)nl);
         w_bytes(&w, (const uint8_t *)sni, nl);
     }
-    // ALPN: one ProtocolName in the list (RFC 7301 sec 3.1).
+    // ALPN: one ProtocolName<1..2^8-1> in the list (RFC 7301 sec 3.1).
     if (alpn)
     {
-        const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = alpn, .cap = 255);
+        const size_t nl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = alpn, .cap = TLS_NAME_MAX + 1u);
+        w.ok = (embed_bool)(w.ok && nl != 0u && nl <= TLS_NAME_MAX);
         w_u16(&w, TLS_EXT_ALPN);
         w_u16(&w, (uint16_t)(nl + 3));
         w_u16(&w, (uint16_t)(nl + 1));

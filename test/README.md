@@ -513,7 +513,7 @@ The native test matrix has **457 environments**, one for each feature. [`harness
 | `native_tls13_msg_extensions` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/test_tls13_msg_extensions` | The extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg). |
 | `native_tls13_msg_psk` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/test_tls13_msg_psk` | The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg). |
 | `native_tls_conn` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_conn` | TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends. |
-| `native_tls_fragments` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_fragments` | The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake). |
+| `native_tls_fragments` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_fragments` | The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake), in a build with no X.509. |
 | `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
 | `native_tls_pqc` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/handshake/test_tls_hybrid` | The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). |
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6896 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6913 test cases**, in **393** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -69037,7 +69037,7 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls13_msg_extensions (13 tests)</b></summary>
+<summary><b>test_tls13_msg_extensions (18 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_s4_2_a_client_extension_that_comes_twice_is_refused</b></summary>
@@ -69186,6 +69186,57 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, Tls13MsgV.n);`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_encrypted_extensions_that_end_early_are_refused</b> &mdash; <i>A body with no length of the list</i></summary>
+
+    * **Objective**: A body with no length of the list
+    * **Assertions**:
+      * `Assert false (encrypted_with(ROWS[row].block, length, length))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);`
+      * `Assert false (encrypted_with(ROWS[row].block, length, ROWS[row].length))`
+      * `Assert equal (ROWS[row].whole, encrypted_with(ROWS[row].block, ROWS[row].length, ROWS[row].length))`
+      * `Assert false (Tls13MsgV.ok)`
+      * `Assert false (encrypted_with(BODIES[row], length, length))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_DECODE_ERROR, Tls13MsgV.alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_ticket_offer_whose_identity_ends_early_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert false (client_with(OFFERS[row], 4u + OFFERS[row][3], EMBED_FALSE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_share_of_another_group_gives_no_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (client_with(SHARE, sizeof(SHARE), EMBED_FALSE))`
+      * `Assert false (g_client.has_key_share)`
+      * `Assert false (g_client.has_hybrid_share)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_session_ticket_that_ends_early_is_refused</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (length == sizeof(BODY), Tls13MsgV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(2u, found.ticket_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_client_hello_past_its_buffer_is_not_built</b> &mdash; <i>The extension of the cookie has 6 octets around it</i></summary>
+
+    * **Objective**: The extension of the cookie has 6 octets around it
+    * **Assertions**:
+      * `Assert not equal (0u, whole)`
+      * `Assert true (client_parses(whole, EMBED_FALSE))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, client_builds(cap, 16u));`
+      * `TEST_ASSERT_EQUAL_HEX8(0xE7u, g_message[cap]);`
+      * `TEST_ASSERT_EQUAL_size_t(whole, client_builds(whole, 16u));`
+      * `TEST_ASSERT_EQUAL_size_t(whole - 22u, client_builds(sizeof(g_message), 0u));`
+  </details>
+
 </details>
 
 <details>
@@ -69321,7 +69372,7 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_conn (42 tests)</b></summary>
+<summary><b>test_tls_conn (46 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_cert_verify_content_worked_example</b> &mdash; <i>Same section: the context string of the client differs by one word.</i></summary>
@@ -69815,10 +69866,52 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
       * `Assert null (g_cli_conn.alpn)`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_d2_a_client_with_no_tls_13_gets_protocol_version</b> &mdash; <i>The first extension is supported_versions, and the one version of its list becomes TLS 1.2</i></summary>
+
+    * **Objective**: The first extension is supported_versions, and the one version of its list becomes TLS 1.2
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(0x04, ch[HELLO_LENGTH_AT + 2u + 6u]);`
+      * `Assert equal int (-1, feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec)))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_PROTOCOL_VERSION, server_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc7301_s3_2_the_server_reads_each_name_of_the_offer</b></summary>
+
+    * **Assertions**:
+      * `Assert greater than int (0, wrote)`
+      * `Assert equal int (-1, wrote)`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_NO_APPLICATION_PROTOCOL, server_alert());`
+      * `Assert equal string (ROWS[row].protocol, g_conn.alpn)`
+      * `Assert null (g_conn.alpn)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_the_hello_cannot_hold_is_an_internal_error</b></summary>
+
+    * **Assertions**:
+      * `Assert true (run_edited_flight(edit_none) > 0)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, client_starts(sizeof(g_cli_out)));`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());`
+      * `TEST_ASSERT_GREATER_THAN_size_t(255u, client_starts(sizeof(g_cli_out)));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, client_starts(sizeof(g_cli_out)));`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_key_past_its_room_is_an_internal_error</b> &mdash; <i>RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo</i></summary>
+
+    * **Objective**: RSAPublicKey (RFC 8017 sec A.1.1), then the BIT STRING around it, then the SubjectPublicKeyInfo
+    * **Assertions**:
+      * `Assert false (run_handshake(&cli, &srv))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_INTERNAL_ERROR, client_alert());`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_tls_fragments (9 tests)</b></summary>
+<summary><b>test_tls_fragments (14 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8446_s5_1_a_flight_in_one_record_completes</b></summary>
@@ -69856,12 +69949,16 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused</b></summary>
+    <summary><b>test_rfc8446_s5_1_a_record_of_another_type_inside_a_message_is_refused</b> &mdash; <i>The client waits for the rest of the ServerHello</i></summary>
 
+    * **Objective**: The client waits for the rest of the ServerHello
     * **Assertions**:
       * `Assert equal int (0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, 60u))`
       * `Assert equal int (-1, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
       * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_server));`
+      * `Assert equal int (0, plain_give(&g_client, PROTOCORE_TLS_CT_HANDSHAKE, PART, sizeof(PART)))`
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
       * `Assert equal int (0, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, 3u))`
       * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
       * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_UNEXPECTED_MESSAGE, alert_of(&g_client));`
@@ -69908,6 +70005,54 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_server));`
       * `Assert equal int (-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, LARGE_CERTIFICATE, sizeof(LARGE_CERTIFICATE)))`
       * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_d4_a_change_cipher_spec_comes_behind_a_hello_retry</b> &mdash; <i>The key_share gets a type that no document assigns.</i></summary>
+
+    * **Objective**: The key_share gets a type that no document assigns.
+    * **Assertions**:
+      * `Assert greater than int (0, plain_give(&g_server, PROTOCORE_TLS_CT_HANDSHAKE, g_hello, g_hello_length))`
+      * `Assert true (g_server.hrr_sent)`
+      * `Assert equal int (0, plain_give(&g_server, PROTOCORE_TLS_CT_CHANGE_CIPHER_SPEC, CHANGE, 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_server));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s6_an_alert_in_the_handshake</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, sealed_give(PROTOCORE_TLS_CT_ALERT, FATAL, sizeof(FATAL)))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_client));`
+      * `Assert false (established(&g_client))`
+      * `Assert equal int (0, sealed_give(PROTOCORE_TLS_CT_ALERT, CANCELED, sizeof(CANCELED)))`
+      * `Assert equal int (-1, plain_give(&g_client, PROTOCORE_TLS_CT_ALERT, CLOSE, sizeof(CLOSE)))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, alert_of(&g_client));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_credential_that_the_configuration_names</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, sealed_give(PROTOCORE_TLS_CT_HANDSHAKE, g_flight, g_flight_length))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_INTERNAL_ERROR, alert_of(&g_client));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_opens_with_no_place_for_its_length</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal (0u, TlsRecordV.n)`
+      * `Assert true (TlsConnectionV.ok)`
+      * `Assert equal memory (DATA, plain, sizeof(DATA))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_z_a_full_pool_starts_no_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (TlsConnectionV.ok, "the pool did not end")`
+      * `Assert null (more[started - 1u].tx)`
   </details>
 
 </details>
@@ -70355,7 +70500,7 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_resumption (20 tests)</b></summary>
+<summary><b>test_tls_resumption (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_full_handshake_issues_a_ticket</b></summary>
@@ -70558,6 +70703,30 @@ A full directory of all **6896 test cases**, in **393** test suite directories. 
     * **Assertions**:
       * `Assert equal uint (0u, client_open(g_server_out, ticket_length))`
       * `TEST_ASSERT_EQUAL_size_t(0u, g_ticket.ticket_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_server_checks_each_field_of_a_ticket</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (ROWS[row].taken, g_server_conn.psk_resumed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc8446_s4_2_11_2_a_binder_of_another_length_is_decrypt_error</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, server_reads_hello(hello_length + 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, alert_of(&g_server_conn));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_with_no_ticket_key</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(0u, handshake_run(client_hello_write()));`
+      * `Assert equal int (-1, server_reads_hello(client_hello_write()))`
+      * `TEST_ASSERT_EQUAL_UINT8(43u, alert_of(&g_server_conn));`
   </details>
 
 </details>

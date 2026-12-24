@@ -889,3 +889,85 @@ void test_a_store_after_the_handshake_gets_no_ticket(void)
     TEST_ASSERT_EQUAL_UINT(0u, client_open(g_server_out, ticket_length));
     TEST_ASSERT_EQUAL_size_t(0u, g_ticket.ticket_length);
 }
+
+// Seal a ticket of @p psk_length octets of PSK under the key of the server, with @p named as the length in its field.
+// The first octets of the PSK are those of the good ticket. The result goes to g_ticket.
+static void ticket_forge(size_t psk_length, uint8_t named)
+{
+    uint8_t plain[11u + 48u] = {0x13, 0x01};
+    // The suite, the time of the seal, the ticket_age_add, the length of the PSK, and the PSK
+    plain[2] = (uint8_t)(ISSUE_SECONDS >> 24);
+    plain[3] = (uint8_t)(ISSUE_SECONDS >> 16);
+    plain[4] = (uint8_t)(ISSUE_SECONDS >> 8);
+    plain[5] = (uint8_t)ISSUE_SECONDS;
+    plain[10] = named;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain + 11, .src = g_ticket.psk, .bytes = 32u);
+    const size_t length = 11u + psk_length;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_ticket.ticket, .src = TICKET_RANDOM, .bytes = PROTOCORE_AESGCM_IV_LEN);
+    AesGcmV.seal_args.nonce = g_ticket.ticket;
+    AesGcmV.seal_args.aad = NULL;
+    AesGcmV.seal_args.aad_len = 0u;
+    AesGcmV.seal_args.pt = plain;
+    AesGcmV.seal_args.pt_len = length;
+    AesGcmV.seal_args.ct_out = g_ticket.ticket + PROTOCORE_AESGCM_IV_LEN;
+    AesGcmV.seal_args.tag_out = g_ticket.ticket + PROTOCORE_AESGCM_IV_LEN + length;
+    AesGcm.seal(g_ticket_key_one);
+    TEST_ASSERT_TRUE(AesGcmV.ok);
+    g_ticket.ticket_length = PROTOCORE_AESGCM_IV_LEN + length + PROTOCORE_AESGCM_TAG_LEN;
+}
+
+// The server reads each field of a ticket that opens. The length of its PSK must be that of the suite, in the field and
+// in the ticket. Each other ticket gives a full handshake.
+void test_the_server_checks_each_field_of_a_ticket(void)
+{
+    static const struct
+    {
+        size_t psk_length;
+        uint8_t named;
+        embed_bool taken;
+    } ROWS[3] = {{32u, 32u, EMBED_TRUE}, {32u, 48u, EMBED_FALSE}, {48u, 32u, EMBED_FALSE}};
+    for (size_t row = 0u; row < 3u; row++)
+    {
+        g_client_config.resume_ticket = NULL;
+        first_ticket_get();
+        ticket_forge(ROWS[row].psk_length, ROWS[row].named);
+        g_client_config.resume_ticket = &g_ticket;
+        g_client_config.ticket_store = NULL;
+        ends_init();
+        (void)handshake_run(client_hello_write());
+        TEST_ASSERT_EQUAL(ROWS[row].taken, g_server_conn.psk_resumed);
+    }
+}
+
+// RFC 8446 sec 4.2.11.2: a binder has the length of the hash. One octet more parses, and the binder does not verify.
+void test_rfc8446_s4_2_11_2_a_binder_of_another_length_is_decrypt_error(void)
+{
+    const size_t hello_length = offer_the_ticket();
+    const size_t body = extension_at(g_client_out, EMBED_TRUE, EXTENSION_PRE_SHARED_KEY);
+    const size_t binders = body + 2u + 2u + g_ticket.ticket_length + 4u;
+    g_client_out[hello_length] = 0u;
+    g_client_out[4]++;                                            // the record
+    g_client_out[8]++;                                            // the message
+    g_client_out[extensions_at(g_client_out, EMBED_TRUE) - 1u]++; // the extensions
+    g_client_out[body - 1u]++;                                    // the pre_shared_key
+    g_client_out[binders + 1u]++;                                 // the list of the binders
+    g_client_out[binders + 2u]++;                                 // the binder
+    TEST_ASSERT_EQUAL_INT(-1, server_reads_hello(hello_length + 1u));
+    TEST_ASSERT_EQUAL_UINT8(ALERT_DECRYPT_ERROR, alert_of(&g_server_conn));
+}
+
+// A server with no ticket key completes the handshake, and sends no ticket. RFC 7250 sec 4.2: a server with a raw
+// public key refuses a client that takes only a certificate chain, also in a build with tickets.
+void test_a_server_with_no_ticket_key(void)
+{
+    static const uint8_t ANCHOR[4] = {0x30, 0x02, 0x05, 0x00};
+    g_server_config.ticket_key = NULL;
+    ends_init();
+    TEST_ASSERT_EQUAL_size_t(0u, handshake_run(client_hello_write()));
+
+    g_client_config.ca_der = ANCHOR;
+    g_client_config.ca_len = sizeof(ANCHOR);
+    ends_init();
+    TEST_ASSERT_EQUAL_INT(-1, server_reads_hello(client_hello_write()));
+    TEST_ASSERT_EQUAL_UINT8(43u, alert_of(&g_server_conn));
+}

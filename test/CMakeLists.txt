@@ -14812,7 +14812,7 @@ protocore_env(native_tls_conn
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
-# The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake).
+# The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake), in a build with no X.509.
 protocore_env(native_tls_fragments
   SUITE unit/src/network_drivers/tls/handshake/test_tls_fragments
   SOURCES
@@ -14847,12 +14847,10 @@ protocore_env(native_tls_fragments
     "PROTOCORE_ENABLE_TLS=1"
     "PROTOCORE_ENABLE_TLS_RPK=1"
     "MAX_TLS_CONNS=2"
-    "PROTOCORE_ENABLE_X509=1"
     "PROTOCORE_ENABLE_TLS_CLIENT=1"
   LIBS
     pc_idemip
   INCLUDES
-    "${PROTOCORE_ROOT}/test/unit/src/crypto/x509/test_x509"
     "${PROTOCORE_ROOT}/test/core_setup/hal/host"
     "${PROTOCORE_ROOT}/test/support"
     "${PROTOCORE_ROOT}/src"

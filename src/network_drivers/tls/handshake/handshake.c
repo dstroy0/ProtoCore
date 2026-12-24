@@ -135,6 +135,9 @@ static_assert(TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_TICKET_MAX,
               "PROTOCORE_TLS_TICKET_MAX must hold a ticket of this server");
 static_assert(TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_CONN_REC_CAP,
               "PROTOCORE_TLS_CONN_REC_CAP must hold the ticket that the server seals in RX");
+// The NewSessionTicket has 18 octets around a ticket with a nonce of 1 octet and no extension (sec 4.6.1).
+static_assert(18u + TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_CONN_MSG_CAP,
+              "PROTOCORE_TLS_CONN_MSG_CAP must hold the NewSessionTicket of this server");
 static_assert(PROTOCORE_TLS_TICKET_RANDOM_LEN == PROTOCORE_AESGCM_IV_LEN + 4u,
               "PROTOCORE_TLS_TICKET_RANDOM_LEN must be the GCM nonce of a ticket plus its 4-byte ticket_age_add");
 
@@ -368,10 +371,11 @@ typedef struct
 } TlsServerShare;
 
 #if PROTOCORE_ENABLE_PQC_KEX
-// The server takes X25519MLKEM768 when the client offers that group and sends a share for it.
+// The server takes X25519MLKEM768 when the client offers that group. A hello with no share for it gets a
+// HelloRetryRequest, and it never comes here.
 static embed_bool server_hybrid_selected(const Tls13ClientHello *hello)
 {
-    return hello->offers_x25519mlkem768 && hello->has_hybrid_share;
+    return hello->offers_x25519mlkem768;
 }
 #endif
 
@@ -589,17 +593,18 @@ static void server_flight(const uint8_t *work)
 
 // The first configured protocol that also appears in the ProtocolNameList of the client, or NULL. The list is name(1)
 // then that many bytes, after a 2-byte total length (RFC 7301 sec 3.1). Server preference decides. Thus the walk goes
-// through the configured order first.
+// through the configured order first. The parse of the hello gives no list, or a list with one whole name or more.
 static const char *alpn_select(const TlsConnConfig *cfg, const uint8_t *list, size_t list_len)
 {
-    if (!cfg || !cfg->alpn || !list || list_len < 2)
+    if (!cfg->alpn || !list)
     {
         return NULL;
     }
     for (uint8_t k = 0; k < cfg->alpn_count; k++)
     {
         const char *want = cfg->alpn[k];
-        const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 255);
+        // A ProtocolName has 255 octets at most. Thus a longer name of this end matches none.
+        const size_t want_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = want, .cap = 256);
         size_t i = 2;
         while (i < list_len)
         {
@@ -709,10 +714,9 @@ static embed_bool ticket_open(const uint8_t *ticket, size_t ticket_length)
     // The age is modulo 2^32. A clock that went back wraps the difference past the lifetime, and the
     // server then refuses the ticket.
     const uint32_t age_seconds = cfg->now_seconds - uint32_big_endian_read(plain + TLS_TICKET_AT_ISSUED);
-    // Each cast keeps one byte of the 16-bit suite code.
-    const embed_bool usable = plain[TLS_TICKET_AT_SUITE] == (uint8_t)(suite_code >> 8u) &&
-                              plain[TLS_TICKET_AT_SUITE + 1u] == (uint8_t)(suite_code & 0xFFu) &&
-                              plain[TLS_TICKET_AT_PSK_LENGTH] == conn->ks.len &&
+    // Explicit cast: the two octets make a value of 16 bits.
+    const uint16_t ticket_suite = (uint16_t)((plain[TLS_TICKET_AT_SUITE] << 8) | plain[TLS_TICKET_AT_SUITE + 1u]);
+    const embed_bool usable = ticket_suite == suite_code && plain[TLS_TICKET_AT_PSK_LENGTH] == conn->ks.len &&
                               plain_length == TLS_TICKET_PLAIN_HEAD + conn->ks.len &&
                               age_seconds <= PROTOCORE_TLS_TICKET_LIFETIME_S;
     if (!usable)
@@ -801,7 +805,13 @@ static void server_on_client_hello(const uint8_t *work, const uint8_t *msg, size
         share_present = conn->hello->has_hybrid_share;
     }
 #endif
-    if (!conn->hello->offers_tls13 || !group_offered || !conn->hello->offers_ed25519 || !offered)
+    // Sec 4.2.1 and appendix D.2: a client with no TLS 1.3 gets a protocol_version alert.
+    if (!conn->hello->offers_tls13)
+    {
+        fail(TLS_ALERT_PROTOCOL_VERSION);
+        return;
+    }
+    if (!group_offered || !conn->hello->offers_ed25519 || !offered)
     {
         fail(TLS_ALERT_HANDSHAKE_FAILURE);
         return;
@@ -889,12 +899,7 @@ static size_t server_ticket_issue(const uint8_t *work)
     Tls13MsgV.build_new_session_ticket_args.ticket_length =
         PROTOCORE_AESGCM_IV_LEN + plain_length + PROTOCORE_AESGCM_TAG_LEN;
     Tls13Msg.build_new_session_ticket(work);
-    const size_t message_length = Tls13MsgV.n;
-    if (message_length == 0u)
-    {
-        return 0u;
-    }
-    return record_seal(work, &conn->ap_tx, PROTOCORE_TLS_CT_HANDSHAKE, conn->tx, message_length,
+    return record_seal(work, &conn->ap_tx, PROTOCORE_TLS_CT_HANDSHAKE, conn->tx, Tls13MsgV.n,
                        TlsConnectionV.out_args.out, TlsConnectionV.out_args.out_cap);
 }
 #endif
@@ -903,8 +908,9 @@ static size_t server_ticket_issue(const uint8_t *work)
 static void server_on_finished(const uint8_t *work, const uint8_t *msg, size_t len)
 {
     TlsConn *const conn = TlsConnectionV.conn;
-    // Sec 4.4.4: verify_data is Hash.length octets. Thus the suite sets its width, and it is not a constant.
-    if (msg[0] != TLS_HS_FINISHED || hs_body_len(msg) != conn->ks.len || len != TLS_HS_HDR_LEN + conn->ks.len)
+    // Sec 4.4.4: verify_data is Hash.length octets. Thus the suite sets its width, and it is not a constant. The
+    // caller gives one whole message, and the length in its header is its length.
+    if (msg[0] != TLS_HS_FINISHED || hs_body_len(msg) != conn->ks.len)
     {
         fail(TLS_ALERT_DECODE_ERROR);
         return;
@@ -1265,11 +1271,9 @@ static void client_on_certificate(const uint8_t *work, const uint8_t *msg, size_
         fail(TLS_ALERT_HANDSHAKE_FAILURE);
         return;
     }
-    if (!peer_key_keep(PROTOCORE_X509_KEY_ED25519, pub, PROTOCORE_ED25519_PUBKEY_LEN))
-    {
-        fail(TLS_ALERT_INTERNAL_ERROR);
-        return;
-    }
+    static_assert(PROTOCORE_ED25519_PUBKEY_LEN <= TLS_PEERKEY_MAX,
+                  "PROTOCORE_TLS_CONN_PEERKEY_CAP must hold a raw public key");
+    (void)peer_key_keep(PROTOCORE_X509_KEY_ED25519, pub, PROTOCORE_ED25519_PUBKEY_LEN);
     transcript_add(msg, len);
     TlsConnectionV.i32 = 0;
 }
@@ -1326,12 +1330,8 @@ static void client_on_cert_verify(const uint8_t *work, const uint8_t *msg, size_
     Tls13MsgV.cert_verify_content_args.hash_len = conn->ks.len;
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(work);
+    // The array above holds the content for each hash, thus the builder always gives a length.
     const size_t content_length = Tls13MsgV.n;
-    if (content_length == 0u)
-    {
-        fail(TLS_ALERT_INTERNAL_ERROR);
-        return;
-    }
     // The key the Certificate carried, as much of a certificate as a signature check reads.
     X509Cert signer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &signer, .val = 0u, .bytes = sizeof(signer));
