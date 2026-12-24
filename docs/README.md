@@ -885,6 +885,7 @@ src/
 │   │   │   │   ├── ip6_forward.c
 │   │   │   │   ├── ip6_frag.c
 │   │   │   │   ├── ip6_ident.c
+│   │   │   │   ├── ip6_options.c
 │   │   │   │   ├── ip6_reass.c
 │   │   │   │   ├── ip6_select.c
 │   │   │   │   ├── ipv4.c
@@ -2163,6 +2164,7 @@ src/
 │   │   ├── ip6_forward.h
 │   │   ├── ip6_frag.h
 │   │   ├── ip6_ident.h
+│   │   ├── ip6_options.h
 │   │   ├── ip6_reass.h
 │   │   ├── ip6_select.h
 │   │   ├── ipv4.h

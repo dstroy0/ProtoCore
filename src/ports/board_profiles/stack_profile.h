@@ -228,6 +228,15 @@
 #endif
 
 /**
+ * @brief The unicast answer of idemIP to a Router Solicitation (RFC 7772 sec 5.1): off.
+ *
+ * Only a router answers a Router Solicitation, and the adapter is a host. Thus each interface saves 128 octets.
+ */
+#ifndef IDEMIP_ENABLE_RA_UNICAST
+#define IDEMIP_ENABLE_RA_UNICAST 0
+#endif
+
+/**
  * @brief The RFC 7739 Identification source of idemIP for the fragments of IPv6 packets: off.
  *
  * The adapter sends no IPv6 fragment. The source takes RAM for its key and its hash state, and no code reads them.

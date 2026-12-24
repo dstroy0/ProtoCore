@@ -1376,7 +1376,7 @@ static uint16_t net6_path_mtu(const struct IdemipNetStorage *n, uint16_t tcb)
 }
 
 // The MSS that the segments of the loaded TCB carry: what the peer announced, or the RFC 9293 default.
-static uint16_t net_mss(const struct IdemipNetStorage *n)
+static uint16_t net_mss(struct IdemipNetStorage *n)
 {
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     const uint16_t mss = tp->ctl.mss;

@@ -2690,6 +2690,26 @@ void host_peer_ra_prefix_send(const uint8_t prefix[16])
     host_peer_pump();
 }
 
+void host_peer_ip6_options_send(const uint8_t dst[16], uint16_t dst_port, const uint8_t *options, uint8_t len)
+{
+    uint8_t frame[IDEMIP_DMA_FRAME_MAX] = {0};
+    uint8_t *const header = frame + IDEMIP_ETH_HDR_LEN + IDEMIP_IPV6_HDR_LEN;
+    const size_t header_len = 2u + len;
+    uint8_t *const dgram = header + header_len;
+    const uint16_t udp_len = IDEMIP_UDP_HDR_LEN + 4u;
+    header[0] = IDEMIP_IP6_NH_UDP;
+    // RFC 8200 sec 4.6: the length counts units of 8 octets past the first one. The cast is safe, because len is an
+    // octet.
+    header[1] = (uint8_t)(header_len / 8u - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = header + 2u, .src = options, .bytes = len);
+    idemip_udp_build(dgram, 40000u, dst_port, udp_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dgram + IDEMIP_UDP_HDR_LEN, .src = "opts", .bytes = 4u);
+    const uint32_t sum = idemip_ip6_pseudo_accum(0u, s_peer_ip6, dst, udp_len, IDEMIP_IP6_NH_UDP);
+    idemip_udp_set_cksum(dgram, idemip_cksum_final(idemip_cksum_accum(sum, dgram, udp_len)));
+    peer6_put(frame, s_peer_ip6, dst, IDEMIP_IP6_NH_DSTOPTS, 64u, header_len + udp_len, protocore_host_link_mac());
+    host_peer_pump();
+}
+
 void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len)
 {
     peer_ensure();

@@ -557,6 +557,16 @@ void host_peer_igmp_query(void);
 void host_peer_udp6_send(const uint8_t dst[16], uint16_t src_port, uint16_t dst_port, const void *data, size_t len);
 
 /**
+ * @brief Send the UDP datagram "opts" from the peer to @p dst_port of the IPv6 address @p dst, behind a Destination
+ *        Options header (RFC 8200 sec 4.6).
+ * @param dst      a unicast address of the stack
+ * @param dst_port the port of the stack
+ * @param options  the options, with their padding
+ * @param len      the octets of the options: 6 more than a multiple of 8
+ */
+void host_peer_ip6_options_send(const uint8_t dst[16], uint16_t dst_port, const uint8_t *options, uint8_t len);
+
+/**
  * @brief Each later IPv6 UDP datagram of the peer carries a zero Checksum where @p zero is EMBED_TRUE (RFC 6936 sec
  *        4). host_peer_begin sets EMBED_FALSE.
  */

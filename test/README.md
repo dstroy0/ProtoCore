@@ -785,7 +785,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6692 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6693 test cases**, in **392** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -28425,7 +28425,7 @@ A full directory of all **6692 test cases**, in **392** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_refusals (16 tests)</b></summary>
+<summary><b>test_idemip_net_refusals (17 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_each_call_refuses_before_the_stack_starts</b></summary>
@@ -28688,6 +28688,18 @@ A full directory of all **6692 test cases**, in **392** test suite directories. 
     * **Assertions**:
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_call_marshal(NULL, &call))`
       * `Assert true (protocore_net_start())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_ipv6_packet_with_too_many_options_goes_to_no_socket</b> &mdash; <i>Nine options of two octets with the type 0x1E, which a host that does not know it steps over, then a PadN</i></summary>
+
+    * **Objective**: Nine options of two octets with the type 0x1E, which a host that does not know it steps over, then a PadN
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&own))`
+      * `Assert not null (pcb)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_udp_bind(pcb, PROTOCORE_NET_ADDR_ANY, REFUSAL_PORT))`
+      * `Assert equal uint (1u, padded)`
+      * `Assert equal uint (1u, s_heard)`
   </details>
 
 </details>
