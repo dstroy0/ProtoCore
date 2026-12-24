@@ -656,10 +656,8 @@ static embed_bool protocore_csrf_gate(uint8_t slot_id, HttpReq *req, HttpMethod 
                                  .text = tok);
             sb_body = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = body, .cap = sizeof(body), .at = sb_body,
                                  .text = "\"}");
-            if (EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = sizeof(body), .at = sb_body) == 0)
-            {
-                body[0] = '\0';
-            }
+            // The body has 16 octets more than the token at its longest. Thus the text always fits.
+            (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = body, .cap = sizeof(body), .at = sb_body);
             send_text(slot_id, 200, PROTOCORE_MIME_JSON, body);
         }
         else

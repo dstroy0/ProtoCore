@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -382,6 +382,60 @@ void test_a_websocket_route_with_no_handler_set_is_not_found(void)
                                     .other_cap = MMGR_CARCER_MAX));
 }
 
+#if PROTOCORE_ENABLE_CSRF
+
+static embed_bool answer_has(const char *text)
+{
+    return (embed_bool)(EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                   .other = text, .other_cap = MMGR_CARCER_MAX) != NULL);
+}
+
+// The endpoint gives the token two times: in the body for the script, and in the cookie.
+void test_the_csrf_endpoint_gives_a_token(void)
+{
+    feed_and_handle(0, "GET /csrf HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("200 OK"));
+    TEST_ASSERT_TRUE(answer_has("{\"token\":\""));
+    TEST_ASSERT_TRUE(answer_has("Set-Cookie: csrf="));
+    TEST_ASSERT_TRUE(answer_has("SameSite=Strict"));
+}
+
+void test_the_csrf_endpoint_with_no_secret_answers_500(void)
+{
+    CsrfV.secret_args.secret = NULL;
+    Csrf.set_secret(protocore_csrf_span());
+    feed_and_handle(0, "GET /csrf HTTP/1.1\r\n\r\n");
+    TEST_ASSERT_TRUE(answer_has("500"));
+    TEST_ASSERT_TRUE(answer_has("CSRF unavailable"));
+}
+
+// Each method that changes state needs a token that the server signed. Without one the handler does not run.
+void test_a_method_that_changes_state_needs_a_csrf_token(void)
+{
+    static const char *const REFUSED[] = {
+        "POST /res HTTP/1.1\r\n\r\n",
+        "PUT /res HTTP/1.1\r\nX-CSRF-Token: forged\r\n\r\n",
+        "PATCH /res HTTP/1.1\r\nX-CSRF-Token: 0102.0304\r\n\r\n",
+        "DELETE /res HTTP/1.1\r\n\r\n",
+    };
+    static const HttpMethod METHODS[] = {HTTP_POST, HTTP_PUT, HTTP_PATCH, HTTP_DELETE};
+    static const char *const NAMES[] = {"POST", "PUT", "PATCH", "DELETE"};
+    for (size_t row = 0u; row < sizeof(METHODS) / sizeof(METHODS[0]); row++)
+    {
+        setUp();
+        on_http("/res", METHODS[row], handle_ok);
+        feed_and_handle(0, REFUSED[row]);
+        TEST_ASSERT_TRUE_MESSAGE(answer_has("403 Forbidden"), NAMES[row]);
+        TEST_ASSERT_FALSE_MESSAGE(handler_called, NAMES[row]);
+
+        setUp();
+        on_http("/res", METHODS[row], handle_ok);
+        feed_unsafe(0, NAMES[row], "/res");
+        TEST_ASSERT_TRUE_MESSAGE(handler_called, NAMES[row]);
+    }
+}
+#endif
+
 int main()
 {
     UNITY_BEGIN();
@@ -406,5 +460,10 @@ int main()
 #endif
     RUN_TEST(test_an_allow_list_with_no_room_keeps_its_text);
     RUN_TEST(test_a_websocket_route_with_no_handler_set_is_not_found);
+#if PROTOCORE_ENABLE_CSRF
+    RUN_TEST(test_the_csrf_endpoint_gives_a_token);
+    RUN_TEST(test_the_csrf_endpoint_with_no_secret_answers_500);
+    RUN_TEST(test_a_method_that_changes_state_needs_a_csrf_token);
+#endif
     return UNITY_END();
 }

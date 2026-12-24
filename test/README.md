@@ -789,7 +789,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **6721 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **6725 test cases**, in **394** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -12163,7 +12163,7 @@ A full directory of all **6721 test cases**, in **394** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dispatch (17 tests)</b></summary>
+<summary><b>test_dispatch (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_method_mismatch_returns_405</b></summary>
@@ -12308,6 +12308,39 @@ A full directory of all **6721 test cases**, in **394** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_NOT_EQUAL_UINT8(PROTOCORE_WS_NONE, WsV.u8);`
       * `Assert not null (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = tcp_captured()`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_csrf_endpoint_gives_a_token</b> &mdash; <i>Each method that changes state needs a token that the server signed.</i></summary>
+
+    * **Objective**: Each method that changes state needs a token that the server signed.
+    * **Assertions**:
+      * `Assert true (answer_has("200 OK"))`
+      * `Assert true (answer_has("{\"token\":\""))`
+      * `Assert true (answer_has("Set-Cookie: csrf="))`
+      * `Assert true (answer_has("SameSite=Strict"))`
+      * `Assert true (answer_has("500"))`
+      * `Assert true (answer_has("CSRF unavailable"))`
+      * `Assert true message (answer_has("403 Forbidden"), NAMES[row])`
+      * `Assert false message (handler_called, NAMES[row])`
+      * `Assert true message (handler_called, NAMES[row])`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_csrf_endpoint_with_no_secret_answers_500</b></summary>
+
+    * **Assertions**:
+      * `Assert true (answer_has("500"))`
+      * `Assert true (answer_has("CSRF unavailable"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_method_that_changes_state_needs_a_csrf_token</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (answer_has("403 Forbidden"), NAMES[row])`
+      * `Assert false message (handler_called, NAMES[row])`
+      * `Assert true message (handler_called, NAMES[row])`
   </details>
 
 </details>
@@ -27189,7 +27222,7 @@ A full directory of all **6721 test cases**, in **394** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (12 tests)</b></summary>
+<summary><b>test_https_e2e (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -27272,6 +27305,19 @@ A full directory of all **6721 test cases**, in **394** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(LONG_HEAD, g_reply, sizeof(LONG_HEAD));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHORT_REPLY, g_reply + sizeof(LONG_HEAD) + 300u, sizeof(SHORT_REPLY));`
       * `Assert false (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_plain_listener_of_a_tls_build_reads_plain_octets</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(PROTOCORE_OK, begin_http(HTTP_PORT, NULL));`
+      * `Assert greater or equal int (0, g_connection)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(TWO_REQUESTS) - 1u,`
+      * `Assert equal uint (2u, g_calls)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(UPGRADE) - 1u, host_peer_send(g_connection, UPGRADE, sizeof(UPGRADE) - 1u));`
+      * `TEST_ASSERT_EQUAL_size_t(length, host_peer_send(g_connection, frame, length));`
+      * `Assert equal uint (1u, g_messages[0])`
   </details>
 
   <details style="margin-left: 20px;">
