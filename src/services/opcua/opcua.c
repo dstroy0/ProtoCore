@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,7 +31,7 @@ EMBED_BEGIN_DECLS
 // Built-in type codec
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
-#include "network_drivers/transport/tcp/common/common.h"     // TcpConn: the receive ring of the connection
+#include "network_drivers/transport/tcp/conn_io/conn_io.h"   // the frames of a connection
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the accepted connection
 #include "network_drivers/transport/tcp/tcp.h"
 #if PROTOCORE_ENABLE_TIME_SOURCE
@@ -1038,6 +1038,23 @@ embed_bool protocore_ua_r_datavalue(UaReader *r, OpcUaVariant *out_value, uint32
     return !r->err;
 }
 
+// The first three fields of a ReadValueId and of a WriteValue: NodeId, AttributeId and IndexRange. The server takes the
+// whole value. Thus it steps over the IndexRange.
+static embed_bool r_attribute_ref(UaReader *r, UaNodeId *nid, uint32_t *attr)
+{
+    if (!protocore_ua_r_nodeid(r, nid))
+    {
+        return EMBED_FALSE;
+    }
+    *attr = protocore_ua_r_u32(r);
+    const int32_t index_range = protocore_ua_r_i32(r);
+    if (index_range > 0)
+    {
+        r_skip(r, (size_t)index_range); // Explicit cast takes a length that is above zero
+    }
+    return EMBED_TRUE;
+}
+
 embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadRequest *out)
 {
     UaReader r;
@@ -1055,15 +1072,10 @@ embed_bool protocore_opcua_parse_read(const uint8_t *msg, size_t len, OpcUaReadR
     for (int32_t i = 0; i < cnt; i++)
     {
         UaNodeId nid;
-        if (!protocore_ua_r_nodeid(&r, &nid)) // ReadValueId.NodeId
+        uint32_t attr = 0;
+        if (!r_attribute_ref(&r, &nid, &attr)) // ReadValueId
         {
             return EMBED_FALSE;
-        }
-        uint32_t attr = protocore_ua_r_u32(&r); // AttributeId
-        int32_t ir = protocore_ua_r_i32(&r);    // IndexRange (String)
-        if (ir > 0)
-        {
-            r_skip(&r, (size_t)ir);
         }
         (void)protocore_ua_r_u16(&r);        // DataEncoding (QualifiedName) NamespaceIndex
         int32_t qn = protocore_ua_r_i32(&r); // QualifiedName.Name (String)
@@ -1133,15 +1145,10 @@ embed_bool protocore_opcua_parse_write(const uint8_t *msg, size_t len, OpcUaWrit
     for (int32_t i = 0; i < cnt; i++)
     {
         UaNodeId nid;
-        if (!protocore_ua_r_nodeid(&r, &nid)) // WriteValue.NodeId
+        uint32_t attr = 0;
+        if (!r_attribute_ref(&r, &nid, &attr)) // WriteValue
         {
             return EMBED_FALSE;
-        }
-        uint32_t attr = protocore_ua_r_u32(&r); // AttributeId
-        int32_t ir = protocore_ua_r_i32(&r);    // IndexRange (String)
-        if (ir > 0)
-        {
-            r_skip(&r, (size_t)ir);
         }
         OpcUaVariant val;
         if (!protocore_ua_r_datavalue(&r, &val, NULL)) // Value (DataValue)
@@ -1549,49 +1556,6 @@ OpcUaBrowseHandler protocore_opcua_browse_handler(void)
 // ---------------------------------------------------------------------------
 #if PROTOCORE_HAS_NET_STACK
 
-// Thin adapters over the receive API of the transport. The transport owns the ring. This service never indexes
-// rx_buffer and never moves rx_tail itself.
-static size_t ring_avail(const TcpConn *c)
-{
-    ConnPoolV.slot = c->id;
-    ConnPool.available(protocore_conn_pool_span());
-    return ConnPoolV.n;
-}
-static void ring_peek(const TcpConn *c, size_t off, uint8_t *dst, size_t n)
-{
-    ConnPoolV.slot = c->id;
-    ConnPoolV.io.off = off;
-    ConnPoolV.io.buf = dst;
-    ConnPoolV.io.count = n;
-    ConnPool.peek(protocore_conn_pool_span());
-}
-static void ring_consume(const TcpConn *c, size_t n)
-{
-    ConnPoolV.slot = c->id;
-    ConnPoolV.io.count = n;
-    ConnPool.consume(protocore_conn_pool_span());
-}
-static void raw_send(uint8_t slot, const void *data, size_t n)
-{
-    ConnPoolV.slot = slot;
-    ConnPool.active(protocore_conn_pool_span());
-    if (!ConnPoolV.ok || n == 0)
-    {
-        return;
-    }
-    ConnPoolV.slot = slot;
-    ConnPoolV.io.data = data;
-    ConnPoolV.io.len = (embed_u16)n;
-    ConnPool.send(protocore_conn_pool_span());
-    ConnPoolV.slot = slot;
-    ConnPool.flush(protocore_conn_pool_span());
-}
-static void close_conn(uint8_t slot)
-{
-    ConnPoolV.slot = slot;
-    ConnPool.close(protocore_conn_pool_span()); // the transport detaches the connection, resets it and closes it
-}
-
 // Frees each ContinuationPoint. The ContinuationPoints belong to one Session (Part 4 sec 5.8.2). Thus a new Session,
 // a closed Session and a new SecureChannel free them. The last token stays. Thus an old token names no new point.
 static void opcua_points_free(void)
@@ -1701,32 +1665,31 @@ void protocore_opcua_rx(uint8_t slot)
     {
         return;
     }
-    const TcpConn *c = &conn_pool[slot];
 
     // Drain every complete UACP message currently in the rx ring (a client may
     // pipeline HEL then OPN; each arrives framed by an 8-byte header + MessageSize).
     for (;;)
     {
-        if (ring_avail(c) < 8)
+        if (conn_io_available(slot) < 8)
         {
             return; // need the UACP header
         }
 
         uint8_t hdr[8];
-        ring_peek(c, 0, hdr, 8);
+        conn_io_peek(slot, 0, hdr, 8);
         UaMsgHeader h;
         if (!protocore_opcua_parse_header(hdr, 8, &h) || h.size < 8 || h.size > sizeof(s_opcua.msg))
         {
-            close_conn(slot);
+            conn_io_close(slot);
             return;
         }
-        if (ring_avail(c) < h.size)
+        if (conn_io_available(slot) < h.size)
         {
             return; // wait for the full message
         }
 
-        ring_peek(c, 0, s_opcua.msg, h.size);
-        ring_consume(c, h.size);
+        conn_io_peek(slot, 0, s_opcua.msg, h.size);
+        conn_io_consume(slot, h.size);
 
         if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "HEL", .bytes = 3) == 0)
         {
@@ -1738,11 +1701,11 @@ void protocore_opcua_rx(uint8_t slot)
             }
             if (n > 0)
             {
-                raw_send(slot, s_opcua.resp, n);
+                conn_io_send(slot, s_opcua.resp, n);
             }
             else
             {
-                close_conn(slot);
+                conn_io_close(slot);
                 return;
             }
         }
@@ -1751,7 +1714,7 @@ void protocore_opcua_rx(uint8_t slot)
             OpcUaOpenChannel oc;
             if (!protocore_opcua_parse_open(s_opcua.msg, h.size, &oc))
             {
-                close_conn(slot);
+                conn_io_close(slot);
                 return;
             }
             if (oc.secure_channel_id == 0) // fresh issue -> assign a channel id
@@ -1767,11 +1730,11 @@ void protocore_opcua_rx(uint8_t slot)
                                                            s_opcua.resp, sizeof(s_opcua.resp));
             if (n > 0)
             {
-                raw_send(slot, s_opcua.resp, n);
+                conn_io_send(slot, s_opcua.resp, n);
             }
             else
             {
-                close_conn(slot);
+                conn_io_close(slot);
                 return;
             }
         }
@@ -1780,7 +1743,7 @@ void protocore_opcua_rx(uint8_t slot)
             OpcUaMsg m;
             if (!protocore_opcua_parse_msg(s_opcua.msg, h.size, &m))
             {
-                close_conn(slot);
+                conn_io_close(slot);
                 return;
             }
             int64_t now = protocore_opcua_filetime_from_unix(opcua_unix_now());
@@ -1789,17 +1752,17 @@ void protocore_opcua_rx(uint8_t slot)
             const size_t n = opcua_service_answer(&m, h.size, seq, now, &malformed);
             if (malformed)
             {
-                close_conn(slot);
+                conn_io_close(slot);
                 return;
             }
             if (n > 0)
             {
-                raw_send(slot, s_opcua.resp, n);
+                conn_io_send(slot, s_opcua.resp, n);
             }
         }
         else if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = h.type, .other = "CLO", .bytes = 3) == 0)
         {
-            close_conn(slot);
+            conn_io_close(slot);
             return;
         }
     }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,6 +16,31 @@
 
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
+
+// The PDU of a request with two words: fc(1) + word(2) + word(2).
+#define READ_PDU_LEN 5u
+
+// Writes the first 12 octets of a request: the MBAP header, the function code @p fc, and two words. @p pdu_len is the
+// length of the whole PDU. Returns 12.
+static size_t request_head(uint8_t *out, uint16_t txid, uint8_t unit, uint8_t fc, size_t pdu_len, uint16_t first,
+                           uint16_t second)
+{
+    const uint16_t mbap_len =
+        (uint16_t)(1u + pdu_len); // unit + PDU. Explicit cast narrows it: a PDU has 253 octets at most
+    out[0] = (uint8_t)(txid >> 8);
+    out[1] = (uint8_t)(txid & 0xFF);
+    out[2] = 0; // protocol id (Modbus) = 0
+    out[3] = 0;
+    out[4] = (uint8_t)(mbap_len >> 8);
+    out[5] = (uint8_t)(mbap_len & 0xFF);
+    out[6] = unit;
+    out[7] = fc;
+    out[8] = (uint8_t)(first >> 8);
+    out[9] = (uint8_t)(first & 0xFF);
+    out[10] = (uint8_t)(second >> 8);
+    out[11] = (uint8_t)(second & 0xFF);
+    return 12;
+}
 
 size_t protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint16_t txid, uint8_t unit, uint16_t start,
                                           uint16_t count, uint8_t *out, size_t cap)
@@ -35,21 +60,7 @@ size_t protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint1
         return 0;
     }
 
-    // MBAP header
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0; // protocol id (Modbus) = 0
-    out[3] = 0;
-    out[4] = 0; // length = unit(1) + PDU(5) = 6
-    out[5] = 6;
-    out[6] = unit;
-    // PDU
-    out[7] = fc;
-    out[8] = (uint8_t)(start >> 8);
-    out[9] = (uint8_t)(start & 0xFF);
-    out[10] = (uint8_t)(count >> 8);
-    out[11] = (uint8_t)(count & 0xFF);
-    return 12;
+    return request_head(out, txid, unit, fc, READ_PDU_LEN, start, count);
 }
 
 int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *adu, size_t len, uint16_t *regs_out,
@@ -121,20 +132,8 @@ size_t protocore_modbus_master_build_read_bits(const uint8_t *work, uint8_t fc, 
         return 0;
     }
 
-    // The read PDU is identical for bits and registers: fc | start(2) | count(2).
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0; // protocol id (Modbus) = 0
-    out[3] = 0;
-    out[4] = 0; // length = unit(1) + PDU(5) = 6
-    out[5] = 6;
-    out[6] = unit;
-    out[7] = fc;
-    out[8] = (uint8_t)(start >> 8);
-    out[9] = (uint8_t)(start & 0xFF);
-    out[10] = (uint8_t)(count >> 8);
-    out[11] = (uint8_t)(count & 0xFF);
-    return 12;
+    // The read PDU is identical for bits and registers.
+    return request_head(out, txid, unit, fc, READ_PDU_LEN, start, count);
 }
 
 int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const uint8_t *adu, size_t len,
@@ -243,20 +242,8 @@ size_t protocore_modbus_master_build_write_multiple_coils(const uint8_t *work, u
         return 0;
     }
 
-    uint16_t mbap_len = (uint16_t)(1u + pdu_len); // unit + PDU
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0;
-    out[3] = 0;
-    out[4] = (uint8_t)(mbap_len >> 8);
-    out[5] = (uint8_t)(mbap_len & 0xFF);
-    out[6] = unit;
     // PDU (FC 0x0F: start + count + byte count + packed bits)
-    out[7] = 0x0F;
-    out[8] = (uint8_t)(start >> 8);
-    out[9] = (uint8_t)(start & 0xFF);
-    out[10] = (uint8_t)(count >> 8);
-    out[11] = (uint8_t)(count & 0xFF);
+    (void)request_head(out, txid, unit, 0x0F, pdu_len, start, count);
     out[12] = byte_count;
     for (uint16_t i = 0; i < byte_count; i++)
     {
@@ -282,21 +269,8 @@ size_t protocore_modbus_master_build_write_single(const uint8_t *work, uint16_t 
         return 0;
     }
 
-    // MBAP header
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0; // protocol id (Modbus) = 0
-    out[3] = 0;
-    out[4] = 0; // length = unit(1) + PDU(5) = 6
-    out[5] = 6;
-    out[6] = unit;
     // PDU (FC 0x06: address + value)
-    out[7] = 0x06;
-    out[8] = (uint8_t)(addr >> 8);
-    out[9] = (uint8_t)(addr & 0xFF);
-    out[10] = (uint8_t)(value >> 8);
-    out[11] = (uint8_t)(value & 0xFF);
-    return 12;
+    return request_head(out, txid, unit, 0x06, READ_PDU_LEN, addr, value);
 }
 
 size_t protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_t txid, uint8_t unit, uint16_t start,
@@ -321,21 +295,8 @@ size_t protocore_modbus_master_build_write_multiple(const uint8_t *work, uint16_
         return 0;
     }
 
-    // MBAP header
-    uint16_t mbap_len = (uint16_t)(1u + pdu_len); // unit + PDU
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0;
-    out[3] = 0;
-    out[4] = (uint8_t)(mbap_len >> 8);
-    out[5] = (uint8_t)(mbap_len & 0xFF);
-    out[6] = unit;
     // PDU (FC 0x10: start + count + byte count + data)
-    out[7] = 0x10;
-    out[8] = (uint8_t)(start >> 8);
-    out[9] = (uint8_t)(start & 0xFF);
-    out[10] = (uint8_t)(count >> 8);
-    out[11] = (uint8_t)(count & 0xFF);
+    (void)request_head(out, txid, unit, 0x10, pdu_len, start, count);
     out[12] = byte_count;
     for (uint16_t i = 0; i < count; i++)
     {
@@ -403,20 +364,8 @@ size_t protocore_modbus_master_build_mask_write(const uint8_t *work, uint16_t tx
     {
         return 0;
     }
-    // MBAP header: length = unit(1) + PDU(7) = 8.
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0;
-    out[3] = 0;
-    out[4] = 0;
-    out[5] = 8;
-    out[6] = unit;
     // PDU (FC 0x16: address + And_Mask + Or_Mask)
-    out[7] = 0x16;
-    out[8] = (uint8_t)(addr >> 8);
-    out[9] = (uint8_t)(addr & 0xFF);
-    out[10] = (uint8_t)(and_mask >> 8);
-    out[11] = (uint8_t)(and_mask & 0xFF);
+    (void)request_head(out, txid, unit, 0x16, 7u, addr, and_mask);
     out[12] = (uint8_t)(or_mask >> 8);
     out[13] = (uint8_t)(or_mask & 0xFF);
     return 14;
@@ -446,20 +395,8 @@ size_t protocore_modbus_master_build_read_write_multiple(const uint8_t *work, ui
         return 0;
     }
 
-    uint16_t mbap_len = (uint16_t)(1u + pdu_len); // unit + PDU
-    out[0] = (uint8_t)(txid >> 8);
-    out[1] = (uint8_t)(txid & 0xFF);
-    out[2] = 0;
-    out[3] = 0;
-    out[4] = (uint8_t)(mbap_len >> 8);
-    out[5] = (uint8_t)(mbap_len & 0xFF);
-    out[6] = unit;
     // PDU (FC 0x17: read span, write span, then the write data)
-    out[7] = 0x17;
-    out[8] = (uint8_t)(read_start >> 8);
-    out[9] = (uint8_t)(read_start & 0xFF);
-    out[10] = (uint8_t)(read_count >> 8);
-    out[11] = (uint8_t)(read_count & 0xFF);
+    (void)request_head(out, txid, unit, 0x17, pdu_len, read_start, read_count);
     out[12] = (uint8_t)(write_start >> 8);
     out[13] = (uint8_t)(write_start & 0xFF);
     out[14] = (uint8_t)(write_count >> 8);

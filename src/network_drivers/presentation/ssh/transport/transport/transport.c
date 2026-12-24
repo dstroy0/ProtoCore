@@ -2812,6 +2812,40 @@ static int ssh_dispatch_payload(uint8_t i, const uint8_t *payload, size_t payloa
 // (need more bytes, stop). -1 = fatal: the paths that need it already wiped the buffer, and the caller must disconnect.
 // One function for each cipher mode keeps each within the budget of depth and cognitive complexity.
 
+// A packet that ends the connection: wipe the region. The caller closes the connection.
+static int ssh_recv_refuse(SshPacketState *s)
+{
+    mmgr_buf_zero(s->rx_buf, s->rx_len);
+    s->rx_len = 0;
+    return -1;
+}
+
+// The last part of each path that decrypts in place. rx_buf + 4 = padding_length || payload || padding, in plaintext.
+// It counts the packet, dispatches its payload, and drops its @p wire_need octets from the region.
+static int ssh_recv_finish(uint8_t i, SshPacketState *s, uint32_t pkt_len, size_t wire_need, ssh_msg_handler_t handler)
+{
+    if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
+    {
+        return ssh_recv_refuse(s);
+    }
+    s->seq_no_recv++;
+
+    // RFC 4253 sec 6: a packet has at least 4 octets of padding, and the padding is not longer than the packet.
+    const uint8_t pad_len = s->rx_buf[4];
+    if (pad_len < 4 || pad_len >= pkt_len ||
+        ssh_dispatch_payload(i, s->rx_buf + 5, pkt_len - 1u - pad_len, handler) < 0)
+    {
+        return ssh_recv_refuse(s);
+    }
+
+    // Drop the packet, then wipe the plaintext that the move left behind.
+    const size_t left = s->rx_len - wire_need;
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->rx_buf, .src = s->rx_buf + wire_need, .bytes = left);
+    mmgr_buf_zero(s->rx_buf + left, wire_need);
+    s->rx_len = left;
+    return 1;
+}
+
 static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, const SshKeyMat *km, ssh_msg_handler_t handler)
 {
     // chacha20-poly1305@openssh.com. The sequence number is the key. Thus the decrypt of the length has no state, and
@@ -2825,9 +2859,7 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, const SshKeyMat *km
     // The whole packet must fit the reassembly region that rx_buf spans (RFC 4253 sec 6.1: 35000 bytes with the tag).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - PROTOCORE_CHACHAPOLY_TAG_LEN)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
+        return ssh_recv_refuse(s);
     }
     size_t wire_need = 4 + pkt_len + PROTOCORE_CHACHAPOLY_TAG_LEN;
     if (s->rx_len < wire_need)
@@ -2845,41 +2877,10 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, const SshKeyMat *km
     ChachaPoly.decrypt(s->cipher_work);
     if (!ChachaPolyV.ok)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1; // caller must close connection
+        return ssh_recv_refuse(s); // caller must close connection
     }
 
-    if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-    s->seq_no_recv++;
-
-    uint8_t pad_len_byte = s->rx_buf[4];
-    if (pad_len_byte < 4 || pad_len_byte >= pkt_len)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-    size_t payload_len = pkt_len - 1 - pad_len_byte;
-    if (ssh_dispatch_payload(i, s->rx_buf + 5, payload_len, handler) < 0)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-
-    // Consume, then wipe the plaintext the shift left behind.
-    size_t consumed = wire_need;
-    size_t left = s->rx_len - consumed;
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->rx_buf, .src = s->rx_buf + consumed, .bytes = left);
-    mmgr_buf_zero(s->rx_buf + left, consumed);
-    s->rx_len = left;
-    return 1;
+    return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
 static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
@@ -2892,9 +2893,7 @@ static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_
     // reassembly region (RFC 4253 sec 6.1: 35000 bytes with the tag).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - PROTOCORE_AESGCM_TAG_LEN || (pkt_len % 16) != 0)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
+        return ssh_recv_refuse(s);
     }
     size_t wire_need = 4 + pkt_len + PROTOCORE_AESGCM_TAG_LEN;
     if (s->rx_len < wire_need)
@@ -2906,9 +2905,7 @@ static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_
     uint8_t *scratch = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(scratch_sz, protocore_plain_owner());
     if (!scratch)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
+        return ssh_recv_refuse(s);
     }
 
     // Verify the GCM tag over (length || ciphertext), then decrypt. No plaintext on failure.
@@ -2976,9 +2973,7 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
     // reassembly region (RFC 4253 sec 6.1: 35000 bytes with the mac).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - mac_tag || (pkt_len % 16) != 0)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
+        return ssh_recv_refuse(s);
     }
     size_t wire_need = 4 + pkt_len + mac_tag;
     if (s->rx_len < wire_need)
@@ -2992,17 +2987,9 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
     if (!protocore_ct_eq(expected_mac, s->rx_buf + 4 + pkt_len, mac_tag))
     {
         mmgr_buf_zero(expected_mac, sizeof(expected_mac));
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1; // caller must close connection
+        return ssh_recv_refuse(s); // caller must close connection
     }
     mmgr_buf_zero(expected_mac, sizeof(expected_mac));
-
-    if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
-    {
-        return -1;
-    }
-    s->seq_no_recv++;
 
     // MAC verified -> decrypt in place (advances c2s_ctx by exactly pkt_len/16 blocks). The MAC covered length ||
     // ciphertext. Thus nothing needs the ciphertext now, and the step unwraps the packet in its place.
@@ -3013,30 +3000,7 @@ static int ssh_recv_ctr_etm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg
     Aes256CtrV.crypt_args.len = pkt_len;
     Aes256Ctr.crypt(s->cipher_work);
 
-    // rx_buf + 4 = padding_length || payload || padding.
-    uint8_t pad_len_byte = s->rx_buf[4];
-    if (pad_len_byte < 4 || pad_len_byte >= pkt_len)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-    size_t payload_len = pkt_len - 1 - pad_len_byte;
-    if (ssh_dispatch_payload(i, s->rx_buf + 5, payload_len, handler) < 0)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-
-    size_t consumed = wire_need;
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->rx_buf, .src = s->rx_buf + consumed,
-               .bytes = s->rx_len - consumed);
-    // Wipe what the shift left behind. The step decrypted this packet in place. Thus the tail past the new length still
-    // holds its plaintext.
-    mmgr_buf_zero(s->rx_buf + (s->rx_len - consumed), consumed);
-    s->rx_len -= consumed;
-    return 1;
+    return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
 static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_handler_t handler)
@@ -3069,9 +3033,7 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     // bits.
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4 - mac_tag || (enc_len % 16) != 0)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
+        return ssh_recv_refuse(s);
     }
 
     size_t wire_need = enc_len + mac_tag;
@@ -3100,46 +3062,11 @@ static int ssh_recv_ctr_emac(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_ms
     {
         // MAC failure: zero everything and disconnect.
         mmgr_buf_zero(expected_mac, sizeof(expected_mac));
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1; // caller must close connection
+        return ssh_recv_refuse(s); // caller must close connection
     }
     mmgr_buf_zero(expected_mac, sizeof(expected_mac));
 
-    // MAC verified. Sequence overflow guard.
-    if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-    s->seq_no_recv++;
-
-    // Extract payload: rx_buf[5 .. 5 + payload_len - 1]
-    uint8_t pad_len_byte = s->rx_buf[4];
-    // RFC 4253 6: there MUST be at least 4 bytes of padding, and it cannot
-    // exceed the packet (which would underflow payload_len).
-    if (pad_len_byte < 4 || pad_len_byte >= pkt_len)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-    size_t payload_len = pkt_len - 1 - pad_len_byte;
-    if (ssh_dispatch_payload(i, s->rx_buf + 5, payload_len, handler) < 0)
-    {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
-    }
-
-    // Consume from rx_buf, then wipe the plaintext the shift left behind.
-    size_t consumed = wire_need;
-    size_t left = s->rx_len - consumed;
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->rx_buf, .src = s->rx_buf + consumed, .bytes = left);
-    mmgr_buf_zero(s->rx_buf + left, consumed);
-    s->rx_len = left;
-    return 1;
+    return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
 static int ssh_recv_plain(uint8_t i, SshPacketState *s, const SshKeyMat *km, ssh_msg_handler_t handler)
@@ -3150,9 +3077,7 @@ static int ssh_recv_plain(uint8_t i, SshPacketState *s, const SshKeyMat *km, ssh
     // The whole packet must fit the reassembly region (RFC 4253 sec 6.1: 35000 bytes).
     if (pkt_len < 1 || pkt_len > SSH_RX_ASM_CAP - 4)
     {
-        mmgr_buf_zero(s->rx_buf, s->rx_len);
-        s->rx_len = 0;
-        return -1;
+        return ssh_recv_refuse(s);
     }
     size_t wire_need = 4 + pkt_len; // no MAC before NEWKEYS
     if (s->rx_len < wire_need)
@@ -3160,29 +3085,7 @@ static int ssh_recv_plain(uint8_t i, SshPacketState *s, const SshKeyMat *km, ssh
         return 0;
     }
 
-    if (s->seq_no_recv >= SSH_SEQ_CLOSE_THRESHOLD)
-    {
-        return -1;
-    }
-    s->seq_no_recv++;
-
-    uint8_t pad_len_byte = s->rx_buf[4];
-    // RFC 4253 sec 6: at least four bytes of padding, the same bound the four encrypted paths hold.
-    if (pad_len_byte < 4 || pad_len_byte >= pkt_len)
-    {
-        return -1;
-    }
-    size_t payload_len = pkt_len - 1 - pad_len_byte;
-    if (ssh_dispatch_payload(i, s->rx_buf + 5, payload_len, handler) < 0)
-    {
-        return -1;
-    }
-
-    size_t consumed = wire_need;
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->rx_buf, .src = s->rx_buf + consumed,
-               .bytes = s->rx_len - consumed);
-    s->rx_len -= consumed;
-    return 1;
+    return ssh_recv_finish(i, s, pkt_len, wire_need, handler);
 }
 
 int ssh_pkt_recv(uint8_t i, const uint8_t *data, size_t len, ssh_msg_handler_t handler, const SshDir *dir)
@@ -4071,57 +3974,83 @@ embed_bool ssh_pubkey_algo_supported(const char *pk_algo, const uint8_t *blob, u
            EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob + 4, .other = blob_type, .bytes = tlen) == 0;
 }
 
+// The key type that a blob names, and the buffers for its parts. A connection has them on the temporary tier for one
+// call. This is the deepest call chain of the library, and thus the parts are not on the stack.
+typedef struct
+{
+    embed_bool is_ed;    ///< the blob names ssh-ed25519
+    embed_bool is_ecdsa; ///< the blob names ecdsa-sha2-nistp256; a blob with none of the two is RSA
+    mmgr_span n_be;      ///< the RSA modulus, big-endian
+    mmgr_span e_be;      ///< the RSA public exponent, big-endian
+    mmgr_span ed_pub;    ///< the Ed25519 public key
+    mmgr_span ec_pub;    ///< the P-256 public point
+} SshPubkeyParts;
+
+static mmgr_span pubkey_part_alloc(size_t bytes)
+{
+    return EMBED_CALL(spat.from, SpatiumCfg,
+                      .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(bytes, protocore_plain_owner()),
+                      .cap = bytes);
+}
+
+static void pubkey_parts_release(const SshPubkeyParts *parts)
+{
+    protocore_plain_guard()->buf_release(parts->ec_pub.buf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(parts->ed_pub.buf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(parts->e_be.buf, protocore_plain_owner());
+    protocore_plain_guard()->buf_release(parts->n_be.buf, protocore_plain_owner());
+}
+
+// Takes the buffers, and parses @p blob into them. On EMBED_FALSE the function gives the buffers back. On EMBED_TRUE
+// the caller gives them back with pubkey_parts_release.
+static embed_bool pubkey_parts_parse(const uint8_t *blob, uint32_t blob_len, SshPubkeyParts *parts)
+{
+    parts->is_ed = blob_len >= 4 + 11 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
+                                                    .other = "\x00\x00\x00\x0b"
+                                                             "ssh-ed25519",
+                                                    .bytes = 4 + 11) == 0;
+    parts->is_ecdsa = blob_len >= 4 + 19 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
+                                                       .other = "\x00\x00\x00\x13"
+                                                                "ecdsa-sha2-nistp256",
+                                                       .bytes = 4 + 19) == 0;
+    parts->n_be = pubkey_part_alloc(PROTOCORE_RSA_KEY_BYTES);
+    parts->e_be = pubkey_part_alloc(4);
+    parts->ed_pub = pubkey_part_alloc(32);
+    parts->ec_pub = pubkey_part_alloc(PROTOCORE_ECDSA_P256_PUB_LEN);
+    embed_bool parsed = EMBED_FALSE;
+    if (EMBED_CALL(spat.ok, SpatiumCfg, .span = parts->n_be) && EMBED_CALL(spat.ok, SpatiumCfg, .span = parts->e_be) &&
+        EMBED_CALL(spat.ok, SpatiumCfg, .span = parts->ed_pub) &&
+        EMBED_CALL(spat.ok, SpatiumCfg, .span = parts->ec_pub))
+    {
+        if (parts->is_ed)
+        {
+            parsed = parse_ed25519_pubkey(blob, blob_len, parts->ed_pub.buf);
+        }
+        else if (parts->is_ecdsa)
+        {
+            parsed = parse_ecdsa_pubkey(blob, blob_len, parts->ec_pub.buf);
+        }
+        else
+        {
+            parsed = parse_rsa_pubkey(blob, blob_len, parts->n_be.buf, parts->e_be.buf);
+        }
+    }
+    if (!parsed)
+    {
+        pubkey_parts_release(parts);
+    }
+    return parsed;
+}
+
 embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len)
 {
-    embed_bool is_ed = blob_len >= 4 + 11 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
-                                                        .other = "\x00\x00\x00\x0b"
-                                                                 "ssh-ed25519",
-                                                        .bytes = 4 + 11) == 0;
-    embed_bool is_ecdsa = blob_len >= 4 + 19 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
-                                                           .other = "\x00\x00\x00\x13"
-                                                                    "ecdsa-sha2-nistp256",
-                                                           .bytes = 4 + 19) == 0;
-    mmgr_span n_be = EMBED_CALL(spat.from, SpatiumCfg,
-                                .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_RSA_KEY_BYTES,
-                                                                                               protocore_plain_owner()),
-                                .cap = PROTOCORE_RSA_KEY_BYTES);
-    mmgr_span e_be = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(4, protocore_plain_owner()), .cap = 4);
-    mmgr_span ed_pub = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(32, protocore_plain_owner()), .cap = 32);
-    mmgr_span ec_pub = EMBED_CALL(spat.from, SpatiumCfg,
-                                  .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
-                                      PROTOCORE_ECDSA_P256_PUB_LEN, protocore_plain_owner()),
-                                  .cap = PROTOCORE_ECDSA_P256_PUB_LEN);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = n_be) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = e_be) ||
-        !EMBED_CALL(spat.ok, SpatiumCfg, .span = ed_pub) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = ec_pub))
+    SshPubkeyParts parts;
+    if (!pubkey_parts_parse(blob, blob_len, &parts))
     {
-        protocore_plain_guard()->buf_release(ec_pub.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(ed_pub.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(e_be.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(n_be.buf, protocore_plain_owner());
         return EMBED_FALSE;
     }
-    embed_bool parsed = EMBED_FALSE;
-    if (is_ed)
-    {
-        parsed = parse_ed25519_pubkey(blob, blob_len, ed_pub.buf);
-    }
-    else if (is_ecdsa)
-    {
-        parsed = parse_ecdsa_pubkey(blob, blob_len, ec_pub.buf);
-    }
-    else
-    {
-        parsed = parse_rsa_pubkey(blob, blob_len, n_be.buf, e_be.buf);
-    }
-    protocore_plain_guard()->buf_release(ec_pub.buf, protocore_plain_owner());
-    protocore_plain_guard()->buf_release(ed_pub.buf, protocore_plain_owner());
-    protocore_plain_guard()->buf_release(e_be.buf, protocore_plain_owner());
-    protocore_plain_guard()->buf_release(n_be.buf, protocore_plain_owner());
-    return parsed;
+    pubkey_parts_release(&parts);
+    return EMBED_TRUE;
 }
 
 // Verify @p sig over @p signed_data against the public key in @p blob, in the crypto_work of connection @p i. The key
@@ -4129,63 +4058,9 @@ embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len)
 embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob, uint32_t blob_len, const uint8_t *sig,
                              uint32_t sig_len, const uint8_t *signed_data, size_t signed_len)
 {
-    if (i >= MAX_SSH_CONNS)
+    SshPubkeyParts parts;
+    if (i >= MAX_SSH_CONNS || !pubkey_parts_parse(blob, blob_len, &parts))
     {
-        return EMBED_FALSE;
-    }
-    embed_bool is_ed = blob_len >= 4 + 11 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
-                                                        .other = "\x00\x00\x00\x0b"
-                                                                 "ssh-ed25519",
-                                                        .bytes = 4 + 11) == 0;
-    embed_bool is_ecdsa = blob_len >= 4 + 19 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = blob,
-                                                           .other = "\x00\x00\x00\x13"
-                                                                    "ecdsa-sha2-nistp256",
-                                                           .bytes = 4 + 19) == 0;
-    // Borrowed for this dispatch and not carried on the worker stack. This sits on the deepest
-    // call chain in the library (dispatch -> auth -> ed25519 verify -> ed_add). Thus the key material
-    // and the signature staging buffer are what drive the worker stack requirement.
-    mmgr_span n_be = EMBED_CALL(spat.from, SpatiumCfg,
-                                .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_RSA_KEY_BYTES,
-                                                                                               protocore_plain_owner()),
-                                .cap = PROTOCORE_RSA_KEY_BYTES);
-    mmgr_span e_be = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(4, protocore_plain_owner()), .cap = 4);
-    mmgr_span ed_pub = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(32, protocore_plain_owner()), .cap = 32);
-    mmgr_span ec_pub = EMBED_CALL(spat.from, SpatiumCfg,
-                                  .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
-                                      PROTOCORE_ECDSA_P256_PUB_LEN, protocore_plain_owner()),
-                                  .cap = PROTOCORE_ECDSA_P256_PUB_LEN);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = n_be) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = e_be) ||
-        !EMBED_CALL(spat.ok, SpatiumCfg, .span = ed_pub) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = ec_pub))
-    {
-        protocore_plain_guard()->buf_release(ec_pub.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(ed_pub.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(e_be.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(n_be.buf, protocore_plain_owner());
-        return EMBED_FALSE;
-    }
-    embed_bool parsed = EMBED_FALSE;
-    if (is_ed)
-    {
-        parsed = parse_ed25519_pubkey(blob, blob_len, ed_pub.buf);
-    }
-    else if (is_ecdsa)
-    {
-        parsed = parse_ecdsa_pubkey(blob, blob_len, ec_pub.buf);
-    }
-    else
-    {
-        parsed = parse_rsa_pubkey(blob, blob_len, n_be.buf, e_be.buf);
-    }
-    if (!parsed)
-    {
-        protocore_plain_guard()->buf_release(ec_pub.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(ed_pub.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(e_be.buf, protocore_plain_owner());
-        protocore_plain_guard()->buf_release(n_be.buf, protocore_plain_owner());
         return EMBED_FALSE;
     }
 
@@ -4200,25 +4075,25 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
     ssh_pkt_slot_storage(&ssh_pkt[i]);
     uint8_t *work = ssh_pkt[i].crypto_work;
     embed_bool sig_ok = EMBED_FALSE;
-    if (is_ed)
+    if (parts.is_ed)
     {
         // The verify step reads 64 octets of the signature. The peer gives the length, thus the test of it is first.
-        sig_ok = sig_len == 64 && Ed25519.verify(work, ed_pub.buf, signed_data, signed_len, sig);
+        sig_ok = sig_len == 64 && Ed25519.verify(work, parts.ed_pub.buf, signed_data, signed_len, sig);
     }
-    else if (is_ecdsa)
+    else if (parts.is_ecdsa)
     {
         mmgr_span ec_sig = EMBED_CALL(spat.from, SpatiumCfg,
                                       .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
                                           PROTOCORE_ECDSA_P256_SIG_LEN, protocore_plain_owner()),
                                       .cap = PROTOCORE_ECDSA_P256_SIG_LEN);
         sig_ok = EMBED_CALL(spat.ok, SpatiumCfg, .span = ec_sig) && parse_ecdsa_sig(sig, sig_len, ec_sig.buf) &&
-                 Ecdsa.verify(work, ec_pub.buf, signed_data, signed_len, ec_sig.buf);
+                 Ecdsa.verify(work, parts.ec_pub.buf, signed_data, signed_len, ec_sig.buf);
         protocore_plain_guard()->buf_release(ec_sig.buf, protocore_plain_owner());
     }
     else
     {
-        RsaV.verify_args.n = n_be.buf;
-        RsaV.verify_args.e = e_be.buf;
+        RsaV.verify_args.n = parts.n_be.buf;
+        RsaV.verify_args.e = parts.e_be.buf;
         RsaV.verify_args.msg = signed_data;
         RsaV.verify_args.msg_len = signed_len;
         RsaV.verify_args.sig = sig;
@@ -4227,10 +4102,7 @@ embed_bool ssh_pubkey_verify(uint8_t i, const char *pk_algo, const uint8_t *blob
         Rsa.verify(work);
         sig_ok = RsaV.ok;
     }
-    protocore_plain_guard()->buf_release(ec_pub.buf, protocore_plain_owner());
-    protocore_plain_guard()->buf_release(ed_pub.buf, protocore_plain_owner());
-    protocore_plain_guard()->buf_release(e_be.buf, protocore_plain_owner());
-    protocore_plain_guard()->buf_release(n_be.buf, protocore_plain_owner());
+    pubkey_parts_release(&parts);
     return sig_ok;
 }
 

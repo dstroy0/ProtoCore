@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -867,6 +867,59 @@ void protocore_ssh_auth_handle_info_response(uint8_t *work)
 // RFC 4252 - message numbers 50 to 79, and the privilege to go higher
 // ---------------------------------------------------------------------------
 
+// Answers the message that SshAuthV names into @p reply: a USERAUTH_REQUEST, or the answer of the client to a
+// keyboard-interactive prompt (RFC 4256 sec 3.4). Returns 0, or -1 when the caller must close the connection.
+static int32_t userauth_answer(uint8_t *work, uint8_t i, mmgr_span reply)
+{
+    // RFC 4252 sec 5.1: the server ignores a request that arrives after SUCCESS, with no reply. It is not an error. An
+    // answer to a prompt after SUCCESS is such a request too.
+    PhaseMachineV.auth_complete_args.i = i;
+    PhaseMachine.auth_complete(work);
+    if (PhaseMachineV.ok)
+    {
+        return 0;
+    }
+    PhaseMachineV.admits_userauth_args.i = i;
+    PhaseMachine.admits_userauth(work);
+    if (!PhaseMachineV.ok)
+    {
+        return -1;
+    }
+    SshAuthV.slot = i;
+    SshAuthV.out_args.out = reply.buf;
+    SshAuthV.out_args.cap = reply.cap;
+#if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
+    if (SshAuthV.msg_type == SSH_MSG_USERAUTH_INFO_RESPONSE)
+    {
+        protocore_ssh_auth_handle_info_response(work); // it takes the answer only while a prompt is open
+    }
+    else
+#endif
+    {
+        protocore_ssh_auth_handle_request(work);
+    }
+    const size_t n = SshAuthV.out_args.out_len;
+    if (SshAuthV.i32 != 0)
+    {
+        return -1;
+    }
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.msg.payload = reply.buf;
+    SshNetworkV.msg.len = n;
+    SshNetwork.emit(protocore_ssh_network_span()); // SUCCESS (→ phase OPEN), PK_OK probe, or FAILURE
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    // zlib@openssh.com: the compression stream starts on the first packet after USERAUTH_SUCCESS, which itself has no
+    // compression. A second call changes nothing.
+    if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_SUCCESS)
+    {
+        Comp.on_auth_success(protocore_ssh_comp_span(), i); // returns 0 after it wrote a reply
+    }
+#endif
+    // RFC 4252 sec 4: a session has a limit of failed attempts. Only a USERAUTH_FAILURE counts. A SUCCESS and the PK_OK
+    // of a public key do not. Past the limit, the connection closes.
+    return n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply) ? -1 : 0;
+}
+
 void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthNs table fixes it
 {
     const uint8_t i = SshAuthV.slot;
@@ -890,125 +943,18 @@ void protocore_ssh_auth_dispatch(uint8_t *work) // NOSONAR(c:S995): the SshAuthN
         SshAuthV.i32 = -1;
         return; // arena exhausted: fail closed, the caller drops the connection
     }
-    size_t n = 0;
 
-    if (msg_type == SSH_MSG_USERAUTH_REQUEST)
-    {
-        // RFC 4252 sec 5.1: the server ignores a request that arrives after SUCCESS, with no reply. It is not an error.
-        PhaseMachineV.auth_complete_args.i = i;
-        PhaseMachine.auth_complete(work);
-        if (PhaseMachineV.ok)
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = 0;
-            return;
-        }
-        PhaseMachineV.admits_userauth_args.i = i;
-        PhaseMachine.admits_userauth(work);
-        if (!PhaseMachineV.ok)
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = -1;
-            return;
-        }
-        SshAuthV.slot = i;
-        SshAuthV.msg.payload = payload;
-        SshAuthV.msg.len = len;
-        SshAuthV.out_args.out = reply.buf;
-        SshAuthV.out_args.cap = reply.cap;
-        protocore_ssh_auth_handle_request(work);
-        n = SshAuthV.out_args.out_len;
-        if (SshAuthV.i32 != 0)
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = -1;
-            return;
-        }
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.msg.payload = reply.buf;
-        SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span()); // SUCCESS (→ phase OPEN), PK_OK probe, or FAILURE
-#if PROTOCORE_ENABLE_SSH_ZLIB
-        // zlib@openssh.com: the compression stream starts on the FIRST packet AFTER USERAUTH_SUCCESS
-        // (which itself just went out uncompressed). Idempotent - a later re-auth cannot restart it.
-        if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_SUCCESS)
-        {
-            Comp.on_auth_success(protocore_ssh_comp_span(), i); // returns 0 after it wrote a reply
-        }
-#endif
-        // sec 4: bound failed attempts per session. Only an actual USERAUTH_FAILURE counts - a
-        // SUCCESS or the publickey PK_OK probe does not. Past the threshold, disconnect.
-        if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply))
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = -1;
-            return; // close the connection
-        }
-        protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-        SshAuthV.i32 = 0;
-        return;
-    }
-
+    embed_bool of_userauth = (embed_bool)(msg_type == SSH_MSG_USERAUTH_REQUEST);
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-    if (msg_type == SSH_MSG_USERAUTH_INFO_RESPONSE)
-    {
-        // RFC 4256 §3.4: the answer of the client to our keyboard-interactive prompt. Only valid during auth, and only
-        // with an armed exchange. The handler enforces the second rule. The SUCCESS/FAILURE count is the same as for a
-        // USERAUTH_REQUEST. SUCCESS starts s2c compression, and moves the phase forward. A FAILURE counts toward the
-        // brute-force limit.
-        //
-        // RFC 4252 sec 5.1 also covers this one. An answer after SUCCESS is one of the later authentication requests
-        // that the server ignores with no reply. It is not a reason to disconnect.
-        PhaseMachineV.auth_complete_args.i = i;
-        PhaseMachine.auth_complete(work);
-        if (PhaseMachineV.ok)
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = 0;
-            return;
-        }
-        PhaseMachineV.admits_userauth_args.i = i;
-        PhaseMachine.admits_userauth(work);
-        if (!PhaseMachineV.ok)
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = -1;
-            return;
-        }
-        SshAuthV.slot = i;
-        SshAuthV.msg.payload = payload;
-        SshAuthV.msg.len = len;
-        SshAuthV.out_args.out = reply.buf;
-        SshAuthV.out_args.cap = reply.cap;
-        protocore_ssh_auth_handle_info_response(work);
-        n = SshAuthV.out_args.out_len;
-        if (SshAuthV.i32 != 0)
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = -1;
-            return;
-        }
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.msg.payload = reply.buf;
-        SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span());
-#if PROTOCORE_ENABLE_SSH_ZLIB
-        if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_SUCCESS)
-        {
-            Comp.on_auth_success(protocore_ssh_comp_span(), i);
-        }
+    of_userauth = (embed_bool)(of_userauth || msg_type == SSH_MSG_USERAUTH_INFO_RESPONSE);
 #endif
-        if (n > 0 && reply.buf[0] == SSH_MSG_USERAUTH_FAILURE && auth_failure_over_threshold(i, reply))
-        {
-            protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-            SshAuthV.i32 = -1;
-            return;
-        }
+    if (of_userauth)
+    {
+        const int32_t outcome = userauth_answer(work, i, reply);
         protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
-        SshAuthV.i32 = 0;
+        SshAuthV.i32 = outcome;
         return;
     }
-#endif
 
     // sec 6: 80 and above belong to the service that runs after this one. One of them before the end of authentication
     // is an error. The server MUST then disconnect, preferably with a proper disconnect message, to help the diagnosis.
