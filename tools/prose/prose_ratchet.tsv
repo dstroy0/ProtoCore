@@ -127,7 +127,6 @@ src/network_drivers/application/file_serving/file_serving.h	22
 src/network_drivers/application/http_range/http_range.c	4
 src/network_drivers/application/http_range/http_range.h	3
 src/network_drivers/application/mdns_adaptive/mdns_adaptive.h	13
-src/network_drivers/application/mdns_service/mdns_service.c	22
 src/network_drivers/application/mdns_service/mdns_service.h	2
 src/network_drivers/application/ntp/ntp.h	12
 src/network_drivers/application/ntp_server/ntp_server.c	1
@@ -1147,7 +1146,6 @@ test/unit/src/crypto/test_ct_eq/test_ct_eq.c	17
 test/unit/src/crypto/x509/test_x509/test_x509.c	20
 test/unit/src/crypto/x509/test_x509_verify/test_x509_verify.c	24
 test/unit/src/network_drivers/application/binary_asset_blobs/test_binary_asset_blobs/test_binary_asset_blobs.c	1
-test/unit/src/network_drivers/application/mdns_service/test_mdns_service/test_mdns_service.c	26
 test/unit/src/network_drivers/application/ntp_service/test_ntp_service/test_ntp_service.c	20
 test/unit/src/network_drivers/application/scp/test_scp/test_scp.c	28
 test/unit/src/network_drivers/application/smb/test_pentest/test_pentest.c	20

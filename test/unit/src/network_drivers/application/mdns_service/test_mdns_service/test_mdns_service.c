@@ -1,26 +1,24 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the portable mDNS / DNS-SD responder
 // (network_drivers/application/mdns_service/mdns_service.h).
 //
-// RFC 6762 governs the transport and the header bits: sec 3 puts mDNS on 224.0.0.251 UDP 5353,
-// sec 18.2 and 18.4 require QR = 1 and AA = 1 in a response, sec 18.1 requires the Query Identifier
-// zero, sec 6 forbids questions in a response and forbids answering a name this host does not own.
-// RFC 6763 governs the record set: sec 4.1 the <Instance>.<Service>.<Domain> name, sec 9 the
-// _services._dns-sd._udp enumeration, sec 6.1 that a TXT record is never zero-length. RR type
-// numbers (A 1, PTR 12, TXT 16, SRV 33, ANY 255) are IANA DNS RR TYPE registry assignments.
+// RFC 6762 gives the transport and the header bits. Sec 3 puts mDNS on 224.0.0.251, UDP port 5353. Sec 18 asks for
+// QR 1, AA 1 and a Query Identifier of zero in a response. Sec 6 permits no question in a response, and no answer for a
+// name of another host.
 //
-// test_a_response_carries_the_rfc6762_header_bits is the load-bearing case. Those four header bits
-// are what makes a datagram a Multicast DNS response and not a query, and a responder that gets
-// them wrong is either ignored by every querier or feeds its own answers back into itself. Every
-// record-content assertion below would still pass with the header wrong.
+// RFC 6763 gives the records. Sec 4.1 gives the name of an instance, and sec 9 gives the enumeration name. Sec 6.1 asks
+// for one octet or more in the data of a TXT record. The numbers of the types come from the IANA registry.
 //
-// The queries here are built and the responses decoded by this file's own label codec. Thus nothing
-// under test is its own oracle.
+// The header bits have a case of their own. The cases of the records pass also with a wrong header, and each client
+// drops such a response.
+//
+// This file has its own label codec for the queries and the responses. Thus the code under test does not check itself.
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/mdns_service/mdns_service.h"
+#include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/transport/udp/server/server.h"
 #include "protocore_net_host.h"
 
@@ -42,6 +40,7 @@ void setUp(void)
 
 void tearDown(void)
 {
+    protocore_phy_mock_radio_down();
     UdpListenerV.port = MDNS_PORT;
     UdpListener.close(protocore_udp_listener_span());
 }
@@ -73,7 +72,7 @@ static size_t put_name(uint8_t *o, size_t n, const char *dotted)
     return n;
 }
 
-// Read the name at @p off into @p out, following compression pointers (RFC 1035 sec 4.1.4). Returns
+// Read the name at @p off into @p out. A compression pointer leads to its target (RFC 1035 sec 4.1.4). Returns
 // the offset just past the name as it appeared in the message.
 static size_t get_name(const uint8_t *p, size_t off, char *out)
 {
@@ -274,8 +273,8 @@ void test_the_cache_flush_bit_separates_unique_records_from_shared_ones(void)
     TEST_ASSERT_EQUAL_HEX16(0x0001u, r.cls); // shared: no cache-flush bit
 }
 
-// RFC 6763 sec 9: a PTR query for _services._dns-sd._udp.<Domain> lists the service types this host
-// offers. begin() registered _http._tcp, so that is what comes back.
+// RFC 6763 sec 9: a PTR query for the enumeration name gives the service types of this host. The call begin() adds
+// _http._tcp.
 void test_service_enumeration_lists_the_registered_type(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -333,8 +332,8 @@ void test_the_instance_srv_carries_the_port_and_the_target(void)
     TEST_ASSERT_EQUAL_STRING("myhost.local", target);
 }
 
-// RFC 6763 sec 6.1: "DNS-SD implementations MUST NOT emit empty TXT records"; a service with nothing
-// to say sends a TXT record containing a single zero byte, which is one empty string.
+// RFC 6763 sec 6.1: a TXT record with no data is an error. A service with no pair sends one zero octet, and that is one
+// empty string.
 void test_a_txt_record_is_never_zero_length(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -379,8 +378,7 @@ void test_txt_pairs_are_length_prefixed_key_equals_value(void)
     TEST_ASSERT_EQUAL_MEMORY("fw=1.2.3", &r.rdata[8], 8);
 }
 
-// QTYPE 255 (ANY) asks for every record at a name. Thus an instance answers with both the records it
-// owns and not picking one.
+// QTYPE 255 (ANY) asks for every record at a name. Thus an instance answers with its two records.
 void test_qtype_any_on_an_instance_answers_srv_and_txt(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -398,8 +396,7 @@ void test_qtype_any_on_an_instance_answers_srv_and_txt(void)
     TEST_ASSERT_EQUAL_UINT16(T_TXT, b.type);
 }
 
-// A second service type is advertised alongside the _http._tcp one begin() registers, with its own
-// instance name and its own port.
+// A second service type has its own instance name and its own port. The service of begin() stays.
 void test_an_added_service_is_advertised_beside_the_first(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -430,9 +427,8 @@ void test_an_added_service_is_advertised_beside_the_first(void)
     TEST_ASSERT_EQUAL_STRING("_http._tcp.local", r.owner);
 }
 
-// RFC 6762 sec 6: "For shared records, NXDOMAIN and other error responses MUST NOT be sent" - a name
-// this host does not own draws silence, not an error. A query for a type this host has no record of
-// at a name it does own is the same silence.
+// RFC 6762 sec 6: a responder sends no error for a name of another host. It also sends nothing for a type that its own
+// name does not have.
 void test_a_name_this_host_does_not_own_draws_silence(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -452,8 +448,8 @@ void test_a_name_this_host_does_not_own_draws_silence(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
-// RFC 6762 sec 18.2: a datagram with QR set is somebody's response, not a query. Answering one would
-// make every responder on the link answer every other one.
+// RFC 6762 sec 18.2: a datagram with QR 1 is a response. An answer to it makes each responder on the link answer each
+// other one.
 void test_a_response_on_the_group_is_not_answered(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -468,8 +464,7 @@ void test_a_response_on_the_group_is_not_answered(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
-// A question whose labels run past the end of the datagram is dropped whole and not half
-// answered from whatever followed it in the buffer.
+// The responder drops a question whose labels run past the end of the datagram. It does not read the octets behind it.
 void test_a_malformed_query_is_dropped(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
@@ -477,7 +472,7 @@ void test_a_malformed_query_is_dropped(void)
     MdnsService.begin(protocore_mdns_service_span());
     TEST_ASSERT_TRUE(MdnsServiceV.ok);
 
-    // QDCOUNT 1, then a label claiming five octets with three present.
+    // QDCOUNT 1, then a label of five octets that has three.
     uint8_t q[16] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 5, 'l', 'o', 'c'};
     deliver(q, (uint16_t)sizeof q);
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
@@ -488,14 +483,182 @@ void test_a_malformed_query_is_dropped(void)
     TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
 }
 
-// The service table is a fixed array. Thus the request past the last slot is refused and not
-// overwriting a neighbour's entry.
+static void starts(void)
+{
+    MdnsServiceV.begin_args.hostname = "myhost";
+    MdnsServiceV.begin_args.http_port = 80;
+    MdnsService.begin(protocore_mdns_service_span());
+    TEST_ASSERT_TRUE(MdnsServiceV.ok);
+}
+
+// Asks the same question @p times in one message. Each question after the first one has a pointer to the first name
+// (RFC 1035 sec 4.1.4).
+static void ask_many(const char *name, uint16_t qtype, uint8_t times)
+{
+    uint8_t q[512];
+    size_t n = make_query(q, name, qtype);
+    q[5] = times;
+    for (uint8_t i = 1; i < times; i++)
+    {
+        const uint8_t again[6] = {0xC0, 12, (uint8_t)(qtype >> 8), (uint8_t)qtype, 0, 1};
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = q + n, .src = again, .bytes = sizeof again);
+        n += sizeof again;
+    }
+    deliver(q, (uint16_t)n);
+}
+
+// The A record has the address of the interface that carries the traffic (RFC 1035 sec 3.4.1).
+void test_the_host_name_gives_the_address(void)
+{
+    starts();
+    TEST_ASSERT_TRUE(init_wifi_physical("net", "key"));
+    ask("MyHost.local", T_A); // RFC 1035 sec 2.3.3: a name matches in any case
+    Rec r;
+    TEST_ASSERT_TRUE(answer_at(response(), 0, &r));
+    TEST_ASSERT_EQUAL_STRING("myhost.local", r.owner);
+    TEST_ASSERT_EQUAL_UINT16(T_A, r.type);
+    TEST_ASSERT_EQUAL_UINT16(4u, r.rdlen);
+    const uint8_t address[4] = {192, 0, 2, 10};
+    TEST_ASSERT_EQUAL_MEMORY(address, r.rdata, 4);
+}
+
+// The answer holds as many whole records as the datagram has room for. The count in the header tells of those only.
+void test_an_answer_ends_before_the_record_that_does_not_fit(void)
+{
+    starts();
+    TEST_ASSERT_TRUE(init_wifi_physical("net", "key"));
+    static const struct
+    {
+        const char *name;
+        uint16_t type;
+        uint16_t octets; // one record: its owner, 10 fixed octets and its data
+    } ROWS[] = {
+        {"myhost.local", T_A, 14 + 10 + 4},
+        {"myhost._http._tcp.local", T_SRV, 25 + 10 + 6 + 14},
+        {"myhost._http._tcp.local", T_TXT, 25 + 10 + 1},
+        {"_http._tcp.local", T_PTR, 18 + 10 + 25},
+        {"_services._dns-sd._udp.local", T_PTR, 30 + 10 + 18},
+    };
+    for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    {
+        ask_many(ROWS[i].name, ROWS[i].type, 40);
+        const protocore_net_host_dgram *const d = response();
+        const uint16_t whole = (uint16_t)((PROTOCORE_MDNS_TX_MAX - 12) / ROWS[i].octets);
+        TEST_ASSERT_EQUAL_UINT16_MESSAGE(whole, answer_count(d), ROWS[i].name);
+        TEST_ASSERT_EQUAL_size_t(12u + (size_t)whole * ROWS[i].octets, d->len);
+    }
+}
+
+// A name of this host has no record of another type.
+void test_a_shared_name_has_only_pointers(void)
+{
+    starts();
+    ask("_http._tcp.local", T_SRV);
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
+    ask("_services._dns-sd._udp.local", T_A);
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());
+}
+
+// RFC 6762 sec 5.4: the top bit of the class is a wish for a unicast answer. A question of another class draws nothing.
+void test_the_class_of_a_question(void)
+{
+    starts();
+    static const struct
+    {
+        uint8_t high;
+        uint8_t low;
+        size_t answers;
+    } ROWS[] = {{0x00, 1, 1}, {0x80, 1, 1}, {0x00, 255, 1}, {0x00, 3, 0}, {0x80, 4, 0}};
+    for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++)
+    {
+        uint8_t q[256];
+        const size_t n = make_query(q, "_http._tcp.local", T_PTR);
+        q[n - 2] = ROWS[i].high;
+        q[n - 1] = ROWS[i].low;
+        deliver(q, (uint16_t)n);
+        TEST_ASSERT_EQUAL_size_t(ROWS[i].answers, protocore_net_host_udp_count());
+    }
+}
+
+// A datagram shorter than a header, a message with no question, and a question with no type draw nothing.
+void test_a_short_message_is_dropped(void)
+{
+    starts();
+    uint8_t q[256];
+    const size_t n = make_query(q, "_http._tcp.local", T_PTR);
+    deliver(q, 11);
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
+    deliver(q, (uint16_t)(n - 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
+    q[5] = 0;
+    deliver(q, (uint16_t)n);
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());
+}
+
+// A name that cannot go on the wire whole gets a refusal, and the responder goes on with the names that it has.
+void test_a_name_with_no_encoding_is_refused(void)
+{
+    starts();
+    char longest[PROTOCORE_MDNS_LABEL_MAX + 1u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'x', .bytes = sizeof longest);
+    longest[PROTOCORE_MDNS_LABEL_MAX] = '\0';
+    const char *const bad[] = {longest, "", "two..dots", "end."};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    {
+        MdnsServiceV.begin_args.hostname = bad[i];
+        MdnsService.begin(protocore_mdns_service_span());
+        TEST_ASSERT_FALSE_MESSAGE(MdnsServiceV.ok, bad[i]);
+        MdnsServiceV.add_service_args.service_type = bad[i];
+        MdnsServiceV.add_service_args.proto = "_tcp";
+        MdnsServiceV.add_service_args.port = 1;
+        MdnsService.add_service(protocore_mdns_service_span());
+        TEST_ASSERT_FALSE_MESSAGE(MdnsServiceV.ok, bad[i]);
+        MdnsServiceV.add_service_args.service_type = "_x";
+        MdnsServiceV.add_service_args.proto = bad[i];
+        MdnsService.add_service(protocore_mdns_service_span());
+        TEST_ASSERT_FALSE_MESSAGE(MdnsServiceV.ok, bad[i]);
+    }
+    ask("myhost._http._tcp.local", T_SRV);
+    TEST_ASSERT_EQUAL_UINT16(1u, answer_count(response()));
+
+    longest[PROTOCORE_MDNS_LABEL_MAX - 1u] = '\0';
+    MdnsServiceV.begin_args.hostname = longest;
+    MdnsService.begin(protocore_mdns_service_span());
+    TEST_ASSERT_TRUE(MdnsServiceV.ok);
+}
+
+// RFC 6763 sec 6.4: a key is not empty and has no '='. A pair has 255 octets at most, and all pairs share one buffer.
+void test_a_txt_pair_that_does_not_fit_is_refused(void)
+{
+    starts();
+    char wide[PROTOCORE_MDNS_TXT_MAX + 8u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = wide, .val = 'v', .bytes = sizeof wide);
+    wide[sizeof(wide) - 1u] = '\0';
+    const struct
+    {
+        const char *key;
+        const char *value;
+    } rows[] = {{"", "v"}, {"a=b", "v"}, {wide, wide}, {"k", wide}};
+    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
+    {
+        MdnsServiceV.txt_args.key = rows[i].key;
+        MdnsServiceV.txt_args.value = rows[i].value;
+        MdnsService.txt(protocore_mdns_service_span());
+        TEST_ASSERT_FALSE(MdnsServiceV.ok);
+    }
+    Rec r;
+    ask("myhost._http._tcp.local", T_TXT);
+    TEST_ASSERT_TRUE(answer_at(response(), 0, &r));
+    TEST_ASSERT_EQUAL_UINT16(1u, r.rdlen); // no part of a refused pair is there
+}
+
+// The service table has a fixed number of entries. The call after the last one gets a refusal, and each entry stays.
 void test_the_service_table_fills_and_then_refuses(void)
 {
     MdnsServiceV.begin_args.hostname = "myhost";
     MdnsServiceV.begin_args.http_port = 80;
     MdnsService.begin(protocore_mdns_service_span());
-    TEST_ASSERT_TRUE(MdnsServiceV.ok); // takes the first slot
+    TEST_ASSERT_TRUE(MdnsServiceV.ok); // takes the first entry
     for (size_t i = 1; i < PROTOCORE_MDNS_MAX_SERVICES; i++)
     {
         MdnsServiceV.add_service_args.service_type = "_svc";
@@ -517,8 +680,7 @@ void test_the_service_table_fills_and_then_refuses(void)
     TEST_ASSERT_EQUAL_STRING("_http._tcp.local", r.owner);
 }
 
-// A name that cannot be advertised is refused at the door: a responder that started on an empty or
-// missing host name would answer for ".local" itself.
+// A call with no name gets a refusal. A responder with an empty host name answers for the name .local itself.
 void test_a_missing_name_is_refused(void)
 {
     MdnsServiceV.begin_args.hostname = NULL;
