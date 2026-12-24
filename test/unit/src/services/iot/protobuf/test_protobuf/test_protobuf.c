@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Protocol Buffers wire codec (services/iot/protobuf/protobuf.h).
@@ -552,4 +552,109 @@ void test_a_message_walks_record_by_record(void)
     reader_open(0, g_buf, total, total + 99);
     TEST_ASSERT_EQUAL_UINT(total, ProtobufV.n);
     TEST_ASSERT_FALSE(read_record(0));
+}
+
+// The entries that append one record, with the octets that each one takes. The field number is 1, and the value is 1.
+#define APPENDS 10
+static void (*const APPEND[APPENDS])(uint8_t *) = {protocore_protobuf_write_uint64,  protocore_protobuf_write_int64,
+                                                   protocore_protobuf_write_sint64,  protocore_protobuf_write_bool,
+                                                   protocore_protobuf_write_fixed32, protocore_protobuf_write_fixed64,
+                                                   protocore_protobuf_write_float,   protocore_protobuf_write_double,
+                                                   protocore_protobuf_write_bytes,   protocore_protobuf_write_string};
+static const size_t TAKES[APPENDS] = {2u, 2u, 2u, 2u, 5u, 9u, 5u, 9u, 4u, 4u};
+
+static void one_of_each_value(void)
+{
+    ProtobufV.tag.field_number = 1u;
+    ProtobufV.value = (ProtobufValueArgs){.u64 = 1u,
+                                          .i64 = 1,
+                                          .u32 = 1u,
+                                          .f32 = 1.0f,
+                                          .f64 = 1.0,
+                                          .flag = EMBED_TRUE,
+                                          .data = (const uint8_t *)"ab",
+                                          .len = 2u,
+                                          .text = "ab"};
+}
+
+// Each record needs its whole length. A shorter buffer sets the error, and so does a row that is not there.
+void test_each_record_needs_its_whole_length(void)
+{
+    one_of_each_value();
+    for (size_t k = 0u; k < APPENDS; k++)
+    {
+        for (size_t cap = 0u; cap <= TAKES[k]; cap++)
+        {
+            writer_open(0, g_buf, cap);
+            APPEND[k](protocore_protobuf_span());
+            TEST_ASSERT_EQUAL(cap == TAKES[k], ProtobufV.ok);
+            TEST_ASSERT_EQUAL_UINT(cap == TAKES[k] ? TAKES[k] : 0u, writer_finish(0));
+        }
+        ProtobufV.slot = PROTOCORE_PROTOBUF_SLOTS;
+        APPEND[k](protocore_protobuf_span());
+        TEST_ASSERT_FALSE(ProtobufV.ok);
+    }
+    TEST_ASSERT_EQUAL_UINT(0u, writer_finish(PROTOCORE_PROTOBUF_SLOTS));
+
+    // An empty payload has only a length octet. A length near the end of size_t does not wrap the bound.
+    writer_open(0, g_buf, 2u);
+    ProtobufV.value.len = 0u;
+    Protobuf.write_bytes(protocore_protobuf_span());
+    TEST_ASSERT_TRUE(ProtobufV.ok);
+    TEST_ASSERT_EQUAL_UINT(2u, writer_finish(0));
+    writer_open(0, g_buf, sizeof(g_buf));
+    ProtobufV.value.len = SIZE_MAX - 4u;
+    Protobuf.write_bytes(protocore_protobuf_span());
+    TEST_ASSERT_FALSE(ProtobufV.ok);
+}
+
+// A field number is 1 to 536870911. The writer and the reader refuse each other number.
+void test_a_field_number_out_of_its_range_is_refused(void)
+{
+    static const uint32_t NUMBER[4] = {1u, 0x1FFFFFFFu, 0u, 0x20000000u};
+    one_of_each_value();
+    for (size_t k = 0u; k < 4u; k++)
+    {
+        writer_open(0, g_buf, sizeof(g_buf));
+        ProtobufV.tag.field_number = NUMBER[k];
+        Protobuf.write_uint64(protocore_protobuf_span());
+        TEST_ASSERT_EQUAL(k < 2u, ProtobufV.ok);
+        if (k < 2u)
+        {
+            reader_open(0, g_buf, writer_finish(0), 0u);
+            TEST_ASSERT_TRUE(read_record(0));
+            TEST_ASSERT_EQUAL_UINT32(NUMBER[k], ProtobufV.record.field_number);
+        }
+    }
+    static const uint8_t ZERO[2] = {0x00, 0x01};
+    static const uint8_t PAST[6] = {0x80, 0x80, 0x80, 0x80, 0x10, 0x01}; // the tag is 2 to the 32
+    reader_open(0, ZERO, sizeof(ZERO), 0u);
+    TEST_ASSERT_FALSE(read_record(0));
+    reader_open(0, PAST, sizeof(PAST), 0u);
+    TEST_ASSERT_FALSE(read_record(0));
+}
+
+// The reader refuses a record that ends inside its tag, its varint or its length. A row past the pool gives nothing.
+void test_a_record_that_ends_early_is_refused(void)
+{
+    static const uint8_t TAG[1] = {0x88};
+    static const uint8_t VARINT[1] = {0x08};
+    static const uint8_t LENGTH[2] = {0x12, 0x80};
+    reader_open(0, TAG, sizeof(TAG), 0u);
+    TEST_ASSERT_FALSE(read_record(0));
+    reader_open(0, VARINT, sizeof(VARINT), 0u);
+    TEST_ASSERT_FALSE(read_record(0));
+    reader_open(0, LENGTH, sizeof(LENGTH), 0u);
+    TEST_ASSERT_FALSE(read_record(0));
+    reader_open(0, VARINT, sizeof(VARINT), 5u); // the cursor stops at the end
+    TEST_ASSERT_EQUAL_UINT(1u, ProtobufV.n);
+    TEST_ASSERT_FALSE(read_record(0));
+    reader_open(0, NULL, 4u, 0u); // a source with no octets
+    Protobuf.read_varint(protocore_protobuf_span());
+    TEST_ASSERT_FALSE(ProtobufV.ok);
+    TEST_ASSERT_FALSE(read_record(PROTOCORE_PROTOBUF_SLOTS));
+    Protobuf.read_varint(protocore_protobuf_span());
+    TEST_ASSERT_FALSE(ProtobufV.ok);
+    TEST_ASSERT_EQUAL_UINT(0u, ProtobufV.n);
+    ProtobufV.slot = 0;
 }
