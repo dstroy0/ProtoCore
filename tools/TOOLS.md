@@ -130,7 +130,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `check_module_graph.py`        |   |                                |                              |
 | `check_null_ctx.py`            | W | `--baseline`                   |                              |
 | `check_owned_context.py`       |   | `--baseline`                   |                              |
-| `check_src_banned.py`          |   | `--all --baseline`             |                              |
+| `check_src_banned.py`          |   | `--all --baseline`             | git                          |
 | `check_symbols.py`             |   | `--baseline --check --summary` |                              |
 | `check_test_coverage.py`       |   | `--list --save`                |                              |
 | `check_test_matrix.py`         |   | `--baseline`                   |                              |

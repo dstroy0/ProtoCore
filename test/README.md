@@ -25930,7 +25930,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Objective**: Explicit cast narrows the length of a text above
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(-1, uri_run(Hex.uri_decode, BAD[k], (uint32_t)strlen(BAD[k]), sizeof(uri_out)),`
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(`
       * `TEST_ASSERT_EQUAL_INT32(-1, uri_run(Hex.uri_decode, "%41", 2u, sizeof(uri_out)));`
   </details>
 
@@ -28917,14 +28917,14 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
-      * `Assert equal uint (QUERY_KEY_LEN - 1u, (unsigned)strlen(r->query_params[0].key))`
+      * `TEST_ASSERT_EQUAL_UINT(QUERY_KEY_LEN - 1u,`
       * `Assert equal string ("v", r->query_params[0].val)`
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
-      * `Assert equal uint (QUERY_VAL_LEN - 1u, (unsigned)strlen(r->query_params[0].val))`
+      * `TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1u,`
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
       * `Assert equal uint (MAX_QUERY_LEN - 1u, (unsigned)r->query_idx)`
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
-      * `Assert equal uint (MAX_KEY_LEN - 1u, (unsigned)strlen(r->headers[0].key))`
+      * `Assert equal uint (MAX_KEY_LEN - 1u, (unsigned)`
       * `Assert equal string ("v", r->headers[0].val)`
   </details>
 
@@ -28953,7 +28953,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
       * `Assert equal string ("", r->authorization)`
       * `Assert equal int (PARSE_COMPLETE, r->parse_state)`
-      * `Assert equal uint (PROTOCORE_AUTH_HDR_CAP - 1u, (unsigned)strlen(r->authorization))`
+      * `TEST_ASSERT_EQUAL_UINT(`
   </details>
 
   <details style="margin-left: 20px;">
