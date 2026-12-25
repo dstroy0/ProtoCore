@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`4f7b377`](https://github.com/dstroy0/ProtoCore/commit/4f7b3773346e5a836dcd66025b9b92dd096a7d3a))
+- update CHANGELOG.md [skip ci] ([`88fca98`](https://github.com/dstroy0/ProtoCore/commit/88fca988deafa15a3d382c71fa3b2c13eb0ab3ab))
 - update CHANGELOG.md [skip ci] ([`41e39d4`](https://github.com/dstroy0/ProtoCore/commit/41e39d47e50ee1d3a0d5233ac323c6d2b5977d66))
 - update CHANGELOG.md [skip ci] ([`1227e57`](https://github.com/dstroy0/ProtoCore/commit/1227e572485de93a424cb15c741360f0f1b3f1bc))
 - update CHANGELOG.md [skip ci] ([`b2fe612`](https://github.com/dstroy0/ProtoCore/commit/b2fe6129ab33d92e55d58e65d286c43cce920530))
@@ -53,6 +55,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- idemIP opens, sends and closes each TCP connection, and the port has only the storage of the data to send. ([`f6e1909`](https://github.com/dstroy0/ProtoCore/commit/f6e190963eaa7bc1dd98d0781b4f972dca45caf5))
 - The test of the header scan reads each kind of file and the full tree. ([`655c189`](https://github.com/dstroy0/ProtoCore/commit/655c189ae5e5068f11c8603d7bca40f8419d6e21))
 - Only the tests that compare with it include a header of the C standard library. ([`78ec88a`](https://github.com/dstroy0/ProtoCore/commit/78ec88ac98d1120f636353eed439da43884b0c2b))
 - The README has the numbers of the last test report. ([`0e71cd6`](https://github.com/dstroy0/ProtoCore/commit/0e71cd62199e5cdb84a798593f046fdb15836163))
@@ -203,6 +206,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`3ea0dd2`](https://github.com/dstroy0/ProtoCore/commit/3ea0dd231a1cf6538b15bcbc7d41eaf7b5efed52))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`dfc464a`](https://github.com/dstroy0/ProtoCore/commit/dfc464a5589d5e7904f90ab9a74f362086708e24))
 - update the ESP32 build footprint table [skip ci] ([`24edcd2`](https://github.com/dstroy0/ProtoCore/commit/24edcd289eb6d668929def33e3f5b5e207e2dcf9))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c634e90`](https://github.com/dstroy0/ProtoCore/commit/c634e906dd8fcd8dbc4d56c92fdc3914fbc97869))
