@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Embed the theme stylesheets as toggleable binary asset blobs in Layer 7.
 
@@ -95,7 +95,7 @@ def render_header(themes):
         "#ifndef " + guard,
         "#define " + guard,
         "",
-        '#include "protocore_config.h" // the entry point: protocore_types.h for the widths',
+        '#include "protocore_config.h" // the entry point: embed_types.h for the widths',
         "",
         "EMBED_BEGIN_DECLS",
         "",
