@@ -732,9 +732,12 @@ void test_s6_1_a_packet_of_35000_octets_arrives(void)
     }
 }
 
-// Put a KEXINIT of 32768 octets in s_long. Its first name-list has the names of a client, and one name more that fills
-// the message.
-static void kexinit_long(void)
+// The length of the KEXINIT in s_long.
+static size_t s_kexinit_len;
+
+// Put a KEXINIT of @p total octets in s_long. Its first name-list has the names of a client, and one name more that
+// fills the message.
+static void kexinit_long(size_t total)
 {
     static uint8_t s_kexinit[PROTOCORE_SSH_KEXINIT_S_MAX];
     SshTransportV.slot = CLIENT;
@@ -744,7 +747,8 @@ static void kexinit_long(void)
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     const size_t whole = SshTransportV.out_args.out_len;
     const size_t names = ((size_t)s_kexinit[19] << 8) | s_kexinit[20];
-    const size_t more = sizeof(s_long) - whole;
+    const size_t more = total - whole;
+    s_kexinit_len = total;
     const size_t head = 21u + names;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long, .src = s_kexinit, .bytes = head);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long + head, .val = 'x', .bytes = more);
@@ -762,7 +766,7 @@ static void server_takes_kexinit(const uint8_t *payload, uint8_t out[32])
     ssh_sess[SERVER].phase = SSH_PHASE_KEXINIT;
     SshTransportV.slot = SERVER;
     SshTransportV.pkt.payload = payload;
-    SshTransportV.pkt.len = sizeof(s_long);
+    SshTransportV.pkt.len = s_kexinit_len;
     SshTransport.kexinit_parse(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
     SshKexHashV.final_args.out = out;
@@ -780,7 +784,7 @@ void test_s7_1_a_long_kexinit_passes_in_parts(void)
     for (size_t k = 0u; k < MODE_COUNT; k++)
     {
         keys_for(MODES[k].cipher, MODES[k].mac);
-        kexinit_long();
+        kexinit_long(sizeof(s_long));
         server_takes_kexinit(s_long, whole);
         const SshSession expected = ssh_sess[SERVER];
 
@@ -807,6 +811,149 @@ void test_s7_1_a_long_kexinit_passes_in_parts(void)
         TEST_ASSERT_EQUAL_UINT8(expected.cipher_alg_s2c, ssh_sess[SERVER].cipher_alg_s2c);
         TEST_ASSERT_EQUAL(expected.ext_info_enabled, ssh_sess[SERVER].ext_info_enabled);
     }
+}
+
+// Sec 7.1: the reader of a KEXINIT takes it in parts of 64 octets or more. Here each field of its end, and its padding,
+// comes at each place of such a part.
+void test_s7_1_a_long_kexinit_can_end_at_each_place_of_a_part(void)
+{
+    static const uint8_t seed[32] = {5u};
+    uint8_t digest[32];
+    protocore_ssh_hostkey_ed25519_set(seed);
+    for (size_t cut = 0u; cut < 80u; cut++)
+    {
+        keys_for(SSH_CIPHER_CHACHA20POLY1305, SSH_MAC_HMAC_SHA256);
+        kexinit_long(4000u + cut);
+        const SshDir client = client_in();
+        const SshDir server = server_out();
+        size_t len = 0u;
+        s_seen_count = 0u;
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT, s_long, s_kexinit_len, s_frame, &len, sizeof(s_frame), &client));
+        s_digest = digest;
+        for (size_t at = 0u; at < len; at += 64u)
+        {
+            TEST_ASSERT_EQUAL_INT(
+                0, ssh_pkt_recv(SERVER, s_frame + at, len - at < 64u ? len - at : 64u, on_message, &server));
+        }
+        s_digest = NULL;
+        TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);
+    }
+}
+
+// The answer of the client to a KEXINIT.
+static uint8_t s_answer[PROTOCORE_SSH_KEXINIT_S_MAX];
+static size_t s_answer_cap;
+
+// The client gets a KEXINIT in a session that runs. It builds its answer, and then it takes the message.
+static void client_answers(uint8_t conn, uint8_t type, const uint8_t *payload, size_t len)
+{
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXINIT, type);
+    s_seen_count++;
+    SshTransportV.slot = conn;
+    SshTransportV.out_args.out = s_answer;
+    SshTransportV.out_args.cap = s_answer_cap;
+    SshTransport.kexinit_build(protocore_ssh_transport_span());
+    if (SshTransportV.i32 != 0)
+    {
+        s_answer_cap = 0u;
+        return;
+    }
+    ssh_sess[conn].kexinit_sent = EMBED_TRUE;
+    ssh_sess[conn].phase = SSH_PHASE_KEXINIT;
+    SshTransportV.pkt.payload = payload;
+    SshTransportV.pkt.len = len;
+    SshTransport.kexinit_parse(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+}
+
+// Sec 8: the digest of the exchange has I_C in front of I_S. A client that gets a long KEXINIT in a session gives its
+// own one to the digest at the first part. The answer that it sends is that same one. With no room for it, the client
+// fails.
+void test_s8_a_client_answers_a_long_kexinit_with_the_one_of_its_digest(void)
+{
+    static const size_t ROOM[] = {sizeof(s_answer), 10u};
+    uint8_t parts[32];
+    uint8_t whole[32];
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
+        kexinit_long(sizeof(s_long));
+        ssh_sess[CLIENT].kexinit_sent = EMBED_FALSE;
+        ssh_sess[CLIENT].phase = SSH_PHASE_OPEN;
+        const SshDir server = server_out();
+        const SshDir client = client_in();
+        size_t len = 0u;
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(SERVER, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &server));
+        s_answer_cap = ROOM[k];
+        s_seen_count = 0u;
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_recv(CLIENT, s_frame, len, client_answers, &client));
+        TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);
+        TEST_ASSERT_EQUAL_size_t(k == 0u ? ROOM[0] : 0u, s_answer_cap);
+        if (k != 0u)
+        {
+            continue;
+        }
+        TEST_ASSERT_EQUAL_MEMORY(ssh_sess[CLIENT].own_kexinit, s_answer, ssh_sess[CLIENT].own_kexinit_len);
+        SshKexHashV.final_args.out = parts;
+        SshKexHash.final(ssh_sess[CLIENT].kex_hash);
+        // The same message in one part, with the same answer already out
+        ssh_sess[CLIENT].phase = SSH_PHASE_KEXINIT;
+        ssh_sess[CLIENT].kex_active = EMBED_FALSE;
+        ssh_sess[CLIENT].kexinit_sent = EMBED_TRUE;
+        SshTransportV.slot = CLIENT;
+        SshTransportV.pkt.payload = s_long;
+        SshTransportV.pkt.len = sizeof(s_long);
+        SshTransport.kexinit_parse(protocore_ssh_transport_span());
+        TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+        SshKexHashV.final_args.out = whole;
+        SshKexHash.final(ssh_sess[CLIENT].kex_hash);
+        TEST_ASSERT_EQUAL_MEMORY(whole, parts, sizeof(whole));
+    }
+}
+
+// Sec 6.1: a long message that has no short form ends the connection. Here it is a request with a name of many octets.
+void test_a_long_request_with_a_long_name_ends_the_connection(void)
+{
+    const size_t len = frame_long(&MODES[0], SSH_MSG_CHANNEL_REQUEST);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_LONG_PACKETS ? -1 : 0, client_reads_long(len, sizeof(s_frame)));
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_LONG_PACKETS ? 0u : 1u, s_seen_count);
+}
+
+// Sec 9: a new key exchange that is due does not start while a message waits, or while a packet passes in parts.
+void test_s9_an_exchange_does_not_start_in_a_packet(void)
+{
+    const size_t len = frame_long(&MODES[0], SSH_MSG_IGNORE);
+    ssh_sess[CLIENT].phase = SSH_PHASE_OPEN;
+    ssh_sess[CLIENT].kex_active = EMBED_FALSE;
+    ssh_pkt[CLIENT].seq_no_send = SSH_REKEY_PACKET_THRESHOLD;
+    ssh_sess[CLIENT].held_len = 1u;
+    ssh_transport_key_re_exchange(CLIENT);
+    TEST_ASSERT_FALSE(ssh_sess[CLIENT].kex_active);
+    ssh_sess[CLIENT].held_len = 0u;
+#if PROTOCORE_SSH_LONG_PACKETS
+    TEST_ASSERT_EQUAL_INT(0, client_reads(s_frame, 1000u));
+    ssh_transport_key_re_exchange(CLIENT);
+    TEST_ASSERT_FALSE(ssh_sess[CLIENT].kex_active);
+    TEST_ASSERT_EQUAL_INT(0, client_reads(s_frame + 1000u, len - 1000u));
+#else
+    TEST_ASSERT_EQUAL_INT(0, client_reads(s_frame, len));
+#endif
+    TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);
+    ssh_transport_key_re_exchange(CLIENT);
+    TEST_ASSERT_TRUE(ssh_sess[CLIENT].kex_active);
+}
+
+// The two halves of the receive step refuse a connection past the pool, and more octets than the region has room for.
+void test_the_receive_step_refuses_what_it_cannot_hold(void)
+{
+    keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
+    const SshDir dir = client_in();
+    TEST_ASSERT_EQUAL_INT(-1, ssh_pkt_next(MAX_SSH_CONNS, on_message, &dir));
+    TEST_ASSERT_FALSE(ssh_pkt_append(MAX_SSH_CONNS, IGNORE, 1u));
+    ssh_pkt[CLIENT].rx_len = SSH_RX_ASM_CAP - 1u;
+    TEST_ASSERT_FALSE(ssh_pkt_append(CLIENT, IGNORE, 2u));
+    TEST_ASSERT_TRUE(ssh_pkt_append(CLIENT, IGNORE, 1u));
+    TEST_ASSERT_EQUAL_size_t(SSH_RX_ASM_CAP, ssh_pkt[CLIENT].rx_len);
 }
 
 // A region that is full and holds no whole packet ends the connection. The next octet has no place to go.

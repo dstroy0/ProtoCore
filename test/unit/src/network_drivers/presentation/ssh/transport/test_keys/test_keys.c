@@ -642,6 +642,33 @@ void test_s7_1_a_list_with_no_common_name_fails(void)
     }
 }
 
+// Sec 7.1: "the first algorithm on the client's name-list that is also on the server's name-list". A client thus takes
+// the name that is first in its own list, in each order of the names of the server. A list of languages can have names,
+// and octets behind the last field change nothing.
+void test_s7_1_a_client_takes_the_first_name_of_its_own_list(void)
+{
+    static const char *const ORDERS[2][KEXINIT_LISTS] = {
+        {"diffie-hellman-group14-sha256,curve25519-sha256", "ssh-ed25519", "aes256-ctr,chacha20-poly1305@openssh.com",
+         "aes256-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "en,fr", "en"},
+        {"curve25519-sha256,diffie-hellman-group14-sha256", "ssh-ed25519", "chacha20-poly1305@openssh.com,aes256-ctr",
+         "aes256-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "", ""}};
+    const embed_bool prefers_rsa = ssh_kex_prefer_rsa();
+    ssh_kex_set_prefer_rsa(EMBED_FALSE); // the list of this end then starts with curve25519-sha256
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        const size_t len = kexinit_of(ORDERS[k]);
+        ssh_pkt_set_client(0);
+        const int taken = server_parses(len + (3u * k));
+        const SshSession s = ssh_sess[0];
+        ssh_pkt_init(0);
+        TEST_ASSERT_EQUAL_INT(0, taken);
+        TEST_ASSERT_EQUAL_UINT8(SSH_KEX_CURVE25519, s.kex_alg);
+        TEST_ASSERT_EQUAL_UINT8(SSH_CIPHER_CHACHA20POLY1305, s.cipher_alg_c2s);
+        TEST_ASSERT_EQUAL_UINT8(SSH_CIPHER_AES256CTR, s.cipher_alg_s2c);
+    }
+    ssh_kex_set_prefer_rsa(prefers_rsa);
+}
+
 // Sec 7.1 and sec 9: a KEXINIT that arrives while an exchange runs fails, and so does a message that is not a KEXINIT.
 // A connection past the pool fails too.
 void test_s7_1_a_kexinit_out_of_place_fails(void)

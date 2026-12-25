@@ -8,6 +8,19 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An SSH client leaves the packets of a closed connection in memory
+
+- **Status:** FIXED 2026-12-25. A check of the entry on SSH packet state and keys against the code found it.
+- **What happens:** the SSH client closes its connection. The keys go, but the last packets in plaintext, the messages
+  that wait and the session identifier stay in memory. With several workers, the wipe of the keys can also touch a new
+  connection of the server.
+- **Root cause:** the client set only the keys to zero, and it did that after it gave the SSH entry back. It did both in the
+  work on a packet. The reader of the packets then used the entry again. A new start of compression also left the last
+  payload of the old connection.
+- **Fix:** `ssh_conn_wipe` sets all that a connection has to zero, and the server and the client call it. The client calls it
+  after the work on the packets ends, and before it gives the entry back. The case
+  `test_the_end_of_a_connection_leaves_no_octet_of_it` covers it.
+
 ## SSH refuses a packet above about 2 KB
 
 - **Status:** FIXED 2026-12-25. A read of the receive path against RFC 4253 sec 6.1 found it.
@@ -1836,7 +1849,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## SSH packet state and key material sit in plain BSS, outside the secure pool
 
-- **Status:** OPEN. A comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
+- **Status:** FIXED 2026-12-25. A comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
 - **Symptom:** `ssh_packet.c:29` `SshPacketState ssh_pkt[MAX_SSH_CONNS];` and `ssh_keymat.c`
   `SshKeyMat ssh_keys[MAX_SSH_CONNS];` are arrays at file scope with external linkage. They hold
   decrypted packet bytes, key schedules and HMAC keys, and nothing sets them to zero on release.
@@ -1844,9 +1857,10 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   already states that a physical separation only makes an attack harder, and is not a hard wall. The
   secure pool exists for exactly this content, and it does a wipe on release. As BSS, these arrays
   are outside both it and the plaintext arena. Thus neither derived worst case covers them.
-- **Fix:** not written. Both take a borrow from the secure pool, with a stated `PROTOCORE_WORK_SSH_*`
-  term that a `static_assert` at the borrow site proves. `crypto/aead/aes128gcm.h` already uses that
-  shape.
+- **Fix:** each key and each octet of a packet is in the span of its connection, in the secure storage of the SSH
+  module. The two arrays have only counters, modes and pointers. `PROTOCORE_SSH_SLOT_BYTES` is the size of the span, and
+  a static assert proves it. `ssh_conn_wipe` sets the span to zero when the connection
+  ends.
 
 ## The If-Modified-Since date is parsed with `sscanf`, under a comment that says "no stdlib"
 

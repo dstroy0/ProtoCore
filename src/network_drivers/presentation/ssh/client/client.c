@@ -165,7 +165,7 @@ static void protocore_ssh_client_begin(const uint8_t *work);
 static void protocore_ssh_client_poll(const uint8_t *work);
 static void protocore_ssh_client_end(const uint8_t *work);
 static void cli_fail(const char *why);
-static void cli_drop(void);
+static void cli_pass_end(void);
 static embed_bool cli_started(void);
 static embed_bool build_kexinit(void);
 static embed_bool build_kex_public(void);
@@ -769,7 +769,7 @@ static void cli_msg_handler(uint8_t slot, uint8_t type, const uint8_t *payload, 
 {
     (void)slot;
     // One read can hold more packets after the one that ended the connection. RFC 4253 sec 11.1: an end must not accept
-    // data after a DISCONNECT. The failure wiped the pin and the keys. Thus the client drops each later packet.
+    // data after a DISCONNECT. Thus the client drops each later packet.
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state == PROTOCORE_SSH_CLIENT_FAILED)
     {
         return;
@@ -1046,6 +1046,7 @@ static void protocore_ssh_client_begin(const uint8_t *work)
     if (ident != 0 || !TcpClientV.ok)
     {
         cli_fail("banner send failed");
+        cli_pass_end();
         SshClient.ok = EMBED_FALSE;
         return;
     }
@@ -1056,14 +1057,9 @@ static void protocore_ssh_client_begin(const uint8_t *work)
     return;
 }
 
-static void protocore_ssh_client_poll(const uint8_t *work)
+// Move the connection one step: its time limit, the octets that arrived, its channels, and its frames.
+static void cli_pass(const uint8_t *work)
 {
-    (void)work;
-    if (!cli_started())
-    {
-        return;
-    }
-
     TcpClientV.cid = SSH_CLIENT_CTX(protocore_ssh_client_span())->cid;
     TcpClient.is_closed(protocore_tcp_client_span());
     const embed_bool peer_closed = TcpClientV.ok;
@@ -1135,6 +1131,15 @@ static void protocore_ssh_client_poll(const uint8_t *work)
     }
 }
 
+static void protocore_ssh_client_poll(const uint8_t *work)
+{
+    if (cli_started())
+    {
+        cli_pass(work);
+        cli_pass_end();
+    }
+}
+
 // True while the client holds a connection, the SSH entry and the keys in it. Before the first begin and after a
 // failure it holds none of them. The client connection 0 and the SSH entry 0 then belong to another module.
 static embed_bool cli_started(void)
@@ -1143,16 +1148,31 @@ static embed_bool cli_started(void)
     return (embed_bool)(state == PROTOCORE_SSH_CLIENT_CONNECTING || state == PROTOCORE_SSH_CLIENT_UP);
 }
 
-// Give back the channels, the connection, the SSH entry and its keys.
+// Close the channels and the connection, wipe the SSH entry, and give it back. No packet is in work at this point.
 static void cli_drop(void)
 {
     SshNetworkV.ssh_slot = SSH_CLI_SLOT;
     SshNetwork.chan_close_all(protocore_ssh_network_span());
     TcpClientV.cid = SSH_CLIENT_CTX(protocore_ssh_client_span())->cid;
     TcpClient.close(protocore_tcp_client_span());
+    ssh_conn_wipe(SSH_CLI_SLOT); // another worker can claim the entry after its release
     SshNetworkV.ssh_slot = SSH_CLI_SLOT;
     SshNetwork.release(protocore_ssh_network_span());
-    ssh_keymat_wipe(SSH_CLI_SLOT);
+}
+
+// The end of a pass. A connection that failed in the pass goes away here.
+static void cli_pass_end(void)
+{
+    if (SSH_CLIENT_CTX(protocore_ssh_client_span())->state != PROTOCORE_SSH_CLIENT_FAILED)
+    {
+        return;
+    }
+    cli_drop();
+    cli_wipe();
+    // The wipe sets each field to zero. The state and the connection follow it. Thus a program reads FAILED and dials
+    // again, and a later poll finds no connection.
+    SSH_CLIENT_CTX(protocore_ssh_client_span())->cid = -1;
+    SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_FAILED;
 }
 
 static void protocore_ssh_client_end(const uint8_t *work)
@@ -1167,15 +1187,10 @@ static void protocore_ssh_client_end(const uint8_t *work)
     SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_IDLE;
 }
 
-// Every caller of this function holds the connection and the SSH entry.
+// The connection failed. Its packet can still be in work. Thus the end of the pass gives the connection back.
 static void cli_fail(const char *why)
 {
     PROTOCORE_LOGW(LOG_FWD_FAIL, ((const mmgr_fval[]){MMGR_VSTR(why)}), 1);
-    cli_drop();
-    cli_wipe();
-    // The wipe sets each field to zero. The state and the connection follow it. Thus a program reads FAILED and dials
-    // again, and a later poll finds no connection.
-    SSH_CLIENT_CTX(protocore_ssh_client_span())->cid = -1;
     SSH_CLIENT_CTX(protocore_ssh_client_span())->state = PROTOCORE_SSH_CLIENT_FAILED;
 }
 

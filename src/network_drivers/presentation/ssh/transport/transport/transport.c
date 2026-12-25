@@ -2224,7 +2224,7 @@ SshTransportVars SshTransportV;
 // RFC 4253 sec 6 - binary packet protocol: framing, encryption, MAC, reassembly
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-// BSS allocation
+// The state of each connection
 // ---------------------------------------------------------------------------
 
 SshPacketState ssh_pkt[MAX_SSH_CONNS];
@@ -2315,6 +2315,17 @@ void ssh_pkt_init(uint8_t i)
     s->cipher_work = ciphw;
     s->crypto_work = kexw;
     s->rx_buf = rx;
+}
+
+void ssh_conn_wipe(uint8_t i)
+{
+    ssh_keymat_wipe(i); // first: a context of the accelerator needs more than zeros
+#if PROTOCORE_ENABLE_SSH_ZLIB
+    Comp.reset(protocore_ssh_comp_span(), i);
+#endif
+    mmgr_buf_zero(Ssh.conn_slot(protocore_ssh_span(), i), SSH_SLOT_BORROW);
+    mmgr_buf_zero(&ssh_sess[i], sizeof(SshSession));
+    ssh_pkt_init(i);
 }
 
 void ssh_pkt_set_client(uint8_t i)
@@ -3133,11 +3144,12 @@ static int ssh_long_finish(uint8_t i, SshPacketState *s, size_t tag_len, ssh_msg
     else
     {
         size_t len = 0u;
-        if (!protocore_ssh_short_form(s->rx_buf + 1, s->rx_buf + 1, lp.head - 1u, &len) ||
-            ssh_dispatch_payload(i, s->rx_buf + 1, len, handler) < 0)
+        // In the first exchange, the strict key exchange permits only the messages of the exchange
+        if (!strict_admits(i, lp.type) || !protocore_ssh_short_form(s->rx_buf + 1, s->rx_buf + 1, lp.head - 1u, &len))
         {
             return ssh_recv_refuse(s);
         }
+        handler(i, s->rx_buf[1], s->rx_buf + 1, len);
     }
     s->lp.on = EMBED_FALSE;
     mmgr_buf_zero(s->crypto_work, PROTOCORE_CRYPTO_BORROW_MAX);

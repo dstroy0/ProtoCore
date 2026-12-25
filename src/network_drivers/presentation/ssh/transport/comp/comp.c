@@ -126,9 +126,10 @@ void protocore_comp_reset(uint8_t *work, uint8_t i)
     c->c2s_alg = SSH_COMP_NONE;
     c->c2s_active = EMBED_FALSE;
     c->authed = EMBED_FALSE;
-    // The deflate work buffer and the inflate window hold the session's decompressed plaintext.
+    // These three regions have the plaintext of the session
     mmgr_buf_zero(c->work, sizeof(c->work));
     mmgr_buf_zero(c->inf_window, sizeof(c->inf_window));
+    mmgr_buf_zero(c->inf_text, sizeof(c->inf_text));
 }
 
 void protocore_comp_set_s2c(uint8_t *work, uint8_t i, SshCompAlg alg)
