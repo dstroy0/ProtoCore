@@ -1418,6 +1418,28 @@ static void test_sec7_a_full_pool_fails_the_signature_closed(void)
     pubkey_disarm();
 }
 
+// The octets that a signature covers have the session id and the request in front of them. A request with more octets
+// than one packet of this end does not fit their cell, and it gets a FAILURE.
+static void test_sec7_a_request_longer_than_the_signed_data_fails(void)
+{
+    static uint8_t request[SSH_PKT_BUF_SIZE + 512u];
+    static uint8_t blob[SSH_PKT_BUF_SIZE];
+    char octets[64] = {0};
+    const size_t type = put_cstr(blob, 0u, "ssh-ed25519");
+    (void)put_str(blob, type, octets, 32u);
+    size_t len = build_req_head(request, "root", "ssh-connection", "publickey");
+    request[len++] = 1u; // boolean TRUE: the request has a signature
+    len = put_cstr(request, len, "ssh-ed25519");
+    len = put_str(request, len, (const char *)blob, (uint32_t)sizeof(blob));
+    len = put_sig_blob(request, len, "ssh-ed25519", octets, sizeof(octets));
+    uint8_t out[128];
+    size_t out_len = 0u;
+    pubkey_arm(key_cb, EMBED_TRUE, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, request, len, out, &out_len, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    pubkey_disarm();
+}
+
 static embed_bool auth_is_complete(void);
 
 // RFC 4252 sec 8: the cooldown is the time between two changes. The first change after a boot has none before it. Thus
@@ -1870,6 +1892,7 @@ int main(void)
     RUN_TEST(test_sec7_a_good_signature_draws_success);
     RUN_TEST(test_sec7_a_signature_that_does_not_verify_draws_failure);
     RUN_TEST(test_sec7_a_full_pool_fails_the_signature_closed);
+    RUN_TEST(test_sec7_a_request_longer_than_the_signed_data_fails);
     RUN_TEST(test_sec8_the_deferred_reply_carries_the_outcome);
     RUN_TEST(test_sec8_the_outcome_waits_for_the_memory_of_its_reply);
     RUN_TEST(test_sec5_1_a_change_after_success_gets_no_reply);
