@@ -8,6 +8,50 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An SSH port forward to a host name stops the worker
+
+- **Status:** OPEN. A read of the code that calls the resolver found it on 2026-12-25.
+- **What happens:** an SSH client asks for a port forward to a host name. The worker does no other work until the DNS
+  answer comes or the time limit ends. Each other connection of that worker stops for that time.
+- **Root cause:** `ssh_forward.c` asks the resolver in a loop, with a sleep of 5 ms between two calls.
+- **Fix:** not written. The channel must stay in an open state, and each pass must ask for the name one time.
+
+## Any host can answer a DNS question of the device
+
+- **Status:** FIXED 2026-12-25. A read of the resolver against RFC 5452 found it.
+- **What happens:** a host sends the device a false DNS answer, and the device connects to the address in it. The host
+  must only guess the ID of the question, which was the time since the start of the device. A second name that a sketch
+  asks for at the same time gets the address of the first one. The text of an IPv6 address gives a wrong IPv4 address.
+- **Root cause:** the resolver compared only the ID. It did not compare the address of the server, the port or the name in
+  the question. Each question went out from port 1153, and one question served each name.
+- **Fix:** the DNS client of idemIP resolves the name. Each name has a question with a random ID and a random port, and
+  the answer must match all of RFC 5452 sec 9.1. The device asks again where no answer comes, uses TCP for a long answer,
+  and holds an address for its TTL. `PROTOCORE_DNS_TRIES` replaces `PROTOCORE_DNS_TIMEOUT_MS`, and there is no
+  `PROTOCORE_DNS_CLIENT_PORT` now. The cases `test_an_answer_that_does_not_match_the_question_changes_nothing`,
+  `test_each_question_has_an_id_and_a_port_of_its_own`, `test_two_hosts_get_their_own_addresses` and
+  `test_an_ipv6_literal_fails` cover it.
+
+## An IPv6 address of the last network stays on the device at a new network
+
+- **Status:** FIXED 2026-12-25. The change to the Neighbor Discovery of idemIP found it.
+- **What happens:** the Wi-Fi link goes down, and the device connects to another network. Each IPv6 address with a prefix
+  of the last network stays until its lifetime ends. The device can then use it as a source, and no answer comes. An
+  address of DHCPv6 has a second error: it stays a preferred source after its preferred lifetime.
+- **Root cause:** only the link-local address formed again at a new link. The port gave the DHCPv6 address no lifetime.
+- **Fix:** the IPv6 addresses go away with the link, and each one forms again at the next link. The DHCPv6 address has the
+  two lifetimes of the last answer of the server. The cases `test_no_address_stays_past_its_link`,
+  `test_a_new_link_starts_the_client_again`, `test_the_address_has_the_lifetimes_of_the_lease` and
+  `test_a_renewal_gives_new_lifetimes` cover it.
+
+## A file system that mounts late loses its key of the IPv6 addresses
+
+- **Status:** FIXED 2026-12-25. The change to the Neighbor Discovery of idemIP found it.
+- **What happens:** a sketch mounts its file system after the network starts. The device then has other IPv6 addresses
+  after each boot.
+- **Root cause:** the device makes a key for the boot where no file system is there. At the mount, it wrote that key over
+  the key in the file.
+- **Fix:** a file with a key stays as it is. The case `test_a_later_mount_with_a_key_keeps_that_key` covers it.
+
 ## A CBOR text with a very large length points behind the message
 
 - **Status:** FIXED 2026-12-24. The coverage work found it.
@@ -1853,34 +1897,15 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   takes it, because that is the only file that sees all of them. Then the eleven board profile
   default values go, and no call can reach the NULL return of `protocore_plaintext_alloc`.
 
-## The portable DNS resolve spins on a blocking loop that pumps a listener it does not own
+## The DNS resolve stops its task until the answer comes
 
-- **Status:** OPEN. The removal of the UDP send rings found it on 2026-08-08.
-- **Symptom:** `dns_resolver.c:432` waits for its answer in
-  `while (!s_dr.done && (int32_t)(deadline - protocore_millis()) > 0) { Udp.listener->poll(); pcdelay(5); }`.
-  A resolve from inside a UDP handler never sees its reply, and it always returns false after the full
-  `PROTOCORE_DNS_TIMEOUT_MS`.
-- **Root cause:** two faults in one loop. First, `poll_all()` sets `s_lst.polling` while it runs, and
-  it returns at once on a call while it already runs. Thus a resolve from inside a handler does a
-  poll of nothing on each step of the wait. Second, the listener pump belongs to `session.c`, which calls it
-  from worker 0. A call to it from here reads all the bytes from the ring of each bound port. It also runs the handler
-  of each other service from inside a DNS call.
-- **Also blocking, same shape:** `dns_resolver.c:303` (the vendor arm, `pcdelay` only),
-  `tcp_client.c:268` (the connect wait), and the waits of the `tls.c` handshake at `:915`, `:954`,
-  `:977`.
-- **Fix:** not written. The shape of the fix: each TU that needs a delay owns one timer for the whole
-  module, and never waits in a sleep. A call comes in, and the functional block sits behind the timer.
-  `if (now - tu_timer >= delay)` turns the busy state off and runs it. If not, the call returns busy, and
-  the caller comes back on its own tick.
-- **How the fix holds the reply path open:** the code marks busy on the TX side only. Thus RX stays
-  open, and the reply handler always runs. `resolve()` becomes one entry point that returns READY /
-  BUSY / FAILED. `ntp_service.h` already states that shape: the call returns at once, and the first
-  time synchronization arrives later.
-- **Scope of the change:** one contract change across `dns_resolver.{h,c}` (both arms),
-  `tcp_client.c` (`protocore_client_open` waits on DNS and then on the connect),
-  `edge_cache_proxy.c:163/211/229`, the AdsClient example, and `test_dns_resolver` / `test_client`.
-  It must change as one piece. If `resolve()` changes from `proto_bool` to an `enum`, then
-  `if (!resolve(...))` at `tcp_client.c:250` gets the opposite sense, with no error.
+- **Status:** FIXED 2026-12-25. The removal of the UDP send rings found it on 2026-08-08.
+- **What happens:** a call from a UDP handler never gets its answer, and it fails after the full time limit. A call from
+  another task runs the handler of each other UDP service from inside the DNS call.
+- **Root cause:** the resolver read the UDP ports of the whole server in a loop. The server does that work itself, and it
+  refuses a second reader.
+- **Fix:** the resolve returns at once with READY, BUSY or FAILED, and the caller asks again. The network stack takes the
+  answer. The case `test_the_answer_completes_the_resolve_for_its_ttl` covers it.
 
 ## Deflate and Inflate bind their namespace instance below the gate that declares its type
 

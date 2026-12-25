@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,16 +91,6 @@
 // SNTP has no vendor seam: network_drivers/application/ntp_service is the client on every target. It
 // asks a server over the UDP listener, keeps the epoch in its own state, and hands it out through
 // protocore_ntp_epoch(); nothing in libc moves.
-
-// DNS resolution. 1 = the stack resolves names itself and the module marshals into it; 0 = the
-// portable resolver in network_drivers/application/dns, which asks over the UDP listener.
-//
-// A stack resolver already knows the nameservers DHCP handed it and caches what it learns. The
-// portable one asks PROTOCORE_DNS_SERVER, once per call, and keeps nothing.
-#ifndef PROTOCORE_HAS_VENDOR_DNS_RESOLVER
-#error                                                                                                                 \
-    "ProtoCore: this vendor must state PROTOCORE_HAS_VENDOR_DNS_RESOLVER (1 = the stack's own resolver, 0 = the portable resolver over the UDP listener). Choosing the portable one is fine; defaulting into it is not."
-#endif
 
 // WiFi driver. 1 = the SDK exposes the radio below the IP stack, as monitor mode and a vendor peer-to-peer protocol
 // need. 0 = there is none, and both refuse. Not the same axis as a network interface: a stack can carry IP over

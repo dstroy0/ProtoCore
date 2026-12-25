@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -97,7 +97,7 @@ void test_the_dial_opens_a_literal_in_one_call()
     TcpClient.close(protocore_tcp_client_span());
 }
 
-// No host is a fail. A name with no answer takes no connection entry while its query is out, and the timeout of the
+// No host is a fail. A name with no answer takes no connection entry while its query is out, and the last try of the
 // resolver ends the query.
 void test_the_dial_takes_no_slot_until_a_name_resolves()
 {
@@ -114,7 +114,7 @@ void test_the_dial_takes_no_slot_until_a_name_resolves()
     TEST_ASSERT_TRUE(DialV.i32 < 0);
     TEST_ASSERT_NULL(dialed(80));
 
-    advance_ms(PROTOCORE_DNS_TIMEOUT_MS);
+    host_peer_advance(14100u); // the three questions of RFC 1123 sec 6.1.3.3: 2, 4 and 8 seconds
     Dial.open(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, DialV.state);
     TEST_ASSERT_TRUE(DialV.i32 < 0);

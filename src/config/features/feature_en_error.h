@@ -1254,7 +1254,7 @@
 #ifndef PROTOCORE_SSH_CONNECTION_BORROW
 #define PROTOCORE_SSH_CONNECTION_BORROW                                                                                \
     ((size_t)PROTOCORE_SSH_RFWD_MAX * (PROTOCORE_SSH_FWD_HOST_MAX + 16u) +                                             \
-     (size_t)PROTOCORE_SSH_RFWD_BRIDGE_MAX * 12u + 128u)
+     (size_t)PROTOCORE_SSH_RFWD_BRIDGE_MAX * 12u + 136u)
 #endif
 
 // The per-connection state of the SSH auth layer. It has failure counts, the sec 4 timeout stamps, and the user and
@@ -1363,15 +1363,10 @@
 #define PROTOCORE_SECURE_WORK_DTLS_RECORD 0
 #endif
 
-// The own state of the resolver. It has the span for the walk of the owner name of a record, the query in flight, and
-// the nameserver of that query. It also has the query ID (RFC 1035 sec 4.1.1), the deadline of the wait, and the busy
-// flag that a second host waits on.
-//
-// The vendor arm holds the stack's reported address instead of the query. The spans it hands out are already taken from
-// the secure end and its release wipes. Thus the handles to them are kept beside their bytes. Proved against
-// sizeof(struct ResolverStorage) by a static_assert in dns_resolver.c.
+// The own state of the resolver: the result of its last resolve. The stack holds the questions and the answers. A
+// static_assert in dns_resolver.c proves the size against sizeof(struct ResolverStorage).
 #ifndef PROTOCORE_DNS_RESOLVER_BORROW
-#define PROTOCORE_DNS_RESOLVER_BORROW 192u
+#define PROTOCORE_DNS_RESOLVER_BORROW 8u
 #endif
 
 // What one pump of a handshake owes the wire. The whole flight of the server fits in one build, and the seam sends it

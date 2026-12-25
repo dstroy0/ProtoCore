@@ -2155,9 +2155,8 @@
 #define PROTOCORE_RADIO_MAX_TX_DBM 0
 #endif
 
-/** @brief DNS resolve timeout in milliseconds. */
 /**
- * @brief Nameserver the portable resolver asks when the stack holds none.
+ * @brief The name server that the resolver asks when the stack holds none.
  *
  * The stack holds the first server of each DHCPACK (RFC 2132 sec 3.8), and the last address that Resolver.server.ip
  * and Resolver.set_server gave. The resolver asks this one only before either of them.
@@ -2166,14 +2165,14 @@
 #define PROTOCORE_DNS_SERVER "9.9.9.9"
 #endif
 
-/** @brief Local UDP port the portable resolver asks from and hears the answer on. */
-#ifndef PROTOCORE_DNS_CLIENT_PORT
-#define PROTOCORE_DNS_CLIENT_PORT 1153
-#endif
-
-/** @brief Milliseconds the resolver waits for an answer. After that time the query ends with no address. */
-#ifndef PROTOCORE_DNS_TIMEOUT_MS
-#define PROTOCORE_DNS_TIMEOUT_MS 5000
+/**
+ * @brief The questions that the resolver sends for one name before it reports a failure (RFC 1123 sec 6.1.3.3).
+ *
+ * The first question has 2 seconds for its answer, and each later one has two times longer. Thus 3 questions with no
+ * answer end after 14 seconds.
+ */
+#ifndef PROTOCORE_DNS_TRIES
+#define PROTOCORE_DNS_TRIES 3
 #endif
 
 // Ring depth and per-record message length are tunable in audit_log.h
@@ -2402,13 +2401,6 @@
 
 // The rings of the datagram transport move only when Session.tick() drains them. Thus a feature that binds a UDP port
 // or sends a datagram needs the transport in the image.
-
-// The portable resolver asks its nameserver over the UDP listener. A port whose stack has its own resolver sends no
-// datagram of its own. Thus only the portable backend needs the transport.
-#define PROTOCORE_ENABLE_DNS_RESOLVER_NEEDS_UDP (PROTOCORE_ENABLE_UDP || PROTOCORE_HAS_VENDOR_DNS_RESOLVER)
-#if PROTOCORE_ENABLE_DNS_RESOLVER && !PROTOCORE_ENABLE_DNS_RESOLVER_NEEDS_UDP
-#error "ProtoCore: PROTOCORE_ENABLE_DNS_RESOLVER needs PROTOCORE_ENABLE_UDP"
-#endif
 
 // The portable mDNS responder joins its group and answers over the UDP listener. A port with its own responder sends
 // no datagram of its own. Thus only the portable responder needs the transport.
@@ -3047,7 +3039,7 @@
 #define PROTOCORE_SSH_FWD_HOST_MAX 64
 #endif
 
-/** @brief Blocking connect timeout (ms) when opening a forward target. */
+/** @brief The time (ms) that the name of a forward target has to resolve, and then the time that its connect has. */
 #ifndef PROTOCORE_SSH_FWD_CONNECT_MS
 #define PROTOCORE_SSH_FWD_CONNECT_MS 3000
 #endif
@@ -3465,6 +3457,14 @@
 // numbers and socket handles, no key material. Thus the plaintext end.
 #ifndef PROTOCORE_SSH_NETWORK_BORROW
 #define PROTOCORE_SSH_NETWORK_BORROW ((size_t)MAX_SSH_CONNS * (4u + 4u * PROTOCORE_SSH_MAX_CHANNELS) + 16u)
+#endif
+
+// The tunnels of the SSH port forward that wait for the name of their host. Each channel has a row for the name, the
+// port and the start of the wait. The size scales with MAX_SSH_CONNS, PROTOCORE_SSH_MAX_CHANNELS and
+// PROTOCORE_SSH_FWD_HOST_MAX. Host names, no key material. Thus the plaintext end.
+#ifndef PROTOCORE_SSH_FORWARD_BORROW
+#define PROTOCORE_SSH_FORWARD_BORROW                                                                                   \
+    ((size_t)MAX_SSH_CONNS * PROTOCORE_SSH_MAX_CHANNELS * (PROTOCORE_SSH_FWD_HOST_MAX + 12u))
 #endif
 
 // The per-connection teardown flag of the SSH listen role, one octet for each connection. Measured at 1 byte for the

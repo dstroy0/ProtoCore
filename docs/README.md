@@ -853,6 +853,9 @@ src/
 │   │   │   │   ├── stats.c
 │   │   │   │   ├── tick.c
 │   │   │   │   └── timeouts.c
+│   │   │   ├── crypto/
+│   │   │   │   └── cipher/
+│   │   │   │       └── aes.c
 │   │   │   ├── dhcp/
 │   │   │   │   ├── dhcp4.c
 │   │   │   │   └── dhcp6.c
@@ -907,6 +910,7 @@ src/
 │   │   │   │   ├── iid.c
 │   │   │   │   ├── nat64.c
 │   │   │   │   ├── nd6.c
+│   │   │   │   ├── ndp.c
 │   │   │   │   ├── pd_preferred.c
 │   │   │   │   ├── ra.c
 │   │   │   │   ├── rdnss.c
@@ -2131,11 +2135,36 @@ src/
 │   │   ├── tick.h
 │   │   └── timeouts.h
 │   ├── crypto/
+│   │   ├── aead/
+│   │   │   ├── aead.h
+│   │   │   ├── aes_ccm.h
+│   │   │   ├── aes_gcm.h
+│   │   │   └── chacha20_poly1305_ssh.h
+│   │   ├── asymmetric/
+│   │   │   ├── ed25519.h
+│   │   │   ├── fe25519.h
+│   │   │   └── x25519.h
+│   │   ├── cipher/
+│   │   │   ├── aes.h
+│   │   │   ├── aes_ctr.h
+│   │   │   └── chacha20.h
 │   │   ├── hash/
 │   │   │   ├── md4.h
 │   │   │   ├── sha3.h
 │   │   │   └── sha512.h
-│   │   └── mix.h
+│   │   ├── kdf/
+│   │   │   ├── hkdf.h
+│   │   │   └── kdf_counter.h
+│   │   ├── mac/
+│   │   │   ├── ghash.h
+│   │   │   └── poly1305.h
+│   │   ├── random/
+│   │   │   ├── chacha20_rng.h
+│   │   │   ├── entropy_source.h
+│   │   │   └── hmac_drbg.h
+│   │   ├── mix.h
+│   │   ├── reveal.h
+│   │   └── same_octet.h
 │   ├── dhcp/
 │   │   ├── dhcp4.h
 │   │   └── dhcp6.h
@@ -2198,6 +2227,7 @@ src/
 │   │   ├── iid.h
 │   │   ├── nat64.h
 │   │   ├── nd6.h
+│   │   ├── ndp.h
 │   │   ├── pd_preferred.h
 │   │   ├── ra.h
 │   │   ├── rdnss.h
@@ -2227,6 +2257,7 @@ src/
 │   │   ├── udp_reass.h
 │   │   └── udplite.h
 │   ├── aes_cmac.h
+│   ├── aes_engine.h
 │   ├── checksum.h
 │   ├── clock.h
 │   ├── common.h
@@ -2955,11 +2986,10 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_DNC_LEADER_LEN` | `32` | Default leader/trailer runout length for the DNC encoder. |
 | `PROTOCORE_DNC_LINE_MAX` | `128` | Largest G-code block (one line) the DNC decoder reassembles. |
 | `PROTOCORE_DNC_XOFF_MAX_POLLS` | `200000` | Safety cap on the polls of the reverse channel while an XOFF pauses the DNC stream engine. |
-| `PROTOCORE_DNS_CLIENT_PORT` | `1153` | Local UDP port the portable resolver asks from and hears the answer on. |
 | `PROTOCORE_DNS_NAME_MAX` | `128` | Max length of a queried/stored DNS name (bytes, incl NUL). |
 | `PROTOCORE_DNS_SERVER_MAX_RECORDS` | `8` | Max A records in the DNS server's fixed table. |
 | `PROTOCORE_DNS_SERVER_TTL` | `60` | TTL (seconds) the DNS server puts on its answers. |
-| `PROTOCORE_DNS_TIMEOUT_MS` | `5000` | Milliseconds the resolver waits for an answer. |
+| `PROTOCORE_DNS_TRIES` | `3` | The questions that the resolver sends for one name before it reports a failure (RFC 1123 sec 6.1.3.3). |
 | `PROTOCORE_DTLS_PMTU_DEFAULT` | `1232` | Largest datagram a DTLS handshake flight will put on the wire, before a connection overrides it (RFC 9147 sec 4.3). |
 | `PROTOCORE_EDGE_CCTL_MAX` | `96` | Stored Cache-Control to replay. |
 | `PROTOCORE_EDGE_CENC_MAX` | `32` | Stored Content-Encoding to replay (e.g. |

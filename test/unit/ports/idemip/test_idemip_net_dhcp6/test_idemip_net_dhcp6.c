@@ -9,6 +9,7 @@
 // configuration alone by Information-request. Sec 18.2.8 declines an address that Duplicate Address Detection finds in
 // use.
 
+#include "host_link.h"                     // protocore_host_link_set_up
 #include "memoria_operor/memoria_operor.h" // memor.cmp
 #include "ports/idemip/idemip_net.h"       // protocore_net_get_addr6
 #include "protocore_net_host.h"
@@ -173,6 +174,74 @@ void test_a_revoked_server_gives_way_to_the_one_of_the_dhcpv4_lease(void)
     TEST_ASSERT_TRUE(protocore_net_ntp_server_get(&server));
     TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
     TEST_ASSERT_EQUAL_MEMORY(NTP4_OCTETS, server.bytes, 4u);
+}
+
+// RFC 8106 sec 5.3.1: a name server of DHCP goes before one of a Router Advertisement. The one of the router comes back
+// when a Reply revokes that of DHCPv6.
+void test_the_name_server_of_dhcpv6_goes_before_that_of_the_router(void)
+{
+    static const uint8_t router_dns[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u,
+                                           0u,    0u,    0u,    0u,    0u, 0u, 0u, 0x0Au};
+    host_peer_ra_dns_send(router_dns, 0xFFFFFFFFu);
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_EQUAL_MEMORY(router_dns, server.bytes, 16u);
+    bind_with_both_servers();
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_EQUAL_MEMORY(s_dns, server.bytes, 16u);
+    bind_then_renew_with_no_server();
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_EQUAL_MEMORY(router_dns, server.bytes, 16u);
+}
+
+// RFC 8415 sec 18.2.10.1 and RFC 4862 sec 5.5.4: the address has the lifetimes of the Reply that gave it. The peer
+// gives a preferred lifetime of 3600 s and a valid lifetime of 7200 s, and then it answers nothing.
+void test_the_address_has_the_lifetimes_of_the_lease(void)
+{
+    bind_with_both_servers();
+    host_peer_dhcp6_off();
+    host_peer_advance(3550u * 1000u);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
+    host_peer_advance(100u * 1000u);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_DEPRECATED, held_state(s_assigned));
+    host_peer_advance(3600u * 1000u);
+    TEST_ASSERT_EQUAL_UINT8(0u, held_state(s_assigned));
+}
+
+// RFC 8415 sec 18.2.10.1: the Reply to a Renew gives the two lifetimes again. The renewal at 1800 s keeps the address
+// preferred past the first 3600 s.
+void test_a_renewal_gives_new_lifetimes(void)
+{
+    bind_with_both_servers();
+    host_peer_advance(1900u * 1000u);
+    host_peer_dhcp6_off();
+    host_peer_advance(2000u * 1000u);
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
+}
+
+// RFC 8415 sec 18.2.12: a link that comes up can be another link. The client gives its address up, and then it asks the
+// servers of the new link.
+void test_a_new_link_starts_the_client_again(void)
+{
+    bind_with_both_servers();
+    protocore_host_link_set_up(EMBED_FALSE);
+    host_peer_advance(500u);
+    TEST_ASSERT_EQUAL_UINT8(0u, held_state(s_assigned));
+    protocore_host_link_set_up(EMBED_TRUE);
+    host_peer_advance(10000u);
+    TEST_ASSERT_EQUAL_UINT(2u, host_peer_dhcp6_requests());
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
+}
+
+// RFC 8415 sec 18.2.8: a duplicate of another address of the interface draws no Decline.
+void test_a_duplicate_of_another_address_draws_no_decline(void)
+{
+    bind_with_both_servers();
+    host_peer_dad_contend(1u);
+    host_peer_router2_advertise(IDEMIP_ICMP6_PRF_MEDIUM);
+    host_peer_advance(5000u);
+    TEST_ASSERT_EQUAL_UINT(0u, host_peer_dhcp6_declines());
+    TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));
 }
 
 // RFC 9915 sec 16: "Clients SHOULD NOT accept multicast messages." A Reply to All_Nodes gives the client nothing.

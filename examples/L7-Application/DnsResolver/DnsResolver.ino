@@ -9,16 +9,15 @@
  * loopback, broadcast, multicast - DNS-rebinding / spoof indicators).
  *   GET /resolve?host=dns.google -> {"ip":"8.8.8.8","verified":true}
  *
- * The resolve is blocking; this demo runs it in the handler for clarity. In a real
- * app, resolve off the request hot path (e.g. from loop() / a setup step) and cache.
+ * The resolve never blocks. The first request for a name sends the question and answers 503, and a later request
+ * gets the address. The stack holds each address for the TTL of its record.
  *
  * NOTE: enable it for the whole build. In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1
+ *     build_flags = -DPROTOCORE_ENABLE_DNS_RESOLVER=1
  * (Arduino IDE: it is already set for you in the build_opt.h beside this sketch. Thus it builds as-is.)
  */
 
 #define PROTOCORE_ENABLE_DNS_RESOLVER 1
-#define PROTOCORE_ENABLE_UDP 1
 
 #include "protocore.h"
 #include "numeros_scribo/numeros_scribo.h"

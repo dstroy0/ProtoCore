@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,8 +42,8 @@ EMBED_BEGIN_DECLS
  * The handle carries no arguments and no results. It takes no call of its own, and each component
  * takes its own arguments off its own handle.
  *
- * No storage member: the RESOLVER's timer and in-flight query belong to dns_resolver.c and the NAME
- * SERVER's record table to dns_server.c. Thus this module owns no pool.
+ * No storage member: the stack holds the questions of the RESOLVER, and dns_server.c the record table of the NAME
+ * SERVER. Thus this module owns no pool.
  *
  * @var DnsNs::resolver
  *                       extracts information from name servers in response to client requests

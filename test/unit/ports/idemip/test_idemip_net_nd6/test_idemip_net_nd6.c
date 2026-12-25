@@ -8,6 +8,7 @@
 // them, and doubles it after each one. RFC 9131 sec 6.1.2: a host announces a new global address to the routers. RFC
 // 7048 sec 3 keeps a neighbor that does not answer, in the UNREACHABLE state.
 
+#include "host_link.h"               // protocore_host_link_set_up
 #include "ports/idemip/idemip_net.h" // the UDP calls of the adapter
 #include "protocore_net_host.h"
 #include "src/idemip.h" // IDEMIP_ND6_MAX_NEIGHBOR_ADVERTISEMENT
@@ -169,15 +170,74 @@ void test_an_own_solicitation_come_back_is_no_duplicate(void)
 }
 
 // RFC 4862 sec 5.4.3: a solicitation of another node for a tentative address, with a nonce that this node did not
-// send, makes the address a duplicate. The address does not become preferred. RFC 7217 sec 6 takes it off the
-// interface. test_idemip_net_iid covers the address that forms next. Thus only the link-local address stays.
+// send, makes the address a duplicate. RFC 7217 sec 6 forms the next address, which has a test of its own. Thus three
+// solicitations go out for the two addresses. test_idemip_net_iid covers the identifiers.
 void test_another_nodes_solicitation_makes_a_duplicate(void)
 {
     host_peer_dad_contend(1u);
-    TEST_ASSERT_FALSE(host_peer_ipv6_up(NULL));
+    (void)host_peer_ipv6_up(NULL);
     host_peer_advance(10000u);
-    TEST_ASSERT_EQUAL_UINT(1u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
+    uint8_t nonce[IDEMIP_DAD_NONCE_LEN];
+    unsigned with_nonce = 0u;
+    TEST_ASSERT_EQUAL_UINT(3u, host_peer_dad_solicits(nonce, &with_nonce));
+    TEST_ASSERT_EQUAL_UINT(2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
     TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_TENTATIVE));
+}
+
+// RFC 4862 sec 5.3: a link that comes up can be another link. Thus no address stays on the interface past its link.
+void test_no_address_stays_past_its_link(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    TEST_ASSERT_EQUAL_UINT(2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
+    protocore_host_link_set_up(EMBED_FALSE);
+    host_peer_advance(500u);
+    TEST_ASSERT_EQUAL_UINT(0u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED));
+}
+
+/** @brief The name server of the router: 2001:db8::a. */
+static const uint8_t s_router_dns[IDEMIP_IP6_ADDR_LEN] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u,
+                                                          0u,    0u,    0u,    0u,    0u, 0u, 0u, 0x0Au};
+
+// RFC 8106 sec 5.1: the name server of a Router Advertisement serves the resolver. A Lifetime of 0 says that hosts must
+// not use the server any more.
+void test_the_name_server_of_a_router_serves_the_resolver(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_net_ip server;
+    TEST_ASSERT_FALSE(protocore_net_dns_server_get(&server));
+    host_peer_ra_dns_send(s_router_dns, 600u);
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v6(&server));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(s_router_dns, server.bytes, IDEMIP_IP6_ADDR_LEN);
+    host_peer_ra_dns_send(s_router_dns, 0u);
+    TEST_ASSERT_FALSE(protocore_net_dns_server_get(&server));
+}
+
+// RFC 8106 sec 5.1: the server goes away at the end of its Lifetime.
+void test_the_name_server_of_a_router_ends_with_its_lifetime(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    host_peer_ra_dns_send(s_router_dns, 600u);
+    host_peer_advance(590u * 1000u);
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    host_peer_advance(20u * 1000u);
+    TEST_ASSERT_FALSE(protocore_net_dns_server_get(&server));
+}
+
+// The application gave the name server. Thus no advertisement takes its place, and none revokes it.
+void test_the_name_server_of_a_router_takes_no_place_of_another(void)
+{
+    TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
+    protocore_net_ip mine;
+    protocore_net_ip4_set(&mine, 192u, 0u, 2u, 53u);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_dns_server_set(&mine));
+    host_peer_ra_dns_send(s_router_dns, 600u);
+    host_peer_ra_dns_send(s_router_dns, 0u);
+    protocore_net_ip server;
+    TEST_ASSERT_TRUE(protocore_net_dns_server_get(&server));
+    TEST_ASSERT_TRUE(protocore_net_ip_is_v4(&server));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(mine.bytes, server.bytes, 4u);
 }
 
 /** @brief An address that neither prefix of the link covers: 2001:db8:ff::1. */

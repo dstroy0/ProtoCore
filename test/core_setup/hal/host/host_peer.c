@@ -106,6 +106,9 @@ typedef struct
     uint32_t ra_retrans_ms;       ///< the Retrans Timer of each advertisement of the peer, 0 for unspecified
     embed_bool ra_no_default;     ///< each advertisement has a Router Lifetime of 0 (RFC 4861 sec 4.2)
     uint8_t ra_route_bits;        ///< the Prefix Length of the Route Information option, 0 for no option
+    embed_bool ra_has_dns;        ///< each Router Advertisement has a Recursive DNS Server option
+    uint32_t ra_dns_lifetime_s;   ///< the Lifetime of that option
+    uint8_t ra_dns[16];           ///< the server in that option
     uint8_t ra_route[16];         ///< the Prefix of that option (RFC 4191 sec 2.3)
     uint8_t ra_flags;             ///< the M and O flags of each advertisement (RFC 4861 sec 4.2)
     embed_bool dhcp6_on;          ///< the peer is the DHCPv6 server of the link (RFC 8415)
@@ -785,6 +788,17 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_PREFIX, .src = s_peer.ra_route,
                    .bytes = IDEMIP_IP6_ADDR_LEN);
         at += (size_t)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
+    }
+    if (s_peer.ra_has_dns)
+    {
+        // RFC 8106 sec 5.1: one server gives the Length 3.
+        uint8_t *const dns = msg + at;
+        dns[IDEMIP_RDNSS_OPT_OFF_TYPE] = IDEMIP_RDNSS_OPT_TYPE;
+        dns[IDEMIP_RDNSS_OPT_OFF_LEN] = IDEMIP_RDNSS_OPT_LEN_MIN;
+        idemip_wr32(dns + IDEMIP_RDNSS_OPT_OFF_LIFETIME, s_peer.ra_dns_lifetime_s);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dns + IDEMIP_RDNSS_OPT_OFF_ADDRS, .src = s_peer.ra_dns,
+                   .bytes = IDEMIP_IP6_ADDR_LEN);
+        at += (size_t)IDEMIP_RDNSS_OPT_LEN_MIN * IDEMIP_RDNSS_OPT_UNIT;
     }
     peer6_icmp_sum(msg, at, router, s_peer_all_nodes);
     uint8_t mac[IDEMIP_MAC_LEN];
@@ -2325,6 +2339,12 @@ void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], co
     }
 }
 
+void host_peer_dhcp6_off(void)
+{
+    peer_ensure();
+    s_peer.dhcp6_on = EMBED_FALSE;
+}
+
 void host_peer_dhcp6_reply_multicast(embed_bool on)
 {
     peer_ensure();
@@ -2620,6 +2640,18 @@ void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits)
     s_peer.ra_no_default = EMBED_TRUE;
     s_peer.ra_route_bits = prefix_bits;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.ra_route, .src = prefix, .bytes = IDEMIP_IP6_ADDR_LEN);
+    host_peer_pump();
+    peer6_ra_send();
+    host_peer_pump();
+}
+
+void host_peer_ra_dns_send(const uint8_t server[16], uint32_t lifetime_s)
+{
+    peer_ensure();
+    s_peer.router6 = EMBED_TRUE;
+    s_peer.ra_has_dns = EMBED_TRUE;
+    s_peer.ra_dns_lifetime_s = lifetime_s;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_peer.ra_dns, .src = server, .bytes = IDEMIP_IP6_ADDR_LEN);
     host_peer_pump();
     peer6_ra_send();
     host_peer_pump();

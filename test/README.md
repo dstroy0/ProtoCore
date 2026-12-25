@@ -163,7 +163,7 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_dmx` | `PROTOCORE_ENABLE_DMX=1` | `unit/src/server/peripherals/dmx/test_dmx` | DMX512 + RDM lighting codec (server/peripherals/dmx). |
 | `native_dnc` | `PROTOCORE_ENABLE_DNC=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/machine_tool/dnc/test_dnc`, `unit/src/services/machine_tool/dnc/dnc_stream/test_dnc_stream` | CNC DNC drip-feed (services/machine_tool/dnc). |
 | `native_dnp3` | `PROTOCORE_ENABLE_DNP3=1` | `unit/src/services/energy/dnp3/test_dnp3` | DNP3 (IEEE 1815) data-link frame codec (services/energy/dnp3). |
-| `native_dns_resolver` | `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/transport/udp/test_dns_resolver` | The portable DNS resolver (network_drivers/application/dns/dns_resolver, RFC 1035) on the build where PROTOCORE_HAS_VENDOR_DNS_RESOLVER is 0. |
+| `native_dns_resolver` | `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_HAS_NET_STACK=1` | `unit/src/network_drivers/transport/udp/test_dns_resolver` | The DNS resolver (network_drivers/application/dns/dns_resolver, RFC 1035) over the DNS client of the stack. |
 | `native_dns_server` | `PROTOCORE_ENABLE_DNS_SERVER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/dns/dns_server/test_dns_server` | Authoritative DNS server (network_drivers/application/dns/dns_server). |
 | `native_dns_wire` | `PROTOCORE_ENABLE_DNS_SERVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/dns/test_dns_wire` | The DNS name on the wire (network_drivers/application/dns/dns_wire, RFC 1035 sec 3.1 / 4.1.4). |
 | `native_dns_wire_codec` | default | `unit/src/network_drivers/application/dns/test_dns_wire` | DNS name codec (network_drivers/application/dns/dns_wire, RFC 1035). |
@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7270 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7304 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -8092,7 +8092,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (126 tests)</b></summary>
+<summary><b>test_connection (132 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8563,7 +8563,11 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert true (SshForwardV.ok)`
-      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_start(0, "10.0.0.5", 8080));`
+      * `Assert false (ssh_chan[0][0].open)`
+      * `Assert true (ssh_chan[0][0].opening)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));`
+      * `Assert true (ssh_chan[0][0].open)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -9475,9 +9479,80 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (0, global_request(1, "cancel-tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
       * `Assert false (ssh_chan[0][ch].close_sent)`
-      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip_on(1, "10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_on(1, "10.0.0.5", 8080)); // connection 1 has no stream`
       * `Assert not equal int message (-1, late, "the listener of the forward closed")`
       * `Assert true (ssh_chan[0][ch].close_sent)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_a_connect_that_fails_fails_the_open</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+      * `Assert false (ssh_chan[0][0].opening)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip("10.0.0.5", 8080));`
+      * `Assert true (ssh_chan[0][0].opening)`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, direct_tcpip_answer(0));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+      * `Assert false (ssh_chan[0][0].opening)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_target_that_closes_at_once_still_opens_the_channel</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_start(0, "10.0.0.5", 8080));`
+      * `Assert not equal int (-1, target)`
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(PAGE), host_peer_send(target, PAGE, sizeof(PAGE)));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));`
+      * `TEST_ASSERT_EQUAL_UINT32(window - sizeof(PAGE), ssh_chan[0][0].flow.peer_window);`
+      * `Assert true (ssh_chan[0][0].eof_sent)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_answer_of_a_tunnel_waits_for_the_end_of_a_key_exchange</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_start(0, "10.0.0.5", 8080));`
+      * `Assert true (ssh_chan[0][0].opening)`
+      * `TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));`
+      * `TEST_ASSERT_EQUAL_UINT32(seq + 1u, ssh_pkt[0].seq_no_send);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_target_name_resolves_with_no_wait</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip(HOST, 8080));`
+      * `TEST_ASSERT_LESS_THAN_UINT32(PROTOCORE_SSH_FWD_CONNECT_MS, Clock.ms - start);`
+      * `Assert true (ssh_chan[0][0].opening)`
+      * `Assert equal int (-1, host_peer_conn_to(8080u))`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, session);`
+      * `Assert equal int (4, send_on(SshConnection.channel_send_data, session))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));`
+      * `Assert true (ssh_chan[0][0].open)`
+      * `Assert not equal int (-1, host_peer_conn_to(8080u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_a_target_with_no_address_fails_the_open</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip("gone.example", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, direct_tcpip_answer(0));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, hosts[k], 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_an_open_with_no_owner_for_its_steps_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14116,93 +14191,286 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dns_resolver (24 tests)</b></summary>
+<summary><b>test_dns_resolver (41 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc1035_published_qname</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(12u + sizeof(QNAME) + 4u, n);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(QNAME, q + 12, sizeof(QNAME));`
-      * `TEST_ASSERT_EQUAL_HEX8(0xBE, q[0]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0xEF, q[1]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x01, q[2]); // RD, and QR/Opcode/AA/TC clear`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[3]); // RA, Z and RCODE clear`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[4]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x01, q[5]); // QDCOUNT 1`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[6]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[7]); // ANCOUNT 0`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[8]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[9]); // NSCOUNT 0`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[10]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[11]); // ARCOUNT 0`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[n - 4]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x01, q[n - 3]); // QTYPE A`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, q[n - 2]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x01, q[n - 1]); // QCLASS IN`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("F.ISI.ARPA"))`
+      * `TEST_ASSERT_EQUAL_HEX8(0x01u, q[2]);  // RD, and QR/Opcode/AA/TC clear`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, q[3]);  // RA, Z and RCODE clear`
+      * `TEST_ASSERT_EQUAL_HEX8(0x01u, q[5]);  // QDCOUNT 1`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, q[7]);  // ANCOUNT 0`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, q[9]);  // NSCOUNT 0`
+      * `TEST_ASSERT_EQUAL_HEX8(0x01u, q[11]); // ARCOUNT 1`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(QNAME, &q[QUESTION_AT], sizeof(QNAME));`
+      * `TEST_ASSERT_EQUAL_HEX8(TYPE_A, q[25]);`
+      * `TEST_ASSERT_EQUAL_HEX8(CLASS_IN, q[27]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00u, q[28]);`
+      * `TEST_ASSERT_EQUAL_HEX8(41u, q[30]);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_query_build_refuses_what_does_not_fit</b></summary>
+    <summary><b>test_a_name_puts_one_question_on_the_wire</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(0u, query_build(NULL, sizeof(q), 1, "a.com"));`
-      * `TEST_ASSERT_EQUAL_size_t(0u, query_build(q, sizeof(q), 1, NULL));`
-      * `TEST_ASSERT_EQUAL_size_t(0u, query_build(q, 8, 1, "a.com"));  // shorter than the header`
-      * `TEST_ASSERT_EQUAL_size_t(0u, query_build(q, 16, 1, "a.com")); // header fits, the name does not`
-      * `TEST_ASSERT_EQUAL_size_t(0u, query_build(q, 19, 1, "a.com")); // name fits, QTYPE + QCLASS do not`
+      * `Assert true (set_server("192.0.2.53"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert true (busy())`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server(0u));`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_answer_parse_reads_the_a_record</b></summary>
+    <summary><b>test_each_question_has_an_id_and_a_port_of_its_own</b></summary>
 
     * **Assertions**:
-      * `Assert true (answer_parse(p, n, 0x1234, &ip))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ip);`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve(HOST[i]))`
+      * `TEST_ASSERT_GREATER_OR_EQUAL_UINT16(1024u, question(i)->src_port);`
+      * `Assert true (ids_differ)`
+      * `Assert true (ports_differ)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_answer_parse_walks_past_other_types</b></summary>
+    <summary><b>test_the_answer_completes_the_resolve_for_its_ttl</b></summary>
 
     * **Assertions**:
-      * `Assert true (answer_parse(p, n, 0x1234, &ip))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 7), ip);`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(s_address, ResolverV.ip, 4u);`
+      * `Assert false (busy())`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_answer_parse_requires_the_id_to_match</b></summary>
+    <summary><b>test_an_answer_with_no_ttl_serves_one_resolve</b></summary>
 
     * **Assertions**:
-      * `Assert false (answer_parse(p, n, 0x9999, &ip))`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, ip); // no address`
-      * `Assert true (answer_parse(p, n, 0x1234, &ip))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_answer_parse_requires_a_response_with_rcode_zero</b></summary>
+    <summary><b>test_two_hosts_get_their_own_addresses</b></summary>
 
     * **Assertions**:
-      * `Assert false (answer_parse(p, n, 0x1234, &ip))`
-      * `Assert false (answer_parse(p, n, 0x1234, &ip))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("one.example"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("two.example"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("two.example"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("one.example"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("two.example"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(203, 0, 113, 9), ResolverV.u32);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_answer_parse_requires_an_a_record_in_class_in</b></summary>
+    <summary><b>test_the_address_of_an_alias</b></summary>
 
     * **Assertions**:
-      * `Assert false (answer_parse(p, n, 0x1234, &ip))`
-      * `Assert false (answer_parse(p, n, 0x1234, &ip))`
-      * `Assert false (answer_parse(p, n, 0x1234, &ip))`
-      * `Assert false (answer_parse(p, n, 0x1234, &ip))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_answer_parse_refuses_a_truncated_message</b></summary>
+    <summary><b>test_an_answer_that_does_not_match_the_question_changes_nothing</b></summary>
 
     * **Assertions**:
-      * `Assert false (answer_parse(p, n - 2, 0x1234, &ip))`
-      * `Assert false (answer_parse(p, 8, 0x1234, &ip))`
-      * `Assert false (answer_parse(NULL, n, 0x1234, &ip))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_does_not_exist_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("no.example"))`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("no.example"))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, ResolverV.u32);`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("no.example"))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_with_no_address_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_failure_asks_again_up_to_the_tries</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(i + 1u, protocore_net_host_udp_count());`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_DNS_TRIES, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_silent_server_ends_the_question_after_its_tries</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+      * `TEST_ASSERT_EQUAL_size_t(2u, protocore_net_host_udp_count());`
+      * `TEST_ASSERT_EQUAL_size_t(3u, protocore_net_host_udp_count());`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+      * `Assert false (busy())`
+      * `TEST_ASSERT_EQUAL_size_t(3u, protocore_net_host_udp_count());`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(4u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_one_host_more_than_the_questions_asks_later</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve(HOST[i]))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("e.example"))`
+      * `TEST_ASSERT_EQUAL_size_t(QUESTIONS, protocore_net_host_udp_count());`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve(HOST[0]))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("e.example"))`
+      * `TEST_ASSERT_EQUAL_size_t(QUESTIONS + 1u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_question_that_nobody_reads_goes_away</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert true (host_peer_udp_bound(port))`
+      * `Assert false (host_peer_udp_bound(port))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_question_with_no_udp_block_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_question_with_no_address_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_net_set_addr4(0u, 0u, 0u))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+      * `TEST_ASSERT_NOT_EQUAL_UINT16(53u, protocore_net_host_udp_at(i)->dst_port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_question_over_a_link_that_comes_back</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_count());`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_truncated_answer_goes_on_over_tcp</b></summary>
+
+    * **Assertions**:
+      * `Assert not equal int (-1, conn)`
+      * `TEST_ASSERT_GREATER_THAN_size_t(2u, sent);`
+      * `TEST_ASSERT_EQUAL_size_t(sent - 2u, ((size_t)asked[0] << 8) | asked[1]);`
+      * `TEST_ASSERT_EQUAL_HEX16(id, ((uint16_t)asked[2] << 8) | asked[3]);`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+      * `Assert true (host_peer_fin_seen(conn))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_octets_behind_the_message_go</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_message_over_tcp_ends_its_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_fin_seen(conn))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert not equal int (-1, again)`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_truncated_answer_over_tcp_asks_again</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(2u * asked, tcp_captured_len());`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_that_ends_early_asks_again</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert not equal int (-1, conn)`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert not equal int (-1, host_peer_conn_to(53u))`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_start_of_the_stack_drops_the_question</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_past_the_pool_ends_its_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_fin_seen(conn))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_truncated_answer_with_no_tcp_block_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, truncated(&id))`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connect_with_no_path_asks_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_net_set_addr4(0u, 0u, 0u))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14218,7 +14486,9 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PROTOCORE_IP_PUBLIC, classify(IPV4(172, 15, 255, 255)))`
       * `Assert equal int (PROTOCORE_IP_PUBLIC, classify(IPV4(172, 32, 0, 0)))`
       * `Assert equal int (PROTOCORE_IP_PRIVATE, classify(IPV4(192, 168, 0, 1)))`
+      * `Assert equal int (PROTOCORE_IP_PUBLIC, classify(IPV4(192, 0, 2, 1)))`
       * `Assert equal int (PROTOCORE_IP_LINKLOCAL, classify(IPV4(169, 254, 1, 1)))`
+      * `Assert equal int (PROTOCORE_IP_PUBLIC, classify(IPV4(169, 1, 1, 1)))`
       * `Assert equal int (PROTOCORE_IP_MULTICAST, classify(IPV4(224, 0, 0, 0)))`
       * `Assert equal int (PROTOCORE_IP_MULTICAST, classify(IPV4(239, 255, 255, 255)))`
       * `Assert equal int (PROTOCORE_IP_PUBLIC, classify(IPV4(223, 255, 255, 255)))`
@@ -14239,97 +14509,46 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_resolve_verified_refuses_an_implausible_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve_verified("127.0.0.1"))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, ResolverV.u32);`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve_verified("224.0.0.251"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve_verified("192.0.2.42"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve_verified("example.com"))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_literal_answers_itself</b></summary>
 
     * **Assertions**:
       * `Assert equal int (PROTOCORE_DNS_READY, resolve("192.168.4.7"))`
       * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 168, 4, 7), ResolverV.u32);`
       * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
-      * `Assert false (host_peer_udp_bound(PROTOCORE_DNS_CLIENT_PORT))`
       * `Assert false (busy())`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_resolve_refuses_a_null_host</b></summary>
+    <summary><b>test_an_ipv6_literal_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("2001:db8::1"))`
+      * `TEST_ASSERT_EQUAL_HEX32(0u, ResolverV.u32);`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_resolve_refuses_what_is_no_name</b></summary>
 
     * **Assertions**:
       * `Assert equal int (PROTOCORE_DNS_FAILED, resolve(NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_name_puts_one_question_on_the_wire</b> &mdash; <i>A second name asked while that query is out does not put a second question on the wire.</i></summary>
-
-    * **Objective**: A second name asked while that query is out does not put a second question on the wire.
-    * **Assertions**:
-      * `Assert true (set_server("192.0.2.53"))`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert true (busy())`
-      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
-      * `TEST_ASSERT_EQUAL_UINT16(53, d->dst_port);`
-      * `TEST_ASSERT_EQUAL_UINT16(PROTOCORE_DNS_CLIENT_PORT, d->src_port);`
-      * `TEST_ASSERT_EQUAL_UINT8(192, d->addr[0]);`
-      * `TEST_ASSERT_EQUAL_UINT8(0, d->addr[1]);`
-      * `TEST_ASSERT_EQUAL_UINT8(2, d->addr[2]);`
-      * `TEST_ASSERT_EQUAL_UINT8(53, d->addr[3]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x01, d->data[2]); // RD set`
-      * `TEST_ASSERT_EQUAL_HEX8(0x01, d->data[5]); // one question`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("elsewhere.example"))`
-      * `TEST_ASSERT_EQUAL_size_t(1u, protocore_net_host_udp_count());`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_answer_completes_the_resolve</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (1, protocore_net_host_udp_deliver(PROTOCORE_DNS_CLIENT_PORT, "9.9.9.9", 53, p, (uint16_t)n))`
-      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
-      * `Assert false (busy())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_step_takes_the_answer_with_no_server_loop</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (1, protocore_net_host_udp_deliver(PROTOCORE_DNS_CLIENT_PORT, "9.9.9.9", 53, p, (uint16_t)n))`
-      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 43), ResolverV.u32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_beside_the_workers_only_worker_zero_drains</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (1, protocore_net_host_udp_deliver(PROTOCORE_DNS_CLIENT_PORT, "9.9.9.9", 53, p, (uint16_t)n))`
-      * `Assert false (protocore_worker_is_bound(0))`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert false (protocore_worker_is_bound(0))`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 44), ResolverV.u32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_foreign_response_does_not_end_the_query</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert true (busy())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_query_ends_at_its_deadline</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
-      * `Assert false (busy())`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve(""))`
+      * `TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED,`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_dns_lookup(NULL, &address))`
+      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_dns_lookup("example.com", NULL))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14342,9 +14561,27 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert true (set_server("192.0.2.53"))`
       * `Assert false (set_server("256.0.0.1"))`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `Assert not null (d)`
-      * `TEST_ASSERT_EQUAL_UINT8(192, d->addr[0]);`
-      * `TEST_ASSERT_EQUAL_UINT8(53, d->addr[3]);`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server(0u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_server_gets_the_question_again</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
+      * `Assert true (set_server("192.0.2.53"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server(1u));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_question_goes_on_at_a_new_server</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert true (set_server("192.0.2.53"))`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server(1u));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14353,7 +14590,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, IPV4(192, 0, 2, 53)))`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server());`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 53), asked_server(0u));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14363,7 +14600,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, IPV4(192, 0, 2, 53)))`
       * `Assert true (set_server("198.51.100.53"))`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(198, 51, 100, 53), asked_server());`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(198, 51, 100, 53), asked_server(0u));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14373,7 +14610,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert true (set_server("198.51.100.53"))`
       * `Assert true (host_peer_dhcp_lease(HOST_PEER_STACK_IP, 0u))`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
-      * `TEST_ASSERT_EQUAL_HEX32(IPV4(198, 51, 100, 53), asked_server());`
+      * `TEST_ASSERT_EQUAL_HEX32(IPV4(198, 51, 100, 53), asked_server(0u));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14387,14 +14624,28 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_resolve_verified_refuses_an_implausible_answer</b></summary>
+    <summary><b>test_a_name_server_over_ipv6</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve_verified("127.0.0.1"))`
-      * `TEST_ASSERT_EQUAL_HEX32(0u, ResolverV.u32);`
-      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve_verified("224.0.0.251"))`
-      * `Assert equal int (PROTOCORE_DNS_READY, resolve_verified("192.0.2.42"))`
+      * `Assert true (host_peer_ipv6_up(&global))`
+      * `Assert true (protocore_net_get_addr6(0u, &local, &state))`
+      * `TEST_ASSERT_EQUAL_HEX8(0xFEu, local.bytes[0]);`
+      * `Assert true (set_server("2001:db8::1"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_TYPE_V6, d->type);`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `Assert equal int (PROTOCORE_DNS_READY, resolve("example.com"))`
       * `TEST_ASSERT_EQUAL_HEX32(IPV4(192, 0, 2, 42), ResolverV.u32);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_server_over_ipv6_with_no_ipv6_address</b></summary>
+
+    * **Assertions**:
+      * `Assert true (set_server("2001:db8::1"))`
+      * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, protocore_net_host_udp_sent());`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
   </details>
 
 </details>
@@ -29636,7 +29887,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_dhcp6 (8 tests)</b></summary>
+<summary><b>test_idemip_net_dhcp6 (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_m_flag_takes_the_address_of_the_ia_na</b></summary>
@@ -29716,6 +29967,51 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_the_name_server_of_dhcpv6_goes_before_that_of_the_router</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert equal memory (router_dns, server.bytes, 16u)`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert equal memory (s_dns, server.bytes, 16u)`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert equal memory (router_dns, server.bytes, 16u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_address_has_the_lifetimes_of_the_lease</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_DEPRECATED, held_state(s_assigned));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, held_state(s_assigned));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_renewal_gives_new_lifetimes</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_link_starts_the_client_again</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(0u, held_state(s_assigned));`
+      * `Assert equal uint (2u, host_peer_dhcp6_requests())`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_duplicate_of_another_address_draws_no_decline</b></summary>
+
+    * **Assertions**:
+      * `Assert equal uint (0u, host_peer_dhcp6_declines())`
+      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, held_state(s_assigned));`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_rfc9915_s16_a_reply_to_a_multicast_address_is_discarded</b> &mdash; <i>The control: the same Reply to the address of the client gives the server</i></summary>
 
     * **Objective**: The control: the same Reply to the address of the client gives the server
@@ -29792,7 +30088,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_iid (12 tests)</b></summary>
+<summary><b>test_idemip_net_iid (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_link_local_identifier_is_not_the_eui64</b></summary>
@@ -29866,12 +30162,24 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_a_later_mount_with_a_key_keeps_that_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(&boot))`
+      * `TEST_ASSERT_EQUAL_INT32((long)IDEMIP_IID_SECRET_BYTES, key_read(stays));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(key, stays, IDEMIP_IID_SECRET_BYTES);`
+      * `Assert true (host_peer_ipv6_up(&stored))`
+      * `Assert false (same_iid(&boot, &stored))`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_dad_runs_again_when_the_link_comes_up</b></summary>
 
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(NULL))`
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local));`
-      * `Assert equal uint (before + 1u, host_peer_dad_solicits(nonce, &with_nonce))`
+      * `Assert equal uint (before + 2u, host_peer_dad_solicits(nonce, &with_nonce))`
+      * `Assert equal uint (2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
       * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_PREFERRED, link_local_of(&link_local_again));`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(link_local.bytes, link_local_again.bytes, IDEMIP_IP6_ADDR_LEN);`
   </details>
@@ -29897,22 +30205,22 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_duplicate_past_the_retries_stays</b></summary>
+    <summary><b>test_a_duplicate_past_the_retries_leaves_no_address</b></summary>
 
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(NULL))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_NET_ADDR6_DUPLICATE, link_local_of(&link_local));`
-      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, link_local_of(&link_local));`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_TENTATIVE))`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_duplicate_global_address_forms_again_at_the_next_advertisement</b></summary>
+    <summary><b>test_a_duplicate_global_address_forms_the_next</b></summary>
 
     * **Assertions**:
-      * `Assert true (host_peer_ipv6_up(&first))`
-      * `Assert false (host_peer_ipv6_up(NULL))`
-      * `Assert false (address_of(prefix, &none))`
-      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (address_of(prefix, &first))`
+      * `Assert true (host_peer_ipv6_up(NULL))`
       * `Assert true (address_of(prefix, &next))`
       * `Assert false (same_iid(&first, &next))`
   </details>
@@ -29920,7 +30228,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_iid_eui64 (2 tests)</b></summary>
+<summary><b>test_idemip_net_iid_eui64 (3 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_each_identifier_is_the_eui64</b></summary>
@@ -29933,11 +30241,24 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_duplicate_stays</b></summary>
+    <summary><b>test_a_duplicate_turns_ipv6_off_until_the_next_link</b></summary>
 
     * **Assertions**:
-      * `Assert false (host_peer_ipv6_up(NULL))`
-      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_DUPLICATE))`
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_TENTATIVE))`
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_duplicate_stops_the_dhcpv6_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (3u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (1u, host_peer_dhcp6_requests())`
   </details>
 
 </details>
@@ -30071,7 +30392,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_nd6 (16 tests)</b></summary>
+<summary><b>test_idemip_net_nd6 (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_router_solicitations_back_off</b></summary>
@@ -30137,9 +30458,50 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     <summary><b>test_another_nodes_solicitation_makes_a_duplicate</b></summary>
 
     * **Assertions**:
-      * `Assert false (host_peer_ipv6_up(NULL))`
-      * `Assert equal uint (1u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (3u, host_peer_dad_solicits(nonce, &with_nonce))`
+      * `Assert equal uint (2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
       * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_TENTATIVE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_address_stays_past_its_link</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal uint (2u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+      * `Assert equal uint (0u, addresses_in(PROTOCORE_NET_ADDR6_PREFERRED))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_name_server_of_a_router_serves_the_resolver</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert false (protocore_net_dns_server_get(&server))`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v6(&server))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(s_router_dns, server.bytes, IDEMIP_IP6_ADDR_LEN);`
+      * `Assert false (protocore_net_dns_server_get(&server))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_name_server_of_a_router_ends_with_its_lifetime</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert false (protocore_net_dns_server_get(&server))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_name_server_of_a_router_takes_no_place_of_another</b></summary>
+
+    * **Assertions**:
+      * `Assert true (host_peer_ipv6_up(NULL))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_dns_server_set(&mine))`
+      * `Assert true (protocore_net_dns_server_get(&server))`
+      * `Assert true (protocore_net_ip_is_v4(&server))`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(mine.bytes, server.bytes, 4u);`
   </details>
 
   <details style="margin-left: 20px;">

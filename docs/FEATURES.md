@@ -774,10 +774,12 @@ position or the setpoint of a control loop. It is a pure codec, and a host test 
 `PROTOCORE_ENABLE_DNS_RESOLVER`
 
 An optional DNS resolver that checks each answer. Default off. `network_drivers/application/dns/dns_resolver`
-resolves a host name to an IPv4 address with its own DNS query over UDP. The resolver can reject a suspicious answer:
-0.0.0.0, a broadcast, a loopback or a multicast address.
+resolves a host name to an IPv4 address through the DNS client of the network stack. The resolver can reject a suspicious
+answer: 0.0.0.0, a broadcast, a loopback or a multicast address.
 
-Each of those is an indicator of spoofing or DNS rebinding for a remote host. The address classifier and verifier are pure, and a host test covers them. The resolve is for the ESP32 only, and it blocks. Thus call it off the hot path of a request.
+Each of those is an indicator of spoofing or DNS rebinding for a remote host. Each query has a random ID and a random port,
+and the answer must match the query. The resolve never blocks: the first call sends the query, and a later call gets the
+address. A host test covers all of it.
 
 ## DNS Wire Codec
 
