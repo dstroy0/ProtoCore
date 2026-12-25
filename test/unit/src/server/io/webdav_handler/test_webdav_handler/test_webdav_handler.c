@@ -1110,6 +1110,49 @@ void test_a_proppatch_with_too_many_properties_gets_a_507()
     TEST_ASSERT_TRUE(protocore_resp_status(507));
 }
 
+// A second store, which counts the files that it opens.
+static protocore_mnt_backend s_second;
+static unsigned s_second_opens;
+
+static int second_open(const char *path, int mode)
+{
+    s_second_opens++;
+    return lfsm()->open(path, mode);
+}
+
+// A mount names its store. A PUT and a GET use that store. A lock is on a resource of one store, and the same path in
+// another store has no lock.
+void test_a_mount_uses_the_store_that_it_names()
+{
+    static const uint8_t BODY[] = "abc";
+    s_second = *lfsm();
+    s_second.open = second_open;
+    s_second_opens = 0u;
+    dav("/two", &s_second, "/dav");
+    rearm();
+    feed_put(0, "/dav/a.txt", BODY, sizeof(BODY) - 1u);
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_EQUAL_UINT(0u, s_second_opens);
+    rearm();
+    feed_put(0, "/two/b.txt", BODY, sizeof(BODY) - 1u);
+    TEST_ASSERT_TRUE(protocore_resp_status(201));
+    TEST_ASSERT_EQUAL_UINT(1u, s_second_opens);
+    ask((const char *const[]){"GET /two/b.txt HTTP/1.1\r\nHost: x\r\n\r\n", NULL});
+    TEST_ASSERT_TRUE(protocore_resp_status(200));
+    TEST_ASSERT_TRUE(answer_has("abc"));
+    TEST_ASSERT_EQUAL_UINT(2u, s_second_opens);
+
+    char token[PROTOCORE_DAV_LOCK_TOKEN_MAX];
+    lock_path("/dav/a.txt", "", BODY_SHARED, token, sizeof(token));
+    TEST_ASSERT_TRUE(token[0] != '\0');
+    rearm();
+    feed_put(0, "/dav/a.txt", BODY, sizeof(BODY) - 1u);
+    TEST_ASSERT_TRUE(protocore_resp_status(423));
+    rearm();
+    feed_put(0, "/two/a.txt", BODY, sizeof(BODY) - 1u);
+    TEST_ASSERT_TRUE(protocore_resp_status(204));
+}
+
 // A mount with an interface filter answers only on that interface, also for a PUT whose body streams.
 void test_a_mount_of_one_interface_answers_there_only()
 {

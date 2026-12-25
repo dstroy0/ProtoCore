@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -1770,6 +1770,159 @@ void test_a_path_with_no_root_or_no_text_is_refused(void)
         Fs.resolve(protocore_filesystem_span());
         TEST_ASSERT_NULL(Fs.text);
     }
+}
+
+// A second store. It gives the RAM disk under the handle 7, and counts the calls that reach it with that handle.
+static protocore_mnt_backend s_second;
+static int s_second_file;
+static unsigned s_second_calls;
+
+static int second_open(const char *path, int mode)
+{
+    s_second_file = MntRam.backend(mnt_work)->open(path, mode);
+    return s_second_file < 0 ? -1 : 7;
+}
+static int second_opendir(const char *path)
+{
+    s_second_file = MntRam.backend(mnt_work)->opendir(path);
+    return s_second_file < 0 ? -1 : 7;
+}
+static int second_file(int handle)
+{
+    TEST_ASSERT_EQUAL_INT(7, handle);
+    s_second_calls++;
+    return s_second_file;
+}
+static int second_read(int handle, void *buf, size_t n)
+{
+    return MntRam.backend(mnt_work)->read(second_file(handle), buf, n);
+}
+static int second_write(int handle, const void *buf, size_t n)
+{
+    return MntRam.backend(mnt_work)->write(second_file(handle), buf, n);
+}
+static embed_bool second_seek(int handle, uint64_t off)
+{
+    return MntRam.backend(mnt_work)->seek(second_file(handle), off);
+}
+static embed_bool second_readdir(int handle, protocore_mnt_stat *out, char *name, size_t name_cap)
+{
+    return MntRam.backend(mnt_work)->readdir(second_file(handle), out, name, name_cap);
+}
+static void second_close(int handle)
+{
+    MntRam.backend(mnt_work)->close(second_file(handle));
+}
+
+// Bind "/" in the second store. The result is the root.
+static int second_root(void)
+{
+    s_second = *MntRam.backend(mnt_work);
+    s_second.open = second_open;
+    s_second.opendir = second_opendir;
+    s_second.read = second_read;
+    s_second.write = second_write;
+    s_second.seek = second_seek;
+    s_second.readdir = second_readdir;
+    s_second.close = second_close;
+    s_second_calls = 0u;
+    Fs.mount = "/";
+    Fs.backend = &s_second;
+    Fs.begin(protocore_filesystem_span());
+    TEST_ASSERT_NULL(Fs.backend); // the next bind has the mounted store again
+    return Fs.i32;
+}
+
+// A root in a store of its own is not the root of the same name in the mounted store. Each call on it reaches its own
+// store, also with no store in the mount. A handle goes back to the store that opened the file.
+void test_a_root_has_a_store_of_its_own(void)
+{
+    make_tree();
+    Fs.mount = "/";
+    Fs.begin(protocore_filesystem_span());
+    const int mounted = Fs.i32;
+    const int root = second_root();
+    TEST_ASSERT_TRUE(root > 0);
+    TEST_ASSERT_NOT_EQUAL(mounted, root);
+    TEST_ASSERT_EQUAL_INT(root, second_root());
+
+    MntV.args.backend = NULL;
+    Mnt.mount(mnt_work);
+    Fs.path = (FsPathArgs){.root = mounted, .dir = "/t/f", .name = ""};
+    Fs.exists(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok);
+    Fs.path.root = root;
+    Fs.exists(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+
+    char octets[4] = {0};
+    Fs.io.mode = PROTOCORE_MNT_RDWR;
+    Fs.open(protocore_filesystem_span());
+    const int handle = Fs.i32;
+    TEST_ASSERT_TRUE(handle >= 0);
+    Fs.io.handle = handle;
+    Fs.io.wbuf = "xy";
+    Fs.io.n = 2u;
+    Fs.write(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(2, Fs.i32);
+    Fs.io.off = 0u;
+    Fs.seek(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    Fs.io.buf = octets;
+    Fs.read(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(2, Fs.i32);
+    TEST_ASSERT_EQUAL_STRING("xy", octets);
+    Fs.close(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_UINT(4u, s_second_calls);
+
+    protocore_mnt_stat st;
+    char name[PROTOCORE_FILESYSTEM_PATH_MAX];
+    Fs.path.dir = "/t";
+    Fs.opendir(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.i32 >= 0);
+    Fs.io.handle = Fs.i32;
+    Fs.io.stat = &st;
+    Fs.io.name_out = name;
+    Fs.io.name_cap = sizeof(name);
+    Fs.readdir(protocore_filesystem_span());
+    TEST_ASSERT_TRUE(Fs.ok);
+    Fs.close(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_UINT(6u, s_second_calls);
+    Fs.path = (FsPathArgs){.root = PROTOCORE_FS_MAX_ROOTS, .dir = "/t/f", .name = ""};
+    Fs.exists(protocore_filesystem_span());
+    TEST_ASSERT_FALSE(Fs.ok); // no such root
+    mount_ram();
+}
+
+static int s_far_closed;
+
+static int far_open(const char *path, int mode)
+{
+    (void)path;
+    (void)mode;
+    return 0x10000;
+}
+static void far_close(int handle)
+{
+    s_far_closed = handle;
+}
+
+// A handle of this file has room for 16 bits of the store handle. A larger one closes again, and the open fails.
+void test_a_store_handle_past_its_room_fails_the_open(void)
+{
+    make_tree();
+    protocore_mnt_backend far = *MntRam.backend(mnt_work);
+    far.open = far_open;
+    far.close = far_close;
+    MntV.args.backend = &far;
+    Mnt.mount(mnt_work);
+    s_far_closed = 0;
+    name_path("/t/f");
+    Fs.io.mode = PROTOCORE_MNT_READ;
+    Fs.open(protocore_filesystem_span());
+    TEST_ASSERT_EQUAL_INT(-1, Fs.i32);
+    TEST_ASSERT_EQUAL_INT(0x10000, s_far_closed);
+    mount_ram();
 }
 
 void test_seek_moves_the_position_of_a_handle(void)

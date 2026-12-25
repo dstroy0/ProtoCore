@@ -118,8 +118,17 @@ uint8_t *protocore_file_serving_span(void)
 // Bound on first use, because the file service has no begin(). A caller can register a route before or after the mount
 // setup, and can call serve_file() with no serve_static(). A new bind of a name already bound gives back the same
 // handle. Thus this settles after the first call.
-static int file_root(uint8_t *work)
+static int file_root(uint8_t *work, const protocore_mnt_backend *backend)
 {
+    // The mounted store has the root of this file also where the caller names it. Another store has a root of its own.
+    Mnt.active(work);
+    if (backend != NULL && backend != MntV.backend)
+    {
+        Fs.mount = "/";
+        Fs.backend = backend;
+        Fs.begin(protocore_filesystem_span());
+        return Fs.i32;
+    }
     if (FILE_SERVING_CTX(work)->root < 0)
     {
         Fs.mount = "/";
@@ -402,10 +411,11 @@ static void file_answer(uint8_t *work, FileTexts *texts)
     {
         return;
     }
+    const int root = file_root(work, FileServingV.serve_file_internal_args.file_sys);
 
     // The size and the time of change are two fields of one directory record. Thus one stat reads both.
     protocore_mnt_stat st;
-    Fs.path.root = file_root(work);
+    Fs.path.root = root;
     Fs.path.dir = fs_path;
     Fs.path.name = "";
     Fs.io.stat = &st;
@@ -413,7 +423,7 @@ static void file_answer(uint8_t *work, FileTexts *texts)
     int fh = -1;
     if (Fs.ok)
     {
-        Fs.path.root = file_root(work);
+        Fs.path.root = root;
         Fs.path.dir = fs_path;
         Fs.path.name = "";
         Fs.io.mode = PROTOCORE_MNT_READ;
@@ -838,7 +848,7 @@ static void serve_static_plain(uint8_t *work, char *plain)
             EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = fs_path);
         sb_gz = EMBED_CALL(verba_textus.put, VerbaTextusCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz, .text = ".gz");
         (void)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = gz, .cap = sizeof(gz), .at = sb_gz);
-        Fs.path.root = file_root(work);
+        Fs.path.root = file_root(work, FileServingV.serve_file_internal_args.file_sys);
         Fs.path.dir = gz;
         Fs.path.name = "";
         Fs.exists(protocore_filesystem_span());

@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7319 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7322 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -39771,7 +39771,7 @@ A full directory of all **7319 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_mnt (46 tests)</b></summary>
+<summary><b>test_mnt (48 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_bound_root_is_a_directory_of_the_store</b></summary>
@@ -40260,6 +40260,34 @@ A full directory of all **7319 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert null (Fs.text)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_root_has_a_store_of_its_own</b></summary>
+
+    * **Assertions**:
+      * `Assert true (root > 0)`
+      * `Assert not equal (mounted, root)`
+      * `Assert equal int (root, second_root())`
+      * `Assert false (Fs.ok)`
+      * `Assert true (Fs.ok)`
+      * `Assert true (handle >= 0)`
+      * `Assert equal int (2, Fs.i32)`
+      * `Assert true (Fs.ok)`
+      * `Assert equal int (2, Fs.i32)`
+      * `Assert equal string ("xy", octets)`
+      * `Assert equal uint (4u, s_second_calls)`
+      * `Assert true (Fs.i32 >= 0)`
+      * `Assert true (Fs.ok)`
+      * `Assert equal uint (6u, s_second_calls)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_store_handle_past_its_room_fails_the_open</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, Fs.i32)`
+      * `Assert equal int (0x10000, s_far_closed)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -80947,7 +80975,7 @@ A full directory of all **7319 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_webdav_handler (66 tests)</b></summary>
+<summary><b>test_webdav_handler (67 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_copy_collection_recursive</b></summary>
@@ -81392,6 +81420,22 @@ A full directory of all **7319 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert true (protocore_resp_status(507))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_mount_uses_the_store_that_it_names</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert equal uint (0u, s_second_opens)`
+      * `Assert true (protocore_resp_status(201))`
+      * `Assert equal uint (1u, s_second_opens)`
+      * `Assert true (protocore_resp_status(200))`
+      * `Assert true (answer_has("abc"))`
+      * `Assert equal uint (2u, s_second_opens)`
+      * `Assert true (token[0] != '\0')`
+      * `Assert true (protocore_resp_status(423))`
+      * `Assert true (protocore_resp_status(204))`
   </details>
 
   <details style="margin-left: 20px;">

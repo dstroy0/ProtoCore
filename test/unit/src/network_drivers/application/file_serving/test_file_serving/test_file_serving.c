@@ -1304,6 +1304,82 @@ void test_a_full_pool_serves_no_file(void)
     }
 }
 
+// A second store with one file. The handle of its open file is 5.
+static const char SECOND_TEXT[] = "from the second store";
+static size_t s_second_at;
+static unsigned s_second_closed;
+
+static embed_bool second_stat(const char *path, protocore_mnt_stat *out)
+{
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = "/www/one.txt", .cap = sizeof("/www/one.txt"),
+                    .ci = EMBED_FALSE))
+    {
+        return EMBED_FALSE;
+    }
+    *out = (protocore_mnt_stat){.size = sizeof(SECOND_TEXT) - 1u, .mtime = 5u};
+    return EMBED_TRUE;
+}
+static embed_bool second_exists(const char *path)
+{
+    protocore_mnt_stat st;
+    return second_stat(path, &st);
+}
+static int second_open(const char *path, int mode)
+{
+    s_second_at = 0u;
+    return (mode == PROTOCORE_MNT_READ && second_exists(path)) ? 5 : -1;
+}
+static int second_read(int handle, void *buf, size_t n)
+{
+    TEST_ASSERT_EQUAL_INT(5, handle);
+    const size_t left = sizeof(SECOND_TEXT) - 1u - s_second_at;
+    const size_t part = left < n ? left : n;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = SECOND_TEXT + s_second_at, .bytes = part);
+    s_second_at += part;
+    // Explicit cast keeps a count under the size of the text
+    return (int)part;
+}
+static void second_close(int handle)
+{
+    TEST_ASSERT_EQUAL_INT(5, handle);
+    s_second_closed++;
+}
+
+// A mount and a serve_file() name their store. The file comes from that store, and not from the mounted one.
+static void test_a_file_comes_from_the_store_of_its_mount(void)
+{
+    static protocore_mnt_backend second;
+    second = *mock_mnt();
+    second.stat = second_stat;
+    second.exists = second_exists;
+    second.open = second_open;
+    second.read = second_read;
+    second.close = second_close;
+    mock_mnt_add_text("/www/one.txt", "from the mounted store", 0);
+    s_second_closed = 0u;
+    FileServingV.serve_static_args.url_prefix = "/second";
+    FileServingV.serve_static_args.file_sys = &second;
+    FileServingV.serve_static_args.fs_root = "/www";
+    FileServing.serve_static(protocore_file_serving_span());
+    FileServingV.serve_static_args.url_prefix = "/mounted";
+    FileServingV.serve_static_args.file_sys = mock_mnt();
+    FileServingV.serve_static_args.fs_root = "/www";
+    FileServing.serve_static(protocore_file_serving_span());
+
+    feed_and_handle(0, "GET /second/one.txt HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = SECOND_TEXT, .other_cap = sizeof(SECOND_TEXT), .ci = EMBED_FALSE));
+    TEST_ASSERT_EQUAL_UINT(1u, s_second_closed);
+    rearm(0);
+    feed_and_handle(0, "GET /mounted/one.txt HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "from the mounted store", .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE));
+    rearm(0);
+    feed_and_handle(0, "GET /second/two.txt HTTP/1.1\r\nHost: x\r\n\r\n");
+    TEST_ASSERT_TRUE(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = tcp_captured(), .cap = PROTOCORE_NET_HOST_TXCAP,
+                                .other = "404", .other_cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE));
+}
+
 int main()
 {
     UNITY_BEGIN();
@@ -1347,6 +1423,7 @@ int main()
     RUN_TEST(test_a_store_with_no_stat_or_no_seek);
     RUN_TEST(test_a_head_that_the_stack_refuses_ends_the_connection);
     RUN_TEST(test_a_full_pool_serves_no_file);
+    RUN_TEST(test_a_file_comes_from_the_store_of_its_mount);
 
     return UNITY_END();
 }

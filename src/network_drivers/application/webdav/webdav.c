@@ -519,6 +519,12 @@ static embed_bool dav_lock_presented(const DavLock *l, const char *if_header)
     return (embed_bool)(at != NULL && at != if_header && at[-1] == '<' && at[len] == '>');
 }
 
+// True when lock @p l is on a resource of the root that the table has now.
+static embed_bool dav_lock_here(const DavLockTable *t, const DavLock *l)
+{
+    return (embed_bool)(l->active && l->root == t->root);
+}
+
 // True when no lock covers the path, or the If header has the token of one that does.
 static embed_bool dav_lock_lets_write(const DavLockTable *t, const char *path, size_t n, const char *if_header)
 {
@@ -526,7 +532,7 @@ static embed_bool dav_lock_lets_write(const DavLockTable *t, const char *path, s
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         const DavLock *l = &t->locks[i];
-        if (!l->active || !dav_lock_covers(l, path, n))
+        if (!dav_lock_here(t, l) || !dav_lock_covers(l, path, n))
         {
             continue;
         }
@@ -547,6 +553,7 @@ void protocore_webdav_lock_init(const uint8_t *work, DavLockTable *t)
     {
         return;
     }
+    t->root = 0;
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         t->locks[i].active = EMBED_FALSE;
@@ -580,7 +587,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         const DavLock *l = &t->locks[i];
-        if (l->active && (exclusive || l->exclusive) &&
+        if (dav_lock_here(t, l) && (exclusive || l->exclusive) &&
             (dav_lock_covers(l, np, np_len) || (depth_infinity && dav_lock_is_under(l, np, np_len))))
         {
             return NULL;
@@ -600,6 +607,7 @@ const DavLock *protocore_webdav_lock_acquire(const uint8_t *work, DavLockTable *
         l->exclusive = exclusive;
         l->depth_infinity = depth_infinity;
         l->expiry_s = expiry_s;
+        l->root = t->root;
         l->active = EMBED_TRUE;
         return l;
     }
@@ -661,7 +669,7 @@ const DavLock *protocore_webdav_lock_find(const uint8_t *work, const DavLockTabl
     const size_t n = dav_lock_path_len(path);
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
-        if (t->locks[i].active && dav_lock_covers(&t->locks[i], path, n))
+        if (dav_lock_here(t, &t->locks[i]) && dav_lock_covers(&t->locks[i], path, n))
         {
             return &t->locks[i];
         }
@@ -681,7 +689,7 @@ const DavLock *protocore_webdav_lock_of(const uint8_t *work, const DavLockTable 
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         const DavLock *const l = &t->locks[i];
-        if (l->active && dav_lock_covers(l, path, n) &&
+        if (dav_lock_here(t, l) && dav_lock_covers(l, path, n) &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = l->token, .other = token, .cap = sizeof(l->token),
                        .ci = EMBED_FALSE))
         {
@@ -702,7 +710,7 @@ void protocore_webdav_lock_drop(const uint8_t *work, DavLockTable *t, const char
     const size_t n = dav_lock_path_len(path);
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
-        if (t->locks[i].active && dav_lock_is_under(&t->locks[i], path, n))
+        if (dav_lock_here(t, &t->locks[i]) && dav_lock_is_under(&t->locks[i], path, n))
         {
             t->locks[i].active = EMBED_FALSE;
         }
@@ -762,7 +770,7 @@ embed_bool protocore_webdav_lock_can_write(const uint8_t *work, const DavLockTab
     for (size_t i = 0; i < PROTOCORE_DAV_LOCK_MAX; i++)
     {
         const DavLock *const l = &t->locks[i];
-        if (l->active && !dav_lock_covers(l, path, n) && dav_lock_is_under(l, path, n) &&
+        if (dav_lock_here(t, l) && !dav_lock_covers(l, path, n) && dav_lock_is_under(l, path, n) &&
             !dav_lock_presented(l, if_header))
         {
             return EMBED_FALSE;

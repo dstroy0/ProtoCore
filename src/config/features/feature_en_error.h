@@ -1073,7 +1073,7 @@
 // formula, because the lock terms are in webdav.h, and that header includes this file. Proved against sizeof(DavCtx) by
 // a static_assert in webdav_handler.c.
 #ifndef PROTOCORE_WEBDAV_BORROW
-#define PROTOCORE_WEBDAV_BORROW 4096
+#define PROTOCORE_WEBDAV_BORROW 4352
 #endif
 
 // The state of the provisioning service holds the softAP address that the captive-portal DNS answers with. The

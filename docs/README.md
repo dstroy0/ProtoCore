@@ -3004,7 +3004,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_FAILSAFE_BORROW` | `256u` | The failsafe's armed state and what it reverts to. |
 | `PROTOCORE_FAILSAFE_MAX_LIFELINES` | `8` | Max monitored lifelines in the fail-safe registry (static, zero-heap). |
 | `PROTOCORE_FDC2214_I2C_ADDR` | `0x2A` | I2C address of the FDC2214, set by the ADDR pin: 0x2A when it is low, 0x2B when it is high. |
-| `PROTOCORE_FILESYSTEM_BORROW` | `3072u` | The bound roots of the filesystem, and the two buffers for path resolution. |
+| `PROTOCORE_FILESYSTEM_BORROW` | `3584u` | The bound roots of the filesystem, and the two buffers for path resolution. |
 | `PROTOCORE_FILESYSTEM_PATH_MAX` | `256` | Largest absolute path the SFTP/SCP server resolves (mount root + request path). |
 | `PROTOCORE_FILE_SERVING_BORROW` | `16u` | The bound accessor root of the static file server. |
 | `PROTOCORE_FLOW_EXPORT_BORROW` | `64u` | The cursor of the flow exporter into the datagram that it fills. |
