@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,8 +15,6 @@
 
 EMBED_BEGIN_DECLS
 
-// --- the entries -----------------------------------------------------------
-
 // No context and no borrow: every operand is the caller's. The borrow an entry takes is
 // never read.
 
@@ -29,13 +27,13 @@ void protocore_bacnet_bvlc_build(const uint8_t *work)
     const uint8_t *npdu = BacnetV.bvlc_build_args.npdu;
     size_t npdu_len = BacnetV.bvlc_build_args.npdu_len;
 
-    if (!buf || (npdu_len && !npdu))
+    if (!buf || (npdu_len && !npdu) || npdu_len > 0xFFFFu - BVLC_HEADER_SIZE) // the length of a BVLL has 16 bits
     {
         BacnetV.n = 0;
         return;
     }
-    size_t total = BVLC_HEADER_SIZE + npdu_len;
-    if (total > 0xFFFF || total > cap)
+    const size_t total = BVLC_HEADER_SIZE + npdu_len;
+    if (total > cap)
     {
         BacnetV.n = 0;
         return;
@@ -106,12 +104,10 @@ void protocore_bacnet_npdu_build(const uint8_t *work)
         BacnetV.n = 0;
         return;
     }
-    size_t need = 2 + apdu_len; // version + control + apdu
-    if (has_dest)
-    {
-        need += 2 + 1 + dadr_len + 1; // DNET + DLEN + DADR + hop count
-    }
-    if (need > cap)
+    // The version and the control octet, then the DNET, the DLEN, the DADR and the hop count.
+    const size_t head = 2u + (has_dest ? 2u + 1u + dadr_len + 1u : 0u);
+    // A sum with the length of the caller can wrap, and the difference cannot.
+    if (head > cap || apdu_len > cap - head)
     {
         BacnetV.n = 0;
         return;

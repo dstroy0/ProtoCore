@@ -1,18 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the VXI-11 codec over ONC RPC / XDR (services/instrumentation/vxi11/vxi11.h).
 //
-// The load-bearing case is test_destroy_link_call_is_byte_exact. Three specifications stack to fix
-// every octet of it and none of them is this library's: RFC 5531 sec 9 gives call_body as rpcvers,
-// prog, vers, proc, cred, verf in that order with rpcvers "MUST be equal to two (2)"; RFC 5531 sec
-// 11 makes the record mark "a 31-bit unsigned binary value that is the length" with the high bit set
-// on the last fragment; and the VXI-11 RPCL fixes program 0x0607AF version 1 and destroy_link at
-// procedure 23. Every field is a 4-byte big-endian XDR word. Thus a single misordered or misaligned
-// word shifts the whole call and the instrument answers GARBAGE_ARGS.
+// The case test_destroy_link_call_is_byte_exact compares a whole call. RFC 5531 sec 9 gives the fields of the body in
+// this order: rpcvers, prog, vers, proc, cred, verf. The value of rpcvers is 2. RFC 5531 sec 11 gives the record mark:
+// a length of 31 bits, with the high bit set on the last fragment. The RPCL of VXI-11 gives the program 0x0607AF,
+// version 1, and the procedure 23 for destroy_link.
 //
-// The other calls are checked the same way against the RPCL's own parameter order, and the reply
-// parsers against RFC 5531's accepted_reply (verf then accept_stat then the results).
+// The other calls use the parameter order of the RPCL. The replies use the accepted_reply of RFC 5531: the verifier,
+// then accept_stat, then the results.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -296,6 +293,7 @@ void test_a_non_success_accept_stat_yields_no_results(void)
     TEST_ASSERT_FALSE(protocore_vxi11_parse_readstb_resp(rpc, o, &stb));
     TEST_ASSERT_FALSE(protocore_vxi11_parse_error_resp(rpc, o, &err));
     TEST_ASSERT_FALSE(protocore_vxi11_parse_getport_resp(rpc, o, &port));
+    TEST_ASSERT_FALSE(protocore_vxi11_parse_write_resp(rpc, 4u, &wr)); // a reply that ends in its header
 }
 
 // RFC 1833 sec 3: GETPORT returns "the port number ... a port value of zeros means the program has
@@ -496,4 +494,46 @@ void test_an_opaque_length_near_two_to_the_32_is_refused(void)
         // The last length fits, and its pad does not
         TEST_ASSERT_FALSE(protocore_vxi11_parse_read_resp(rpc, o + 5u, &r));
     }
+}
+
+// Each error code of the specification has its own text.
+void test_each_error_code_has_a_text(void)
+{
+    static const int32_t CODES[] = {0, 1, 3, 4, 5, 6, 8, 9, 11, 12, 15, 17, 21, 23, 29};
+    for (size_t i = 0u; i < sizeof(CODES) / sizeof(CODES[0]); i++)
+    {
+        const char *const at = protocore_vxi11_error_str(CODES[i]);
+        TEST_ASSERT_FALSE(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = at, .other = "unknown error",
+                                     .cap = MMGR_CARCER_MAX, .ci = EMBED_FALSE));
+    }
+}
+
+// A caller that does not need a result gives NULL for it. A result struct has no such form.
+void test_results_that_the_caller_does_not_need(void)
+{
+    uint8_t rpc[64];
+    size_t o = reply_head(rpc, 1, PROTOCORE_RPC_ACCEPT_SUCCESS);
+    o = put(rpc, o, 0);
+    o = put(rpc, o, 0);
+    TEST_ASSERT_TRUE(protocore_rpc_parse_reply(rpc, o, NULL, NULL, NULL));
+    TEST_ASSERT_TRUE(protocore_vxi11_parse_getport_resp(rpc, o, NULL));
+    TEST_ASSERT_TRUE(protocore_vxi11_parse_error_resp(rpc, o, NULL));
+    TEST_ASSERT_TRUE(protocore_rpc_parse_record_mark(rpc, 4, NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_vxi11_parse_write_resp(rpc, o, NULL));
+    TEST_ASSERT_FALSE(protocore_vxi11_parse_read_resp(rpc, o, NULL));
+    TEST_ASSERT_FALSE(protocore_vxi11_parse_readstb_resp(rpc, o, NULL));
+}
+
+// No device name and no data are opaques of zero octets. A length near the top of size_t does not wrap the test of the
+// buffer, and the builder then copies nothing.
+void test_an_empty_and_a_huge_opaque(void)
+{
+    static const uint8_t D[4] = {1, 2, 3, 4};
+    uint8_t buf[96];
+    TEST_ASSERT_EQUAL_UINT(60u, protocore_vxi11_build_create_link(buf, sizeof(buf), 1, 1, EMBED_TRUE, 0, NULL));
+    TEST_ASSERT_EQUAL_HEX8(1u, buf[51]); // lockDevice
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, NULL, 0));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, sizeof(buf), 1, 1, 0, 0, 0, D, SIZE_MAX - 60u));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 63u, 1, 1, 0, 0, 0, D, sizeof(D)));
+    TEST_ASSERT_EQUAL_UINT(0u, protocore_vxi11_build_device_write(buf, 0u, 1, 1, 0, 0, 0, D, sizeof(D)));
 }

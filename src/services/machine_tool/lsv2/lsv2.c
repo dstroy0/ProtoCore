@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -10,10 +10,9 @@
 
 #if PROTOCORE_ENABLE_LSV2
 
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/machine_tool/lsv2/lsv2.h"
-
-// memcpy / memcmp / memset (framing + parsing are hand-rolled)
 
 EMBED_BEGIN_DECLS
 
@@ -29,25 +28,18 @@ static size_t finalize(uint8_t *buf, const char *mnemonic, size_t payload_len)
     return PROTOCORE_LSV2_HEADER_LEN + payload_len;
 }
 
-// Append the bytes of NUL-terminated src plus one trailing NUL into buf at *pos, bounded by cap.
-// Returns false on overflow (leaving *pos partially advanced - the caller fails the whole build).
+// Append @p src with its NUL at @p *pos. A text that does not fit in @p cap changes nothing and gives false.
 static embed_bool append_cstr_nul(uint8_t *buf, size_t cap, size_t *pos, const char *src)
 {
-    size_t p = *pos;
-    for (const char *s = src; *s != '\0'; ++s)
-    {
-        if (p >= cap)
-        {
-            return EMBED_FALSE;
-        }
-        buf[p++] = (uint8_t)*s;
-    }
-    if (p >= cap)
+    const size_t room = cap - *pos;
+    const size_t n = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = src, .cap = room);
+    if (n >= room)
     {
         return EMBED_FALSE;
     }
-    buf[p++] = 0x00;
-    *pos = p;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + *pos, .src = src, .bytes = n);
+    buf[*pos + n] = 0x00;
+    *pos += n + 1u;
     return EMBED_TRUE;
 }
 

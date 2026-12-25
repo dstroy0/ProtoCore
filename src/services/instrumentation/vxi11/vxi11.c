@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,14 +45,16 @@ static void xw_u32(XdrW *w, uint32_t v)
 // A length-prefixed opaque/string: 4-byte length, the bytes, then 0-3 zero pad bytes to a word.
 static void xw_bytes(XdrW *w, const uint8_t *d, size_t n)
 {
-    size_t pad = (4 - (n & 3)) & 3;
-    if (!w->ok || w->off + 4 + n + pad > w->cap)
+    const size_t pad = (4u - (n & 3u)) & 3u;
+    xw_u32(w, (uint32_t)n); // cast: the test below refuses a length that does not fit in the buffer
+
+    // A sum with the length of the caller can wrap, and the difference cannot.
+    const size_t left = w->ok ? w->cap - w->off : 0u;
+    if (!w->ok || n > left || pad > left - n)
     {
         w->ok = EMBED_FALSE;
         return;
     }
-    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = w->p + w->off, .val = (uint32_t)n, .width = MMGR_ENDIAN_32);
-    w->off += 4;
     if (n)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = w->p + w->off, .src = d, .bytes = n);
@@ -144,7 +146,7 @@ embed_bool protocore_rpc_parse_record_mark(const uint8_t *buf, size_t len, embed
 }
 
 // Start a CALL: reserve 4 bytes for the record mark, then write the RPC call header (through the
-// AUTH_NONE cred + verf). Procedure parameters are written next; finish_call backfills the mark.
+// AUTH_NONE cred + verf). The caller writes the parameters next, and finish_call writes the mark.
 static XdrW begin_call(uint8_t *buf, size_t cap, uint32_t xid, uint32_t prog, uint32_t vers, uint32_t proc)
 {
     XdrW w = {buf, cap, 4, buf != NULL};

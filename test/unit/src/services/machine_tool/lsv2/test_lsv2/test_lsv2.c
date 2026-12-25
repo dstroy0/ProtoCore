@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2/lsv2.h).
@@ -9,10 +9,9 @@
 // PROPERTIES: build then parse is the identity, a stream re-frames on the consumed count, a
 // telegram short of its declared payload is refused, and a full buffer is never half-written.
 //
-// test_bare_t_ok_is_eight_octets is the load-bearing case. lsv2.h states the empty acknowledgement
-// verbatim as `00 00 00 00 'T' '_' 'O' 'K'`, and that single telegram pins all three framing
-// decisions at once: the length field excludes the mnemonic, the prefix is big-endian, and the
-// mnemonic is four raw ASCII octets with no terminator.
+// lsv2.h gives the eight octets of the empty acknowledgement: `00 00 00 00 'T' '_' 'O' 'K'`. The case
+// test_bare_t_ok_is_eight_octets compares them. They show that the length does not count the mnemonic, that the length
+// is big-endian, and that the mnemonic has no NUL.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/machine_tool/lsv2/lsv2.h"
@@ -259,4 +258,66 @@ void test_a_length_near_two_to_the_32_is_refused(void)
     size_t consumed = 12345u;
     TEST_ASSERT_FALSE(protocore_lsv2_parse(WIRE, sizeof(WIRE), &t, &consumed));
     TEST_ASSERT_EQUAL_size_t(12345u, consumed);
+}
+
+// Each capacity that is too small for a telegram gives no telegram, for each builder that takes a text.
+void test_each_short_capacity_is_refused(void)
+{
+    uint8_t buf[32];
+    const size_t LOGIN = PROTOCORE_LSV2_HEADER_LEN + sizeof("INSPECT") + sizeof("pw");
+    const size_t LOGOUT = PROTOCORE_LSV2_HEADER_LEN + sizeof("INSPECT");
+    const size_t NAME = PROTOCORE_LSV2_HEADER_LEN + sizeof("A.H");
+    for (size_t cap = 0u; cap <= LOGIN; cap++)
+    {
+        TEST_ASSERT_EQUAL_size_t(cap < LOGIN ? 0u : LOGIN, protocore_lsv2_build_login(buf, cap, "INSPECT", "pw"));
+        TEST_ASSERT_EQUAL_size_t(cap < LOGOUT ? 0u : LOGOUT, protocore_lsv2_build_logout(buf, cap, "INSPECT"));
+        TEST_ASSERT_EQUAL_size_t(cap < NAME ? 0u : NAME, protocore_lsv2_build_filename(buf, cap, "R_FL", "A.H"));
+    }
+}
+
+// An absent argument gives no telegram. A length that has more than 32 bits does not fit in the header.
+void test_absent_arguments_are_refused(void)
+{
+    static const uint8_t PAYLOAD[2] = {1, 2};
+    uint8_t buf[32];
+    Lsv2Telegram t;
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(NULL, sizeof(buf), "T_OK", NULL, 0u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, sizeof(buf), NULL, NULL, 0u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, sizeof(buf), "T_OK", NULL, 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build(buf, SIZE_MAX, "T_OK", PAYLOAD, SIZE_MAX));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(NULL, sizeof(buf), "INSPECT", NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_login(buf, sizeof(buf), NULL, NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_logout(NULL, sizeof(buf), NULL));
+    TEST_ASSERT_EQUAL_size_t((size_t)PROTOCORE_LSV2_HEADER_LEN, protocore_lsv2_build_logout(buf, sizeof(buf), ""));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(NULL, sizeof(buf), "R_FL", "A.H"));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), NULL, "A.H"));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_filename(buf, sizeof(buf), "R_FL", NULL));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_lsv2_build_run_info(NULL, sizeof(buf), 1u));
+
+    TEST_ASSERT_FALSE(protocore_lsv2_parse(PAYLOAD, sizeof(PAYLOAD), NULL, NULL));
+    TEST_ASSERT_FALSE(protocore_lsv2_parse(NULL, sizeof(buf), &t, NULL));
+    TEST_ASSERT_EQUAL_size_t(8u, protocore_lsv2_build(buf, sizeof(buf), PROTOCORE_LSV2_RSP_ERROR, NULL, 0u));
+    TEST_ASSERT_TRUE(protocore_lsv2_parse(buf, 8u, &t, NULL)); // the consumed count is an optional output
+    TEST_ASSERT_FALSE(protocore_lsv2_is(NULL, "T_OK"));
+    TEST_ASSERT_FALSE(protocore_lsv2_is(&t, NULL));
+}
+
+// The class and the code of an error are optional outputs. An error telegram without its two octets has none.
+void test_error_outputs_are_optional(void)
+{
+    static const uint8_t ERROR_PAYLOAD[2] = {3, 9};
+    uint8_t value = 0u;
+    Lsv2Telegram t = {.payload = ERROR_PAYLOAD, .payload_len = sizeof(ERROR_PAYLOAD)};
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t.mnemonic, .src = PROTOCORE_LSV2_RSP_ERROR,
+               .bytes = PROTOCORE_LSV2_MNEMONIC_LEN);
+    TEST_ASSERT_TRUE(protocore_lsv2_error(&t, &value, NULL));
+    TEST_ASSERT_EQUAL_UINT8(3u, value);
+    TEST_ASSERT_TRUE(protocore_lsv2_error(&t, NULL, &value));
+    TEST_ASSERT_EQUAL_UINT8(9u, value);
+    t.payload = NULL;
+    TEST_ASSERT_FALSE(protocore_lsv2_error(&t, &value, &value));
+    t.payload = ERROR_PAYLOAD;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = t.mnemonic, .src = PROTOCORE_LSV2_RSP_OK,
+               .bytes = PROTOCORE_LSV2_MNEMONIC_LEN);
+    TEST_ASSERT_FALSE(protocore_lsv2_error(&t, &value, &value)); // no error telegram
 }
