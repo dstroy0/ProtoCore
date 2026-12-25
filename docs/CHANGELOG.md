@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1ba82dd`](https://github.com/dstroy0/ProtoCore/commit/1ba82ddbb99cbce4d8107f4f804e19dc864eae2d))
 - update CHANGELOG.md [skip ci] ([`d48c0dc`](https://github.com/dstroy0/ProtoCore/commit/d48c0dc259686c06437e74c3c9f3ef651af1e0f4))
 - update test report + coverage [skip ci] ([`0a8cee0`](https://github.com/dstroy0/ProtoCore/commit/0a8cee0aa4adce28534adee2110aa6ca3694b42f))
 - update CHANGELOG.md [skip ci] ([`8521aa0`](https://github.com/dstroy0/ProtoCore/commit/8521aa08c1057ee1d5943783c0fcb97b388429cb))
@@ -49,6 +50,28 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The list of faults has the faults of this work, and the pages have their new parts. ([`5876141`](https://github.com/dstroy0/ProtoCore/commit/5876141fa48892293d4550d2e8f399cc8aa74d22))
+- Three findings of the code analyzer have their fix. ([`cda0ae8`](https://github.com/dstroy0/ProtoCore/commit/cda0ae8e14ccee72ca423d2f01b1a5f384b55ede))
+- The tests of DeviceNet and FOCAS cover each branch. ([`6f8a374`](https://github.com/dstroy0/ProtoCore/commit/6f8a3749e9fb545d10707424c89edfa05504631a))
+- BACnet, VXI-11, LSV/2 and the WAL store compare a length with the bytes that remain. ([`f0e7837`](https://github.com/dstroy0/ProtoCore/commit/f0e78379d13d677045802fc532839b319b84950f))
+- Wi-SUN and MQTT-SN refuse a text and a message that do not fit. ([`a20aa35`](https://github.com/dstroy0/ProtoCore/commit/a20aa35550b990e675ebc47d0d16d10bd9ab4f53))
+- The GOOSE codec refuses a number and a frame that do not fit. ([`94c0e0f`](https://github.com/dstroy0/ProtoCore/commit/94c0e0fc64708b045a06fec6b06450c6a716ead5))
+- The DNP3 codec refuses a range that stops before its start. ([`3ddf70b`](https://github.com/dstroy0/ProtoCore/commit/3ddf70be7e22e46daa5e015c88625ef5e4be4a80))
+- The Modbus southbound driver refuses a reply to a different request. ([`e90bc31`](https://github.com/dstroy0/ProtoCore/commit/e90bc317d0bc06c1b2a62057d139c7b04e774c3e))
+- The MTConnect agent writes the time of the clock and refuses a text that does not fit. ([`287f4e0`](https://github.com/dstroy0/ProtoCore/commit/287f4e08c5830df6ec8ed501abbf936fec9b8869))
+- The GNSS survey refuses a position with no hemisphere or out of range. ([`5cef961`](https://github.com/dstroy0/ProtoCore/commit/5cef961d652600394229fd326e609e1dc6bafe59))
+- The NMEA 2000 decoder tells when a value is not available. ([`2d0bffc`](https://github.com/dstroy0/ProtoCore/commit/2d0bffcb9c61c854c7f4ab9404a1c7216d44f74a))
+- The SNMP trap refuses a community that is too long and has the time since the start. ([`c92abcb`](https://github.com/dstroy0/ProtoCore/commit/c92abcb44c8a65a6998dcf1105af85a2be6a43cc))
+- Seven examples of a UDP service call the service step in their loop. ([`61b7053`](https://github.com/dstroy0/ProtoCore/commit/61b7053dd33876a40bc132e5c204440ba516babd))
+- Each call that a sketch can make with no server reads the clock first. ([`23ed8dd`](https://github.com/dstroy0/ProtoCore/commit/23ed8dd52824482a46f89cd880b2936a91365f16))
+- The DNS resolver takes its answer from the UDP server where no worker does it. ([`e202f32`](https://github.com/dstroy0/ProtoCore/commit/e202f32a961ae7a9450b4c174eefb0ec85120156))
+- The SMB client refuses a login answer with a length that does not fit. ([`dee3cf2`](https://github.com/dstroy0/ProtoCore/commit/dee3cf2bbf5e09f00cf80b7e269adbf9522c6c7d))
+- The CBOR and MessagePack readers refuse a length and a number that do not fit, and SenML has 15 digits. ([`6142510`](https://github.com/dstroy0/ProtoCore/commit/6142510e9e152601752b9f7f80d8cf4a6e243874))
+- The QPACK decoder compares the length of a name with the bytes that remain. ([`9b0d4c2`](https://github.com/dstroy0/ProtoCore/commit/9b0d4c24085fcb8e86f1141a47b9c1577ea83d8d))
+- The HTTP/3 server compares the connection ID in the parameters of the client. ([`5d5a80d`](https://github.com/dstroy0/ProtoCore/commit/5d5a80d033e83813e0f7db7255188bba17355eb5))
+- The dashboard reads the control messages with the JSON reader. ([`8440dbd`](https://github.com/dstroy0/ProtoCore/commit/8440dbddd65676c09ced65af60d3fba2208fc913))
+- The random bit generator stops at a failed self-test, and its tests cover each branch. ([`b517723`](https://github.com/dstroy0/ProtoCore/commit/b517723b518ebb676da0867e0dbb9ba789fc13e7))
+- The tests and the flags of this work are in the test matrix. ([`ccdac16`](https://github.com/dstroy0/ProtoCore/commit/ccdac16572cac64592ba06791e269dd7014125dc))
 - The list of faults has the faults of this work, and the test page has their cases. ([`5f0ab29`](https://github.com/dstroy0/ProtoCore/commit/5f0ab29eb23f0a4bd13531d34dec59f20e39f110))
 - The JWT and OIDC modules read each claim from the outer object of the payload. ([`14adaa7`](https://github.com/dstroy0/ProtoCore/commit/14adaa7796179662127adce8e8a11afd41014ba3))
 - The JSON reader gives a number with a fraction, and it tells when an object does not have a member. ([`9a13b74`](https://github.com/dstroy0/ProtoCore/commit/9a13b74dee750191c3206d00d9bde61df9b0c6a5))
@@ -174,6 +197,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`f348c94`](https://github.com/dstroy0/ProtoCore/commit/f348c94420ef84632ea17ab5d525e648b4eb9900))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6b5be88`](https://github.com/dstroy0/ProtoCore/commit/6b5be88b667f9f00676874065242e34a991a6d89))
 - update the ESP32 build footprint table [skip ci] ([`3dccfa3`](https://github.com/dstroy0/ProtoCore/commit/3dccfa366255eebdac5619a7b299b75bab1d2a57))
 - update the ESP32 build footprint table [skip ci] ([`edbc098`](https://github.com/dstroy0/ProtoCore/commit/edbc098218198f66886a6e5da1c59ad85be32c3d))
 - update the ESP32 build footprint table [skip ci] ([`962fc97`](https://github.com/dstroy0/ProtoCore/commit/962fc9780c6a1de78af72d65b3c95117c4fac70f))
