@@ -2642,38 +2642,12 @@ static void net6_ra_in(struct IdemipNetStorage *n, const uint8_t *ip6, const uin
     }
 }
 
-// RFC 2710 sec 4 and RFC 3810 sec 5.1: one Multicast Listener Query of @p len octets. The MLD unit sets the delay of
-// each report, and the pass sends each one when the unit says it is due. RFC 3810 sec 8.1 tells the versions apart
-// by length, and Dispatch discards each other length.
-static void net6_query_in(struct IdemipNetStorage *n, const uint8_t *msg, size_t len)
-{
-    const uint8_t *const group = idemip_icmp6_mld_group(msg);
-    Mld6Io *const mi = IDEMIP_MLD6_IO(n->u.mld6);
-    const embed_bool v2 = (embed_bool)(len >= (size_t)IDEMIP_ICMP6_MLD2_QUERY_LEN);
-    mi->query_args =
-        (Mld6QueryArgs){.group = group,
-                        .max_resp_ms = v2 ? idemip_icmp6_mld2_max_resp_ms(msg) : idemip_icmp6_mld_max_resp(msg),
-                        .rand = protocore_platform_rand_u32(),
-                        .now_ms = n->now_ms,
-                        .netif = 0u,
-                        .general = net6_same(group, s_net6_unspecified),
-                        .v2 = v2};
-    if (v2)
-    {
-        mi->query_args.qrv = idemip_icmp6_mld2_qrv(msg);
-        mi->query_args.qqi_s = idemip_icmp6_mld2_qqi_s(msg);
-        mi->query_args.nsrc = idemip_icmp6_mld2_nsrc(msg);
-        mi->query_args.sources = idemip_icmp6_mld2_sources(msg);
-    }
-    Mld6.query_in(n->u.mld6);
-}
-
-// The Neighbor Discovery or MLD message that the last Dispatch.input delivered, to the unit that owns it.
+// The Neighbor Discovery message that the last Dispatch.input delivered, to the unit that owns it. Dispatch gives each
+// MLD message to the group table itself (RFC 2710 sec 4 and RFC 3810 sec 5.1).
 static void net6_nd_act(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if ((di->act & IDEMIP_DISPATCH_ACT_DELIVER) == 0u || di->ip_version != 6u ||
-        (di->pcb_kind != IDEMIP_DISPATCH_PCB_ND && di->pcb_kind != IDEMIP_DISPATCH_PCB_GROUP))
+    if ((di->act & IDEMIP_DISPATCH_ACT_DELIVER) == 0u || di->ip_version != 6u || di->pcb_kind != IDEMIP_DISPATCH_PCB_ND)
     {
         return;
     }
@@ -2691,12 +2665,9 @@ static void net6_nd_act(struct IdemipNetStorage *n, const uint8_t *frame)
     case IDEMIP_ICMP6_ROUTER_ADVERT:
         net6_ra_in(n, ip6, msg, len);
         break;
-    case IDEMIP_ICMP6_MLD_QUERY:
-        net6_query_in(n, msg, len);
-        break;
     default:
-        // RFC 4861 sec 6.2.6: a host silently discards a Router Solicitation. A Redirect (sec 8) and a report of
-        // another listener (RFC 2710 sec 4) change nothing that this end keeps.
+        // RFC 4861 sec 6.2.6: a host silently discards a Router Solicitation. A Redirect (sec 8) changes nothing that
+        // this end keeps.
         break;
     }
 }
