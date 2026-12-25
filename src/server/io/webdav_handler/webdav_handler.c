@@ -61,9 +61,9 @@ typedef struct
 // buffer, and the name of one directory entry. It also has the per-connection streaming-PUT table, and the lock table.
 typedef struct
 {
-    // The accessor root every operation here resolves against, bound in dav(). It is the whole
-    // mount: a DAV route carries its own subtree as a request-path piece (the mount point). Thus
-    // the subtree is part of the request and one root serves every mount registered.
+    // The accessor root that the operations of the request in progress resolve against. It is the whole store of the
+    // route. A DAV route carries its own subtree as a piece of the request path (the mount point). Thus one root serves
+    // each mount of one store.
     int root;
 
     char buf[PROTOCORE_WEBDAV_BUF_SIZE];
@@ -124,7 +124,22 @@ static uint32_t dav_now(void)
     return Clock.ms / 1000u;
 }
 
-// The accessor root. Only a request to a DAV route reads it, and dav() binds the root when it adds the route.
+// Select the root of the store of route @p r for the request in progress. The mounted store has one root also where the
+// route names it. A lock is on a resource of one store. Thus the lock table takes the same root.
+static void dav_root_select(uint8_t *work, const HttpRoute *r)
+{
+    MntV.args.id = r->mnt_id;
+    Mnt.point_of(work);
+    const protocore_mnt_backend *const backend = MntV.backend;
+    Mnt.active(work);
+    Fs.mount = "/";
+    Fs.backend = backend == MntV.backend ? NULL : backend;
+    Fs.begin(protocore_filesystem_span());
+    WEBDAV_HANDLER_CTX(work)->root = Fs.i32;
+    WEBDAV_HANDLER_CTX(work)->table.root = Fs.i32;
+}
+
+// The accessor root. Each request to a DAV route selects it first.
 static int dav_root(uint8_t *work)
 {
     return WEBDAV_HANDLER_CTX(work)->root;
@@ -362,6 +377,7 @@ static embed_bool dav_stream_put_begin(HttpReq *req)
         {
             return EMBED_FALSE; // let it buffer; the handler answers 400, 403 or 414
         }
+        dav_root_select(work, r);
         DavPut *d = &WEBDAV_HANDLER_CTX(work)->put[slot];
         d->active = EMBED_FALSE;
         d->error = EMBED_FALSE;
@@ -456,11 +472,9 @@ void dav(const char *url_prefix, const protocore_mnt_backend *file_sys, const ch
     Mnt.point_add(protocore_webdav_handler_span()); // a null backend is legal: it uses the current mount
     r->mnt_id = MntV.u8;
 
-    // Bind the root that every operation in this file resolves against. A new bind of a name already bound gives back
-    // the same handle. Thus a second mount costs nothing, and both see the same storage.
-    Fs.mount = "/";
-    Fs.begin(protocore_filesystem_span());
-    WEBDAV_HANDLER_CTX(work)->root = Fs.i32;
+    // Bind the root of the store of this route. A second bind of the same store gives back the same root. Thus a second
+    // mount of it costs nothing, and both see the same storage.
+    dav_root_select(work, r);
 
 #if PROTOCORE_ENABLE_STREAM_BODY
     // Stream PUT bodies straight to the file (one global sink; see PROTOCORE_ENABLE_STREAM_BODY).
@@ -784,6 +798,8 @@ static void serve_dav_request(uint8_t *work, uint8_t slot_id, HttpReq *req, cons
         dav_send_status(slot_id, rc, ""); // 400 bad escape / 403 traversal / 414 too long
         return;
     }
+
+    dav_root_select(work, r);
 
     // The mount prefix and the FS root, which COPY and MOVE use to resolve the Destination.
     const size_t plen = dav_prefix_len(r);

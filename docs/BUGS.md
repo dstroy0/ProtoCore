@@ -1637,7 +1637,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `serve_file_internal()` accepts a backend and never uses it
 
-- **Status:** OPEN. An audit of `test/mocks` for gaps in the harness found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An audit of `test/mocks` for gaps in the harness found it on 2026-08-08
   (`git_project/audit/mock-mnt-and-support-fixtures.md` #3).
 - **Symptom:** `file_serving.c:227` takes `const protocore_mnt_backend *file_sys`, and the body never
   reads it. `file_sys` occurs in the file only at `:227` (the parameter), `:525`/`:527` (passed from
@@ -1654,8 +1654,10 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   and never sets it. Thus all 18 `serve_static()` calls pass NULL. The `setUp` comment at `:69-70`
   records the symptom, but it does not call it a defect. It states that the call resolves through
   the get function, and not through the backend that `serve_file()` gets.
-- **Fix:** not written. Resolve through `file_sys` when it is not NULL, and use the get function
-  if not. Give the test a second backend, and thus the test can tell the two apart.
+- **Fix:** a root of the filesystem names its store (`Fs.backend`), and an open handle carries its root.
+  Thus each read, write and close goes to the store that opened the file. The file server and WebDAV
+  bind the root of the store of the mount. A WebDAV lock is on a resource of one store. The tests of
+  the three modules have a second store.
 
 ## The plaintext SSH receive path accepts sub-minimum padding
 

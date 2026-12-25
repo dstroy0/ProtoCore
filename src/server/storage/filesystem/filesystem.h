@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -40,10 +40,11 @@ EMBED_BEGIN_DECLS
  * @brief Roots that can be bound at once (see protocore_fs_begin).
  *
  * One for each service that wants its own storage: "mnt/scp", "mnt/sftp", or a local region for temp files. A larger
- * value binds more. Two services that name the same root share it, and cost one entry.
+ * value binds more. Two services that name the same root share it, and cost one entry. A root in a store of its own is
+ * one entry more.
  */
 #ifndef PROTOCORE_FS_MAX_ROOTS
-#define PROTOCORE_FS_MAX_ROOTS 4
+#define PROTOCORE_FS_MAX_ROOTS 6
 #endif
 
 /** @brief Longest root name (e.g. "mnt/sftp"), with the terminator. */
@@ -173,6 +174,9 @@ typedef struct
  *                              the open file a call acts on, and the bytes it moves
  * @var FilesystemNs::mount
  *                              the mount a begin opens, by name
+ * @var FilesystemNs::backend
+ *                              the store of the root that a begin opens. NULL: the store that ::MntNs::mount gives, at
+ *                              the time of each operation. The begin sets it to NULL again
  * @var FilesystemNs::ok
  *                              a call's true/false outcome
  * @var FilesystemNs::i32
@@ -237,6 +241,7 @@ typedef struct
     FsDestArgs dest;
     FsIoArgs io;
     const char *mount;
+    const protocore_mnt_backend *backend;
 
     embed_bool ok;
     int i32;

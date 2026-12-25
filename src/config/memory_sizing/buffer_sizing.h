@@ -3310,10 +3310,10 @@
 #define PROTOCORE_OAUTH2_BORROW 3072u
 #endif
 
-// The bound roots of the filesystem, and the two buffers for path resolution. Measured at 2684 bytes. Paths and mount
+// The bound roots of the filesystem, and the two buffers for path resolution. Measured at 3296 bytes. Paths and mount
 // names. Thus the plaintext end.
 #ifndef PROTOCORE_FILESYSTEM_BORROW
-#define PROTOCORE_FILESYSTEM_BORROW 3072u
+#define PROTOCORE_FILESYSTEM_BORROW 3584u
 #endif
 
 // The southbound driver table: each driver's name, its point range and the callbacks that reach

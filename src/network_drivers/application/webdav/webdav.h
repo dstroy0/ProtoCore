@@ -55,12 +55,14 @@ typedef struct
     embed_bool depth_infinity; ///< the lock covers the whole subtree (Depth: infinity) vs just the resource
     embed_bool active;         ///< false = this entry is free
     uint32_t expiry_s;         ///< monotonic second the lock expires (0 = no timeout); swept by _sweep
+    int root;                  ///< the filesystem root of the resource. Two stores can have the same path
 } DavLock;
 
 /** @brief The server-global lock table (one instance, not per-connection). */
 typedef struct
 {
     DavLock locks[PROTOCORE_DAV_LOCK_MAX];
+    int root; ///< the root of the paths that the calls take. A lock of another root covers none of them
 } DavLockTable;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */
