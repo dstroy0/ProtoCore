@@ -10,6 +10,7 @@ digraph flag_deps {
   AUTH_LOCKOUT [label="AUTH_LOCKOUT", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#auth-lockout", target="_blank", tooltip="PROTOCORE_ENABLE_AUTH_LOCKOUT - needs AUTH - enables 1"];
   COAP [label="COAP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#coap", target="_blank", tooltip="PROTOCORE_ENABLE_COAP - needs UDP - enables 1"];
   COAP_BLOCK [label="COAP_BLOCK", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#coap-block", target="_blank", tooltip="PROTOCORE_ENABLE_COAP_BLOCK - needs COAP"];
+  DASHBOARD [label="DASHBOARD", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dashboard", target="_blank", tooltip="PROTOCORE_ENABLE_DASHBOARD - needs JSON"];
   DNC [label="DNC", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dnc", target="_blank", tooltip="PROTOCORE_ENABLE_DNC - needs TCP_CLIENT"];
   DNS_RESOLVER [label="DNS_RESOLVER", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-resolver", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_RESOLVER - needs UDP - enables 1"];
   DNS_SERVER [label="DNS_SERVER", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-server", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_SERVER - needs UDP"];
@@ -24,7 +25,7 @@ digraph flag_deps {
   HMAC_SHA512 [label="HMAC_SHA512", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#hmac-sha512", target="_blank", tooltip="PROTOCORE_ENABLE_HMAC_SHA512"];
   HTTP3 [label="HTTP3", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#http3", target="_blank", tooltip="PROTOCORE_ENABLE_HTTP3 - needs UDP"];
   HTTP_CLIENT [label="HTTP_CLIENT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#http-client", target="_blank", tooltip="PROTOCORE_ENABLE_HTTP_CLIENT - needs TCP_CLIENT"];
-  JSON [label="JSON", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#json", target="_blank", tooltip="PROTOCORE_ENABLE_JSON - enables 1"];
+  JSON [label="JSON", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#json", target="_blank", tooltip="PROTOCORE_ENABLE_JSON - enables 2"];
   JWT [label="JWT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#jwt", target="_blank", tooltip="PROTOCORE_ENABLE_JWT - needs JSON"];
   MDNS [label="MDNS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mdns", target="_blank", tooltip="PROTOCORE_ENABLE_MDNS - needs UDP"];
   MQTT [label="MQTT", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#mqtt", target="_blank", tooltip="PROTOCORE_ENABLE_MQTT - needs TCP_CLIENT"];
@@ -62,6 +63,7 @@ digraph flag_deps {
   EDGE_CACHE -> RANGE;
   ENTROPY_SOURCE -> HMAC_DRBG;
   FILE_SERVING -> WEBDAV;
+  JSON -> DASHBOARD;
   JSON -> JWT;
   NMEA0183 -> NTRIP_CASTER;
   SSH -> OIDC;

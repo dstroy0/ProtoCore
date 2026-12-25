@@ -8,6 +8,139 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A CBOR text with a very large length points behind the message
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a message says that a text has a length near two to the 64. The CBOR reader accepts it, and the
+  application then reads memory behind the message. The SMB client has the same error for a login answer of the server on
+  a board with 32 bits. A CBOR or MessagePack number of more than 63 bits became a negative number.
+- **Root cause:** the test added the length to the position, and the sum went past the largest value. The number went into
+  the signed type with no test.
+- **Fix:** each test compares the length with the bytes that remain, and a number that does not fit is an error. A list
+  that says it has more items than bytes is also an error. The cases `test_a_length_near_two_to_the_64_is_refused`,
+  `test_an_integer_past_63_bits_is_refused` and `test_a_length_near_two_to_the_32_is_refused` cover it.
+
+## A client with a host name gets no address in a sketch that starts no server
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** an HTTP, SMTP, MQTT or WebSocket client on an ESP32 gets a host name, and the sketch starts no server.
+  The DNS answer comes, and the client does not see it. The call then ends with a timeout. A client that a request
+  handler calls on worker 0 has the same error.
+- **Root cause:** the resolver of the library gets its answer from the UDP server. Only the service loop took each
+  datagram out of the UDP server, and a client that blocks stops that loop.
+- **Fix:** each step of the resolver takes each datagram itself where no worker does it. Only one task at a time can do
+  this. The cases `test_a_step_takes_the_answer_with_no_server_loop` and
+  `test_beside_the_workers_only_worker_zero_drains` cover it.
+
+## Seven examples do not take a UDP datagram
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the examples CoapObserve, CoapBlock, DnsServer, NtpServer and Ptp start their server, and no client
+  gets an answer. The example IKEv2 does not show the reply of the gateway, and Rtc does not get the time from NTP.
+- **Root cause:** their `loop()` did not call `handle()`, and only that call gives a datagram to its handler.
+- **Fix:** the `loop()` of each of the seven examples calls `handle()`.
+
+## The time does not move in a sketch that starts no server
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the motion sensors SEN0192 and RCWL-0516 show motion, and they do not go back to no motion. A trap of
+  the SNMP module has an uptime of zero. An SMTP, FTP or WebSocket client that starts later than its timeout fails at
+  once. The `poll()` of the two sensors also gave false for each new motion.
+- **Root cause:** these modules used the last value of the clock. Only the service loop reads the clock.
+- **Fix:** each of these calls reads the clock first. PackML, the storage hot swap, the WiFi sniffer, the adaptive mDNS and
+  the OTA rollback have the same fix. The case `test_the_pin_and_the_clock_drive_the_binding` of each sensor covers it.
+
+## An MTConnect document has a date in 1970 and can have a part of a text
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the `creationTime` of each document starts in 1970, also when the device knows the time. The sample
+  ring has only the first part of a data item ID that is too long, and that part is a different ID. A control character in
+  a text gives a document that no client can read.
+- **Root cause:** the module wrote the time since the start of the device. The copy into the ring had no test of the
+  length.
+- **Fix:** the time comes from the clock of the HTTP `Date` header. The ring refuses a text that is too long. A control
+  character ends the document with an error. The cases `test_the_creation_time_is_the_time_of_the_clock` and
+  `test_the_ring_refuses_a_text_that_does_not_fit` cover it.
+
+## The Modbus southbound driver takes a late reply as the reply to a different request
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a reply comes after its timeout, and the driver reads it as the reply to its next request. The
+  application then gets the value of a different register. A reply with fewer registers than the request was also valid.
+- **Root cause:** the driver did not compare the transaction ID, the unit and the function of the reply with the request.
+- **Fix:** the driver compares them, the number of registers, and the address of a write. The case
+  `test_a_reply_to_another_request_is_refused` covers it.
+
+## A SenML time loses its seconds
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the time 1276020076.001 becomes `1.27602e+09` in JSON, and that is 76 seconds too early. In CBOR the
+  error is up to 64 seconds. A value that is not a number gives text that is not JSON. A name that is too long gave a
+  record with no name.
+- **Root cause:** the JSON text had six digits, and the CBOR item was a float of 32 bits.
+- **Fix:** the JSON text has 15 digits, and CBOR uses a double where the short form is not exact. The two errors now give
+  no document. The cases `test_a_time_keeps_its_milliseconds` and `test_a_number_that_is_not_finite_is_refused` cover it.
+
+## An SNMP trap has a part of its community, and a GNSS survey takes a position with no hemisphere
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the community of a trap is longer than the limit, and the trap goes out with its first part. A GGA
+  sentence has no `N` or `S`, or its latitude is more than 90 degrees, and the survey adds it to the mean position.
+- **Root cause:** both modules had no test for the value.
+- **Fix:** both modules refuse it. The cases `test_a_community_that_is_too_long_is_refused` and those of
+  `test_gnss_survey` cover it.
+
+## A length near the largest value passes the test of the buffer in six protocols
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a caller gives a length near the largest `size_t` to BACnet, VXI-11, DNP3, GOOSE, Wi-SUN or MQTT-SN. The call
+  then writes behind the buffer. A DNP3 range that stops before its start gives a count near two to the 32. A GOOSE
+  number of more than 32 bits becomes a small number, and a Wi-SUN path has only a part of a long segment.
+- **Root cause:** each test added the length to the size of the header, and the sum went past the largest value.
+- **Fix:** each test compares the length with the bytes that remain, and each value that does not fit is an error. The
+  tests of the six protocols cover it.
+
+## An HTTP/3 header name with a very large length reads past the datagram on a 32-bit board
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a client sends a header name in Huffman with a length near two to the 32. The decoder then reads
+  bytes behind the datagram, and it takes them as a part of the name. A host with 64 bits refuses the length.
+- **Root cause:** the test added the length to the position, and the sum went past 32 bits. The sum was then small, and
+  the test passed.
+- **Fix:** the test compares the length with the bytes that remain, and no sum is necessary. The case
+  `test_a_name_longer_than_the_block_is_refused` covers it.
+
+## The HTTP/3 server does not compare the connection ID in the parameters of the client
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** the client sends its Source Connection ID a second time in its transport parameters, and TLS protects
+  that copy. The server did not compare the two. Thus a device on the path can change the ID, and the server continues.
+  The server also accepted a parameter that only a server can send.
+- **Root cause:** the module read the parameters and used none of the checks of RFC 9000 sec 7.3. For parameters with an
+  error it sent the code of a TLS alert, and sec 7.4 asks for `TRANSPORT_PARAMETER_ERROR`.
+- **Fix:** the server does the checks and closes the connection with that error. The cases
+  `test_the_parameters_of_the_client_must_match` and `test_quic_conn_refuses_a_wrong_source_connection_id` cover it.
+
+## NMEA 2000 gives a number for a value that is not available
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a compass sends no deviation, and the decoder gives 3.2767 radians for it. The variation and the offset
+  of a depth sensor have the same error. A short frame of a Fast Packet message also puts bytes that nobody sent into
+  the message.
+- **Root cause:** the decoder had no test for the marker of these three values. The reader did not compare the length of
+  the frame with the bytes that it copied.
+- **Fix:** each of the three values has a `valid` member, and a short frame ends the message with an error. The cases
+  `test_vessel_heading`, `test_water_depth` and `test_fastpacket_frame_without_its_octets` cover it.
+
+## The dashboard ignores the control of a widget with the key v
+
+- **Status:** FIXED 2026-12-24. The coverage work found it.
+- **What happens:** a widget has the key `v`, and the browser sends a new value for it. The dashboard does not take the
+  value. The text `5abc` was a number, and a key with an escape did not find its widget.
+- **Root cause:** the module looked for the names `k` and `v` as a text at any place in the message.
+- **Fix:** the module uses the JSON reader, and thus `PROTOCORE_ENABLE_DASHBOARD` needs `PROTOCORE_ENABLE_JSON`. A number
+  that does not fit in a `float` has no effect. The tests of the dashboard cover it.
+
 ## A JWT of a user with the name exp has no end, and an OIDC claim can come from a nested object
 
 - **Status:** FIXED 2026-12-24. The coverage work found it.
