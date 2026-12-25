@@ -167,6 +167,33 @@ void test_open_closes_the_slot_when_no_control_block_is_available(void)
     }
 }
 
+// The handshake of a connection stays on record after the peer closes. An id outside the pool, and an entry with no
+// connection, have no handshake.
+void test_opened_stays_true_after_the_peer_closes(void)
+{
+    const int cid = open_to(0x0A000005u, 8080, 5000);
+    TcpClientV.cid = cid;
+    TcpClient.opened(protocore_tcp_client_span());
+    TEST_ASSERT_FALSE(TcpClientV.ok);
+    host_peer_pump();
+    TcpClient.opened(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(TcpClientV.ok);
+    host_peer_reset(host_peer_conn_to(8080u));
+    host_peer_pump();
+    TcpClient.connected(protocore_tcp_client_span());
+    TEST_ASSERT_FALSE(TcpClientV.ok);
+    TcpClient.opened(protocore_tcp_client_span());
+    TEST_ASSERT_TRUE(TcpClientV.ok);
+    TcpClient.close(protocore_tcp_client_span());
+    const int none[] = {cid, -1, PROTOCORE_CLIENT_CONNS};
+    for (size_t k = 0u; k < sizeof(none) / sizeof(none[0]); k++)
+    {
+        TcpClientV.cid = none[k];
+        TcpClient.opened(protocore_tcp_client_span());
+        TEST_ASSERT_FALSE(TcpClientV.ok);
+    }
+}
+
 // A refused connect (the peer resets the SYN) settles the connection as closed, and not as connected.
 void test_a_refused_connect_closes_the_slot(void)
 {

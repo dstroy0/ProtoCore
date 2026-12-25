@@ -179,6 +179,8 @@ typedef struct
  *                                         the connection went too long with no authentication (sec 4)
  * @var SshAuthNs::reset
  *                                         clear the authentication state of the connection
+ * @var SshAuthNs::user_of
+ *                                         the user name of the connection into userauth.user, or NULL (sec 5)
  * @var SshAuthNs::parse_request
  *                                         parse a USERAUTH_REQUEST into req (sec 5)
  * @var SshAuthNs::build_failure
@@ -223,6 +225,7 @@ typedef struct
     void (*const write_publickey_request)(const uint8_t *work);
     void (*const timed_out)(const uint8_t *work);
     void (*const reset)(const uint8_t *work);
+    void (*const user_of)(const uint8_t *work);
     void (*const parse_request)(const uint8_t *work);
     void (*const build_failure)(const uint8_t *work);
     void (*const build_success)(const uint8_t *work);
@@ -286,6 +289,12 @@ void protocore_ssh_auth_timed_out(const uint8_t *work);
  */
 void protocore_ssh_auth_reset(const uint8_t *work);
 /**
+ * @brief Give the user name of the connection with the number in @c slot (RFC 4252 sec 5).
+ * @post SshAuthV.userauth.user: the name of the last request. After the login, it is the user that authenticated. NULL
+ *       where the connection named no user.
+ */
+void protocore_ssh_auth_user_of(const uint8_t *work);
+/**
  * @brief Parse an SSH_MSG_USERAUTH_REQUEST into @p req.
  * @post SshAuthV.i32: 0 on success, -1 if malformed.
  */
@@ -334,6 +343,7 @@ static const SshAuthNs SshAuth __attribute__((unused)) = {
     .write_publickey_request = protocore_ssh_auth_write_publickey_request,
     .timed_out = protocore_ssh_auth_timed_out,
     .reset = protocore_ssh_auth_reset,
+    .user_of = protocore_ssh_auth_user_of,
     .parse_request = protocore_ssh_auth_parse_request,
     .build_failure = protocore_ssh_auth_build_failure,
     .build_success = protocore_ssh_auth_build_success,

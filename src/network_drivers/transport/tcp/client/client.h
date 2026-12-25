@@ -72,6 +72,8 @@ typedef struct
  *                              take a connection and send the connect; cid >= 0, or < 0 when none is free
  * @var TcpClientNs::connected
  *                              step the open along, and report whether the handshake completed
+ * @var TcpClientNs::opened
+ *                              step the open along, and report whether the handshake completed, also after a close
  * @var TcpClientNs::is_closed
  *                              step the open along, and report a close, an error, or the timeout
  * @var TcpClientNs::send
@@ -106,6 +108,7 @@ typedef struct
 {
     void (*const open)(uint8_t *work);
     void (*const connected)(uint8_t *work);
+    void (*const opened)(uint8_t *work);
     void (*const is_closed)(uint8_t *work);
     void (*const send)(uint8_t *work);
     void (*const sndbuf)(uint8_t *work);
@@ -118,6 +121,7 @@ typedef struct
 // is an operand in TcpClientV, or a region of the borrow at a fixed offset.
 void protocore_tcp_client_open(uint8_t *work);
 void protocore_tcp_client_connected(uint8_t *work);
+void protocore_tcp_client_opened(uint8_t *work);
 void protocore_tcp_client_is_closed(uint8_t *work);
 void protocore_tcp_client_send(uint8_t *work);
 void protocore_tcp_client_sndbuf(uint8_t *work);
@@ -132,6 +136,7 @@ void protocore_tcp_client_close(uint8_t *work);
 static const TcpClientNs TcpClient __attribute__((unused)) = {
     .open = protocore_tcp_client_open,
     .connected = protocore_tcp_client_connected,
+    .opened = protocore_tcp_client_opened,
     .is_closed = protocore_tcp_client_is_closed,
     .send = protocore_tcp_client_send,
     .sndbuf = protocore_tcp_client_sndbuf,

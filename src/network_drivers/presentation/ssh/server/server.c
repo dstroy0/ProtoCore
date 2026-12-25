@@ -421,10 +421,12 @@ void protocore_ssh_server_rfwd_listener_open(const uint8_t *work)
     // Dynamic (stack-task-marshaled) create: this runs in the SSH worker task.
     TcpListenerV.idx = (uint8_t)li;
     TcpListenerV.bind.port = bind_port;
+    TcpListenerV.bind.addr = SshServerV.bind_ip;
     TcpListenerV.bind.proto = PROTO_SSH_RFWD;
     // A forwarded connection carries the traffic of a session, and is quiet when that traffic is.
     TcpListenerV.bind.idle_ms = PROTOCORE_SSH_IDLE_MS;
     TcpListener.add_dynamic(protocore_tcp_listener_span());
+    TcpListenerV.bind.addr = NULL;
     if (TcpListenerV.i32 != 1)
     {
         SshServerV.i32 = -1;

@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7304 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7312 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -8092,7 +8092,7 @@ A full directory of all **7304 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (132 tests)</b></summary>
+<summary><b>test_connection (139 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -9112,8 +9112,6 @@ A full directory of all **7304 test cases**, in **399** test suite directories. 
     <summary><b>test_s7_1_the_forward_owner_refuses_what_it_cannot_bind</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 0, out, sizeof(out), &olen))`
-      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
       * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
       * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
@@ -9275,14 +9273,15 @@ A full directory of all **7304 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address</b></summary>
+    <summary><b>test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address</b> &mdash; <i>The empty string, the port 2022, and the length of the text 192.0.2.2 of the originator.</i></summary>
 
+    * **Objective**: The empty string, the port 2022, and the length of the text 192.0.2.2 of the originator.
     * **Assertions**:
       * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);`
       * `Assert equal int (0, global_request(0, "tcpip-forward", 1, "", 2022, out, sizeof(out), &olen))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);`
-      * `Assert true (find_bytes(sent, sent_len, "0.0.0.0", 7u) >= 0)`
+      * `Assert true (find_bytes(sent, sent_len, NAMES, sizeof(NAMES) - 1u) >= 0)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -9553,6 +9552,99 @@ A full directory of all **7304 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));`
       * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_a_privileged_port_needs_a_privileged_user</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 80, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 1023, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 80, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT16(80u, s_privileged_port);`
+      * `Assert equal uint (0u, rfwd_listeners())`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("", 80, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel("", 80));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("", 1024, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT16(0u, s_privileged_port);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_the_server_allocates_a_port_for_the_port_zero</b> &mdash; <i>Another listener has the first port of the range.</i></summary>
+
+    * **Objective**: Another listener has the first port of the range.
+    * **Assertions**:
+      * `Assert equal int (0, global_request(0, "tcpip-forward", 0, "", 0, out, sizeof(out), &olen))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, olen);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 0x10000 + 2022, &bound));`
+      * `Assert equal uint (0u, rfwd_listeners())`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("", 0, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT32(49153u, bound);`
+      * `Assert not equal int (-1, host_peer_connect((uint16_t)bound))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel("", (int32_t)bound));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("not an address", 0, &bound));`
+      * `Assert equal uint (0u, rfwd_listeners())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_the_address_to_bind_limits_who_can_connect</b> &mdash; <i>One free listener: "localhost" needs two, and the refused request leaves none open.</i></summary>
+
+    * **Objective**: One free listener: "localhost" needs two, and the refused request leaves none open.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_SUCCESS, rfwd_ask(LOCAL[k], 2022, &bound), LOCAL[k]);`
+      * `Assert equal uint (k < 2u ? 1u : 2u, rfwd_listeners())`
+      * `Assert true message (host_peer_syn_refused(2022u), LOCAL[k])`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel(LOCAL[k], 2022));`
+      * `Assert equal uint (0u, rfwd_listeners())`
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_FAILURE, rfwd_ask(REFUSED[k], 2022, &bound), REFUSED[k]);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("localhost", 2022, &bound));`
+      * `Assert equal uint (0u, rfwd_listeners())`
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_SUCCESS, rfwd_ask(REACHED[k], port, &bound), REACHED[k]);`
+      * `Assert not equal int message (-1, peer, REACHED[k])`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel(REACHED[k], port));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_1_a_cancel_names_the_address_of_the_forward</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("127.0.0.1", 2022, &bound));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_cancel("", 2022));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_cancel("127.0.0.2", 2022));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_cancel("127.0.0.10", 2022));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE,`
+      * `Assert equal uint (1u, rfwd_listeners())`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel("127.0.0.1", 2022));`
+      * `Assert equal uint (0u, rfwd_listeners())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_a_forwarded_open_names_its_originator</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("0.0.0.0", 2022, &bound));`
+      * `Assert not equal int (-1, peer)`
+      * `TEST_ASSERT_NOT_EQUAL_UINT16(0u, port);`
+      * `Assert true (find_bytes(sent, sent_len, (const char *)want, len + 4u) >= 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec7_2_an_open_to_no_port_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", PORTS[k]));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_sec5_1_an_open_with_no_free_connection_fails</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", 8080));`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70280,7 +70372,7 @@ A full directory of all **7304 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp_client (25 tests)</b></summary>
+<summary><b>test_tcp_client (26 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_open_to_an_address_connects_in_the_opening_call</b></summary>
@@ -70325,6 +70417,17 @@ A full directory of all **7304 test cases**, in **399** test suite directories. 
     * **Objective**: Each new block holds a TCB of its own, and so the open finds none left.
     * **Assertions**:
       * `Assert true (cid >= 0)`
+      * `Assert true (TcpClientV.ok)`
+      * `Assert false (TcpClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_opened_stays_true_after_the_peer_closes</b></summary>
+
+    * **Assertions**:
+      * `Assert false (TcpClientV.ok)`
+      * `Assert true (TcpClientV.ok)`
+      * `Assert false (TcpClientV.ok)`
       * `Assert true (TcpClientV.ok)`
       * `Assert false (TcpClientV.ok)`
   </details>

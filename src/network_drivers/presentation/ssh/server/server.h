@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -10,6 +10,7 @@
 #define PROTOCORE_SERVER_SERVER_H
 
 #include "network_drivers/presentation/ssh/common/common.h"
+#include "shared/ip/ip.h" // protocore_ip: the address that a remote forward binds
 
 EMBED_BEGIN_DECLS
 
@@ -35,6 +36,8 @@ struct ProtoHandler;
  *
  * @var SshServerVars::bind_port
  *                                the port a remote forward (RFC 4254 sec 7.1) binds
+ * @var SshServerVars::bind_ip
+ *                                the one address of that port, or NULL for each address
  * @var SshServerVars::handle
  *                                the listener a close releases
  * @var SshServerVars::i32
@@ -53,6 +56,7 @@ struct ProtoHandler;
 typedef struct
 {
     uint16_t bind_port;
+    const protocore_ip *bind_ip;
     int handle;
     int i32;
     const struct ProtoHandler *handler;
@@ -73,7 +77,7 @@ typedef struct
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
 // is an operand in SshServerV, or a region of the borrow at a fixed offset.
 /**
- * @brief Open a listener on @p bind_port for a sec 7.1 remote forward.
+ * @brief Open a listener on @p bind_port of the address @p bind_ip for a sec 7.1 remote forward.
  *
  * "The 'address to bind' and 'port number to bind' specify the IP address... and port on which
  * connections for forwarding are to be accepted." The connection protocol decides which bindings

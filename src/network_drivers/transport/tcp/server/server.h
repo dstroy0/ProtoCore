@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -51,11 +51,12 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
 /** @brief RFC 9293 sec 3.9.1.1 passive OPEN: what a bound port is. */
 typedef struct
 {
-    uint16_t port;    ///< the port it binds, or the one a lookup names
-    ProtoConn proto;  ///< the application protocol its connections take
-    embed_bool tls;   ///< connections accepted here begin a handshake
-    uint8_t dscp;     ///< the code point a port marks with
-    uint32_t idle_ms; ///< the idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool
+    uint16_t port;            ///< the port it binds, or the one a lookup names
+    ProtoConn proto;          ///< the application protocol its connections take
+    embed_bool tls;           ///< connections accepted here begin a handshake
+    uint8_t dscp;             ///< the code point a port marks with
+    uint32_t idle_ms;         ///< the idle limit of each connection accepted here; 0 takes conn_timeout_ms of the pool
+    const protocore_ip *addr; ///< the one address that add_dynamic binds, or NULL for each address
 } TcpBindArgs;
 
 /** @brief The accept-time gates: what a throttle or an allowlist judges. Nothing a bind reads. */

@@ -192,7 +192,7 @@ typedef struct
  * @var ConnPoolNs::remote_ip
  *                                    the peer address of a connection
  * @var ConnPoolNs::remote_addr
- *                                    the same, formatted
+ *                                    the same as an address of either version, and the peer port in u16
  * @var ConnPoolNs::touch_active
  *                                    start the idle timer of a connection again
  * @var ConnPoolNs::check_timeouts

@@ -868,6 +868,7 @@ void protocore_conn_pool_remote_addr(const uint8_t *work)
         return;
     }
     protocore_net_addr_to_ip(&conn->pcb->remote_ip, ConnPoolV.out);
+    ConnPoolV.u16 = conn->pcb->remote_port;
     ConnPoolV.ok = EMBED_TRUE;
 }
 

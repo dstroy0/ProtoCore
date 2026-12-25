@@ -1254,7 +1254,7 @@
 #ifndef PROTOCORE_SSH_CONNECTION_BORROW
 #define PROTOCORE_SSH_CONNECTION_BORROW                                                                                \
     ((size_t)PROTOCORE_SSH_RFWD_MAX * (PROTOCORE_SSH_FWD_HOST_MAX + 16u) +                                             \
-     (size_t)PROTOCORE_SSH_RFWD_BRIDGE_MAX * 12u + 136u)
+     (size_t)PROTOCORE_SSH_RFWD_BRIDGE_MAX * 12u + 144u)
 #endif
 
 // The per-connection state of the SSH auth layer. It has failure counts, the sec 4 timeout stamps, and the user and

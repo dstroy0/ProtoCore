@@ -712,6 +712,36 @@ static unsigned forwarded_channels(void)
     return count;
 }
 
+// Listen on port 80 of this device, the local service of the tunnel. The client reaches it over the loopback address.
+static void local_service_begin(void)
+{
+    TcpListenerV.idx = 1;
+    TcpListenerV.bind.port = 80u;
+    TcpListenerV.bind.proto = PROTO_NONE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListenerV.bind.idle_ms = 0u;
+    TcpListener.add(protocore_tcp_listener_span());
+}
+
+// RFC 4254 sec 5.1: with no local service on the port, the connect fails. The client then refuses the forwarded
+// channel, and the tunnel stays up.
+static void test_a_forwarded_open_with_no_local_service_is_refused(void)
+{
+    // byte 90, string type, uint32 channel 1, window 4096 and packet 1024. Then an empty address, the port of the
+    // request (0x1F56), an empty originator and its uint32 port.
+    static const char OPEN[] = "\132\000\000\000\017forwarded-tcpip\000\000\000\001\000\000\020\000\000\000\004\000"
+                               "\000\000\000\000\000\000\037\126\000\000\000\000\000\000\000\000";
+    open_the_tunnel();
+    const uint32_t before = ssh_pkt[CLIENT_SLOT].seq_no_send;
+    // Explicit cast reads the message as octets
+    server_sends((const uint8_t *)OPEN, sizeof(OPEN) - 1u);
+    relay_pass();
+    relay_pass();
+    TEST_ASSERT_EQUAL_UINT32(before + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT(0u, forwarded_channels());
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+}
+
 // RFC 4254 sec 7.2: the client refuses a forwarded channel for a port that it did not ask for. It opens one for the
 // port of its request. Each open gets one answer.
 static void test_a_forwarded_open_needs_the_port_of_the_request(void)
@@ -724,6 +754,7 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     open[26] = 0x10u; // a window of 4096
     open[30] = 0x04u; // a packet of 1024
     open[39] = 9u;    // port 9, which the client did not ask for
+    local_service_begin();
     open_the_tunnel();
     const uint32_t before = ssh_pkt[CLIENT_SLOT].seq_no_send;
     server_sends(open, 48u);
@@ -736,7 +767,10 @@ static void test_a_forwarded_open_needs_the_port_of_the_request(void)
     open[38] = (uint8_t)(FORWARD_PORT >> 8);
     open[39] = (uint8_t)FORWARD_PORT;
     server_sends(open, 48u);
-    relay_pass();
+    relay_pass(); // the client dials its local service
+    TEST_ASSERT_EQUAL_UINT32(before + 1u, ssh_pkt[CLIENT_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT(0u, forwarded_channels());
+    relay_pass(); // the answer follows the connect
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
     TEST_ASSERT_EQUAL_UINT32(before + 2u, ssh_pkt[CLIENT_SLOT].seq_no_send);
     TEST_ASSERT_EQUAL_UINT(1u, forwarded_channels());
@@ -755,13 +789,15 @@ static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
     open[38] = (uint8_t)(FORWARD_PORT >> 8);
     open[39] = (uint8_t)FORWARD_PORT;
     static const uint8_t SHORT_DATA[] = {SSH_MSG_CHANNEL_DATA, 0u, 0u};
+    local_service_begin();
     open_the_tunnel();
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
     server_sends(open, 48u);
     relay_pass();
     TEST_ASSERT_EQUAL_UINT(0u, forwarded_channels());
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_FALSE;
-    relay_pass();
+    relay_pass(); // the client dials its local service
+    relay_pass(); // the answer follows the connect
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, forwarded_channels(), "the message of the key exchange is lost");
 
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
@@ -1609,6 +1645,7 @@ int main(void)
     RUN_TEST(test_no_bind_address_binds_each_address);
     RUN_TEST(test_a_port_of_zero_dials_port_22);
     RUN_TEST(test_no_free_connection_stops_the_start);
+    RUN_TEST(test_a_forwarded_open_with_no_local_service_is_refused);
     RUN_TEST(test_a_forwarded_open_needs_the_port_of_the_request);
     RUN_TEST(test_a_message_in_a_key_exchange_waits_for_its_end);
     RUN_TEST(test_a_login_timeout_gives_the_ssh_entry_back);

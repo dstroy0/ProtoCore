@@ -368,6 +368,23 @@ void protocore_tcp_client_connected(uint8_t *work)
                                 .word = &TCP_CLIENT_CTX(work)->conn->closed) == 0u);
 }
 
+// A peer can take the connection, send its octets and close it between two calls. connected() is then false, and this
+// answer is still true.
+void protocore_tcp_client_opened(uint8_t *work)
+{
+    if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS ||
+        !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                    .word = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid].in_use))
+    {
+        TcpClientV.ok = EMBED_FALSE;
+        return;
+    }
+    TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
+    cc_pump(work);
+    TcpClientV.ok = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                               .word = &TCP_CLIENT_CTX(work)->conn->connected) != 0u;
+}
+
 void protocore_tcp_client_is_closed(uint8_t *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)

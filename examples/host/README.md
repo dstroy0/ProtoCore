@@ -70,7 +70,7 @@ refuses each other target. A local forward reaches a service of the host through
 opens a port of the device to it:
 
 ```sh
-ssh -N -o StrictHostKeyChecking=no -L 127.0.0.1:8081:10.77.0.1:8080 -R 8023:10.77.0.1:8080 admin@10.77.0.2
+ssh -N -o StrictHostKeyChecking=no -L 127.0.0.1:8081:10.77.0.1:8080 -R '*:8023:10.77.0.1:8080' admin@10.77.0.2
 ```
 
 `SSHPostQuantum` offers two key exchanges only: `mlkem768x25519-sha256` (ML-KEM-768 with X25519) and

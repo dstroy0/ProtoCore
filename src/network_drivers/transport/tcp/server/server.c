@@ -663,7 +663,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     return PROTOCORE_NET_OK;
 }
 
-static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, embed_bool create);
+static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, const protocore_ip *addr, embed_bool create);
 
 void protocore_tcp_listener_add(uint8_t *work) // NOSONAR(c:S995): the TcpListenerNs table fixes it
 {
@@ -700,7 +700,7 @@ void protocore_tcp_listener_add(uint8_t *work) // NOSONAR(c:S995): the TcpListen
     // Create the listen control block in stack context. A raw new/bind/listen from the app or worker task that calls
     // begin() trips the core-lock assert of the stack. Thus marshal it, on the same path as the dynamic listener. The
     // code above sets the fields that the accept callback reads (proto, queue), before the pcb can accept.
-    if (listener_pcb_marshal(TcpListenerV.idx, TcpListenerV.bind.port, EMBED_TRUE) != PROTOCORE_NET_OK)
+    if (listener_pcb_marshal(TcpListenerV.idx, TcpListenerV.bind.port, NULL, EMBED_TRUE) != PROTOCORE_NET_OK)
     {
 #if PROTOCORE_WORKER_COUNT == 1
         protocore_platform_queue_delete(lst->queue);
@@ -727,7 +727,7 @@ void protocore_tcp_listener_stop(const uint8_t *work)
         return;
     }
     lst->active = EMBED_FALSE;
-    (void)listener_pcb_marshal(TcpListenerV.idx, 0, EMBED_FALSE); // close the listen pcb in stack context
+    (void)listener_pcb_marshal(TcpListenerV.idx, 0, NULL, EMBED_FALSE); // close the listen pcb in stack context
 #if PROTOCORE_WORKER_COUNT == 1
     if (lst->queue)
     {
@@ -759,7 +759,8 @@ typedef struct
     protocore_net_call base;
     uint8_t idx;
     uint16_t port;
-    embed_bool create; // true = new+bind+listen+accept, false = close the listen pcb
+    const protocore_ip *addr; // the one address to bind, or NULL for each address
+    embed_bool create;        // true = new+bind+listen+accept, false = close the listen pcb
     protocore_net_err result;
 } protocore_listener_call;
 
@@ -777,7 +778,7 @@ static protocore_net_err listener_pcb_do(protocore_net_call *c)
             k->result = PROTOCORE_NET_ERR_MEM;
             return PROTOCORE_NET_OK;
         }
-        if (protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, k->port) != PROTOCORE_NET_OK)
+        if (protocore_net_bind(pcb, k->addr != NULL ? k->addr : PROTOCORE_NET_ADDR_ANY, k->port) != PROTOCORE_NET_OK)
         {
             protocore_net_abort(pcb);
             k->result = PROTOCORE_NET_ERR_USE; // port already bound
@@ -802,11 +803,12 @@ static protocore_net_err listener_pcb_do(protocore_net_call *c)
     return PROTOCORE_NET_OK;
 }
 
-static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, embed_bool create)
+static protocore_net_err listener_pcb_marshal(uint8_t idx, uint16_t port, const protocore_ip *addr, embed_bool create)
 {
     protocore_listener_call k = {0};
     k.idx = idx;
     k.port = port;
+    k.addr = addr;
     k.create = create;
     protocore_net_call_marshal(listener_pcb_do, &k.base);
     return k.result;
@@ -886,7 +888,8 @@ void protocore_tcp_listener_add_dynamic(uint8_t *work) // NOSONAR(c:S995): the T
 
     // Create the listen PCB in stack context. The code above sets the fields that the accept callback reads (proto,
     // queue), before the pcb can accept.
-    if (listener_pcb_marshal(TcpListenerV.idx, TcpListenerV.bind.port, EMBED_TRUE) != PROTOCORE_NET_OK)
+    if (listener_pcb_marshal(TcpListenerV.idx, TcpListenerV.bind.port, TcpListenerV.bind.addr, EMBED_TRUE) !=
+        PROTOCORE_NET_OK)
     {
 #if PROTOCORE_WORKER_COUNT == 1
         protocore_platform_queue_delete(lst->queue);
@@ -913,7 +916,7 @@ void protocore_tcp_listener_stop_dynamic(const uint8_t *work)
         return;
     }
     lst->active = EMBED_FALSE;
-    (void)listener_pcb_marshal(TcpListenerV.idx, 0, EMBED_FALSE); // close the listen pcb in stack context
+    (void)listener_pcb_marshal(TcpListenerV.idx, 0, NULL, EMBED_FALSE); // close the listen pcb in stack context
 #if PROTOCORE_WORKER_COUNT == 1
     if (lst->queue)
     {

@@ -90,7 +90,9 @@ session continues.
   allowed targets.
 - **Remote port forward** (`forwarded-tcpip`, the remote forward of `ssh -R`, RFC 4254 §7). The same
   `PROTOCORE_SSH_PORT_FORWARD` flag controls it. The `tcpip-forward` global request of the client makes the
-  device open a listener.
+  device open a listener. The address in the request says who can connect: `localhost`, which `ssh -R` sends
+  by default, accepts only the device itself, and `*` accepts each host. A port below 1024 needs a callback
+  that allows it (`SshConnection.set_privileged_port_cb`). For port 0, the device selects a free port.
 - The device sends each inbound connection back to the client, over a `forwarded-tcpip` channel that the
   server opens (`protocore_ssh_conn_open_forwarded`). The same policy callback controls it.
 - A hardware test on an ESP32-P4 verified it. A standard OpenSSH `ssh -R` through the device gave a

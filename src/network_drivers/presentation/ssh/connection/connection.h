@@ -95,9 +95,10 @@ EMBED_ENUM_BYTE(SshChanService,
 /** @brief Per-connection channel state. */
 typedef struct
 {
-    embed_bool open;        ///< True after both ways confirm that the channel is open.
-    embed_bool pending;     ///< True for a server-initiated channel of this end, until the client confirms it.
-    SshChanType type;       ///< session, direct-tcpip, or forwarded-tcpip.
+    embed_bool open;    ///< True after both ways confirm that the channel is open.
+    embed_bool pending; ///< True for a server-initiated channel of this end, until the client confirms it.
+    embed_bool opening; ///< True for a tunnel that the peer opens, until its socket connects and the answer goes out.
+    SshChanType type;   ///< session, direct-tcpip, or forwarded-tcpip.
     SshChanService service; ///< What a sec 6 request bound over a session channel, if anything.
     uint32_t local_id;      ///< The channel id of this end (== entry index).
     uint32_t peer_id;       ///< Client's channel id.
@@ -131,14 +132,22 @@ typedef void (*SshChannelDataCb)(uint8_t slot, uint32_t channel, const uint8_t *
  * @brief "direct-tcpip" forward request: a client asks the server to open a TCP connection to @p host : @p port (ssh
  *        -L). The forward owner decides if it allows it. That owner does the real TCP I/O, and this codec does not. @p
  *        host has no NUL at its end (@p host_len bytes).
- * @return 0 to accept, and the channel opens with a confirmation. To refuse, the negative of the reason code of RFC
- * 4254 sec 5.1 (SshOpenFailureReason), which the CHANNEL_OPEN_FAILURE carries. The codec sends SSH_OPEN_CONNECT_FAILED
- * for a negative value that is not a reason code.
+ * @return 0 to accept, and the channel opens with a confirmation. PROTOCORE_SSH_FORWARD_OPENING while the connect runs:
+ * the answer goes out from a later forward_pump. To refuse, the negative of the reason code of RFC 4254 sec 5.1
+ * (SshOpenFailureReason), which the CHANNEL_OPEN_FAILURE carries. The codec sends SSH_OPEN_CONNECT_FAILED for a value
+ * that is none of these.
  *
  * With no installed callback, the codec refuses all forward requests. Thus the forward is opt-in, and by default the
  * device is not an open forward.
  */
 typedef int (*SshForwardOpenCb)(uint8_t slot, uint32_t channel, const char *host, size_t host_len, uint16_t port);
+/**
+ * @brief One step of an open that answered PROTOCORE_SSH_FORWARD_OPENING and has no socket yet. The name of its host
+ * resolves.
+ * @return PROTOCORE_SSH_FORWARD_OPENING while the name resolves, and after chan_adopt gave the channel its socket. To
+ * refuse, the negative of a reason code, as SshForwardOpenCb does it.
+ */
+typedef int (*SshForwardPollCb)(uint8_t slot, uint32_t channel);
 /** @brief Inbound data on a direct-tcpip channel (the owner writes it to the
  *  forwarded TCP socket). Kept separate from the session data callback. */
 typedef void (*SshForwardDataCb)(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len);
@@ -273,6 +282,14 @@ typedef void (*SshWindowChangeCb)(uint8_t i, uint32_t channel, uint32_t width_ch
  */
 typedef embed_bool (*SshForwardPolicyCb)(const char *host, uint16_t port);
 
+/**
+ * @brief RFC 4254 sec 7.1: decide if the user of connection @p slot can forward the privileged port @p port (ssh -R).
+ *
+ * The port is below 1024. SshAuth.user_of gives the user of the connection. Return true only for a privileged user.
+ * With no callback, the server refuses each privileged port.
+ */
+typedef embed_bool (*SshPrivilegedPortCb)(uint8_t slot, uint16_t port);
+
 #if PROTOCORE_SSH_PORT_FORWARD
 /** @brief The installed forward-target policy, or null; the direct-tcpip open asks it before it dials. */
 SshForwardPolicyCb protocore_ssh_channel_forward_policy_cb(void);
@@ -394,10 +411,12 @@ typedef struct
     SshPtyReqCb pty_req_cb;
     SshWindowChangeCb window_change_cb;
     SshForwardOpenCb forward_open_cb;
+    SshForwardPollCb forward_poll_cb;
     SshForwardOpenCb forwarded_open_cb; // sec 7.2: the open of a forwarded-tcpip channel, at the end that asked
     SshForwardDataCb forward_data_cb;
     SshForwardConfirmCb forward_confirm_cb;
     SshForwardPolicyCb forward_policy_cb;
+    SshPrivilegedPortCb privileged_port_cb;
     SshRemoteForwardOpenCb rforward_open_cb;
     SshRemoteForwardCancelCb rforward_cancel_cb;
     SshSftpOpenCb sftp_open_cb;
@@ -468,9 +487,11 @@ typedef struct
     void (*const set_window_change_cb)(const uint8_t *work);
     void (*const set_forward_open_cb)(const uint8_t *work);
     void (*const set_forwarded_open_cb)(const uint8_t *work);
+    void (*const set_forward_poll_cb)(const uint8_t *work);
     void (*const set_forward_data_cb)(const uint8_t *work);
     void (*const set_forward_confirm_cb)(const uint8_t *work);
     void (*const set_forward_policy_cb)(const uint8_t *work);
+    void (*const set_privileged_port_cb)(const uint8_t *work);
     void (*const set_rforward_open_cb)(const uint8_t *work);
     void (*const set_rforward_cancel_cb)(const uint8_t *work);
     void (*const set_sftp_open_cb)(const uint8_t *work);
@@ -783,11 +804,16 @@ void protocore_ssh_connection_set_forward_open_cb(const uint8_t *work);
  * hook, or without PROTOCORE_SSH_PORT_FORWARD, the codec refuses each forwarded-tcpip open.
  */
 void protocore_ssh_connection_set_forwarded_open_cb(const uint8_t *work);
+
+/** @brief Install the step of an open that waits for its host: SshConnectionV.forward_poll_cb, or NULL. */
+void protocore_ssh_connection_set_forward_poll_cb(const uint8_t *work);
 /** @brief Install the direct-tcpip forward inbound-data callback. */
 void protocore_ssh_connection_set_forward_data_cb(const uint8_t *work);
 /** @brief Install the forwarded-tcpip open-confirmation callback (opt-in, ssh -R). */
 void protocore_ssh_connection_set_forward_confirm_cb(const uint8_t *work);
 void protocore_ssh_connection_set_forward_policy_cb(const uint8_t *work);
+/** @brief Install the rule for privileged ports: SshConnectionV.privileged_port_cb, or NULL to refuse each one. */
+void protocore_ssh_connection_set_privileged_port_cb(const uint8_t *work);
 /** @brief Install the remote-forward (ssh -R) open-policy callback (opt-in). */
 void protocore_ssh_connection_set_rforward_open_cb(const uint8_t *work);
 /** @brief Install the remote-forward (ssh -R) cancel callback (opt-in). */
@@ -858,9 +884,11 @@ static const SshConnectionNs SshConnection __attribute__((unused)) = {
     .set_window_change_cb = protocore_ssh_connection_set_window_change_cb,
     .set_forward_open_cb = protocore_ssh_connection_set_forward_open_cb,
     .set_forwarded_open_cb = protocore_ssh_connection_set_forwarded_open_cb,
+    .set_forward_poll_cb = protocore_ssh_connection_set_forward_poll_cb,
     .set_forward_data_cb = protocore_ssh_connection_set_forward_data_cb,
     .set_forward_confirm_cb = protocore_ssh_connection_set_forward_confirm_cb,
     .set_forward_policy_cb = protocore_ssh_connection_set_forward_policy_cb,
+    .set_privileged_port_cb = protocore_ssh_connection_set_privileged_port_cb,
     .set_rforward_open_cb = protocore_ssh_connection_set_rforward_open_cb,
     .set_rforward_cancel_cb = protocore_ssh_connection_set_rforward_cancel_cb,
     .set_sftp_open_cb = protocore_ssh_connection_set_sftp_open_cb,

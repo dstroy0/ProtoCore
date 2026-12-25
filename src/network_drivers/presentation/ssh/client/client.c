@@ -623,11 +623,12 @@ static void cli_drain(void)
 
 // RFC 4254 sec 7.2: the remote server opens a forwarded-tcpip channel for each connection on the forwarded port. The
 // client refuses a port that it did not ask for. Else it dials its local service and binds that connection to the
-// channel. The port forward then bridges the bytes both ways. The return is 0 to confirm.
+// channel. It then returns PROTOCORE_SSH_FORWARD_OPENING. The pump confirms the channel after the connect, and bridges
+// the bytes both ways.
 //
 // To refuse, the return is the negative of the sec 5.1 reason code. A port that the client did not ask for gets
 // SSH_OPEN_ADMINISTRATIVELY_PROHIBITED, as the answer of OpenSSH does. A local service that does not dial gets
-// SSH_OPEN_CONNECT_FAILED. A connection with no channel gets SSH_OPEN_RESOURCE_SHORTAGE.
+// SSH_OPEN_CONNECT_FAILED.
 static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, size_t addr_len, uint16_t port)
 {
     (void)addr;
@@ -651,14 +652,8 @@ static int cli_forwarded_open(uint8_t slot, uint32_t channel, const char *addr, 
     SshNetworkV.ssh_slot = slot;
     SshNetworkV.stream.channel = channel;
     SshNetworkV.dial.cid = cid;
-    SshNetwork.chan_adopt(protocore_ssh_network_span());
-    if (SshNetworkV.i32 < 0)
-    {
-        TcpClientV.cid = cid;
-        TcpClient.close(protocore_tcp_client_span()); // no channel entry takes the connection
-        return -SSH_OPEN_RESOURCE_SHORTAGE;
-    }
-    return 0;
+    SshNetwork.chan_adopt(protocore_ssh_network_span()); // the channel is in the table, and thus this cannot fail
+    return PROTOCORE_SSH_FORWARD_OPENING;
 }
 
 static void cli_state(const uint8_t *work)

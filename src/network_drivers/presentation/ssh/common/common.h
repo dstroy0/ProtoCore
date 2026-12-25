@@ -102,6 +102,10 @@ EMBED_ENUM_BYTE(SshDisconnectReason, SSH_DISCONNECT_PROTOCOL_ERROR = 2, SSH_DISC
 EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, SSH_OPEN_CONNECT_FAILED = 2,
                 SSH_OPEN_UNKNOWN_CHANNEL_TYPE = 3, SSH_OPEN_RESOURCE_SHORTAGE = 4, );
 
+/** @brief The answer of a forward owner whose connect still runs. 0 opens the channel, and a negative value is the
+ *  negative of a SshOpenFailureReason. */
+#define PROTOCORE_SSH_FORWARD_OPENING 1
+
 /**
  * @brief The memory map of the connection: every byte that it uses, at a named offset from the base of its span.
  *

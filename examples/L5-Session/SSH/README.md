@@ -71,6 +71,11 @@ SshForward.begin(NULL);
 Then `ssh -L 8080:example.com:80 admin@<ip>` and `curl localhost:8080` get to `example.com` through the
 board.
 
+A remote forward opens a port on the board. `ssh -R '*:8080:localhost:9000' admin@<ip>` opens port 8080 on
+each address of the board. With no `*:`, the port accepts only a connection from the board itself (RFC 4254
+sec 7.1). The server refuses a port below 1024. To let one user open such a port, set a callback with
+`SshConnection.set_privileged_port_cb()`, and compare the name that `SshAuth.user_of()` gives.
+
 **Hardening.** Define `PROTOCORE_SSH_ALLOW_PASSWORD 0` to remove password auth from the build (public key
 only). `SSH_MAX_AUTH_ATTEMPTS` is the limit of failed attempts. In production, use a constant time compare
 and real credential storage. The `strcmp` of this example only shows the shape.
@@ -135,8 +140,9 @@ The complete sketch ([`SSH.ino`](SSH.ino)), the same as the file:
  * Connect with:  ssh -p 22 admin@<ip>      (password below)
  * Then type; the server echoes each line back over the channel.
  * ssh -L (local):   ssh -L 8080:example.com:80 admin@<ip>   then curl localhost:8080
- * ssh -R (remote):  ssh -R 8080:localhost:9000 admin@<ip>   then a connection to
- *                   <ip>:8080 tunnels back to your local :9000.
+ * ssh -R (remote):  ssh -R '*:8080:localhost:9000' admin@<ip>   then a connection to
+ *                   <ip>:8080 tunnels back to your local :9000. With no "*:", only
+ *                   the board itself can connect to the port.
  */
 
 // Enable the SSH stack for this sketch (overrides the default-off config).

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,9 +9,9 @@
  * the presentation layer. Thus this module, and not the SSH channel codec, makes the dial. It installs its open through
  * the forward_open_cb hook of the SSH connection, as SCP and SFTP install theirs.
  *
- * The open answers the peer before it returns. Thus it resolves the name and sends the connect inside the call, a step
- * at a time, inside PROTOCORE_SSH_FWD_CONNECT_MS. The connection itself comes up after the call. The SSH network layer
- * bridges it to the channel.
+ * The open does not wait for the name or for the connect. Each pass of the server asks for the name one time, for
+ * PROTOCORE_SSH_FWD_CONNECT_MS at most. Then the connect goes out, and the SSH network layer binds its socket to the
+ * channel. The peer gets the answer to its open after the handshake, or after the connect failed (sec 5.1).
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026

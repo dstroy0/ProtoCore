@@ -3065,8 +3065,9 @@
  * @brief Maximum concurrent remote-forward listeners (`ssh -R` / `tcpip-forward`).
  *
  * Each accepted client that requests remote forwarding can bind up to this many ports on the device. Each binding uses
- * one `listener_pool[]` entry. Thus `MAX_LISTENERS` must have that much headroom above the app's own listeners. Remote
- * forwarding shares `PROTOCORE_SSH_PORT_FORWARD` (compiled in) and is inert until `protocore_ssh_forward_begin()`.
+ * one `listener_pool[]` entry, and two for the address `localhost`. Thus `MAX_LISTENERS` must have that much headroom
+ * above the app's own listeners. A port below 1024 needs `SshConnection.set_privileged_port_cb()`. Remote forwarding
+ * shares `PROTOCORE_SSH_PORT_FORWARD` (compiled in) and is inert until `protocore_ssh_forward_begin()`.
  */
 #ifndef PROTOCORE_SSH_RFWD_MAX
 #define PROTOCORE_SSH_RFWD_MAX 1

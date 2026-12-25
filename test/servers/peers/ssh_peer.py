@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """SSH interop: open a full SSH-2 session on the server of the device with OpenSSH, the reference implementation.
 
@@ -333,7 +333,8 @@ def _forward_checks(pr, ssh, route, args) -> None:
 
     The peer serves _FORWARD_PAGE on --forward-at. The session asks for a local forward (ssh -L) from a port of this
     host to the page. It asks for a local forward to 127.0.0.1:9 of the device, which the device refuses. It also asks
-    for a remote forward (ssh -R) from --rforward-port of the device to the page.
+    for a remote forward (ssh -R) from --rforward-port of each address of the device to the page. With no address, ssh
+    asks for localhost, and only the device can then reach the port (RFC 4254 sec 7.1).
 
     The peer reads the page through each forward, tries the refused forward, and reads the page again. Then it ends the
     session. The listener of the remote forward must close with the session.
@@ -348,7 +349,7 @@ def _forward_checks(pr, ssh, route, args) -> None:
            "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
            "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password", "-o", "ExitOnForwardFailure=yes",
            "-L", f"127.0.0.1:{local}:{target}", "-L", f"127.0.0.1:{refused}:127.0.0.1:9",
-           "-R", f"{args.rforward_port}:{target}", f"{args.user}@{args.host}"]  # fmt: skip
+           "-R", f"*:{args.rforward_port}:{target}", f"{args.user}@{args.host}"]  # fmt: skip
     # The log of the session goes to a file, as the trace of a session does. A pipe that nobody reads can fill.
     with open(_FORWARD_LOG, "wb") as log:
         session = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
