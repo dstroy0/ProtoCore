@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7354 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7356 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -57239,7 +57239,7 @@ A full directory of all **7354 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_recv (30 tests)</b></summary>
+<summary><b>test_recv (32 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s6_each_mode_carries_the_payload</b> &mdash; <i>The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).</i></summary>
@@ -57481,6 +57481,24 @@ A full directory of all **7354 test cases**, in **399** test suite directories. 
       * `Assert equal int (0, ssh_pkt_send(CLIENT, s_long, s_kexinit_len, s_frame, &len, sizeof(s_frame), &client))`
       * `TEST_ASSERT_EQUAL_INT(`
       * `TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_long_kexinit_with_much_padding_passes</b> &mdash; <i>Explicit casts narrow two lengths that the frame bounds</i></summary>
+
+    * **Objective**: Explicit casts narrow two lengths that the frame bounds
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);`
+      * `Assert equal (follows && wrong, ssh_sess[SERVER].drop_guessed_kex_pkt)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_message_in_a_strict_exchange_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, client_reads_long(len, 1460u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);`
   </details>
 
   <details style="margin-left: 20px;">

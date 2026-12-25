@@ -324,12 +324,31 @@ static void test_slot_past_the_pool_is_inert(void)
     const uint8_t bad = MAX_SSH_CONNS;
     Comp.reset(protocore_ssh_comp_span(), bad);
     Comp.set_s2c(protocore_ssh_comp_span(), bad, SSH_COMP_ZLIB);
+    Comp.set_c2s(protocore_ssh_comp_span(), bad, SSH_COMP_ZLIB);
     new_keys(bad);
     Comp.on_auth_success(protocore_ssh_comp_span(), bad);
     embed_bool comp_ok = Comp.s2c_active(protocore_ssh_comp_span(), bad);
     TEST_ASSERT_FALSE(comp_ok);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), bad);
     TEST_ASSERT_FALSE(comp_ok);
+    static const uint8_t in[4] = {1u, 2u, 3u, 4u};
+    uint8_t out[64];
+    uint8_t *text = NULL;
+    size_t len = 0u;
+    TEST_ASSERT_EQUAL_INT(-1, Comp.s2c(protocore_ssh_comp_span(), bad, in, sizeof(in), out, sizeof(out), &len));
+    TEST_ASSERT_EQUAL_INT(-1, Comp.c2s(protocore_ssh_comp_span(), bad, in, sizeof(in), &text, &len));
+}
+
+// A second report of the login does not start a stream of the client over.
+static void test_a_second_login_report_keeps_the_stream_of_the_client(void)
+{
+    Comp.reset(protocore_ssh_comp_span(), 0u);
+    Comp.set_c2s(protocore_ssh_comp_span(), 0u, SSH_COMP_ZLIB_DELAYED);
+    new_keys(0u);
+    Comp.on_auth_success(protocore_ssh_comp_span(), 0u);
+    TEST_ASSERT_TRUE(Comp.c2s_active(protocore_ssh_comp_span(), 0u));
+    Comp.on_auth_success(protocore_ssh_comp_span(), 0u);
+    TEST_ASSERT_TRUE(Comp.c2s_active(protocore_ssh_comp_span(), 0u));
 }
 
 int main(void)
@@ -352,6 +371,7 @@ int main(void)
     RUN_TEST(test_reset_clears_both_directions);
     RUN_TEST(test_state_is_per_slot);
     RUN_TEST(test_slot_past_the_pool_is_inert);
+    RUN_TEST(test_a_second_login_report_keeps_the_stream_of_the_client);
     return UNITY_END();
 }
 

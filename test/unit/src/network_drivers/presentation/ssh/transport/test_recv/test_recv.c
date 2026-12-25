@@ -840,6 +840,57 @@ void test_s7_1_a_long_kexinit_can_end_at_each_place_of_a_part(void)
     }
 }
 
+// Sec 6 permits 255 octets of padding. Here the end of the KEXINIT is far in front of the end of its packet, and it
+// comes at each place of a part. Sec 7.1: a guess that names another first method makes the server ignore one packet.
+void test_s7_1_a_long_kexinit_with_much_padding_passes(void)
+{
+    static const SshDir plain = {EMBED_FALSE, 0};
+    static const uint8_t seed[32] = {5u};
+    uint8_t digest[32];
+    protocore_ssh_hostkey_ed25519_set(seed);
+    ssh_kex_set_prefer_rsa(EMBED_FALSE); // the server has no RSA key, and thus the two first host keys are the same
+    for (size_t cut = 0u; cut < 80u; cut++)
+    {
+        const embed_bool follows = (embed_bool)((cut & 1u) != 0u);
+        const embed_bool wrong = (embed_bool)((cut & 2u) != 0u);
+        keys_for(SSH_CIPHER_CHACHA20POLY1305, SSH_MAC_HMAC_SHA256);
+        kexinit_long(4000u + cut);
+        s_long[s_kexinit_len - 5u] = follows ? 1u : 0u;
+        if (wrong)
+        {
+            s_long[21] = 'x'; // the first octet of the first method
+        }
+        const size_t padding = 255u - ((5u + s_kexinit_len + 255u) % 8u);
+        const size_t len = 5u + s_kexinit_len + padding;
+        // Explicit casts narrow two lengths that the frame bounds
+        put_u32(s_frame, (uint32_t)(len - 4u));
+        s_frame[4] = (uint8_t)padding;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_frame + 5u, .src = s_long, .bytes = s_kexinit_len);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = s_frame + 5u + s_kexinit_len, .val = 0u, .bytes = padding);
+        s_seen_count = 0u;
+        s_digest = digest;
+        for (size_t at = 0u; at < len; at += 64u)
+        {
+            TEST_ASSERT_EQUAL_INT(
+                0, ssh_pkt_recv(SERVER, s_frame + at, len - at < 64u ? len - at : 64u, on_message, &plain));
+        }
+        s_digest = NULL;
+        TEST_ASSERT_EQUAL_UINT32(1u, s_seen_count);
+        TEST_ASSERT_EQUAL(follows && wrong, ssh_sess[SERVER].drop_guessed_kex_pkt);
+    }
+    ssh_kex_set_prefer_rsa(EMBED_TRUE);
+}
+
+// The strict key exchange permits only the messages of the exchange before the first NEWKEYS. A long message of another
+// number ends the connection too.
+void test_a_long_message_in_a_strict_exchange_ends_the_connection(void)
+{
+    const size_t len = frame_long(&MODES[0], SSH_MSG_IGNORE);
+    ssh_sess[CLIENT].strict_kex = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_INT(-1, client_reads_long(len, 1460u));
+    TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);
+}
+
 // The answer of the client to a KEXINIT.
 static uint8_t s_answer[PROTOCORE_SSH_KEXINIT_S_MAX];
 static size_t s_answer_cap;
