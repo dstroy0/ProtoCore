@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`1227e57`](https://github.com/dstroy0/ProtoCore/commit/1227e572485de93a424cb15c741360f0f1b3f1bc))
 - update CHANGELOG.md [skip ci] ([`b2fe612`](https://github.com/dstroy0/ProtoCore/commit/b2fe6129ab33d92e55d58e65d286c43cce920530))
 - update CHANGELOG.md [skip ci] ([`1ba82dd`](https://github.com/dstroy0/ProtoCore/commit/1ba82ddbb99cbce4d8107f4f804e19dc864eae2d))
 - update CHANGELOG.md [skip ci] ([`d48c0dc`](https://github.com/dstroy0/ProtoCore/commit/d48c0dc259686c06437e74c3c9f3ef651af1e0f4))
@@ -51,6 +52,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Only the tests that compare with it include a header of the C standard library. ([`78ec88a`](https://github.com/dstroy0/ProtoCore/commit/78ec88ac98d1120f636353eed439da43884b0c2b))
 - The README has the numbers of the last test report. ([`0e71cd6`](https://github.com/dstroy0/ProtoCore/commit/0e71cd62199e5cdb84a798593f046fdb15836163))
 - The list of faults has the faults of this work, and the pages have their new parts. ([`5876141`](https://github.com/dstroy0/ProtoCore/commit/5876141fa48892293d4550d2e8f399cc8aa74d22))
 - Three findings of the code analyzer have their fix. ([`cda0ae8`](https://github.com/dstroy0/ProtoCore/commit/cda0ae8e14ccee72ca423d2f01b1a5f384b55ede))
@@ -199,6 +201,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`24edcd2`](https://github.com/dstroy0/ProtoCore/commit/24edcd289eb6d668929def33e3f5b5e207e2dcf9))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`c634e90`](https://github.com/dstroy0/ProtoCore/commit/c634e906dd8fcd8dbc4d56c92fdc3914fbc97869))
 - update the ESP32 build footprint table [skip ci] ([`f348c94`](https://github.com/dstroy0/ProtoCore/commit/f348c94420ef84632ea17ab5d525e648b4eb9900))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`6b5be88`](https://github.com/dstroy0/ProtoCore/commit/6b5be88b667f9f00676874065242e34a991a6d89))
