@@ -2267,7 +2267,7 @@ static void net_dhcp6_pass(struct IdemipNetStorage *n)
 static void net6_events(struct IdemipNetStorage *n)
 {
     NdpIo *const io = IDEMIP_NDP_IO(n->u.ndp[0]);
-    const uint8_t events = io->events;
+    const uint16_t events = io->events;
     io->events = 0u;
     if ((events & IDEMIP_NDP_EV_DUPLICATE) != 0u)
     {

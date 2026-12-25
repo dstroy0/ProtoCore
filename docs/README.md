@@ -849,6 +849,7 @@ src/
 │   │   │   │   └── autoip.c
 │   │   │   ├── core/
 │   │   │   │   ├── dispatch.c
+│   │   │   │   ├── forward.c
 │   │   │   │   ├── output.c
 │   │   │   │   ├── stats.c
 │   │   │   │   ├── tick.c
@@ -2130,6 +2131,7 @@ src/
 │   │   └── autoip.h
 │   ├── core/
 │   │   ├── dispatch.h
+│   │   ├── forward.h
 │   │   ├── output.h
 │   │   ├── stats.h
 │   │   ├── tick.h
@@ -2141,8 +2143,15 @@ src/
 │   │   │   ├── aes_gcm.h
 │   │   │   └── chacha20_poly1305_ssh.h
 │   │   ├── asymmetric/
+│   │   │   ├── dh_group14.h
+│   │   │   ├── ecdh_p256.h
+│   │   │   ├── ecdsa_p256.h
 │   │   │   ├── ed25519.h
 │   │   │   ├── fe25519.h
+│   │   │   ├── modn.h
+│   │   │   ├── modn_engine.h
+│   │   │   ├── p256.h
+│   │   │   ├── rsa.h
 │   │   │   └── x25519.h
 │   │   ├── cipher/
 │   │   │   ├── aes.h
@@ -2158,11 +2167,20 @@ src/
 │   │   ├── mac/
 │   │   │   ├── ghash.h
 │   │   │   └── poly1305.h
+│   │   ├── pqc/
+│   │   │   ├── lms.h
+│   │   │   ├── ml_dsa.h
+│   │   │   ├── ml_kem.h
+│   │   │   ├── prehash.h
+│   │   │   ├── slh_dsa.h
+│   │   │   ├── sntrup761.h
+│   │   │   └── tree_hash.h
 │   │   ├── random/
 │   │   │   ├── chacha20_rng.h
 │   │   │   ├── entropy_source.h
 │   │   │   └── hmac_drbg.h
 │   │   ├── mix.h
+│   │   ├── random_octets.h
 │   │   ├── reveal.h
 │   │   └── same_octet.h
 │   ├── dhcp/

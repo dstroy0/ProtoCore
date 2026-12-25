@@ -237,6 +237,34 @@
 #endif
 
 /**
+ * @brief The octets of the options that a caller adds to a Router Advertisement of idemIP: 0.
+ *
+ * The adapter is a host, and no advertisement goes out. Thus each interface saves 128 octets.
+ */
+#ifndef IDEMIP_RA_OPTIONS_BYTES
+#define IDEMIP_RA_OPTIONS_BYTES 0u
+#endif
+
+/**
+ * @brief The forwarding path of idemIP (RFC 1812 sec 5.2.1, RFC 8200 sec 3): off.
+ *
+ * The adapter is a host. RFC 1122 sec 3.2.1.3 has a host discard each datagram that is for another host. With 0,
+ * idemIP does that, and the code of a router takes no space.
+ */
+#ifndef IDEMIP_ENABLE_FORWARD
+#define IDEMIP_ENABLE_FORWARD 0
+#endif
+
+/**
+ * @brief More than one IPv4 address for each interface of idemIP (RFC 791 sec 3.2): off.
+ *
+ * The adapter gives each interface one IPv4 address, from DHCP or from its user. Thus each interface saves 16 octets.
+ */
+#ifndef IDEMIP_ENABLE_IP4_SECONDARY
+#define IDEMIP_ENABLE_IP4_SECONDARY 0
+#endif
+
+/**
  * @brief The unicast answer of idemIP to a Router Solicitation (RFC 7772 sec 5.1): off.
  *
  * Only a router answers a Router Solicitation, and the adapter is a host. Thus each interface saves 128 octets.
