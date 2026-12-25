@@ -13,6 +13,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/energy/iec60870/iec60870.h"
 
+#include <math.h> // isnan
+
 // --- -104 APCI ---
 
 EMBED_BEGIN_DECLS
@@ -286,7 +288,7 @@ embed_bool protocore_iec_io_parse_scaled(const uint8_t *buf, size_t len, uint32_
 
 size_t protocore_iec_io_build_normalized(uint8_t *buf, size_t cap, uint32_t ioa, float value, uint8_t qds)
 {
-    if (!buf || cap < 6 || value != value) // a NaN has no normalized form
+    if (!buf || cap < 6 || isnan(value)) // a NaN has no normalized form
     {
         return 0;
     }

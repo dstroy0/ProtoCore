@@ -20,7 +20,7 @@ static size_t utf8_take(const uint8_t *octets, size_t room, uint32_t *point)
     // The marks and the lowest value of a sequence with one, two and three continuation octets
     static const struct
     {
-        uint8_t mask;
+        uint8_t lead_mask;
         uint8_t mark;
         uint32_t lowest;
     } LEADS[] = {{0xE0u, 0xC0u, 0x80u}, {0xF0u, 0xE0u, 0x800u}, {0xF8u, 0xF0u, 0x10000u}};
@@ -32,7 +32,7 @@ static size_t utf8_take(const uint8_t *octets, size_t room, uint32_t *point)
     }
     for (size_t form = 0u; form < sizeof(LEADS) / sizeof(LEADS[0]); form++)
     {
-        if ((lead & LEADS[form].mask) != LEADS[form].mark)
+        if ((lead & LEADS[form].lead_mask) != LEADS[form].mark)
         {
             continue;
         }
@@ -42,7 +42,7 @@ static size_t utf8_take(const uint8_t *octets, size_t room, uint32_t *point)
             return 0u; // the end of the run cuts the sequence
         }
         // Explicit cast takes the bits of the lead that the mark does not cover
-        uint32_t value = lead & (uint8_t)~LEADS[form].mask;
+        uint32_t value = lead & (uint8_t)~LEADS[form].lead_mask;
         for (size_t at = 1u; at < length; at++)
         {
             if ((octets[at] & 0xC0u) != 0x80u)

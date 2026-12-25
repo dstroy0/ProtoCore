@@ -559,7 +559,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
             // The connection or the stream went away during the transfer.
             s->keep = EMBED_FALSE;
             s->remaining = 0;
-            break;
+            continue; // nothing remains, and the loop ends
         }
         if (avail == 0)
         {
@@ -584,7 +584,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
             // answer has its end here (RFC 9112 sec 6.3).
             s->keep = EMBED_FALSE;
             s->remaining = 0;
-            break;
+            continue; // nothing remains, and the loop ends
         }
         const size_t part = (size_t)n; // explicit cast: the count is positive
         if (!protocore_resp_body(slot_id, chunk, part, (embed_bool)(part == s->remaining)))
@@ -598,7 +598,7 @@ void protocore_file_serving_file_send_pump(const uint8_t *work)
             {
                 s->keep = EMBED_FALSE;
                 s->remaining = 0;
-                break;
+                continue; // nothing remains, and the loop ends
             }
             protocore_resp_push(slot_id);
             return;
