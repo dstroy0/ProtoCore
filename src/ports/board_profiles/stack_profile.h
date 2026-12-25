@@ -32,6 +32,8 @@
 // on each of the 2 TCP connections. The other one is 1 frame that waits on ARP. Two fragments hold a packet of 1500
 // octets, which a node must accept (RFC 8200 sec 4.5).
 //
+// Each DNS question and each DNS answer of the cache holds a name of 256 octets. The part has 2 of each.
+//
 // The adapter copies a frame that waits on ND into a buffer of its own. Thus IDEMIP_ND6_PENDING is 0. The send storage
 // of each TCB holds 2 segments of the Ethernet MSS of 1460 octets.
 #if defined(CONFIG_IDF_TARGET_ESP32)
@@ -61,6 +63,12 @@
 #endif
 #ifndef IDEMIP_ND6_PENDING
 #define IDEMIP_ND6_PENDING 0u
+#endif
+#ifndef IDEMIP_DNS_QUERIES
+#define IDEMIP_DNS_QUERIES 2u
+#endif
+#ifndef IDEMIP_DNS_ENTRIES
+#define IDEMIP_DNS_ENTRIES 2u
 #endif
 #endif
 

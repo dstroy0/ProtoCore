@@ -392,7 +392,6 @@
         "+<network_drivers/transport/tcp/client/client.c>",
         "+<ports/portable/portable_platform.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/transport/udp/udp.c>",
@@ -1847,19 +1846,14 @@
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_dns_resolver": {
-      "desc": "The portable DNS resolver (network_drivers/application/dns/dns_resolver, RFC 1035) on the build\nwhere PROTOCORE_HAS_VENDOR_DNS_RESOLVER is 0. The suite covers the A-record question it writes, the answer it reads back -\nwalking past a CNAME and following the compression pointers a real response uses - and the replies it\nrefuses on a wrong id, a set RCODE, a question rather than an answer, or no A record at all. Plus the\ndotted-quad fast path, the nameserver setter, and the classifier that rejects a loopback or multicast\nanswer as a rebinding indicator.",
+      "desc": "The DNS resolver (network_drivers/application/dns/dns_resolver, RFC 1035) over the DNS client of the stack.\nThe suite reads each question on the wire: its random ID and source port, its EDNS record, and its name server. It\nthen writes the answer: an address, an alias, a name error, and answers that do not match the question. It also\ncovers the tries, the TTL, the questions of several hosts at one time, and a truncated answer that goes on over\nTCP. The classifier rejects a loopback or multicast answer.",
       "flags": [
         "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
-        "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
+        "-DPROTOCORE_HAS_NET_STACK=1"
       ],
       "src": [
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<server/core/worker/worker.c>",
-        "+<network_drivers/transport/udp/udp.c>",
-        "+<network_drivers/transport/udp/server/server.c>",
-        "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
@@ -2107,7 +2101,6 @@
         "+<services/net/http_client/http_client.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
         "+<network_drivers/presentation/http/httpcache/httpcache.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -2523,7 +2516,6 @@
         "+<server/clock/clock.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
@@ -3208,7 +3200,6 @@
         "+<server/clock/clock.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
@@ -4135,7 +4126,6 @@
         "+<src/network_drivers/transport/tcp/server/server.c>",
         "+<src/network_drivers/network/network.c>",
         "+<src/network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<src/network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<src/network_drivers/application/dns/dns/dns.c>",
         "+<src/network_drivers/transport/udp/udp.c>",
         "+<src/network_drivers/transport/udp/server/server.c>",
@@ -4495,7 +4485,6 @@
         "+<server/clock/clock.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
@@ -5789,7 +5778,6 @@
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<shared/hex/hex.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/presentation/presentation.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/presentation/http/http_parser/http_parser.c>",
@@ -7000,7 +6988,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7086,7 +7073,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7280,7 +7266,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7369,7 +7354,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7460,7 +7444,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7554,7 +7537,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7651,7 +7633,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7751,7 +7732,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -7850,7 +7830,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -8359,7 +8338,6 @@
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
@@ -9014,7 +8992,6 @@
         "+<server/clock/clock.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns_resolver/dns_resolver.c>",
-        "+<network_drivers/application/dns/dns_wire/dns_wire.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
@@ -9881,7 +9858,7 @@
     },
 
     "native_idemip_net_dhcp6": {
-      "desc": "The DHCPv6 client of the idemIP adapter on the host, against the peer. It covers the RFC 8415 Solicit and Request at an M flag, the Information-request at an O flag, and the Decline of an address in use.",
+      "desc": "The DHCPv6 client of the idemIP adapter on the host, against the peer. It covers the RFC 8415 Solicit and Request at an M flag, the Information-request at an O flag, and the Decline of an address in use. It covers the two lifetimes of the address, the renewal that gives new ones, and the start of the client at a new link.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1"
@@ -9903,7 +9880,7 @@
     },
 
     "native_idemip_net_nd6": {
-      "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection. It covers the RFC 8028 choice of the router and the source in a link with two prefixes. It covers the RFC 8201 Packet Too Big, which makes the TCP segments shorter.",
+      "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection, and the end of each address with its link. It covers the RFC 8106 name server of a Router Advertisement. It covers the RFC 8028 choice of the router and the source in a link with two prefixes. It covers the RFC 8201 Packet Too Big, which makes the TCP segments shorter.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1"
@@ -9925,7 +9902,7 @@
     },
 
     "native_idemip_net_iid": {
-      "desc": "The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. It covers the RFC 7217 identifiers that RFC 8064 sec 3 makes the default, one for each prefix. It covers the secret key that the store keeps, the key of a boot with no store, and the write of that key after a later mount. It covers the RFC 7217 sec 6 retries after a duplicate, and the RFC 4862 sec 5.4 DAD at each link-up.",
+      "desc": "The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. It covers the RFC 7217 identifiers that RFC 8064 sec 3 makes the default, one for each prefix. It covers the secret key that the store keeps, and the key of a boot with no store. It covers a later mount, where a store with no key takes that key, and a store with a key keeps its own. It covers the RFC 7217 sec 6 tries after a duplicate, and the RFC 4862 sec 5.4 DAD at each new link.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1",
@@ -9950,7 +9927,7 @@
     },
 
     "native_idemip_net_iid_eui64": {
-      "desc": "The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. It covers the PROTOCORE_NET_IID_EUI64 option, and the RFC 4862 sec 5.4.5 duplicate that stays.",
+      "desc": "The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. It covers the PROTOCORE_NET_IID_EUI64 option. It covers the RFC 4862 sec 5.4.5 duplicate of the link-local address, which turns IPv6 off until the next link.",
       "flags": [
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_UDP=1",

@@ -109,7 +109,6 @@
  "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_DNS_SERVER_MAX_RECORDS is 32 chars, over 31",
  "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_ENABLE_DASHBOARD_NEEDS_JSON is 37 chars, over 31",
  "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_ENABLE_DNC_NEEDS_TCP_CLIENT is 37 chars, over 31",
- "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_ENABLE_DNS_RESOLVER_NEEDS_UDP is 39 chars, over 31",
  "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_ENABLE_DNS_SERVER_NEEDS_UDP is 37 chars, over 31",
  "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_ENABLE_FLOW_EXPORT_NEEDS_UDP is 38 chars, over 31",
  "macro-length|src/config/memory_sizing/buffer_sizing.h|macro PROTOCORE_ENABLE_FTP_SESSION_NEEDS_TCP_CLIENT is 45 chars, over 31",

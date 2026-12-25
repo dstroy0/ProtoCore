@@ -411,6 +411,14 @@ void host_peer_ra_send(uint32_t retrans_ms);
 void host_peer_ra_route_send(const uint8_t prefix[16], uint8_t prefix_bits);
 
 /**
+ * @brief Send one Router Advertisement of the prefix HOST_PEER_PREFIX6 with the name server @p server in a Recursive
+ *        DNS Server option (RFC 8106 sec 5.1). Each later advertisement of the peer has the option too.
+ *
+ * @param lifetime_s the Lifetime of the server in seconds, 0 for a server that hosts must not use any more
+ */
+void host_peer_ra_dns_send(const uint8_t server[16], uint32_t lifetime_s);
+
+/**
  * @brief Send one Router Advertisement of the gateway that gives the 64-bit prefix @p prefix with the L and A flags.
  */
 void host_peer_ra_prefix_send(const uint8_t prefix[16]);
@@ -424,6 +432,9 @@ void host_peer_ra_prefix_send(const uint8_t prefix[16]);
  * @param ntp     the time server of each Reply, NULL for none
  */
 void host_peer_dhcp6_server(const uint8_t address[16], const uint8_t dns[16], const uint8_t ntp[16]);
+
+/** @brief The DHCPv6 server of the link answers no message after this call. */
+void host_peer_dhcp6_off(void);
 
 /** @brief Send each later DHCPv6 message of the peer to All_Nodes where @p on is EMBED_TRUE. */
 void host_peer_dhcp6_reply_multicast(embed_bool on);

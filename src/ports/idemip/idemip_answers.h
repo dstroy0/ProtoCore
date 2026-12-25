@@ -307,10 +307,24 @@ extern "C"
     protocore_net_err protocore_net_dns_server_set(const protocore_net_ip *server);
 
     /**
-     * @brief The name server that the resolver asks: the last one that a DHCPACK or ::protocore_net_dns_server_set
-     *        gave. False where neither gave one.
+     * @brief The name server that the resolver asks: the last one that a DHCPACK, a DHCPv6 Reply or
+     *        ::protocore_net_dns_server_set gave. Where none of them gave one, it is the first one of the Router
+     *        Advertisements (RFC 8106 sec 5.1). False where no server is there.
      */
     embed_bool protocore_net_dns_server_get(protocore_net_ip *server);
+
+    /**
+     * @brief The IPv4 address of the host @p name, from the cache or from the name server (RFC 1035). The first call
+     *        for a name sends its question. Each later call reads how the question stands. Each name has a question of
+     *        its own. The build has this call with PROTOCORE_ENABLE_DNS_RESOLVER.
+     *
+     * @param name    the name, which the call does not hold
+     * @param address takes the address
+     * @return        PROTOCORE_NET_OK with @p address. PROTOCORE_NET_ERR_INPROGRESS while the question is out, or while
+     *                each question of the stack is in use. Any other value where the name has no address, or where no
+     *                server answered.
+     */
+    protocore_net_err protocore_net_dns_lookup(const char *name, protocore_net_ip *address);
 
     /**
      * @brief The time server of the lease. That is the first one of option 42 of the last DHCPACK (RFC 2132 sec

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -65,10 +65,6 @@
 
 #ifndef PROTOCORE_HAS_VENDOR_MDNS
 #define PROTOCORE_HAS_VENDOR_MDNS 0
-#endif
-
-#ifndef PROTOCORE_HAS_VENDOR_DNS_RESOLVER
-#define PROTOCORE_HAS_VENDOR_DNS_RESOLVER 0
 #endif
 
 #ifndef PROTOCORE_HAS_VENDOR_WIFI
