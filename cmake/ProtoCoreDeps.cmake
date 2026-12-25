@@ -48,6 +48,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "clock.c"
   "crypto/cipher/aes.c"
   "core/dispatch.c"
+  "core/forward.c"
   "core/output.c"
   "core/stats.c"
   "core/tick.c"
