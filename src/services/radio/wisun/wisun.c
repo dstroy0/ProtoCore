@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -10,85 +10,35 @@
 
 #if PROTOCORE_ENABLE_WISUN
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "services/radio/wisun/wisun.h"
 #include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
 
-// Emit one CoAP option (RFC 7252 sec 3.1): the (delta,length) nibble header + extended bytes + value.
-static embed_bool emit_option(uint8_t *out, size_t *o, size_t cap, uint16_t delta, const uint8_t *val, uint16_t vlen)
+// The number of the Uri-Path option, and the largest length of its value (RFC 7252 sec 5.10).
+#define WISUN_COAP_URI_PATH 11u
+#define WISUN_COAP_SEGMENT_MAX 255u
+
+// Append one Uri-Path option (RFC 7252 sec 3.1). The first octet has the delta of the option number and the length. A
+// length of 13 or more goes into one more octet, less 13. An option that does not fit changes nothing and gives false.
+static embed_bool put_segment(uint8_t *out, size_t *o, size_t cap, uint8_t delta, const char *segment, size_t len)
 {
-    size_t start = *o;
-    if (start + 1 > cap)
+    const size_t head = len < 13u ? 1u : 2u;
+    if (len > WISUN_COAP_SEGMENT_MAX || head + len > cap - *o)
     {
         return EMBED_FALSE;
     }
-    uint8_t dn;
-    uint8_t ln;
-    uint8_t dext[2];
-    uint8_t lext[2];
-    int dexn = 0;
-    int lexn = 0;
-    if (delta < 13)
+    // The casts narrow values below 256: the test above bounds the length.
+    out[*o] = (uint8_t)((delta << 4) | (head == 1u ? len : 13u));
+    if (head == 2u)
     {
-        dn = (uint8_t)delta;
+        out[*o + 1u] = (uint8_t)(len - 13u);
     }
-    else if (delta < 269)
-    {
-        dn = 13;
-        dext[0] = (uint8_t)(delta - 13);
-        dexn = 1;
-    }
-    else
-    {
-        dn = 14;
-        uint16_t x = (uint16_t)(delta - 269);
-        dext[0] = (uint8_t)(x >> 8);
-        dext[1] = (uint8_t)x;
-        dexn = 2;
-    }
-    if (vlen < 13)
-    {
-        ln = (uint8_t)vlen;
-    }
-    else if (vlen < 269)
-    {
-        ln = 13;
-        lext[0] = (uint8_t)(vlen - 13);
-        lexn = 1;
-    }
-    else
-    {
-        ln = 14;
-        uint16_t x = (uint16_t)(vlen - 269);
-        lext[0] = (uint8_t)(x >> 8);
-        lext[1] = (uint8_t)x;
-        lexn = 2;
-    }
-    if (start + 1 + dexn + lexn + vlen > cap)
-    {
-        return EMBED_FALSE;
-    }
-    out[(*o)++] = (uint8_t)((dn << 4) | ln);
-    for (int i = 0; i < dexn; i++)
-    {
-        out[(*o)++] = dext[i];
-    }
-    for (int i = 0; i < lexn; i++)
-    {
-        out[(*o)++] = lext[i];
-    }
-    for (uint16_t i = 0; i < vlen; i++)
-    {
-        out[(*o)++] = val[i];
-    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + *o + head, .src = segment, .bytes = len);
+    *o += head + len;
     return EMBED_TRUE;
 }
-
-// The entries that this file calls before their definitions. --- the entries
-// -----------------------------------------------------------
-
-// No context and no borrow: every operand is the caller's. The borrow an entry takes is
-// never read.
 
 size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t code, uint16_t msg_id,
                                   const uint8_t *token, uint8_t tkl, const char *uri_path, const uint8_t *payload,
@@ -109,46 +59,41 @@ size_t protocore_wisun_build_coap(const uint8_t *work, uint8_t type, uint8_t cod
     out[o++] = code;
     out[o++] = (uint8_t)(msg_id >> 8);
     out[o++] = (uint8_t)msg_id;
-    for (uint8_t i = 0; i < tkl; i++)
+    if (tkl)
     {
-        out[o++] = token[i];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = token, .bytes = tkl);
+        o += tkl;
     }
 
-    // Uri-Path (option 11), one option per '/'-separated segment; delta 11 then 0.
-    uint16_t last = 0;
-    const char *p = uri_path;
-    while (p && *p)
+    // One option for each segment between the slashes. The first one has the delta 11, and each other one 0.
+    uint8_t delta = WISUN_COAP_URI_PATH;
+    const char *at = uri_path ? uri_path : "";
+    for (;;)
     {
-        if (*p == '/')
+        at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX, .other = "/");
+        const size_t len =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX, .other = "/");
+        if (len == 0u)
         {
-            p++;
-            continue;
+            break;
         }
-        const char *seg = p;
-        while (*p && *p != '/')
-        {
-            p++;
-        }
-        uint16_t seglen = (uint16_t)(p - seg);
-        uint16_t delta = (uint16_t)(11 - last);
-        if (!emit_option(out, &o, cap, delta, (const uint8_t *)seg, seglen))
+        if (!put_segment(out, &o, cap, delta, at, len))
         {
             return 0;
         }
-        last = 11;
+        delta = 0u;
+        at += len;
     }
 
     if (plen)
     {
-        if (o + 1 + plen > cap)
+        if (cap - o < 1u || plen > cap - o - 1u) // a sum with the length of the caller can wrap
         {
             return 0;
         }
         out[o++] = 0xFF; // payload marker
-        for (size_t i = 0; i < plen; i++)
-        {
-            out[o++] = payload[i];
-        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + o, .src = payload, .bytes = plen);
+        o += plen;
     }
     return o;
 }

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,12 +31,11 @@ EMBED_BEGIN_DECLS
 
 #define MQTTSN_ID_OCTETS 2 // TopicId, MsgId and Duration are two octets each (sec 5.3)
 
-// ---------------------------------------------------------------------------
-// Typedefs
-// ---------------------------------------------------------------------------
+#define MQTTSN_CLIENT_ID_MAX 23u // the longest ClientId (sec 5.3.1)
+#define MQTTSN_QOS_MAX 3u        // the two bits of QoS (sec 5.3.4)
 
 // ---------------------------------------------------------------------------
-// The octet moves every message is made of (pure)
+// The octet moves of each message (pure)
 // ---------------------------------------------------------------------------
 
 // Write v as the two-octet big-endian integer the wire uses (sec 5.3).
@@ -52,44 +51,66 @@ static uint16_t rd16(const uint8_t *p)
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }
 
-// Write the Length and MsgType header for a message carrying body_len octets of Message Variable
-// Part. Returns the offset the body starts at (always at least 2) and sets *total to the whole
-// message length, or 0 on overflow or a body past the 16-bit Length field. The Length value counts
-// the Length field itself: one octet while that total is at most 255, otherwise the prefix and a
-// big-endian uint16 (sec 5.2.1).
-static size_t frame_header(uint8_t *buf, size_t cap, uint8_t msg_type, size_t body_len, size_t *total)
+// Start a message: write the Length and the MsgType (sec 5.2). The Message Variable Part has fixed octets and then tail
+// octets. The result is the place of that part. It is NULL, with ok false, when the message does not fit in the buffer
+// or in the 16-bit Length. The Length counts its own field, and it has three octets for a total above 255 (sec 5.2.1).
+static uint8_t *message_begin(uint8_t msg_type, size_t fixed, size_t tail)
 {
-    size_t core = 1 + body_len; // MsgType plus the Message Variable Part
-    size_t lenfield;
-    size_t t;
-    if (1 + core <= MQTTSN_LEN1_MAX)
+    MqttsnV.n = 0u;
+    MqttsnV.ok = EMBED_FALSE;
+    uint8_t *const buf = MqttsnV.buf.out;
+    // The caller gives the length of the tail. Thus this test comes before the sum, which can wrap without it.
+    if (!buf || tail > MQTTSN_LEN_MAX)
     {
-        lenfield = 1;
-        t = 1 + core;
+        return NULL;
+    }
+    const size_t core = 1u + fixed + tail; // the MsgType and the Message Variable Part
+    const size_t lenfield = 1u + core <= MQTTSN_LEN1_MAX ? 1u : MQTTSN_LEN3_OCTETS;
+    const size_t total = lenfield + core;
+    if (total > MQTTSN_LEN_MAX || total > MqttsnV.buf.cap)
+    {
+        return NULL;
+    }
+    if (lenfield == 1u)
+    {
+        buf[0] = (uint8_t)total; // cast: 255 at most here
     }
     else
     {
-        lenfield = MQTTSN_LEN3_OCTETS;
-        t = MQTTSN_LEN3_OCTETS + core;
+        buf[0] = MQTTSN_LEN3_PREFIX;
+        wr16(buf + 1, (uint16_t)total); // cast: the test above bounds the total
     }
-    if (t > MQTTSN_LEN_MAX || t > cap)
+    buf[lenfield] = msg_type;
+    MqttsnV.n = total;
+    MqttsnV.ok = EMBED_TRUE;
+    return buf + lenfield + 1u;
+}
+
+// Measure a text of 1 to most characters. An absent, an empty or a longer text gives false, and the call has no
+// message.
+static embed_bool text_fits(const char *text, size_t most, size_t *len)
+{
+    MqttsnV.n = 0u;
+    MqttsnV.ok = EMBED_FALSE;
+    if (!text)
     {
-        return 0;
+        return EMBED_FALSE;
     }
-    size_t pos = 0;
-    if (lenfield == 1)
+    *len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = most + 1u);
+    return *len > 0u && *len <= most;
+}
+
+// Build the message that REGACK and PUBACK share: TopicId, MsgId, ReturnCode (sec 5.4.11, sec 5.4.13).
+static void build_ack(uint8_t msg_type)
+{
+    uint8_t *const body = message_begin(msg_type, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1u, 0u);
+    if (!body)
     {
-        buf[pos++] = (uint8_t)t;
+        return;
     }
-    else
-    {
-        buf[pos++] = MQTTSN_LEN3_PREFIX;
-        buf[pos++] = (uint8_t)(t >> 8);
-        buf[pos++] = (uint8_t)(t & 0xFF);
-    }
-    buf[pos++] = msg_type;
-    *total = t;
-    return pos;
+    wr16(body, MqttsnV.topic.topic_id);
+    wr16(body + MQTTSN_ID_OCTETS, MqttsnV.field.msg_id);
+    body[MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS] = MqttsnV.field.return_code;
 }
 
 // ---------------------------------------------------------------------------
@@ -99,12 +120,19 @@ static size_t frame_header(uint8_t *buf, size_t cap, uint8_t msg_type, size_t bo
 void protocore_mqttsn_make_flags(const uint8_t *work)
 {
     (void)work;
+    MqttsnV.flags.octet = 0u;
+    // A larger QoS loses its upper bits in the octet, and the document reserves TopicIdType 3 (sec 5.3.4).
+    MqttsnV.ok = MqttsnV.flags.qos <= MQTTSN_QOS_MAX && MqttsnV.flags.topic_id_type <= MQTTSN_TOPIC_SHORT;
+    if (!MqttsnV.ok)
+    {
+        return;
+    }
     uint8_t f = 0;
     if (MqttsnV.flags.dup)
     {
         f |= MQTTSN_FLAG_DUP;
     }
-    f |= (uint8_t)((MqttsnV.flags.qos << MQTTSN_FLAG_QOS_SHIFT) & MQTTSN_FLAG_QOS_MASK);
+    f |= (uint8_t)(MqttsnV.flags.qos << MQTTSN_FLAG_QOS_SHIFT); // cast: the test above bounds the value
     if (MqttsnV.flags.retain)
     {
         f |= MQTTSN_FLAG_RETAIN;
@@ -117,9 +145,8 @@ void protocore_mqttsn_make_flags(const uint8_t *work)
     {
         f |= MQTTSN_FLAG_CLEAN;
     }
-    f |= (uint8_t)(MqttsnV.flags.topic_id_type & MQTTSN_FLAG_TOPICIDTYPE_MASK);
+    f |= MqttsnV.flags.topic_id_type;
     MqttsnV.flags.octet = f;
-    MqttsnV.ok = EMBED_TRUE;
 }
 
 // ---------------------------------------------------------------------------
@@ -130,277 +157,157 @@ void protocore_mqttsn_make_flags(const uint8_t *work)
 void protocore_mqttsn_build_connect(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    const size_t cap = MqttsnV.buf.cap;
-    if (!buf || !MqttsnV.field.client_id)
+    size_t len = 0u;
+    if (!text_fits(MqttsnV.field.client_id, MQTTSN_CLIENT_ID_MAX, &len))
     {
         return;
     }
-    size_t idlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = MqttsnV.field.client_id, .cap = cap);
-    size_t total = 0;
-    size_t p = frame_header(buf, cap, MQTTSN_CONNECT, 1 + 1 + MQTTSN_ID_OCTETS + idlen, &total);
-    if (!p)
+    uint8_t *const body = message_begin(MQTTSN_CONNECT, 1u + 1u + MQTTSN_ID_OCTETS, len);
+    if (!body)
     {
         return;
     }
-    buf[p++] = MqttsnV.flags.octet;
-    buf[p++] = MQTTSN_PROTOCOL_ID;
-    wr16(buf + p, MqttsnV.field.duration);
-    p += MQTTSN_ID_OCTETS;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = MqttsnV.field.client_id, .bytes = idlen);
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    body[0] = MqttsnV.flags.octet;
+    body[1] = MQTTSN_PROTOCOL_ID;
+    wr16(body + 2, MqttsnV.field.duration);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body + 2 + MQTTSN_ID_OCTETS, .src = MqttsnV.field.client_id, .bytes = len);
 }
 
 // REGISTER: TopicId, MsgId, TopicName (sec 5.4.10).
 void protocore_mqttsn_build_register(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    const size_t cap = MqttsnV.buf.cap;
-    if (!buf || !MqttsnV.topic.topic_name)
+    size_t len = 0u;
+    if (!text_fits(MqttsnV.topic.topic_name, MQTTSN_LEN_MAX, &len))
     {
         return;
     }
-    size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = MqttsnV.topic.topic_name, .cap = cap);
-    size_t total = 0;
-    size_t p = frame_header(buf, cap, MQTTSN_REGISTER, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + nlen, &total);
-    if (!p)
+    uint8_t *const body = message_begin(MQTTSN_REGISTER, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, len);
+    if (!body)
     {
         return;
     }
-    wr16(buf + p, MqttsnV.topic.topic_id);
-    p += MQTTSN_ID_OCTETS;
-    wr16(buf + p, MqttsnV.field.msg_id);
-    p += MQTTSN_ID_OCTETS;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = MqttsnV.topic.topic_name, .bytes = nlen);
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    wr16(body, MqttsnV.topic.topic_id);
+    wr16(body + MQTTSN_ID_OCTETS, MqttsnV.field.msg_id);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS,
+               .src = MqttsnV.topic.topic_name, .bytes = len);
 }
 
 // REGACK: TopicId, MsgId, ReturnCode (sec 5.4.11).
 void protocore_mqttsn_build_regack(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    if (!buf)
-    {
-        return;
-    }
-    size_t total = 0;
-    size_t p = frame_header(buf, MqttsnV.buf.cap, MQTTSN_REGACK, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1, &total);
-    if (!p)
-    {
-        return;
-    }
-    wr16(buf + p, MqttsnV.topic.topic_id);
-    p += MQTTSN_ID_OCTETS;
-    wr16(buf + p, MqttsnV.field.msg_id);
-    p += MQTTSN_ID_OCTETS;
-    buf[p] = MqttsnV.field.return_code;
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    build_ack(MQTTSN_REGACK);
 }
 
 // PUBLISH: Flags, TopicId, MsgId, Data (sec 5.4.12).
 void protocore_mqttsn_build_publish(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
+    MqttsnV.n = 0u;
     MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
     const size_t data_len = MqttsnV.data.data_len;
-    if (!buf || (data_len && !MqttsnV.data.data))
+    if (data_len && !MqttsnV.data.data)
     {
         return;
     }
-    size_t total = 0;
-    size_t p =
-        frame_header(buf, MqttsnV.buf.cap, MQTTSN_PUBLISH, 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + data_len, &total);
-    if (!p)
+    uint8_t *const body = message_begin(MQTTSN_PUBLISH, 1u + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, data_len);
+    if (!body)
     {
         return;
     }
-    buf[p++] = MqttsnV.flags.octet;
-    wr16(buf + p, MqttsnV.topic.topic_id);
-    p += MQTTSN_ID_OCTETS;
-    wr16(buf + p, MqttsnV.field.msg_id);
-    p += MQTTSN_ID_OCTETS;
-    if (data_len)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = MqttsnV.data.data, .bytes = data_len);
-    }
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    body[0] = MqttsnV.flags.octet;
+    wr16(body + 1, MqttsnV.topic.topic_id);
+    wr16(body + 1 + MQTTSN_ID_OCTETS, MqttsnV.field.msg_id);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body + 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, .src = MqttsnV.data.data,
+               .bytes = data_len);
 }
 
 // PUBACK: TopicId, MsgId, ReturnCode (sec 5.4.13).
 void protocore_mqttsn_build_puback(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    if (!buf)
-    {
-        return;
-    }
-    size_t total = 0;
-    size_t p = frame_header(buf, MqttsnV.buf.cap, MQTTSN_PUBACK, MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS + 1, &total);
-    if (!p)
-    {
-        return;
-    }
-    wr16(buf + p, MqttsnV.topic.topic_id);
-    p += MQTTSN_ID_OCTETS;
-    wr16(buf + p, MqttsnV.field.msg_id);
-    p += MQTTSN_ID_OCTETS;
-    buf[p] = MqttsnV.field.return_code;
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    build_ack(MQTTSN_PUBACK);
 }
 
 // SUBSCRIBE naming a TopicName: Flags, MsgId, TopicName (sec 5.4.15).
 void protocore_mqttsn_build_subscribe_name(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    const size_t cap = MqttsnV.buf.cap;
-    if (!buf || !MqttsnV.topic.topic_name)
+    size_t len = 0u;
+    if (!text_fits(MqttsnV.topic.topic_name, MQTTSN_LEN_MAX, &len))
     {
         return;
     }
-    size_t nlen = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = MqttsnV.topic.topic_name, .cap = cap);
-    size_t total = 0;
-    size_t p = frame_header(buf, cap, MQTTSN_SUBSCRIBE, 1 + MQTTSN_ID_OCTETS + nlen, &total);
-    if (!p)
+    uint8_t *const body = message_begin(MQTTSN_SUBSCRIBE, 1u + MQTTSN_ID_OCTETS, len);
+    if (!body)
     {
         return;
     }
-    buf[p++] = MqttsnV.flags.octet;
-    wr16(buf + p, MqttsnV.field.msg_id);
-    p += MQTTSN_ID_OCTETS;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = MqttsnV.topic.topic_name, .bytes = nlen);
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    body[0] = MqttsnV.flags.octet;
+    wr16(body + 1, MqttsnV.field.msg_id);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body + 1 + MQTTSN_ID_OCTETS, .src = MqttsnV.topic.topic_name,
+               .bytes = len);
 }
 
 // SUBSCRIBE naming a pre-defined TopicId: Flags, MsgId, TopicId (sec 5.4.15).
 void protocore_mqttsn_build_subscribe_id(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    if (!buf)
+    uint8_t *const body = message_begin(MQTTSN_SUBSCRIBE, 1u + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, 0u);
+    if (!body)
     {
         return;
     }
-    size_t total = 0;
-    size_t p = frame_header(buf, MqttsnV.buf.cap, MQTTSN_SUBSCRIBE, 1 + MQTTSN_ID_OCTETS + MQTTSN_ID_OCTETS, &total);
-    if (!p)
-    {
-        return;
-    }
-    buf[p++] = MqttsnV.flags.octet;
-    wr16(buf + p, MqttsnV.field.msg_id);
-    p += MQTTSN_ID_OCTETS;
-    wr16(buf + p, MqttsnV.topic.topic_id);
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
+    body[0] = MqttsnV.flags.octet;
+    wr16(body + 1, MqttsnV.field.msg_id);
+    wr16(body + 1 + MQTTSN_ID_OCTETS, MqttsnV.topic.topic_id);
 }
 
-// PINGREQ, with the optional ClientId a woken sleeping client includes (sec 5.4.19, sec 6.14).
+// PINGREQ. A client that wakes from its sleep puts its ClientId into it (sec 5.4.19, sec 6.14).
 void protocore_mqttsn_build_pingreq(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    const size_t cap = MqttsnV.buf.cap;
-    if (!buf)
+    size_t len = 0u;
+    if (MqttsnV.field.client_id && !text_fits(MqttsnV.field.client_id, MQTTSN_CLIENT_ID_MAX, &len))
     {
         return;
     }
-    size_t idlen = MqttsnV.field.client_id
-                       ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = MqttsnV.field.client_id, .cap = cap)
-                       : 0;
-    size_t total = 0;
-    size_t p = frame_header(buf, cap, MQTTSN_PINGREQ, idlen, &total);
-    if (!p)
+    uint8_t *const body = message_begin(MQTTSN_PINGREQ, 0u, len);
+    if (body)
     {
-        return;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = body, .src = MqttsnV.field.client_id, .bytes = len);
     }
-    if (idlen)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + p, .src = MqttsnV.field.client_id, .bytes = idlen);
-    }
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
 }
 
-// DISCONNECT, carrying the sleep Duration when asked (sec 5.4.21, sec 6.14).
+// DISCONNECT. A client that goes to sleep puts the Duration into it (sec 5.4.21, sec 6.14).
 void protocore_mqttsn_build_disconnect(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    if (!buf)
+    uint8_t *const body = message_begin(MQTTSN_DISCONNECT, MqttsnV.field.with_duration ? MQTTSN_ID_OCTETS : 0u, 0u);
+    if (body && MqttsnV.field.with_duration)
     {
-        return;
+        wr16(body, MqttsnV.field.duration);
     }
-    size_t total = 0;
-    size_t p = frame_header(buf, MqttsnV.buf.cap, MQTTSN_DISCONNECT, MqttsnV.field.with_duration ? MQTTSN_ID_OCTETS : 0,
-                            &total);
-    if (!p)
-    {
-        return;
-    }
-    if (MqttsnV.field.with_duration)
-    {
-        wr16(buf + p, MqttsnV.field.duration);
-    }
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
 }
 
 // SEARCHGW: Radius (sec 5.4.2).
 void protocore_mqttsn_build_searchgw(const uint8_t *work)
 {
     (void)work;
-    MqttsnV.n = 0;
-    MqttsnV.ok = EMBED_FALSE;
-    uint8_t *buf = MqttsnV.buf.out;
-    if (!buf)
+    uint8_t *const body = message_begin(MQTTSN_SEARCHGW, 1u, 0u);
+    if (body)
     {
-        return;
+        body[0] = MqttsnV.field.radius;
     }
-    size_t total = 0;
-    size_t p = frame_header(buf, MqttsnV.buf.cap, MQTTSN_SEARCHGW, 1, &total);
-    if (!p)
-    {
-        return;
-    }
-    buf[p] = MqttsnV.field.radius;
-    MqttsnV.n = total;
-    MqttsnV.ok = EMBED_TRUE;
 }
 
 // ---------------------------------------------------------------------------
 // Parsers
 // ---------------------------------------------------------------------------
 
-// The Length and MsgType at the head of the buffer, and the Message Variable Part behind them
-// (sec 5.2). n reports the whole message length so the caller can advance.
+// Read the Length and the MsgType at the head of the buffer, and find the Message Variable Part behind them (sec 5.2).
+// n has the length of the whole message. Thus the caller can go to the next one.
 void protocore_mqttsn_parse_header(const uint8_t *work)
 {
     (void)work;
