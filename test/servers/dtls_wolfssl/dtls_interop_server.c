@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // DTLS 1.3 real-peer interop harness: a tiny UDP server that wraps the library's transport-neutral
@@ -14,10 +14,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
+#include "os_error.h"               // os_error: the code of the OS call that failed
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <arpa/inet.h>
-#include <cerrno> // errno: the code of the OS call that failed
-#include <cstdint>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -112,7 +111,7 @@ int main(int argc, char **argv)
     a.sin_port = htons(port);
     if (bind(fd, (sockaddr *)&a, sizeof a) < 0)
     {
-        protocore_console_fail("bind", errno);
+        protocore_console_fail("bind", os_error());
         return 2;
     }
     ([&]() -> size_t {

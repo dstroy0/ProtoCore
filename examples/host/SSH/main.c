@@ -42,13 +42,6 @@
 
 #if defined(__linux__) || defined(_WIN32)
 
-#if defined(__linux__)
-#include <time.h> // The monotonic clock and the sleep of POSIX: clock_gettime and nanosleep.
-#endif
-
-#include <stdio.h>  // The file of the RSA host key: fopen, fread and fclose.
-#include <stdlib.h> // The pins of the public keys and the file of the RSA host key: getenv.
-
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The text compares and lengths: cellul.eq and cellul.len.
@@ -102,27 +95,13 @@ static void ssh_host_say(const char *text)
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
 static uint32_t ssh_host_now_ms(void)
 {
-#if defined(_WIN32)
-    // Explicit cast keeps the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)GetTickCount64();
-#else
-    struct timespec now = {0};
-    (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits. Unsigned arithmetic is modulo 2^32, and so the sum has the low 32 bits of
-    // the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)now.tv_sec * 1000u + (uint32_t)(now.tv_nsec / 1000000L);
-#endif
+    return protocore_platform_monotonic_ms();
 }
 
 // Waits about one millisecond, the gap between two loops.
 static void ssh_host_gap(void)
 {
-#if defined(_WIN32)
-    Sleep(1u);
-#else
-    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
-    (void)nanosleep(&gap, NULL);
-#endif
+    protocore_platform_wait_ms(1u);
 }
 
 // The password check of the example: admin / s3cret.
@@ -252,13 +231,20 @@ static embed_bool ssh_host_rsa_key(const char *path)
     {
         return EMBED_TRUE;
     }
-    FILE *const file = fopen(path, "rb");
-    if (file == NULL)
+    const intptr_t file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
+    if (file == -1)
     {
         return EMBED_FALSE;
     }
-    const size_t len = fread(ssh_host_rsa_der, 1u, sizeof(ssh_host_rsa_der), file);
-    (void)fclose(file);
+    size_t len = 0u;
+    int32_t got = 1;
+    while (got > 0 && len < sizeof(ssh_host_rsa_der))
+    {
+        // Explicit cast narrows the room, which the buffer above holds far below 4 GiB
+        got = protocore_platform_file_read(file, ssh_host_rsa_der + len, (uint32_t)(sizeof(ssh_host_rsa_der) - len));
+        len += got > 0 ? (size_t)got : 0u;
+    }
+    protocore_platform_file_close(file);
     embed_bool stored = EMBED_FALSE;
     if (len > 0u && len <= SSH_RSA_KEY_DER_MAX)
     {
@@ -273,6 +259,13 @@ static embed_bool ssh_host_rsa_key(const char *path)
     return SshRsaV.n == 0;
 }
 
+// The value of the environment variable @p name, or NULL where the environment has none. The next call writes over it.
+static const char *ssh_host_env(const char *name)
+{
+    static char value[4096];
+    return protocore_platform_env_get(name, value, sizeof(value)) ? value : NULL;
+}
+
 int main(int argc, char **argv)
 {
     const char *const name = argc > 1 ? argv[1] : "pctap0";
@@ -285,7 +278,7 @@ int main(int argc, char **argv)
     (void)protocore_net_set_addr4(SSH_HOST_ADDRESS, SSH_HOST_MASK, 0u);
 
     // --- SSH: the host keys, the password and key checks, the echo, and the listener on :22 ---
-    if (!ssh_host_read_pins(getenv("PROTOCORE_SSH_KEY_PINS")))
+    if (!ssh_host_read_pins(ssh_host_env("PROTOCORE_SSH_KEY_PINS")))
     {
         ssh_host_say("ssh: PROTOCORE_SSH_KEY_PINS needs up to 4 ascending pins of 64 hex digits each\n");
         return 1;
@@ -296,7 +289,7 @@ int main(int argc, char **argv)
         ssh_host_say("ssh: a host key did not install\n");
         return 1;
     }
-    if (!ssh_host_rsa_key(getenv("PROTOCORE_SSH_RSA_KEY")))
+    if (!ssh_host_rsa_key(ssh_host_env("PROTOCORE_SSH_RSA_KEY")))
     {
         ssh_host_say("ssh: PROTOCORE_SSH_RSA_KEY needs a file with the DER of an RSA-2048 private key\n");
         return 1;

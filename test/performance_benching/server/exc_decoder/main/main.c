@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ESP32 panic / exception decoder (server/exc_decoder):
@@ -24,10 +24,6 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
 #include "server/core/exc_decoder/exc_decoder.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t exc_decoder_work[16]; // the borrow an entry takes; Exc never reads it
 
@@ -80,7 +76,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("exc_decoder");
 
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile size_t sinksz = 0;
 
         DBENCH_BULK("Exc.parse (full dump)", 20000, PANIC_LEN, sinkb ^= exc_parse(PANIC, &info_full));

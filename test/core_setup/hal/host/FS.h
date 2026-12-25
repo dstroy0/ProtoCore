@@ -7,10 +7,6 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h"
-#include <stddef.h>
-#include <stdint.h>
-
-#include <time.h>
 
 namespace fs
 {
@@ -209,7 +205,7 @@ class File
     size_t _size;
     size_t _pos;
     embed_bool _open;
-    time_t _mtime;
+    long _mtime;
     // Tree-mode extensions (all null/false in legacy mode).
     MockNode *_wnode;   ///< write target node (tree open "w"/"a")
     embed_bool _is_dir; ///< this File is a directory
@@ -222,7 +218,7 @@ class File
     {
         _dir[0] = '\0';
     }
-    File(const uint8_t *data, size_t size, time_t mtime = 0)
+    File(const uint8_t *data, size_t size, long mtime = 0)
         : _data(data), _size(size), _pos(0), _open(EMBED_TRUE), _mtime(mtime), _wnode(NULL), _is_dir(EMBED_FALSE),
           _cursor(0)
     {
@@ -339,7 +335,7 @@ class File
     {
         return _size;
     }
-    time_t getLastWrite() const
+    long getLastWrite() const
     {
         return _mtime;
     }
@@ -366,7 +362,7 @@ struct MockFsEntry
     const char *path;
     const uint8_t *data;
     size_t size;
-    time_t mtime;
+    long mtime;
 };
 
 inline MockFsEntry *_mock_entries()
@@ -380,7 +376,7 @@ inline int &_mock_entry_count()
     return n;
 }
 
-inline void mock_fs_add(const char *path, const uint8_t *data, size_t size, time_t mtime = 0)
+inline void mock_fs_add(const char *path, const uint8_t *data, size_t size, long mtime = 0)
 {
     int &n = _mock_entry_count();
     if (n < 16)
@@ -392,7 +388,7 @@ inline void mock_fs_add(const char *path, const uint8_t *data, size_t size, time
         n++;
     }
 }
-inline void mock_fs_add(const char *path, const char *text, time_t mtime = 0)
+inline void mock_fs_add(const char *path, const char *text, long mtime = 0)
 {
     mock_fs_add(path, (const uint8_t *)(text),
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (text), .cap = MMGR_CARCER_MAX), mtime);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OIDC RS256 ID-token verifier (services/security/oidc): the pure
@@ -33,10 +33,6 @@
 #include "services/security/oidc/oidc.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // --- known-good RS256 vectors, copied verbatim from test/test_oidc/test_oidc.cpp ---
 // A valid RSA-2048 RS256 ID token (kid "test-key-1") whose signature verifies against K_JWKS.
 static const char *K_TOK_VALID =
@@ -63,8 +59,8 @@ void dbench_run(void)
     // Pre-resolve the signing key once so pc_oidc_verify_with_key benches the crypto path in
     // isolation (the JWKS scan/decode is timed separately by pc_oidc_jwks_find below).
     protocore_oidc_key key;
-    key.loaded = false;
-    bool key_ok = pc_oidc_jwks_find(K_JWKS, "test-key-1", &key);
+    key.loaded = EMBED_FALSE;
+    embed_bool key_ok = pc_oidc_jwks_find(K_JWKS, "test-key-1", &key);
 
     const size_t tok_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (K_TOK_VALID), .cap = MMGR_CARCER_MAX);
     char kid[PROTOCORE_OIDC_KID_LEN];

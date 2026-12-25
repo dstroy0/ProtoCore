@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The key and signature vectors of the SSH key suite. Each one comes from an RFC. The RFCs are RFC 8032 sec 7.1 TEST 2
@@ -10,7 +10,7 @@
 #ifndef PROTOCORE_TEST_SSH_KEY_VECTORS_H
 #define PROTOCORE_TEST_SSH_KEY_VECTORS_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 static const uint8_t ED25519_MSG[1] = {
     0x72u,

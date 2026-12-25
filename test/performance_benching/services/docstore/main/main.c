@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the docstore JSON document store (services/storage/docstore): put
@@ -29,10 +29,6 @@
 #include "services/storage/docstore/docstore.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // RAM-backed WalDev (same shape as test/test_docstore/test_docstore.cpp's RamDisk) - satisfies the WAL's
 // block-device seam with a plain buffer instead of a real FS/SD transaction.
 typedef struct RamDisk
@@ -61,9 +57,9 @@ static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
-static bool ram_sync(void *)
+static embed_bool ram_sync(void *)
 {
-    return true; // RAM has no durability barrier to wait on
+    return EMBED_TRUE; // RAM has no durability barrier to wait on
 }
 static WalDev dev_over(RamDisk *d)
 {
@@ -83,7 +79,7 @@ static WalStore g_wal;
 static protocore_dbm g_db;
 static protocore_doc_store g_ds;
 
-static bool put_s(const char *id, const char *json)
+static embed_bool put_s(const char *id, const char *json)
 {
     return protocore_docstore_put(
         &g_ds, id, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (id), .cap = MMGR_CARCER_MAX),
@@ -127,7 +123,7 @@ void dbench_run(void)
 
         DBENCH_BANNER("docstore");
 
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile long sinkl = 0;
         volatile uint32_t sinku = 0;
 

@@ -1,11 +1,11 @@
 #pragma once
+
+#include "ports/host/host_os.h" // the wait of the host
 // Host mock for freertos/task.h, paired with the FreeRTOS.h / queue.h mocks. The transport's
 // tcpip-thread self-detection (TaskHandle_t / xTaskGetCurrentTaskHandle, used by protocore_tcp_marshal)
 // is compiled only inside ARDUINO-guarded code. Thus on the host this header just has to resolve the
 // #include; the type + stub are provided for completeness so any future host reference still links.
 #include "freertos/FreeRTOS.h"
-#include <errno.h> // EINTR: a signal can cut a sleep short
-#include <time.h>  // nanosleep: the tick delay below is a real one
 
 typedef void *TaskHandle_t;
 
@@ -26,13 +26,7 @@ typedef void (*TaskFunction_t)(void *);
 /// interval measures the one the device would take and not zero.
 static inline void vTaskDelay(TickType_t ticks)
 {
-    struct timespec ts;
-    ts.tv_sec = (time_t)(ticks / 1000u);
-    ts.tv_nsec = (long)((ticks % 1000u) * 1000000u);
-    while (nanosleep(&ts, &ts) != 0 && errno == EINTR)
-    {
-        // a signal cut the sleep short; ts carries what is left
-    }
+    protocore_platform_wait_ms(ticks);
 }
 
 /// Record nothing and run nothing; the task body is entered only on silicon.

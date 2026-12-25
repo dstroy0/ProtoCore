@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -44,9 +44,9 @@ typedef struct
 #define SHA256_OFF_RX (SHA256_OFF_CTX + sizeof(Sha256Ctx))
 #define SHA256_OFF_TX (SHA256_OFF_RX + PROTOCORE_SHA256_BLOCK_LEN)
 #define SHA256_OFF_STATE (SHA256_OFF_TX + PROTOCORE_SHA256_BLOCK_LEN)
-static_assert(SHA256_OFF_STATE + sizeof(uint32_t) * 8 <= PROTOCORE_SHA256_BORROW,
-              "PROTOCORE_SHA256_BORROW is short of the context, the two blocks and the state copy - "
-              "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(SHA256_OFF_STATE + sizeof(uint32_t) * 8 <= PROTOCORE_SHA256_BORROW,
+                    "PROTOCORE_SHA256_BORROW is short of the context, the two blocks and the state copy - "
+                    "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. The offset is a compile-time constant, so that is
@@ -59,12 +59,12 @@ static_assert(SHA256_OFF_STATE + sizeof(uint32_t) * 8 <= PROTOCORE_SHA256_BORROW
 // a silent slow path on one that does not, and no diagnostic on either.
 //
 // Only the cast regions need one. SHA256_RX and SHA256_TX stay uint8_t*, which has no requirement.
-static_assert(SHA256_OFF_CTX % _Alignof(Sha256Ctx) == 0,
-              "SHA256_OFF_CTX is not a multiple of alignof(Sha256Ctx) - SHA256_CTX() would return a "
-              "misaligned pointer; pad the region ahead of it");
-static_assert(SHA256_OFF_STATE % _Alignof(uint32_t) == 0,
-              "SHA256_OFF_STATE is not a multiple of alignof(uint32_t) - SHA256_FS() would return a "
-              "misaligned pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(SHA256_OFF_CTX % _Alignof(Sha256Ctx) == 0,
+                    "SHA256_OFF_CTX is not a multiple of alignof(Sha256Ctx) - SHA256_CTX() would return a "
+                    "misaligned pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(SHA256_OFF_STATE % _Alignof(uint32_t) == 0,
+                    "SHA256_OFF_STATE is not a multiple of alignof(uint32_t) - SHA256_FS() would return a "
+                    "misaligned pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define SHA256_CTX(w)                                                                                                  \

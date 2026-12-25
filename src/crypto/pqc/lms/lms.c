@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -39,10 +39,11 @@
 #define LMS_OFF_NODE (LMS_OFF_KEY + PROTOCORE_HBS_MAX_N)
 #define LMS_OFF_PREFIX (LMS_OFF_NODE + PROTOCORE_HBS_MAX_N)
 #define LMS_PREFIX_LEN (PROTOCORE_LMS_I_LEN + 6u)
-static_assert(LMS_OFF_PREFIX + LMS_PREFIX_LEN <= PROTOCORE_LMS_BORROW,
-              "PROTOCORE_LMS_BORROW is short of the two hash regions and the chain values - raise it in "
-              "feature_en_error.h");
-static_assert(LMS_OFF_INNER % 8u == 0u, "LMS_OFF_INNER is not a multiple of 8 - the inner hash context is misaligned");
+EMBED_STATIC_ASSERT(LMS_OFF_PREFIX + LMS_PREFIX_LEN <= PROTOCORE_LMS_BORROW,
+                    "PROTOCORE_LMS_BORROW is short of the two hash regions and the chain values - raise it in "
+                    "feature_en_error.h");
+EMBED_STATIC_ASSERT(LMS_OFF_INNER % 8u == 0u,
+                    "LMS_OFF_INNER is not a multiple of 8 - the inner hash context is misaligned");
 
 #define LMS_OUTER(w) ((w) + LMS_OFF_OUTER)
 #define LMS_INNER(w) ((w) + LMS_OFF_INNER)

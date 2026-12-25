@@ -817,7 +817,7 @@ static const mmgr_field DIAG_DOC[] = {
 
 // Worst case: every flag rendering as the longer "false", every size at a uint32_t's ten digits.
 #define PROTOCORE_PLAINTEXT_WORK_DIAG 975
-static_assert(PROTOCORE_PLAINTEXT_WORK_DIAG <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "diag document exceeds the arena");
+EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_DIAG <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "diag document exceeds the arena");
 
 void diag(uint8_t slot_id)
 {

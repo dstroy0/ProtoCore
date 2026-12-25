@@ -28,8 +28,8 @@
 
 EMBED_BEGIN_DECLS
 
-static_assert(sizeof(IpFamily) == 1, "IpFamily must stay one byte (EMBED_ENUM_BYTE); "
-                                     "protocore_ip is embedded wherever an address is stored");
+EMBED_STATIC_ASSERT(sizeof(IpFamily) == 1, "IpFamily must stay one byte (EMBED_ENUM_BYTE); "
+                                           "protocore_ip is embedded wherever an address is stored");
 
 /** @brief The scope of an address, from the smallest reach to the largest. */
 EMBED_ENUM_BYTE(protocore_ip_scope,
@@ -40,7 +40,7 @@ EMBED_ENUM_BYTE(protocore_ip_scope,
                 PROTOCORE_IP_SCOPE_MULTICAST,       ///< 224.0.0.0/4 / ff00::/8
                 PROTOCORE_IP_SCOPE_GLOBAL,          ///< globally routable unicast
 );
-static_assert(sizeof(protocore_ip_scope) == 1, "protocore_ip_scope must stay one byte (EMBED_ENUM_BYTE)");
+EMBED_STATIC_ASSERT(sizeof(protocore_ip_scope) == 1, "protocore_ip_scope must stay one byte (EMBED_ENUM_BYTE)");
 
 /** @brief The octets of the longest address text of RFC 4291, with its NUL. */
 #define PROTOCORE_IP_STR_MAX 46

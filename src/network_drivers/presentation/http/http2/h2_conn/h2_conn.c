@@ -76,17 +76,17 @@ typedef struct
 #define H2_CONN_OFF_HSCRATCH (H2_CONN_OFF_HBLOCK + PROTOCORE_H2_HDR_BLOCK)
 #define H2_CONN_OFF_FHDR (H2_CONN_OFF_HSCRATCH + PROTOCORE_H2_HDR_BLOCK)
 #define H2_CONN_OFF_CTL (H2_CONN_OFF_FHDR + PROTOCORE_H2_FRAME_HDR_CAP)
-static_assert(H2_CONN_OFF_CTL + H2_CTL_FRAME_MAX <= PROTOCORE_H2_CONN_BORROW,
-              "PROTOCORE_H2_CONN_BORROW is short of one connection - raise PROTOCORE_H2_CONN_RECORD"
-              " in protocore_config.h, which sums it into its arena");
+EMBED_STATIC_ASSERT(H2_CONN_OFF_CTL + H2_CTL_FRAME_MAX <= PROTOCORE_H2_CONN_BORROW,
+                    "PROTOCORE_H2_CONN_BORROW is short of one connection - raise PROTOCORE_H2_CONN_RECORD"
+                    " in protocore_config.h, which sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(H2_CONN_OFF_CTX % _Alignof(H2ConnCtx) == 0,
-              "H2_CONN_OFF_CTX is not a multiple of alignof(H2ConnCtx) - H2_CONN_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(H2_CONN_OFF_CTX % _Alignof(H2ConnCtx) == 0,
+                    "H2_CONN_OFF_CTX is not a multiple of alignof(H2ConnCtx) - H2_CONN_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define H2_CONN_CTX(w)                                                                                                 \
@@ -848,8 +848,8 @@ static embed_bool h2_recv_run(uint8_t *work, const uint8_t *data, size_t len)
 
 // The region that takes each frame of an answer. The decode of a header block uses it only during its own call.
 #define H2_ANSWER_PART (PROTOCORE_H2_HDR_BLOCK - H2_FRAME_HEADER_LEN)
-static_assert(PROTOCORE_H2_HDR_BLOCK > H2_FRAME_HEADER_LEN && PROTOCORE_H2_HDR_BLOCK <= PROTOCORE_H2_MAX_FRAME,
-              "PROTOCORE_H2_HDR_BLOCK holds a frame of an answer, and each peer takes a frame of 16384 octets");
+EMBED_STATIC_ASSERT(PROTOCORE_H2_HDR_BLOCK > H2_FRAME_HEADER_LEN && PROTOCORE_H2_HDR_BLOCK <= PROTOCORE_H2_MAX_FRAME,
+                    "PROTOCORE_H2_HDR_BLOCK holds a frame of an answer, and each peer takes a frame of 16384 octets");
 
 // Put the header of a frame in front of the payload in the region, and send both in one write. Thus TLS puts them in
 // one record.

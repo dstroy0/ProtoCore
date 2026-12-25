@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -35,9 +35,9 @@ struct SouthboundStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SOUTHBOUND_OFF_CTX 0u
-static_assert(SOUTHBOUND_OFF_CTX + sizeof(struct SouthboundStorage) <= PROTOCORE_SOUTHBOUND_BORROW,
-              "PROTOCORE_SOUTHBOUND_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SOUTHBOUND_OFF_CTX + sizeof(struct SouthboundStorage) <= PROTOCORE_SOUTHBOUND_BORROW,
+                    "PROTOCORE_SOUTHBOUND_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define SOUTHBOUND_CTX(w)                                                                                              \

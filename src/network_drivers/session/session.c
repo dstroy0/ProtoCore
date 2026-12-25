@@ -67,9 +67,9 @@ struct SessionStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SESSION_OFF_CTX 0u
-static_assert(SESSION_OFF_CTX + sizeof(struct SessionStorage) <= PROTOCORE_SESSION_BORROW,
-              "PROTOCORE_SESSION_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SESSION_OFF_CTX + sizeof(struct SessionStorage) <= PROTOCORE_SESSION_BORROW,
+                    "PROTOCORE_SESSION_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define SESSION_CTX(w)                                                                                                 \
@@ -233,7 +233,7 @@ static inline void dispatch_event(const TcpEvt *evt)
     }
 }
 
-static_assert(MAX_CONNS <= 32, "a mask of 32 bits has one bit for each connection");
+EMBED_STATIC_ASSERT(MAX_CONNS <= 32, "a mask of 32 bits has one bit for each connection");
 
 // How connection @p slot of this worker ended: EVT_DISCONNECT, EVT_ERROR, or 0.
 static uint8_t end_of(uint8_t slot)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -227,7 +227,7 @@ typedef struct
     void (*const build_failure)(const uint8_t *work);
     void (*const build_success)(const uint8_t *work);
     void (*const handle_request)(const uint8_t *work);
-    void (*const handle_info_response)(uint8_t *work);
+    void (*const handle_info_response)(const uint8_t *work);
     void (*const dispatch)(uint8_t *work);
 } SshAuthNs;
 
@@ -315,7 +315,7 @@ void protocore_ssh_auth_handle_request(const uint8_t *work);
  *
  * @post SshAuthV.i32: 0 if the call made a response (check the message type), -1 on parse error / no exchange pending.
  */
-void protocore_ssh_auth_handle_info_response(uint8_t *work);
+void protocore_ssh_auth_handle_info_response(const uint8_t *work);
 #endif
 /** @brief Dispatch messages 50 to 79; 80 and above need authentication (RFC 4252 sec 6). */
 void protocore_ssh_auth_dispatch(uint8_t *work);

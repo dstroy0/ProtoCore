@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,11 +20,11 @@
 #include "crypto/pqc/pqc_prehash/pqc_prehash.h"
 #include "memoria_operor/memoria_operor.h"
 
-static_assert(PROTOCORE_SHA256_BORROW <= PROTOCORE_PQC_PREHASH_BORROW &&
-                  PROTOCORE_SHA384_BORROW <= PROTOCORE_PQC_PREHASH_BORROW &&
-                  PROTOCORE_SHA512_BORROW <= PROTOCORE_PQC_PREHASH_BORROW &&
-                  PROTOCORE_SHA3_BORROW <= PROTOCORE_PQC_PREHASH_BORROW,
-              "PROTOCORE_PQC_PREHASH_BORROW is short of a hash borrow - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(PROTOCORE_SHA256_BORROW <= PROTOCORE_PQC_PREHASH_BORROW &&
+                        PROTOCORE_SHA384_BORROW <= PROTOCORE_PQC_PREHASH_BORROW &&
+                        PROTOCORE_SHA512_BORROW <= PROTOCORE_PQC_PREHASH_BORROW &&
+                        PROTOCORE_SHA3_BORROW <= PROTOCORE_PQC_PREHASH_BORROW,
+                    "PROTOCORE_PQC_PREHASH_BORROW is short of a hash borrow - raise it in feature_en_error.h");
 
 // The last octet of the OID, the digest length, and the strength of each hash. The strength is the lower of the
 // collision and the second preimage strengths, in bits (SP 800-107 sec 4.1 and 5, FIPS 202 Table 4).

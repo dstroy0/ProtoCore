@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ATC field-I/O interop snapshot codec (services/machine_tool/atc):
@@ -21,21 +21,17 @@
 #include "device_bench.h"
 #include "services/machine_tool/atc/atc.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // A small, realistic field-I/O table (detectors as inputs, phase drivers as outputs) - the
     // same shape used in test/test_atc/test_atc.cpp's test_snapshot_json().
     static AtcPoint pts[] = {
-        {"det.1", false, 1},         // input
-        {"det.2", false, 0},         // input
-        {"phase.1.green", true, 0},  // output
-        {"phase.1.yellow", true, 0}, // output
-        {"phase.2.green", true, 0},  // output
-        {"phase.2.red", true, 1},    // output
+        {"det.1", EMBED_FALSE, 1},         // input
+        {"det.2", EMBED_FALSE, 0},         // input
+        {"phase.1.green", EMBED_TRUE, 0},  // output
+        {"phase.1.yellow", EMBED_TRUE, 0}, // output
+        {"phase.2.green", EMBED_TRUE, 0},  // output
+        {"phase.2.red", EMBED_TRUE, 1},    // output
     };
     AtcFieldIo io = {pts, sizeof(pts) / sizeof(pts[0])};
 
@@ -51,7 +47,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("atc");
         volatile size_t sinkz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile uint8_t sink8 = 0;
 
         DBENCH_BULK("protocore_atc_snapshot_json", 20000, snap_len,

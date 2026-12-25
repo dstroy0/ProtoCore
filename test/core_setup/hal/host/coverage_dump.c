@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -12,8 +12,14 @@
 
 #if defined(__linux__)
 
-#include <signal.h>
+#include <sys/syscall.h> // SYS_rt_sigaction: the call of the kernel that installs a handler
 #include <unistd.h>
+
+#include "ports/host/host_os.h" // protocore_kernel_call
+
+#define COVERAGE_SIGNAL_INT 2L          // SIGINT of the kernel
+#define COVERAGE_SIGNAL_TERM 15L        // SIGTERM of the kernel
+#define COVERAGE_HAS_RESTORER 0x4000000 // SA_RESTORER of the kernel: the field restorer has an address
 
 // The gcov runtime: it writes the counters of each instrumented object to its .gcda file.
 extern void __gcov_dump(void);
@@ -29,11 +35,16 @@ static void coverage_dump_stop(int signal_number)
 // The process installs the handler before main runs.
 __attribute__((constructor)) static void coverage_dump_install(void)
 {
-    struct sigaction action = {0};
-    action.sa_handler = coverage_dump_stop;
-    (void)sigemptyset(&action.sa_mask);
-    (void)sigaction(SIGTERM, &action, NULL);
-    (void)sigaction(SIGINT, &action, NULL);
+    // The form of the kernel. The handler ends the process, thus nothing runs the restorer.
+    const struct
+    {
+        void (*handler)(int);
+        unsigned long flags;
+        void (*restorer)(int);
+        uint64_t mask;
+    } action = {coverage_dump_stop, COVERAGE_HAS_RESTORER, coverage_dump_stop, 0u};
+    (void)protocore_kernel_call(SYS_rt_sigaction, COVERAGE_SIGNAL_TERM, &action, NULL, sizeof(action.mask));
+    (void)protocore_kernel_call(SYS_rt_sigaction, COVERAGE_SIGNAL_INT, &action, NULL, sizeof(action.mask));
 }
 
 #endif // __linux__

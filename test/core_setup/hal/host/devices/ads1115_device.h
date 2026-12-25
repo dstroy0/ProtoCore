@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: TI ADS1113/ADS1114/ADS1115 16-bit delta-sigma ADC.
@@ -27,7 +27,7 @@
 
 #include "protocore_net_host.h" // protocore_bus_host_attach
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // 8.1.1: the address pointer values, which are also the register file's indices.
 #define PROTOCORE_ADS1115_DEV_CONVERSION 0u

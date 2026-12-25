@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -125,7 +125,7 @@ void protocore_snmp_ber_put_integer(const uint8_t *work)
     BerEnc *e = SnmpBerV.enc;
     // A long has 8 octets at most. Its eighth shift leaves 0 or -1 with the sign in tmp[7]. Thus the loop ends by the
     // eighth octet, and it does not need a test of k.
-    static_assert(sizeof(long) <= 8u, "put_integer keeps at most eight octets of a long");
+    EMBED_STATIC_ASSERT(sizeof(long) <= 8u, "put_integer keeps at most eight octets of a long");
     uint8_t tmp[8];
     int k = 0;
     long val = SnmpBerV.tlv.ival;
@@ -152,7 +152,7 @@ void protocore_snmp_ber_put_uint(const uint8_t *work)
     BerEnc *e = SnmpBerV.enc;
     // val is 64 bits wide. Thus it reaches 0 by the eighth shift, and the loop writes at most eight octets. The ninth
     // octet holds the 0x00 that keeps the top bit from a sign.
-    static_assert(sizeof(embed_u64) == 8u, "put_uint keeps at most eight value octets");
+    EMBED_STATIC_ASSERT(sizeof(embed_u64) == 8u, "put_uint keeps at most eight value octets");
     uint8_t tmp[9];
     int k = 0;
     embed_u64 val = SnmpBerV.tlv.uval;

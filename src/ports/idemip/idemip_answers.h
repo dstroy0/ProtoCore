@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -27,10 +27,8 @@
 #ifndef PROTOCORE_VENDOR_IDEMIP_ANSWERS_H
 #define PROTOCORE_VENDOR_IDEMIP_ANSWERS_H
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include "embed_atomic.h"              // embed_atomic_u32: the done word of a marshaled call
+#include "embed_types.h"               // the widths of the values
 #include "shared/ip/ip_form/ip_form.h" // protocore_ip: the address of the stack
 
 #ifdef __cplusplus

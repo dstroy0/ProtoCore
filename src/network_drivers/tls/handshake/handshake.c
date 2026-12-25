@@ -39,20 +39,21 @@
 #define PROTOCORE_TLS_CONN_BORROW                                                                                      \
     ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + PROTOCORE_TLS_CONN_REC_CAP + PROTOCORE_TLS_CONN_TERMS_CAP +                  \
      PROTOCORE_TLS_CONN_STATE_CAP + PROTOCORE_TLS_CONN_PEERKEY_CAP + PROTOCORE_TLS_CONN_KEM_CAP)
-static_assert(PROTOCORE_WORK_TLS_CONN >= (size_t)MAX_TLS_CONNS * PROTOCORE_TLS_CONN_BORROW,
-              "PROTOCORE_WORK_TLS_CONN must cover one TX + RX + terms + state borrow per TLS connection: raise it in "
-              "protocore_config.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_WORK_TLS_CONN >= (size_t)MAX_TLS_CONNS * PROTOCORE_TLS_CONN_BORROW,
+    "PROTOCORE_WORK_TLS_CONN must cover one TX + RX + terms + state borrow per TLS connection: raise it in "
+    "protocore_config.h");
 
 // The work bytes of the Ed25519 signature of the CertificateVerify and of each X25519 of the key share. The two take
 // the region in turn. Thus it has the size of the wider borrow.
 #define TLS_SIGN_WORK                                                                                                  \
     ((size_t)PROTOCORE_ED25519_BORROW > (size_t)PROTOCORE_CURVE25519_BORROW ? (size_t)PROTOCORE_ED25519_BORROW         \
                                                                             : (size_t)PROTOCORE_CURVE25519_BORROW)
-static_assert(PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PROTOCORE_TLS13_KS_BORROW +
-                      TLS_SIGN_WORK <=
-                  PROTOCORE_TLS_CONN_STATE_CAP,
-              "PROTOCORE_TLS_CONN_STATE_CAP must cover the transcript's working bytes, the parsed ClientHello, the "
-              "key schedule and the work bytes of Ed25519 and X25519: raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PROTOCORE_TLS13_KS_BORROW + TLS_SIGN_WORK <=
+        PROTOCORE_TLS_CONN_STATE_CAP,
+    "PROTOCORE_TLS_CONN_STATE_CAP must cover the transcript's working bytes, the parsed ClientHello, the "
+    "key schedule and the work bytes of Ed25519 and X25519: raise it in protocore_config.h");
 
 // Offsets into the one borrow.
 #define TLS_OFF_TX 0
@@ -72,10 +73,10 @@ static_assert(PROTOCORE_TLS13_TRANSCRIPT_BORROW + sizeof(Tls13ClientHello) + PRO
 #define TLS_KEM_SHARE_LEN ((size_t)MLKEM768_CT_BYTES + TLS_X25519_SHARE_LEN)
 #define TLS_KEM_SECRET TLS_KEM_SHARE_LEN
 #define TLS_KEM_SECRET_LEN ((size_t)MLKEM768_SS_BYTES + TLS_X25519_SHARE_LEN)
-static_assert(TLS_KEM_SECRET + TLS_KEM_SECRET_LEN <= PROTOCORE_TLS_CONN_KEM_CAP,
-              "PROTOCORE_TLS_CONN_KEM_CAP must hold the share and the secret of X25519MLKEM768");
-static_assert(TLS_SIGN_WORK >= (size_t)PROTOCORE_MLKEM_BORROW,
-              "the sign work of a connection must hold the work of ML-KEM-768 Encaps");
+EMBED_STATIC_ASSERT(TLS_KEM_SECRET + TLS_KEM_SECRET_LEN <= PROTOCORE_TLS_CONN_KEM_CAP,
+                    "PROTOCORE_TLS_CONN_KEM_CAP must hold the share and the secret of X25519MLKEM768");
+EMBED_STATIC_ASSERT(TLS_SIGN_WORK >= (size_t)PROTOCORE_MLKEM_BORROW,
+                    "the sign work of a connection must hold the work of ML-KEM-768 Encaps");
 #define TLS_SERVER_SHARE_MAX TLS_KEM_SHARE_LEN
 #else
 #define TLS_SERVER_SHARE_MAX ((size_t)TLS_X25519_SHARE_LEN)
@@ -85,8 +86,8 @@ static_assert(TLS_SIGN_WORK >= (size_t)PROTOCORE_MLKEM_BORROW,
 // octets, then pre_shared_key (6), key_share (8 and the share) and supported_versions (6). A HelloRetryRequest with no
 // cookie has 88 octets, and a message_hash has 52 (sec 4.4.1). Thus TX holds each of the three.
 #define TLS_SERVER_HELLO_MAX (96u + TLS_SERVER_SHARE_MAX)
-static_assert(PROTOCORE_TLS_CONN_MSG_CAP >= TLS_SERVER_HELLO_MAX,
-              "PROTOCORE_TLS_CONN_MSG_CAP must hold the largest ServerHello of this end");
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_CONN_MSG_CAP >= TLS_SERVER_HELLO_MAX,
+                    "PROTOCORE_TLS_CONN_MSG_CAP must hold the largest ServerHello of this end");
 
 // The subjectPublicKey of the peer, which lives longer than the message buffer of its Certificate: the algorithm of the
 // key, its length, then the octets.
@@ -97,8 +98,8 @@ static_assert(PROTOCORE_TLS_CONN_MSG_CAP >= TLS_SERVER_HELLO_MAX,
 
 // The profile in handshake.h: the portable arm authenticates by RFC 7250 raw public key. Thus the
 // Certificate message it builds is the RPK one.
-static_assert(PROTOCORE_ENABLE_TLS_RPK,
-              "PROTOCORE_ENABLE_TLS authenticates by RFC 7250 raw public key: set PROTOCORE_ENABLE_TLS_RPK");
+EMBED_STATIC_ASSERT(PROTOCORE_ENABLE_TLS_RPK,
+                    "PROTOCORE_ENABLE_TLS authenticates by RFC 7250 raw public key: set PROTOCORE_ENABLE_TLS_RPK");
 
 /** @brief Handshake message header: msg_type(1) + 24-bit length. */
 #define TLS_HS_HDR_LEN 4
@@ -116,8 +117,8 @@ static_assert(PROTOCORE_ENABLE_TLS_RPK,
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 #define TLS_TERM_BINDER_KEY (5u * TLS13_SECRET_MAX)        // Derive-Secret(early, "res binder", "") (RFC 8446 sec 7.1)
 #define TLS_TERM_RESUMPTION_MASTER (6u * TLS13_SECRET_MAX) // resumption_master_secret (RFC 8446 sec 7.1)
-static_assert(PROTOCORE_TLS_CONN_TERMS_CAP >= TLS_TERM_RESUMPTION_MASTER + TLS13_SECRET_MAX,
-              "PROTOCORE_TLS_CONN_TERMS must cover the binder key and the resumption_master_secret: set it to 7");
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_CONN_TERMS_CAP >= TLS_TERM_RESUMPTION_MASTER + TLS13_SECRET_MAX,
+                    "PROTOCORE_TLS_CONN_TERMS must cover the binder key and the resumption_master_secret: set it to 7");
 
 // A ticket of this server. RFC 8446 sec 4.6.1 leaves its format to the server. The ticket is the GCM
 // nonce, the AES-256-GCM ciphertext, and the tag. The plaintext holds the five fields below, in order.
@@ -131,15 +132,15 @@ static_assert(PROTOCORE_TLS_CONN_TERMS_CAP >= TLS_TERM_RESUMPTION_MASTER + TLS13
     (PROTOCORE_AESGCM_IV_LEN + TLS_TICKET_PLAIN_HEAD + TLS13_SECRET_SHA256 + PROTOCORE_AESGCM_TAG_LEN)
 #define TLS_TICKET_SEALED_MAX                                                                                          \
     (PROTOCORE_AESGCM_IV_LEN + TLS_TICKET_PLAIN_HEAD + TLS13_SECRET_MAX + PROTOCORE_AESGCM_TAG_LEN)
-static_assert(TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_TICKET_MAX,
-              "PROTOCORE_TLS_TICKET_MAX must hold a ticket of this server");
-static_assert(TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_CONN_REC_CAP,
-              "PROTOCORE_TLS_CONN_REC_CAP must hold the ticket that the server seals in RX");
+EMBED_STATIC_ASSERT(TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_TICKET_MAX,
+                    "PROTOCORE_TLS_TICKET_MAX must hold a ticket of this server");
+EMBED_STATIC_ASSERT(TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_CONN_REC_CAP,
+                    "PROTOCORE_TLS_CONN_REC_CAP must hold the ticket that the server seals in RX");
 // The NewSessionTicket has 18 octets around a ticket with a nonce of 1 octet and no extension (sec 4.6.1).
-static_assert(18u + TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_CONN_MSG_CAP,
-              "PROTOCORE_TLS_CONN_MSG_CAP must hold the NewSessionTicket of this server");
-static_assert(PROTOCORE_TLS_TICKET_RANDOM_LEN == PROTOCORE_AESGCM_IV_LEN + 4u,
-              "PROTOCORE_TLS_TICKET_RANDOM_LEN must be the GCM nonce of a ticket plus its 4-byte ticket_age_add");
+EMBED_STATIC_ASSERT(18u + TLS_TICKET_SEALED_MAX <= PROTOCORE_TLS_CONN_MSG_CAP,
+                    "PROTOCORE_TLS_CONN_MSG_CAP must hold the NewSessionTicket of this server");
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_TICKET_RANDOM_LEN == PROTOCORE_AESGCM_IV_LEN + 4u,
+                    "PROTOCORE_TLS_TICKET_RANDOM_LEN must be the GCM nonce of a ticket plus its 4-byte ticket_age_add");
 
 // RFC 8446 sec 4.6.1: no ticket_lifetime is above 604800 seconds, and no client keeps a ticket longer.
 #define TLS_TICKET_LIFETIME_LIMIT 604800u
@@ -1271,8 +1272,8 @@ static void client_on_certificate(const uint8_t *work, const uint8_t *msg, size_
         fail(TLS_ALERT_HANDSHAKE_FAILURE);
         return;
     }
-    static_assert(PROTOCORE_ED25519_PUBKEY_LEN <= TLS_PEERKEY_MAX,
-                  "PROTOCORE_TLS_CONN_PEERKEY_CAP must hold a raw public key");
+    EMBED_STATIC_ASSERT(PROTOCORE_ED25519_PUBKEY_LEN <= TLS_PEERKEY_MAX,
+                        "PROTOCORE_TLS_CONN_PEERKEY_CAP must hold a raw public key");
     (void)peer_key_keep(PROTOCORE_X509_KEY_ED25519, pub, PROTOCORE_ED25519_PUBKEY_LEN);
     transcript_add(msg, len);
     TlsConnectionV.i32 = 0;

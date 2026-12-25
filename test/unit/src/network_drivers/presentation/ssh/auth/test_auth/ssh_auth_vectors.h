@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The publickey vectors of the SSH auth suite (RFC 4252 sec 7). The key is the Ed25519 key of RFC 8032 sec 7.1
@@ -8,7 +8,7 @@
 #ifndef PROTOCORE_TEST_SSH_AUTH_VECTORS_H
 #define PROTOCORE_TEST_SSH_AUTH_VECTORS_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 static const uint8_t AUTH_SESSION_ID[32] = {
     0x20u, 0x21u, 0x22u, 0x23u, 0x24u, 0x25u, 0x26u, 0x27u, 0x28u, 0x29u, 0x2Au, 0x2Bu, 0x2Cu, 0x2Du, 0x2Eu, 0x2Fu,

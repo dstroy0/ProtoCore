@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the receive-only radio sniffer capture codec
@@ -24,10 +24,6 @@
 #include "device_bench.h"
 #include "services/radio/radio_sniff/radio_sniff.h"
 #include "shared/pcap/pcap.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t radio_sniff_work[16]; // the borrow an entry takes; RadioSniff never reads it
 

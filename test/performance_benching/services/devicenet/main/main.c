@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DeviceNet link-adaptation codec (services/fieldbus/devicenet):
@@ -21,10 +21,6 @@
 #include "device_bench.h"
 #include "services/fieldbus/devicenet/devicenet.h"
 #include "shared/can/can.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t devicenet_work[16]; // the borrow an entry takes; Devicenet never reads it
 
@@ -54,7 +50,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("devicenet");
 
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile uint8_t sink8 = 0;
         uint32_t id = 0;
         DeviceNetId d;
@@ -69,8 +65,8 @@ void dbench_run(void)
         DevicenetV.decode_id_args.can_id = decode_test_id;
         DevicenetV.decode_id_args.out = &d;
         DBENCH_OP("Devicenet.decode_id", 100000, sinkb |= (Devicenet.decode_id(devicenet_work), DevicenetV.ok));
-        DevicenetV.msg_header_args.frag = true;
-        DevicenetV.msg_header_args.xid = false;
+        DevicenetV.msg_header_args.frag = EMBED_TRUE;
+        DevicenetV.msg_header_args.xid = EMBED_FALSE;
         DevicenetV.msg_header_args.mac_id = 0x21;
         DBENCH_OP("Devicenet.msg_header", 200000, sink8 += (Devicenet.msg_header(devicenet_work), DevicenetV.value));
         DevicenetV.frag_octet_args.type = DEVICENET_FRAG_LAST;

@@ -22,7 +22,6 @@
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
 #include "shared/ip/ip.h" // PROTOCORE_IP_STR_MAX for the recovered-client buffer
 
-#include <string.h>
 #include <unity.h>
 
 void setUp(void)
@@ -680,12 +679,16 @@ void test_a_text_past_its_bound_is_cut(void)
 {
     HttpReq *r = feed_run("GET /?", 'k', QUERY_KEY_LEN + 4u, "=v HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
-    TEST_ASSERT_EQUAL_UINT(QUERY_KEY_LEN - 1u, (unsigned)strlen(r->query_params[0].key));
+    TEST_ASSERT_EQUAL_UINT(QUERY_KEY_LEN - 1u,
+                           (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->query_params[0].key,
+                                                .cap = sizeof(r->query_params[0].key)));
     TEST_ASSERT_EQUAL_STRING("v", r->query_params[0].val);
 
     r = feed_run("GET /?k=", 'v', QUERY_VAL_LEN + 4u, " HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
-    TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1u, (unsigned)strlen(r->query_params[0].val));
+    TEST_ASSERT_EQUAL_UINT(QUERY_VAL_LEN - 1u,
+                           (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->query_params[0].val,
+                                                .cap = sizeof(r->query_params[0].val)));
 
     r = feed_run("GET /?", 'q', MAX_QUERY_LEN + 4u, " HTTP/1.1\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
@@ -693,7 +696,8 @@ void test_a_text_past_its_bound_is_cut(void)
 
     r = feed_run("GET / HTTP/1.1\r\n", 'K', MAX_KEY_LEN + 4u, ": v\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
-    TEST_ASSERT_EQUAL_UINT(MAX_KEY_LEN - 1u, (unsigned)strlen(r->headers[0].key));
+    TEST_ASSERT_EQUAL_UINT(MAX_KEY_LEN - 1u, (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->headers[0].key,
+                                                                  .cap = sizeof(r->headers[0].key)));
     TEST_ASSERT_EQUAL_STRING("v", r->headers[0].val);
 }
 
@@ -734,7 +738,9 @@ void test_the_authorization_value_is_captured(void)
     TEST_ASSERT_EQUAL_STRING("", r->authorization);
     r = feed_run("GET / HTTP/1.1\r\nAuthorization: ", 't', PROTOCORE_AUTH_HDR_CAP + 4u, "\r\n\r\n");
     TEST_ASSERT_EQUAL_INT(PARSE_COMPLETE, r->parse_state);
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_AUTH_HDR_CAP - 1u, (unsigned)strlen(r->authorization));
+    TEST_ASSERT_EQUAL_UINT(
+        PROTOCORE_AUTH_HDR_CAP - 1u,
+        (unsigned)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r->authorization, .cap = sizeof(r->authorization)));
 }
 
 // Each row is the value of a Cookie header, and what the cookie "ab" then gives. NULL is a cookie that is not there.

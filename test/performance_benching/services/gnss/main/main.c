@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the GNSS RTK base / NTRIP caster pure core (services/timing_position/gnss):
@@ -25,10 +25,6 @@
 #include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
 #include "services/timing_position/gnss/rtcm3/rtcm3.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // pyrtcm-confirmed reference frames + the ECEF antenna reference point behind them (copied verbatim
 // from test/test_rtcm3/test_rtcm3.cpp - already known-good, spec-conformant, CRC-valid).
 static const uint16_t SID = 2003;
@@ -48,7 +44,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("gnss");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
         volatile double dsink = 0.0;
 
         // --- RTCM3 framing + 1005/1006 station-reference codec ---

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -764,8 +764,8 @@ static const char *const k_status[] = {
     "DROPPED",
     "EMPTY",
 };
-static_assert(sizeof(k_status) / sizeof(k_status[0]) == SPINEL_STATUS_EMPTY + 1,
-              "k_status must name each LAST_STATUS code from SPINEL_STATUS_OK to SPINEL_STATUS_EMPTY");
+EMBED_STATIC_ASSERT(sizeof(k_status) / sizeof(k_status[0]) == SPINEL_STATUS_EMPTY + 1,
+                    "k_status must name each LAST_STATUS code from SPINEL_STATUS_OK to SPINEL_STATUS_EMPTY");
 
 const SpinelPropInfo *protocore_thread_spinel_prop_lookup(const uint8_t *work, uint32_t id)
 {

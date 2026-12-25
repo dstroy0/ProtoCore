@@ -56,8 +56,8 @@ EMBED_ENUM_BYTE(ConnState,
                 CONN_CLOSING ///< Transmit-drain dwell: the entry stays until the peer ACKs the sent data. No FIN
                              ///< goes out yet. The FIN goes out when the entry becomes free.
 );
-static_assert(sizeof(ConnState) == 1,
-              "ConnState must stay one byte (EMBED_ENUM_BYTE); TcpConn and conn_pool[] size themselves on it");
+EMBED_STATIC_ASSERT(sizeof(ConnState) == 1,
+                    "ConnState must stay one byte (EMBED_ENUM_BYTE); TcpConn and conn_pool[] size themselves on it");
 
 /**
  * @brief Type of connection event posted to a listener's event queue.
@@ -72,8 +72,9 @@ EMBED_ENUM_BYTE(EvtType,
                 EVT_DISCONNECT, ///< Remote peer closed the connection gracefully.
                 EVT_ERROR       ///< The stack reported an error (the stack can free the control block first).
 );
-static_assert(sizeof(EvtType) == 1,
-              "EvtType must stay one byte (EMBED_ENUM_BYTE); every listener's queue storage sizes itself on TcpEvt");
+EMBED_STATIC_ASSERT(
+    sizeof(EvtType) == 1,
+    "EvtType must stay one byte (EMBED_ENUM_BYTE); every listener's queue storage sizes itself on TcpEvt");
 
 /**
  * @brief Event record posted from the stack callbacks to the session layer.
@@ -105,7 +106,7 @@ EMBED_ENUM_BYTE(protocore_conn_reason,
                 PROTOCORE_CONN_R_BACKPRESSURE, ///< RX segment refused (ring full); no state change.
                 PROTOCORE_CONN_R_DEFER_DROP    ///< Event queue full; the event did not go in (no state change).
 );
-static_assert(sizeof(protocore_conn_reason) == 1, "protocore_conn_reason must stay one byte (EMBED_ENUM_BYTE)");
+EMBED_STATIC_ASSERT(sizeof(protocore_conn_reason) == 1, "protocore_conn_reason must stay one byte (EMBED_ENUM_BYTE)");
 
 /** @brief Snapshot of the transport's lifetime counters (plus a live gauge). */
 typedef struct protocore_conn_counters

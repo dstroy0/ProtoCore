@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -169,10 +169,10 @@ typedef struct
 // The caller's borrow, split: the context at its offset. One pointer arrives and every region is that pointer plus a
 // compile-time offset. Thus the assert below proves the span covers them before anything runs.
 #define TPM_OFF_CTX 0u
-static_assert(TPM_OFF_CTX + sizeof(TpmCtx) <= PROTOCORE_TPM_BORROW,
-              "PROTOCORE_TPM_BORROW is short of the module context - raise it in feature_en_error.h");
-static_assert(TPM_OFF_CTX % _Alignof(TpmCtx) == 0,
-              "TPM_OFF_CTX is not a multiple of alignof(TpmCtx) - TPM_CTX() would return a misaligned pointer");
+EMBED_STATIC_ASSERT(TPM_OFF_CTX + sizeof(TpmCtx) <= PROTOCORE_TPM_BORROW,
+                    "PROTOCORE_TPM_BORROW is short of the module context - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(TPM_OFF_CTX % _Alignof(TpmCtx) == 0,
+                    "TPM_OFF_CTX is not a multiple of alignof(TpmCtx) - TPM_CTX() would return a misaligned pointer");
 
 // The region, at its offset in the caller's borrow.
 #define TPM_CTX(work_)                                                                                                 \

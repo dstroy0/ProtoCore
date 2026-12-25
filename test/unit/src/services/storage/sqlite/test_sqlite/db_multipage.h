@@ -2,7 +2,7 @@
 // sqlite3 3.46.1: CREATE TABLE t(a INTEGER, b TEXT). Rows a=1..40, b=printf('row%04d-abcdefghijklmnopqrstuvwxyz', a).
 #ifndef PROTOCORE_TEST_SQLITE_DB_MULTIPAGE_H
 #define PROTOCORE_TEST_SQLITE_DB_MULTIPAGE_H
-#include <stdint.h>
+#include "embed_types.h"
 static const uint32_t DB_MP_PAGE_SIZE = 512;
 static const uint32_t DB_MP_ROWS = 40;
 static const uint8_t DB_MULTIPAGE[3072] = {

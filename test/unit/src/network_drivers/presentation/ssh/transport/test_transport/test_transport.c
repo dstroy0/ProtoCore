@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The cases of transport/transport.c (RFC 4253 sec 4.2, sec 6, sec 6.1, sec 6.4, sec 7.2, sec 11.1, sec 11.4). They
@@ -6,7 +6,6 @@
 // messages that each implementation must send.
 
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include <stdint.h>
 #include <unity.h>
 
 static uint8_t s_wire[SSH_WIRE_CAP];

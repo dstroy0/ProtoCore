@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the MQTT 3.1.1 packet codec (services/iot/mqtt): the pure
@@ -22,10 +22,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/iot/mqtt/mqtt/mqtt.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // A realistic ~55-byte JSON telemetry payload (the kind of message a sensor node PUBLISHes).
 static const uint8_t kPubPayload[] = "{\"t\":23.5,\"h\":48.2,\"p\":1013.2,\"batt\":97,\"ts\":1721764800}";
 #define PUB_PAYLOAD_LEN (sizeof(kPubPayload) - 1) // drop the string NUL
@@ -41,12 +37,12 @@ void dbench_run(void)
     opts.user = "device";
     opts.pass = "s3cr3t";
     opts.keepalive_s = 30;
-    opts.clean_session = true;
+    opts.clean_session = EMBED_TRUE;
     opts.will_topic = "devices/esp32-sensor-01/status";
     opts.will_msg = (const uint8_t *)"offline";
     opts.will_len = 7;
     opts.will_qos = 1;
-    opts.will_retain = true;
+    opts.will_retain = EMBED_TRUE;
 
     static const char *kPubTopic = "devices/esp32-sensor-01/telemetry";
     static const char *kSubFilter = "devices/+/telemetry";
@@ -56,8 +52,8 @@ void dbench_run(void)
     // Pre-build one spec-conformant QoS-1 PUBLISH so the parse benches have a stable, known-good
     // input, then split off its fixed header once (the bytes the parsers actually consume).
     static uint8_t pkt[512];
-    size_t pkt_len = pc_mqtt_build_publish(pkt, sizeof(pkt), kPubTopic, kPubPayload, PUB_PAYLOAD_LEN, 1, 0x1234, false,
-                                           false, scratch, sizeof(scratch));
+    size_t pkt_len = pc_mqtt_build_publish(pkt, sizeof(pkt), kPubTopic, kPubPayload, PUB_PAYLOAD_LEN, 1, 0x1234,
+                                           EMBED_FALSE, EMBED_FALSE, scratch, sizeof(scratch));
     uint8_t p_type = 0, p_flags = 0;
     uint32_t p_rl = 0;
     size_t p_hl = 0;
@@ -78,7 +74,7 @@ void dbench_run(void)
                   sink += pc_mqtt_build_connect(out, sizeof(out), &opts, scratch, sizeof(scratch)));
         DBENCH_BULK("pc_mqtt_build_publish q1", 50000, PUB_PAYLOAD_LEN,
                     sink += pc_mqtt_build_publish(out, sizeof(out), kPubTopic, kPubPayload, PUB_PAYLOAD_LEN, 1, 0x1234,
-                                                  scratch, sizeof(scratch), false, false));
+                                                  scratch, sizeof(scratch), EMBED_FALSE, EMBED_FALSE));
         DBENCH_OP("pc_mqtt_build_subscribe", 100000,
                   sink += pc_mqtt_build_subscribe(out, sizeof(out), 10, kSubFilter, 1, scratch, sizeof(scratch)));
         DBENCH_OP("pc_mqtt_encode_remlen", 200000, sink += pc_mqtt_encode_remlen(rlbuf, 268435455u));

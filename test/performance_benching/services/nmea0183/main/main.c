@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the NMEA 0183 sentence codec (services/timing_position/nmea0183): the marine
@@ -24,10 +24,6 @@
 #include "device_bench.h"
 #include "services/timing_position/nmea0183/nmea0183.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // The standard GGA example; its documented checksum is 0x47 (test/test_nmea0183/test_nmea0183.cpp).
 static const char GGA[] = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
 static const char GGA_BODY[] = "GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,";
@@ -47,7 +43,7 @@ void dbench_run(void)
         DBENCH_BANNER("nmea0183");
         volatile uint8_t sink8 = 0;
         volatile size_t sinksz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile float sinkf = 0.0f;
         volatile long sinkl = 0;
 

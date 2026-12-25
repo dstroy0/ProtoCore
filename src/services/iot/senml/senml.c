@@ -18,9 +18,6 @@
 
 #include "services/iot/senml/senml.h"
 
-#include <float.h> // FLT_MAX: the range of the 32-bit form
-#include <math.h>  // isfinite, fabs
-
 #include "network_drivers/presentation/codec/json/json.h"
 #include "spatium/spatium.h"           // mmgr_span: the region a binary build writes into
 #include "verba_scribo/verba_scribo.h" // Sb: the Number rendering, and the resolved-Name concatenation
@@ -39,7 +36,7 @@ EMBED_BEGIN_DECLS
 #define SENML_LABEL_TIME 6
 
 // The significant digits of a number that is no integer. A double keeps each decimal number of 15 digits.
-#define SENML_JSON_NUMBER_DIGITS DBL_DIG
+#define SENML_JSON_NUMBER_DIGITS 15
 
 // Longest rendering of one JSON Number, the NUL included.
 #define SENML_JSON_NUMBER_MAX 32
@@ -79,7 +76,8 @@ static void codec_number(const protocore_codec *c, mmgr_span *w, double d)
     {
         c->put_int(w, (int64_t)d);
     }
-    else if (fabs(d) <= (double)FLT_MAX && (double)(float)d == d) // the test of the range comes before the cast
+    else if (d <= PROTOCORE_FLOAT_MAX && d >= -PROTOCORE_FLOAT_MAX &&
+             (double)(float)d == d) // the test of the range comes before the cast
     {
         c->put_float(w, (float)d);
     }
@@ -89,6 +87,12 @@ static void codec_number(const protocore_codec *c, mmgr_span *w, double d)
     }
 }
 
+static embed_bool number_finite(double d)
+{
+    return (embed_bool)(!EMBED_CALL(verba_fractio.is_nan, VerbaFractioCfg, .real = d) &&
+                        !EMBED_CALL(verba_fractio.is_inf, VerbaFractioCfg, .real = d));
+}
+
 // True when each Number of the Pack has a finite value. JSON has no form for another one (RFC 8259 sec 6), and the
 // binary representation carries the same data model.
 static embed_bool numbers_finite(const SenmlRecord *records, size_t count)
@@ -96,8 +100,8 @@ static embed_bool numbers_finite(const SenmlRecord *records, size_t count)
     for (size_t i = 0; i < count; i++)
     {
         const SenmlRecord *r = &records[i];
-        if ((r->has_base_time && !isfinite(r->base_time)) || (r->has_time && !isfinite(r->time)) ||
-            (r->value_kind == SENML_VALUE_NUMBER && !isfinite(r->value)))
+        if ((r->has_base_time && !number_finite(r->base_time)) || (r->has_time && !number_finite(r->time)) ||
+            (r->value_kind == SENML_VALUE_NUMBER && !number_finite(r->value)))
         {
             return EMBED_FALSE;
         }

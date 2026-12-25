@@ -18,7 +18,6 @@
 
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection of a call
 #include "server/core/proto_handler/proto_handler.h"
-#include <stdarg.h>
 
 EMBED_BEGIN_DECLS
 
@@ -64,9 +63,9 @@ struct TelnetStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TELNET_OFF_CTX 0u
-static_assert(TELNET_OFF_CTX + sizeof(struct TelnetStorage) <= PROTOCORE_TELNET_BORROW,
-              "PROTOCORE_TELNET_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(TELNET_OFF_CTX + sizeof(struct TelnetStorage) <= PROTOCORE_TELNET_BORROW,
+                    "PROTOCORE_TELNET_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define TELNET_CTX(w)                                                                                                  \

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the preempting work queue (services/system/preempt_queue), the v5
@@ -26,10 +26,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/preempt_queue/preempt_queue.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // High-priority sink: pulls each posted item off the lane and touches it so the compiler cannot
 // elide the drain. Runs on core 0 (see task setup) while the bench posts from core 1.

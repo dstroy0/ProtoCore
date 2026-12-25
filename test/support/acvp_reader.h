@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // Read the ACVP records that tools/crypto/acvp_vectors.py writes to build/acvp. The tool states the format.
@@ -9,12 +9,9 @@
 #ifndef PROTOCORE_TEST_ACVP_READER_H
 #define PROTOCORE_TEST_ACVP_READER_H
 
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
+#include "ports/host/host_os.h" // the files of the host
 
 #define ACVP_KIND_KEYGEN 1u
 #define ACVP_KIND_SIGGEN 2u
@@ -55,7 +52,8 @@ typedef struct
 
 typedef struct
 {
-    FILE *file;
+    embed_bool open;
+    intptr_t file;
     uint32_t count;
     uint32_t done;
     uint8_t body[ACVP_RECORD_MAX];
@@ -68,22 +66,43 @@ static inline uint32_t acvp_u32(const uint8_t *at)
     return (uint32_t)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_32);
 }
 
+static inline void acvp_close(void)
+{
+    if (g_acvp_file.open)
+    {
+        protocore_platform_file_close(g_acvp_file.file);
+        g_acvp_file.open = EMBED_FALSE;
+    }
+}
+
+// Read @p len octets of the file into @p out. The result is false where the file ends before them.
+static inline embed_bool acvp_read(uint8_t *out, size_t len)
+{
+    size_t done = 0u;
+    int32_t got = 1;
+    while (got > 0 && done < len)
+    {
+        // Explicit cast narrows the rest of a record, which ACVP_RECORD_MAX bounds
+        got = protocore_platform_file_read(g_acvp_file.file, out + done, (uint32_t)(len - done));
+        done += got > 0 ? (size_t)got : 0u;
+    }
+    return (embed_bool)(done == len);
+}
+
 // Open @p path and read its head. The result is NULL, or the reason for a refusal.
 static inline const char *acvp_open(const char *path)
 {
-    if (g_acvp_file.file)
-    {
-        fclose(g_acvp_file.file);
-    }
-    g_acvp_file.file = fopen(path, "rb");
+    acvp_close();
+    g_acvp_file.file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
+    g_acvp_file.open = (embed_bool)(g_acvp_file.file != -1);
     g_acvp_file.count = 0u;
     g_acvp_file.done = 0u;
-    if (!g_acvp_file.file)
+    if (!g_acvp_file.open)
     {
         return "the vector file is missing - run: python test/harness.py vectors";
     }
     uint8_t head[12] = {0};
-    if (fread(head, 1u, sizeof(head), g_acvp_file.file) != sizeof(head) ||
+    if (!acvp_read(head, sizeof(head)) ||
         EMBED_CALL(memor.cmp, MemoriaCfg, .src = head, .other = (const uint8_t *)"PCACVP01", .bytes = 8u) != 0)
     {
         return "the vector file has no PCACVP01 head";
@@ -101,7 +120,7 @@ static inline const char *acvp_next(AcvpRecord *record)
     {
         return "the vector file has no more records";
     }
-    if (fread(length, 1u, sizeof(length), g_acvp_file.file) != sizeof(length))
+    if (!acvp_read(length, sizeof(length)))
     {
         return "the vector file ends inside a record length";
     }
@@ -110,7 +129,7 @@ static inline const char *acvp_next(AcvpRecord *record)
     {
         return "a record is past ACVP_RECORD_MAX or short of its head";
     }
-    if (fread(g_acvp_file.body, 1u, body_len, g_acvp_file.file) != body_len)
+    if (!acvp_read(g_acvp_file.body, body_len))
     {
         return "the vector file ends inside a record";
     }
@@ -152,15 +171,6 @@ static inline const char *acvp_next(AcvpRecord *record)
     }
     g_acvp_file.done++;
     return NULL;
-}
-
-static inline void acvp_close(void)
-{
-    if (g_acvp_file.file)
-    {
-        fclose(g_acvp_file.file);
-        g_acvp_file.file = NULL;
-    }
 }
 
 #endif // PROTOCORE_TEST_ACVP_READER_H

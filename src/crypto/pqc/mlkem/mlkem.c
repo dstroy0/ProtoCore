@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,9 +36,9 @@
 // it with no other sponge in flight. Sha3 is driven through its own namespace. Thus this borrow names a
 // region for it and not any term of its split.
 #define MLKEM_OFF_SHA3 0u
-static_assert(MLKEM_OFF_SHA3 + PROTOCORE_SHA3_BORROW <= PROTOCORE_MLKEM_BORROW,
-              "PROTOCORE_MLKEM_BORROW is short of the nested Sha3 borrow - raise it in "
-              "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(MLKEM_OFF_SHA3 + PROTOCORE_SHA3_BORROW <= PROTOCORE_MLKEM_BORROW,
+                    "PROTOCORE_MLKEM_BORROW is short of the nested Sha3 borrow - raise it in "
+                    "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // The region, at its offset in the caller's borrow.
 #define MLKEM_SHA3(w) ((w) + MLKEM_OFF_SHA3)

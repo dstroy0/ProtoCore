@@ -146,18 +146,21 @@ static const char ALG_COMP_ZLIB[] = "none";
     (1u + 16u + (4u + SSH_KEXLIST_MAX) + (4u + SSH_HKLIST_MAX) + (2u * (4u + sizeof(ALG_CIPHER_LIST))) +               \
      (2u * (4u + sizeof(ALG_MAC_LIST))) + (2u * (4u + sizeof(ALG_COMP_ZLIB))) + (2u * 4u) + 1u + 4u)
 
-static_assert(PROTOCORE_SSH_KEXINIT_S_MAX >= SSH_KEXINIT_S_WORST,
-              "PROTOCORE_SSH_KEXINIT_S_MAX must cover every name this build advertises: raise it in ssh_transport.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_SSH_KEXINIT_S_MAX >= SSH_KEXINIT_S_WORST,
+    "PROTOCORE_SSH_KEXINIT_S_MAX must cover every name this build advertises: raise it in ssh_transport.h");
 
-static_assert(
+EMBED_STATIC_ASSERT(
     SSH_PKT_BUF_SIZE >= SSH_KEXINIT_S_WORST && SSH_KEXINIT_MAX >= SSH_KEXINIT_S_WORST,
     "the reply buffer and the kept copy must hold our own KEXINIT: raise SSH_PKT_BUF_SIZE or SSH_KEXINIT_MAX");
 
 // The code joins the two lists in these before they get to the payload. Thus each holds its own worst case.
 #define SSH_KEXLIST_BUF 224
 #define SSH_HKLIST_BUF 64
-static_assert(SSH_KEXLIST_BUF >= SSH_KEXLIST_MAX, "kexlist[] drops an advertised KEX name: raise SSH_KEXLIST_BUF");
-static_assert(SSH_HKLIST_BUF >= SSH_HKLIST_MAX, "hklist[] drops an advertised host-key name: raise SSH_HKLIST_BUF");
+EMBED_STATIC_ASSERT(SSH_KEXLIST_BUF >= SSH_KEXLIST_MAX,
+                    "kexlist[] drops an advertised KEX name: raise SSH_KEXLIST_BUF");
+EMBED_STATIC_ASSERT(SSH_HKLIST_BUF >= SSH_HKLIST_MAX,
+                    "hklist[] drops an advertised host-key name: raise SSH_HKLIST_BUF");
 
 // All SSH transport host-key/KEX state, which one instance owns (internal linkage). It has the runtime KEX preference
 // (true = prefer the hardware-accelerated RSA/DH suite). It has the optional ssh-ed25519 host key, and ssh_rsa loads
@@ -177,9 +180,10 @@ struct SshTransportStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_TRANSPORT_OFF_CTX 0u
-static_assert(SSH_TRANSPORT_OFF_CTX + sizeof(struct SshTransportStorage) <= PROTOCORE_SSH_TRANSPORT_BORROW,
-              "PROTOCORE_SSH_TRANSPORT_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    SSH_TRANSPORT_OFF_CTX + sizeof(struct SshTransportStorage) <= PROTOCORE_SSH_TRANSPORT_BORROW,
+    "PROTOCORE_SSH_TRANSPORT_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define SSH_TRANSPORT_CTX(w)                                                                                           \
@@ -1162,9 +1166,9 @@ void protocore_ssh_transport_kexinit_parse(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // The exchange hash runs in the crypto_work of the connection, which spans PROTOCORE_CRYPTO_BORROW_MAX.
-static_assert(PROTOCORE_SSH_KEXHASH_BORROW <= PROTOCORE_CRYPTO_BORROW_MAX,
-              "the slot's crypto_work is short of one exchange-hash digest - raise "
-              "PROTOCORE_CRYPTO_BORROW_MAX in protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_KEXHASH_BORROW <= PROTOCORE_CRYPTO_BORROW_MAX,
+                    "the slot's crypto_work is short of one exchange-hash digest - raise "
+                    "PROTOCORE_CRYPTO_BORROW_MAX in protocore_config.h");
 
 // Absorb @p len bytes of @p data into the digest running in @p work.
 static void hash_bytes(uint8_t *work, const uint8_t *data, size_t len)
@@ -1571,9 +1575,9 @@ static int parse_ecdh_init_p256(const uint8_t *payload, size_t len, uint8_t qc[P
     return 0;
 }
 
-static_assert(SSH_RSA_PUBKEY_BLOB_MAX >=
-                  4u + sizeof(HOSTKEY_ECDSA) + 4u + sizeof("nistp256") + 4u + PROTOCORE_ECDSA_P256_PUB_LEN,
-              "the RSA blob must be the longest one, because the buffer of K_S has its size");
+EMBED_STATIC_ASSERT(SSH_RSA_PUBKEY_BLOB_MAX >=
+                        4u + sizeof(HOSTKEY_ECDSA) + 4u + sizeof("nistp256") + 4u + PROTOCORE_ECDSA_P256_PUB_LEN,
+                    "the RSA blob must be the longest one, because the buffer of K_S has its size");
 
 // Encode the server host-key blob K_S for the negotiated host-key algorithm.
 //
@@ -1611,8 +1615,8 @@ static int encode_hostkey(uint8_t i, uint8_t *ks, size_t *ks_len, size_t cap)
 
 // An ECDSA signature blob is two mpints. Each has its length field, one sign octet, and a coordinate.
 #define SSH_ECDSA_SIG_BLOB_MAX (2u * (4u + 1u + PROTOCORE_ECDSA_P256_COORD_LEN))
-static_assert(PROTOCORE_RSA_SIG_BYTES >= SSH_ECDSA_SIG_BLOB_MAX && PROTOCORE_RSA_SIG_BYTES >= 64u,
-              "an RSA signature must be the longest one, because the signature buffer has its size");
+EMBED_STATIC_ASSERT(PROTOCORE_RSA_SIG_BYTES >= SSH_ECDSA_SIG_BLOB_MAX && PROTOCORE_RSA_SIG_BYTES >= 64u,
+                    "an RSA signature must be the longest one, because the signature buffer has its size");
 
 // Sign the exchange hash H with the negotiated host key. Writes the raw signature, with no SSH frame, and the name of
 // its algorithm. The caller makes the signature blob from the two. @p sig has PROTOCORE_RSA_SIG_BYTES octets, the
@@ -3338,9 +3342,9 @@ static inline void hash_K(uint8_t *work, const uint8_t K_be[256], embed_bool k_i
 // front, and the K1 || K2 chain grows behind it. A caller hands in PROTOCORE_SSH_KDF_BORROW bytes.
 #define SSH_KDF_OFF_HASH 0u
 #define SSH_KDF_OFF_ACC (SSH_KDF_OFF_HASH + PROTOCORE_SSH_KEXHASH_BORROW)
-static_assert(SSH_KDF_OFF_ACC + SSH_KDF_MAX <= PROTOCORE_SSH_KDF_BORROW,
-              "PROTOCORE_SSH_KDF_BORROW is short of the exchange-hash region and the K1 || K2 chain - "
-              "raise it in protocore_config.h, which sums it into the secure arena");
+EMBED_STATIC_ASSERT(SSH_KDF_OFF_ACC + SSH_KDF_MAX <= PROTOCORE_SSH_KDF_BORROW,
+                    "PROTOCORE_SSH_KDF_BORROW is short of the exchange-hash region and the K1 || K2 chain - "
+                    "raise it in protocore_config.h, which sums it into the secure arena");
 
 // RFC 4253 §7.2 key derivation, for any length, over the hash of the KEX method. That is SHA-256 or SHA-512, through
 // SshKexHash / @p is512.
@@ -3373,7 +3377,7 @@ void ssh_kdf_derive(const SshKdfInputs *in, char label, uint8_t *out, size_t out
 
     // Each block fits acc. The value blk is only 32 or 64, the length of the bound hash, and SSH_KDF_MAX is a multiple
     // of both. The count have grows in whole steps of blk, and out_len is at most SSH_KDF_MAX.
-    static_assert(SSH_KDF_MAX % 64u == 0u, "the K1 || K2 chain must hold a whole count of SHA-512 blocks");
+    EMBED_STATIC_ASSERT(SSH_KDF_MAX % 64u == 0u, "the K1 || K2 chain must hold a whole count of SHA-512 blocks");
     while (have < out_len)
     {
         SshKexHashV.init_args.is512 = in->is512;
@@ -3531,8 +3535,8 @@ int ssh_pkt_build_disconnect(uint32_t reason_code, const char *desc, size_t desc
 // The texts of the two DISCONNECT messages of the dispatch.
 static const char KEX_FAILED_TEXT[] = "key exchange failed";
 static const char SERVICE_TEXT[] = "service not available";
-static_assert(SSH_PKT_BUF_SIZE >= 13u + sizeof(KEX_FAILED_TEXT) && SSH_PKT_BUF_SIZE >= 13u + sizeof(SERVICE_TEXT),
-              "the reply buffer must hold each DISCONNECT of the dispatch: raise SSH_PKT_BUF_SIZE");
+EMBED_STATIC_ASSERT(SSH_PKT_BUF_SIZE >= 13u + sizeof(KEX_FAILED_TEXT) && SSH_PKT_BUF_SIZE >= 13u + sizeof(SERVICE_TEXT),
+                    "the reply buffer must hold each DISCONNECT of the dispatch: raise SSH_PKT_BUF_SIZE");
 
 // Sends SSH_MSG_DISCONNECT with @p reason and @p text to the peer of connection @p i, and builds it in @p reply. The
 // caller then closes the connection (RFC 4253 sec 11.1).

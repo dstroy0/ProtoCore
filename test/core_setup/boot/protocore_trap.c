@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@
 
 #include "test/core_setup/boot/protocore_boot.h"
 
-#include <stdint.h>
+#include "embed_types.h"
 
 /** @brief The last trap's cause, faulting PC and trap value. Read by a debugger or a board hook. */
 protocore_trap_record protocore_last_trap;

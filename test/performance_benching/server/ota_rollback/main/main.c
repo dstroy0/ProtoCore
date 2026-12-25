@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OTA rollback decision core (server/update/ota_rollback):
@@ -21,10 +21,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/update/ota_rollback/ota_rollback.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t ota_rollback_work[16]; // the borrow an entry takes; OtaRollback never reads it
 

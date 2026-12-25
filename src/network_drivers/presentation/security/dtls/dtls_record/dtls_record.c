@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,10 +21,10 @@
 // The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. The key derivation takes the
 // AES-128 key, the sequence number key and the work bytes of HKDF-SHA256 from the temporary end. It releases all three
 // before it returns.
-static_assert(PROTOCORE_SECURE_WORK_DTLS_RECORD >=
-                  2u * (size_t)PROTOCORE_AES128GCM_KEY_LEN + (size_t)PROTOCORE_HKDF_BORROW,
-              "PROTOCORE_SECURE_WORK_DTLS_RECORD must cover the two keys and the HKDF-SHA256 bytes of one key "
-              "derivation: raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_DTLS_RECORD >=
+                        2u * (size_t)PROTOCORE_AES128GCM_KEY_LEN + (size_t)PROTOCORE_HKDF_BORROW,
+                    "PROTOCORE_SECURE_WORK_DTLS_RECORD must cover the two keys and the HKDF-SHA256 bytes of one key "
+                    "derivation: raise it in protocore_config.h");
 
 // Unified-header first-byte fixed pattern and flag bits (RFC 9147 §4, Figure 3): 0 0 1 C S L E E.
 static const uint8_t DTLS_UH_FIXED = 0x20; // 001x xxxx

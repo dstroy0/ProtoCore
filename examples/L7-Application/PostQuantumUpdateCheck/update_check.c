@@ -41,8 +41,8 @@
 #endif
 
 /** @brief The HSS signature of RFC 8554 Test Case 1 is 2,644 bytes, and the XMSS-SHA2_10_256 signature is 2,500. */
-static_assert(BODY_BUF_SIZE >= UPDATE_CHECK_LENGTH_BYTES + 2644u + 256u,
-              "a body holds the length, an HSS signature and an image: set BODY_BUF_SIZE to 4096");
+EMBED_STATIC_ASSERT(BODY_BUF_SIZE >= UPDATE_CHECK_LENGTH_BYTES + 2644u + 256u,
+                    "a body holds the length, an HSS signature and an image: set BODY_BUF_SIZE to 4096");
 
 PROTOCORE_POOL_STORAGE(update_check_cells, PROTOCORE_CELLBLOCK_BYTES(UPDATE_CHECK_WORK_BYTES));
 LocusCarcerum(update_check_site, MMGR_MINIMUM_SECURITY(update_check_cells));

@@ -255,10 +255,10 @@ enum
 // The unidirectional streams of an HTTP/3 connection: a control stream and two QPACK streams for each end. RFC 9114
 // sec 6.2 makes a server permit three. The other entries are for requests.
 #define UNI_STREAMS 3u
-static_assert(
+EMBED_STATIC_ASSERT(
     PROTOCORE_QUIC_MAX_STREAMS > 2u * UNI_STREAMS,
     "PROTOCORE_QUIC_MAX_STREAMS must have an entry for each of the six control streams, and one for a request");
-static_assert(PROTOCORE_QUIC_MAX_STREAMS <= 32u, "QuicPnContent.streams has one bit for each stream entry");
+EMBED_STATIC_ASSERT(PROTOCORE_QUIC_MAX_STREAMS <= 32u, "QuicPnContent.streams has one bit for each stream entry");
 
 // Per-connection stream state. The bytes that it sends are in the plaintext span at a fixed offset. Thus only the state
 // that the code cannot derive is here.
@@ -366,21 +366,21 @@ typedef struct
 #define QUIC_OFF_CTX 0u
 #define QUIC_OFF_TX 0u
 #define QUIC_OFF_CRYPTO (QUIC_OFF_TX + (size_t)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX)
-static_assert(sizeof(QuicConnCtx) <= PROTOCORE_QUIC_CONN_CTX_BORROW,
-              "PROTOCORE_QUIC_CONN_CTX_BORROW is short of the connection context - raise it in "
-              "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
-static_assert(QUIC_OFF_CRYPTO + 3u * (size_t)PROTOCORE_QUIC_CRYPTO_RX <= PROTOCORE_QUIC_CONN_BORROW,
-              "PROTOCORE_QUIC_CONN_BORROW is short of one outbound buffer per stream and one CRYPTO window "
-              "per packet-number space - raise it in protocore_config.h, which derives "
-              "PROTOCORE_PLAINTEXT_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(sizeof(QuicConnCtx) <= PROTOCORE_QUIC_CONN_CTX_BORROW,
+                    "PROTOCORE_QUIC_CONN_CTX_BORROW is short of the connection context - raise it in "
+                    "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(QUIC_OFF_CRYPTO + 3u * (size_t)PROTOCORE_QUIC_CRYPTO_RX <= PROTOCORE_QUIC_CONN_BORROW,
+                    "PROTOCORE_QUIC_CONN_BORROW is short of one outbound buffer per stream and one CRYPTO window "
+                    "per packet-number space - raise it in protocore_config.h, which derives "
+                    "PROTOCORE_PLAINTEXT_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(QUIC_OFF_CTX % _Alignof(QuicConnCtx) == 0,
-              "QUIC_OFF_CTX is not a multiple of alignof(QuicConnCtx) - QUIC_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(QUIC_OFF_CTX % _Alignof(QuicConnCtx) == 0,
+                    "QUIC_OFF_CTX is not a multiple of alignof(QuicConnCtx) - QUIC_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The handle a caller sets a call's members on, and the connection the bound span holds.
 // The regions, at their offsets in the caller's spans.
@@ -397,7 +397,7 @@ static_assert(QUIC_OFF_CTX % _Alignof(QuicConnCtx) == 0,
 // buffer of a stream, and the clamp in handle_stream carries a coverage exclusion. Both sizes are macros that a build
 // can override (quic_conn.h). Thus pin the relation here. A jumbo PROTOCORE_QUIC_MAX_DATAGRAM, or a small
 // PROTOCORE_QUIC_STREAM_RX, must not make the excluded path reachable with no error.
-static_assert(
+EMBED_STATIC_ASSERT(
     PROTOCORE_QUIC_MAX_DATAGRAM < PROTOCORE_QUIC_STREAM_RX,
     "PROTOCORE_QUIC_STREAM_RX must exceed PROTOCORE_QUIC_MAX_DATAGRAM: one STREAM frame's payload is bounded by the "
     "datagram, and handle_stream relies on that to deliver it without clamping");
@@ -406,7 +406,7 @@ static_assert(
 // HANDSHAKE_DONE, STREAM header) must fit with room to spare. Thus their failure guards carry coverage exclusions. RFC
 // 9000 sec 14.1 already requires at least 1200 octets for Initial packets. Thus pin that floor, because a smaller
 // datagram makes those guards reachable.
-static_assert(
+EMBED_STATIC_ASSERT(
     PROTOCORE_QUIC_MAX_DATAGRAM >= 1200,
     "PROTOCORE_QUIC_MAX_DATAGRAM must be at least the RFC 9000 sec 14.1 minimum of 1200 octets, which is also "
     "what lets build_frames assume every frame builder has room");

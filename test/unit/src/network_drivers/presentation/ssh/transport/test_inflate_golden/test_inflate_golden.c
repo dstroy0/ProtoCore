@@ -1,12 +1,10 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/inflate.c (RFC 1950, RFC 1951, RFC 4253 sec 6.2) against golden vectors from real zlib. The packets
 // go through one stream in order. Each packet must give back the plaintext that zlib compressed into it.
 
 #include "network_drivers/presentation/ssh/transport/inflate/inflate.h"
-#include <stddef.h>
-#include <stdint.h>
 #include <unity.h>
 
 #if PROTOCORE_ENABLE_SSH_ZLIB

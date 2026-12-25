@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the LoRa codec + SX127x driver (services/radio/lora). Two layers are
@@ -24,10 +24,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/radio/lora/lora.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t lora_work[16]; // the borrow an entry takes; Lora never reads it
 
@@ -151,7 +147,7 @@ void dbench_run(void)
         DBENCH_BANNER("lora");
         volatile uint32_t usink = 0;
         volatile int isink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         // Codec (pure, no bus): parse a 20-byte frame into header+payload, and build one back.
         protocore_lora_header ph = {};

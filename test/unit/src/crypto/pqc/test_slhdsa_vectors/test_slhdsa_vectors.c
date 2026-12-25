@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests of SLH-DSA (crypto/pqc/slhdsa/slhdsa.h). The suite runs every case of the NIST ACVP vectors of FIPS 205,
@@ -16,8 +16,8 @@
 #include "crypto/pqc/pqc_prehash/pqc_prehash.h"
 #include "crypto/pqc/slhdsa/slhdsa.h"
 #include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 
-#include <stdio.h>
 #include <unity.h>
 
 #include "acvp_reader.h"
@@ -38,7 +38,7 @@ void tearDown(void)
 #ifndef PROTOCORE_TEST_SLHDSA_SET
 #error "PROTOCORE_TEST_SLHDSA_SET names the set of the env - add it to the flags of the env in test/test_matrix.json"
 #endif
-static_assert(PROTOCORE_TEST_SLHDSA_SET < PROTOCORE_SLHDSA_SET_COUNT, "PROTOCORE_TEST_SLHDSA_SET is not a set");
+EMBED_STATIC_ASSERT(PROTOCORE_TEST_SLHDSA_SET < PROTOCORE_SLHDSA_SET_COUNT, "PROTOCORE_TEST_SLHDSA_SET is not a set");
 
 // The fields of an SLH-DSA record, in the order of the file.
 #define SLHDSA_SK_SEED 0u
@@ -62,8 +62,16 @@ static char g_name[96];
 
 static const char *name_of(const AcvpRecord *record)
 {
-    snprintf(g_name, sizeof(g_name), "set %u tg %u tc %u", (unsigned)record->set, (unsigned)record->tg_id,
-             (unsigned)record->tc_id);
+    static const mmgr_field SPEC[] = {{MMGR_FK_LIT, 0u, 4u, "set "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " tg "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " tc "},
+                                      MMGR_U64,
+                                      MMGR_END};
+    const mmgr_fval values[] = {MMGR_VU64(record->set), MMGR_VU64(record->tg_id), MMGR_VU64(record->tc_id)};
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = g_name, .cap = sizeof(g_name), .spec = SPEC, .vals = values,
+                     .nvals = 3u);
     return g_name;
 }
 

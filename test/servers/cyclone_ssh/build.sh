@@ -34,7 +34,7 @@ rm -rf "$OBJ"
 mkdir -p "$OBJ"
 # NOTE: the shim include dir must precede CycloneCRYPTO so "core/net.h" resolves to the shim while
 # "core/crypto.h" still resolves to CycloneCRYPTO.
-export INCS="-I$HERE -I$HERE/shim -I$CY/Common -I$CY/CycloneCRYPTO -I$CY/CycloneSSH"
+export INCS="-I$HERE -I$HERE/shim -I$HERE/../../support -I$CY/Common -I$CY/CycloneCRYPTO -I$CY/CycloneSSH"
 export CFLAGS="-O2 -w -DGPL_LICENSE_TERMS_ACCEPTED"
 export OBJ
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the IEC 61850 GOOSE publisher codec. GOOSE is Generic Object Oriented Substation Event,
@@ -21,8 +21,6 @@
 #include "services/energy/goose/goose.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 int main(void)
 {
@@ -37,9 +35,9 @@ int main(void)
     g.t = utc;
     g.st_num = 1;
     g.sq_num = 0;
-    g.simulation = false;
+    g.simulation = EMBED_FALSE;
     g.conf_rev = 1;
-    g.nds_com = false;
+    g.nds_com = EMBED_FALSE;
     g.num_entries = 2;
     g.all_data = all_data;
     g.all_data_len = sizeof(all_data);

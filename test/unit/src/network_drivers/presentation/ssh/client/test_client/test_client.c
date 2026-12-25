@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // client/client.c (RFC 4253 sec 4, RFC 4252 sec 7) is the role that starts a connection. This suite checks what it
@@ -7,7 +7,6 @@
 #include "network_drivers/presentation/ssh/app/client/client.h"
 #include "network_drivers/presentation/ssh/client/client.h"
 #include <Arduino.h> // set_millis(): move the clock past the connect timeout and the handshake deadline
-#include <stdint.h>
 #include <unity.h>
 
 #if PROTOCORE_ENABLE_SSH_CLIENT

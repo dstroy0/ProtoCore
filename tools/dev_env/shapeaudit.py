@@ -276,7 +276,7 @@ OBJDEF = re.compile(
     r"(?P<name>\w+)\s*(?P<arr>\[[^\]]*\])?\s*(?:=|;)",
     re.M,
 )
-STATIC_ASSERT = re.compile(r"\bstatic_assert\s*\(", re.M)
+STATIC_ASSERT = re.compile(r"\b(?:EMBED_STATIC_ASSERT|static_assert)\s*\(", re.M)
 # The borrow tested against null, in any position. `pre` captures the text before the identifier. Thus the step tells a
 # `->work` / `.work` struct member apart from the borrow itself.
 #

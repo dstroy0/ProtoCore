@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 // Test tooling only, NOT part of the library; builds against Oryx CycloneSSH/CycloneCRYPTO
 // (GPLv2), fetched at run time by run_interop.sh - never vendored here.
@@ -10,8 +10,8 @@
 // non-blocking during the session and waits for readiness with socketPoll (a select() wrapper).
 #include "memoria_operor/memoria_operor.h"
 
+#include "os_error.h" // os_error: the code of the OS call that failed
 #include <arpa/inet.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -144,11 +144,11 @@ error_t socketConnect(Socket *socket, const IpAddr *remoteIpAddr, uint16_t remot
         return NO_ERROR;
     }
 
-    if (errno == EISCONN)
+    if (os_error() == EISCONN)
     {
         return NO_ERROR;
     }
-    if (errno == EINPROGRESS || errno == EALREADY || errno == EAGAIN || errno == EWOULDBLOCK)
+    if (os_error() == EINPROGRESS || os_error() == EALREADY || os_error() == EAGAIN || os_error() == EWOULDBLOCK)
     {
         return (socket->timeout == 0) ? ERROR_WOULD_BLOCK : ERROR_TIMEOUT;
     }
@@ -182,11 +182,11 @@ error_t socketSend(Socket *socket, const void *data, size_t length, size_t *writ
         *written = 0;
     }
 
-    if (errno == EAGAIN || errno == EWOULDBLOCK)
+    if (os_error() == EAGAIN || os_error() == EWOULDBLOCK)
     {
         return (socket->timeout == 0) ? ERROR_WOULD_BLOCK : ERROR_TIMEOUT;
     }
-    if (errno == EPIPE || errno == ECONNRESET)
+    if (os_error() == EPIPE || os_error() == ECONNRESET)
     {
         return ERROR_CONNECTION_RESET;
     }
@@ -233,7 +233,7 @@ error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received,
             }
             else
             {
-                if (errno == EAGAIN || errno == EWOULDBLOCK)
+                if (os_error() == EAGAIN || os_error() == EWOULDBLOCK)
                 {
                     if (*received > 0)
                     {
@@ -241,7 +241,7 @@ error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received,
                     }
                     return (socket->timeout == 0) ? ERROR_WOULD_BLOCK : ERROR_TIMEOUT;
                 }
-                if (errno == ECONNRESET)
+                if (os_error() == ECONNRESET)
                 {
                     return ERROR_CONNECTION_RESET;
                 }
@@ -266,11 +266,11 @@ error_t socketReceive(Socket *socket, void *data, size_t size, size_t *received,
             // Orderly shutdown by the peer.
             return ERROR_END_OF_STREAM;
         }
-        if (errno == EAGAIN || errno == EWOULDBLOCK)
+        if (os_error() == EAGAIN || os_error() == EWOULDBLOCK)
         {
             return (socket->timeout == 0) ? ERROR_WOULD_BLOCK : ERROR_TIMEOUT;
         }
-        if (errno == ECONNRESET)
+        if (os_error() == ECONNRESET)
         {
             return ERROR_CONNECTION_RESET;
         }
@@ -340,7 +340,7 @@ error_t socketPoll(SocketEventDesc *eventDesc, uint_t size, OsEvent *extEvent, s
     // Interrupted or timed out: no events, but keep the client's state machine alive.
     if (r < 0)
     {
-        if (errno == EINTR)
+        if (os_error() == EINTR)
         {
             return NO_ERROR;
         }
@@ -406,7 +406,7 @@ error_t socketShutdown(Socket *socket, uint_t how)
 
     if (shutdown(socket->fd, h) < 0)
     {
-        if (errno == ENOTCONN)
+        if (os_error() == ENOTCONN)
         {
             return NO_ERROR;
         }

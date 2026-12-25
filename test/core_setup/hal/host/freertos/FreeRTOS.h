@@ -1,5 +1,5 @@
 #pragma once
-#include <stdint.h>
+#include "embed_types.h"
 
 typedef void *QueueHandle_t;
 typedef struct

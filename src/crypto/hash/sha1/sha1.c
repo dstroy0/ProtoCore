@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,9 +31,9 @@ typedef struct Sha1Ctx
 // whose tail reaches 56 bytes composes.
 #define SHA1_OFF_CTX 0u
 #define SHA1_OFF_PAD (SHA1_OFF_CTX + sizeof(struct Sha1Ctx))
-static_assert(SHA1_OFF_PAD + 128u <= PROTOCORE_SHA1_BORROW,
-              "PROTOCORE_SHA1_BORROW is short of the state and the padded final blocks - raise it in "
-              "protocore_config.h, which sums it into the secure arena");
+EMBED_STATIC_ASSERT(SHA1_OFF_PAD + 128u <= PROTOCORE_SHA1_BORROW,
+                    "PROTOCORE_SHA1_BORROW is short of the state and the padded final blocks - raise it in "
+                    "protocore_config.h, which sums it into the secure arena");
 
 #if PROTOCORE_HAS_HW_SHA
 

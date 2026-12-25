@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,17 +37,18 @@ typedef struct
 // The caller's borrow, split: the limbs, and the 16 bytes the padded final block is composed in.
 #define POLY1305_OFF_CTX 0u
 #define POLY1305_OFF_BUF (POLY1305_OFF_CTX + sizeof(Poly1305Ctx))
-static_assert(POLY1305_OFF_BUF + 16u <= PROTOCORE_POLY1305_BORROW,
-              "PROTOCORE_POLY1305_BORROW is short of the limbs and the padded final block - raise it in "
-              "protocore_config.h, which sums it into the secure arena");
+EMBED_STATIC_ASSERT(POLY1305_OFF_BUF + 16u <= PROTOCORE_POLY1305_BORROW,
+                    "PROTOCORE_POLY1305_BORROW is short of the limbs and the padded final block - raise it in "
+                    "protocore_config.h, which sums it into the secure arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(POLY1305_OFF_CTX % _Alignof(Poly1305Ctx) == 0,
-              "POLY1305_OFF_CTX is not a multiple of alignof(Poly1305Ctx) - POLY1305_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(
+    POLY1305_OFF_CTX % _Alignof(Poly1305Ctx) == 0,
+    "POLY1305_OFF_CTX is not a multiple of alignof(Poly1305Ctx) - POLY1305_CTX() would return a misaligned "
+    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define POLY1305_CTX(w)                                                                                                \

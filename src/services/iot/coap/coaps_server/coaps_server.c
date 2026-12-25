@@ -64,8 +64,8 @@ EMBED_BEGIN_DECLS
 #define COAPS_V4_OCTETS 4u   ///< an IPv4 address
 #define COAPS_V6_OCTETS 16u  ///< an IPv6 address
 #define COAPS_PORT_OCTETS 2u ///< a port
-static_assert(COAPS_V6_OCTETS + COAPS_PORT_OCTETS <= PROTOCORE_DTLS_PEER_ADDR_MAX,
-              "PROTOCORE_DTLS_PEER_ADDR_MAX must hold an IPv6 address and a port");
+EMBED_STATIC_ASSERT(COAPS_V6_OCTETS + COAPS_PORT_OCTETS <= PROTOCORE_DTLS_PEER_ADDR_MAX,
+                    "PROTOCORE_DTLS_PEER_ADDR_MAX must hold an IPv6 address and a port");
 // RFC 9147 sec 4 Figure 3, the DTLSCiphertext unified header's first byte.
 #define COAPS_UHDR_FIXED_MASK 0xE0u          ///< the three high bits
 #define COAPS_UHDR_FIXED 0x20u               ///< which must be 001
@@ -128,9 +128,10 @@ struct CoapsServerStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define COAPS_SERVER_OFF_CTX 0u
-static_assert(COAPS_SERVER_OFF_CTX + sizeof(struct CoapsServerStorage) <= PROTOCORE_COAPS_SERVER_BORROW,
-              "PROTOCORE_COAPS_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    COAPS_SERVER_OFF_CTX + sizeof(struct CoapsServerStorage) <= PROTOCORE_COAPS_SERVER_BORROW,
+    "PROTOCORE_COAPS_SERVER_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define COAPS_SERVER_CTX(w)                                                                                            \

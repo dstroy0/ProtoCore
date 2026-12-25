@@ -75,8 +75,10 @@ typedef struct
     uint32_t listeners_up; ///< One bit per bound listener.
 } protocore_signal_snapshot;
 
-static_assert(CONN_POOL_SLOTS <= 32, "protocore_signal_snapshot::conns_active is one 32-bit word, one bit per slot");
-static_assert(MAX_LISTENERS <= 32, "protocore_signal_snapshot::listeners_up is one 32-bit word, one bit per listener");
+EMBED_STATIC_ASSERT(CONN_POOL_SLOTS <= 32,
+                    "protocore_signal_snapshot::conns_active is one 32-bit word, one bit per slot");
+EMBED_STATIC_ASSERT(MAX_LISTENERS <= 32,
+                    "protocore_signal_snapshot::listeners_up is one 32-bit word, one bit per listener");
 
 /** @brief What one deposit carries: a response's status, or the loop's own figures. */
 typedef struct

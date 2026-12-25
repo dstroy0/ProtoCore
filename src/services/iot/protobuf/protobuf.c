@@ -58,9 +58,9 @@ struct ProtobufStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define PROTOBUF_OFF_CTX 0u
-static_assert(PROTOBUF_OFF_CTX + sizeof(struct ProtobufStorage) <= PROTOCORE_PROTOBUF_BORROW,
-              "PROTOCORE_PROTOBUF_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(PROTOBUF_OFF_CTX + sizeof(struct ProtobufStorage) <= PROTOCORE_PROTOBUF_BORROW,
+                    "PROTOCORE_PROTOBUF_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define PROTOBUF_CTX(w)                                                                                                \

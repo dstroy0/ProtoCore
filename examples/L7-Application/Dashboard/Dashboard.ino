@@ -34,12 +34,9 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/dashboard/dashboard.h"
-#include <math.h>
-
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
-
 
 static const int LED_PIN = 2; // onboard LED on many ESP32 dev boards
 

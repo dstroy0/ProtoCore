@@ -4,8 +4,7 @@
 #ifndef OPQ_H
 #define OPQ_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 #define RT_CAP 1024u
 #define RT_SLOTS 8u

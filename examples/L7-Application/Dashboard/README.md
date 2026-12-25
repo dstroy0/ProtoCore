@@ -97,8 +97,6 @@ The complete sketch ([`Dashboard.ino`](Dashboard.ino)), the same as the file:
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "server/web/dashboard/dashboard.h"
-#include <math.h>
-
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";

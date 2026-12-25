@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,8 +20,6 @@
 #if !PROTOCORE_VENDOR_SILICON
 
 #include "test/core_setup/hal/host/host_platform.h"
-
-#include <stdint.h> // INT16_MIN: what a part with no die sensor reports
 
 // Every device fact the seams above answer with, owned by one instance (internal linkage): one
 // named owner, unreachable from any other translation unit.

@@ -23,7 +23,6 @@
 #include "services/security/jwt/jwt.h"
 
 #include "host_bench.h"
-#include <stdint.h>
 
 int main(void)
 {

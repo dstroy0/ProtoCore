@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP Cache-Control helpers (network_drivers/presentation/http/httpcache): the
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t httpcache_work[16]; // the borrow an entry takes; Httpcache never reads it
 
 void dbench_run(void)
@@ -33,18 +29,18 @@ void dbench_run(void)
     protocore_cache_control full;
     HttpcacheV.control_init_args.cc = &full;
     Httpcache.control_init(httpcache_work);
-    full.cc_private = true;
-    full.no_cache = true;
+    full.cc_private = EMBED_TRUE;
+    full.no_cache = EMBED_TRUE;
     full.max_age = 10;
     full.s_maxage = 20;
-    full.must_revalidate = true;
-    full.proxy_revalidate = true;
-    full.no_transform = true;
-    full.must_understand = true;
-    full.cc_immutable = true;
+    full.must_revalidate = EMBED_TRUE;
+    full.proxy_revalidate = EMBED_TRUE;
+    full.no_transform = EMBED_TRUE;
+    full.must_understand = EMBED_TRUE;
+    full.cc_immutable = EMBED_TRUE;
     full.stale_while_revalidate = 5;
     full.stale_if_error = 6;
-    full.only_if_cached = true;
+    full.only_if_cached = EMBED_TRUE;
     full.min_fresh = 7;
     full.max_stale = 8;
 
@@ -91,7 +87,7 @@ void dbench_run(void)
         DBENCH_OP("Httpcache.immutable_asset preset", 200000, Httpcache.immutable_asset(httpcache_work));
 
         HttpcacheV.freshness_lifetime_args.cc = &fresh;
-        HttpcacheV.freshness_lifetime_args.shared = true;
+        HttpcacheV.freshness_lifetime_args.shared = EMBED_TRUE;
         HttpcacheV.freshness_lifetime_args.expires_minus_date = 999;
         // RFC 9111 sec 4.2.1 freshness-lifetime precedence (shared cache).
         DBENCH_OP("Httpcache.freshness_lifetime", 200000,

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CAN listen-only capture framing (server/signaling/bus_capture):
@@ -25,10 +25,6 @@
 #include "server/signaling/bus_capture/bus_capture.h"
 #include "shared/pcap/pcap.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t pcap_work[16]; // the borrow an entry takes; Pcap never reads it
 
 void dbench_run(void)
@@ -37,8 +33,8 @@ void dbench_run(void)
     static CanFrame std8;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&std8), .val = (uint8_t)(0), .bytes = (sizeof(std8)));
     std8.id = 0x123;
-    std8.extended = false;
-    std8.rtr = false;
+    std8.extended = EMBED_FALSE;
+    std8.rtr = EMBED_FALSE;
     std8.dlc = 8;
     for (int i = 0; i < 8; i++)
     {
@@ -49,7 +45,7 @@ void dbench_run(void)
     static CanFrame ext2;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&ext2), .val = (uint8_t)(0), .bytes = (sizeof(ext2)));
     ext2.id = 0x18FEF100;
-    ext2.extended = true;
+    ext2.extended = EMBED_TRUE;
     ext2.dlc = 2;
     ext2.data[0] = 0xAA;
     ext2.data[1] = 0xBB;
@@ -58,7 +54,7 @@ void dbench_run(void)
     static CanFrame rtr4;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&rtr4), .val = (uint8_t)(0), .bytes = (sizeof(rtr4)));
     rtr4.id = 0x7FF;
-    rtr4.rtr = true;
+    rtr4.rtr = EMBED_TRUE;
     rtr4.dlc = 4;
     rtr4.data[0] = 0xFF;
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Ethernet POWERLINK basic frame codec (services/fieldbus/powerlink):
@@ -20,10 +20,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/powerlink/powerlink.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t powerlink_work[16]; // the borrow an entry takes; Powerlink never reads it
 
@@ -48,7 +44,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("powerlink");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         // SoC: MN -> broadcast, no payload (start of the isochronous cycle).
         PowerlinkV.soc_args.source = EPL_NODE_MN;

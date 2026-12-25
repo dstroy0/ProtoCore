@@ -25,17 +25,17 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_OFF_CTX 0u
-static_assert(SSH_OFF_CTX + sizeof(SshMemCtx) <= PROTOCORE_SSH_BORROW,
-              "PROTOCORE_SSH_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SSH_OFF_CTX + sizeof(SshMemCtx) <= PROTOCORE_SSH_BORROW,
+                    "PROTOCORE_SSH_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(SSH_OFF_CTX % _Alignof(SshMemCtx) == 0,
-              "SSH_OFF_CTX is not a multiple of alignof(SshMemCtx) - SSH_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(SSH_OFF_CTX % _Alignof(SshMemCtx) == 0,
+                    "SSH_OFF_CTX is not a multiple of alignof(SshMemCtx) - SSH_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define SSH_CTX(w)                                                                                                     \
@@ -59,8 +59,8 @@ LocusCarcerum(ssh_span_site, MMGR_MAXIMUM_SECURITY(ssh_span_cells));
 
 // The cellblock of each connection, apart from the secure arena and from each other. On a 32-bit word, a cellblock
 // holds MMGR_CARCER_BYTES_MAX bytes at most, and two connections together are larger.
-static_assert(MAX_SSH_CONNS >= 1 && MAX_SSH_CONNS <= 8,
-              "MAX_SSH_CONNS takes one cellblock for each connection, and the table below names 8 at most");
+EMBED_STATIC_ASSERT(MAX_SSH_CONNS >= 1 && MAX_SSH_CONNS <= 8,
+                    "MAX_SSH_CONNS takes one cellblock for each connection, and the table below names 8 at most");
 // On the classic ESP32 each cellblock sits at a fixed address in the second segment of DRAM (dram2_layout.h).
 #if PROTOCORE_DRAM2_TOP_POOLS
 #define SSH_CONN_POOL(index_)                                                                                          \

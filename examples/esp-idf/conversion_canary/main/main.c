@@ -14,8 +14,6 @@
 #include "protocore.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
-#include <stdio.h>
-
 #if PROTOCORE_ENABLE_RADIO_POWER
 #include "network_drivers/physical/radio_power/radio_power.h"
 #endif

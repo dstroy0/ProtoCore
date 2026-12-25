@@ -28,10 +28,6 @@
 
 #if defined(__linux__) || defined(_WIN32)
 
-#if defined(__linux__)
-#include <time.h> // The monotonic clock and the sleep of POSIX: clock_gettime and nanosleep.
-#endif
-
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The text compares and lengths: cellul.eq and cellul.len.
@@ -67,27 +63,13 @@ static void ssh_pq_say(const char *text)
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
 static uint32_t ssh_pq_now_ms(void)
 {
-#if defined(_WIN32)
-    // Explicit cast keeps the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)GetTickCount64();
-#else
-    struct timespec now = {0};
-    (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits. Unsigned arithmetic is modulo 2^32, and so the sum has the low 32 bits of
-    // the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)now.tv_sec * 1000u + (uint32_t)(now.tv_nsec / 1000000L);
-#endif
+    return protocore_platform_monotonic_ms();
 }
 
 // Waits about one millisecond, the gap between two loops.
 static void ssh_pq_gap(void)
 {
-#if defined(_WIN32)
-    Sleep(1u);
-#else
-    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
-    (void)nanosleep(&gap, NULL);
-#endif
+    protocore_platform_wait_ms(1u);
 }
 
 // The password check of the example: admin / s3cret.

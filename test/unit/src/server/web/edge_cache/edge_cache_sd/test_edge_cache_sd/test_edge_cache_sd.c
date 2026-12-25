@@ -11,7 +11,6 @@
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
 #include "shared/http_date/http_date.h"
-#include <stdint.h>
 
 #include <unity.h>
 

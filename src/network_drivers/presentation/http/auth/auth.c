@@ -131,9 +131,9 @@ struct AuthStorage
 // worst case over everything that an entry here reaches, taken once.
 #define AUTH_OFF_TABLE 0u
 #define AUTH_OFF_SHA (AUTH_OFF_TABLE + sizeof(struct AuthStorage))
-static_assert(AUTH_OFF_SHA + PROTOCORE_SHA256_BORROW <= PROTOCORE_HTTP_AUTH_BORROW,
-              "PROTOCORE_HTTP_AUTH_BORROW must cover the credential table and the SHA-256 borrow behind it: raise"
-              " it in protocore_config.h, which sums it into its arena");
+EMBED_STATIC_ASSERT(AUTH_OFF_SHA + PROTOCORE_SHA256_BORROW <= PROTOCORE_HTTP_AUTH_BORROW,
+                    "PROTOCORE_HTTP_AUTH_BORROW must cover the credential table and the SHA-256 borrow behind it: raise"
+                    " it in protocore_config.h, which sums it into its arena");
 
 // The regions, at their offsets in the caller's borrow.
 #define AUTH_TABLE(w)                                                                                                  \

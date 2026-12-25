@@ -66,20 +66,21 @@ typedef struct
 // The caller's borrow, split: the running context, then the observation ring the sample replay reads.
 #define MTC_OFF_CTX 0u
 #define MTC_OFF_RING (MTC_OFF_CTX + sizeof(MtConnectCtx))
-static_assert(MTC_OFF_RING + (size_t)PROTOCORE_MTC_SAMPLE_BUFFER * sizeof(MtConnectObs) <= PROTOCORE_MTCONNECT_BORROW,
-              "PROTOCORE_MTCONNECT_BORROW is short of the context and the observation ring - raise it in "
-              "protocore_config.h, which sums it into its arena");
+EMBED_STATIC_ASSERT(MTC_OFF_RING + (size_t)PROTOCORE_MTC_SAMPLE_BUFFER * sizeof(MtConnectObs) <=
+                        PROTOCORE_MTCONNECT_BORROW,
+                    "PROTOCORE_MTCONNECT_BORROW is short of the context and the observation ring - raise it in "
+                    "protocore_config.h, which sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(MTC_OFF_CTX % _Alignof(MtConnectCtx) == 0,
-              "MTC_OFF_CTX is not a multiple of alignof(MtConnectCtx) - MTC_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
-static_assert(MTC_OFF_RING % _Alignof(MtConnectObs) == 0,
-              "MTC_OFF_RING is not a multiple of alignof(MtConnectObs) - MTC_RING() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(MTC_OFF_CTX % _Alignof(MtConnectCtx) == 0,
+                    "MTC_OFF_CTX is not a multiple of alignof(MtConnectCtx) - MTC_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(MTC_OFF_RING % _Alignof(MtConnectObs) == 0,
+                    "MTC_OFF_RING is not a multiple of alignof(MtConnectObs) - MTC_RING() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define MTC_CTX(w)                                                                                                     \

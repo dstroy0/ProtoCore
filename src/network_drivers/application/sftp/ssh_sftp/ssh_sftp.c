@@ -44,12 +44,13 @@
 // octets.
 #define SFTP_ENTRY_FIXED (4 + 4 + 4 + 51 + 24)
 
-static_assert(PROTOCORE_SFTP_ENTRY_MAX >= 2 * (PROTOCORE_FILESYSTEM_PATH_MAX - 1) + SFTP_ENTRY_FIXED,
-              "PROTOCORE_SFTP_ENTRY_MAX is short of an entry with the longest name - raise it in protocore_config.h");
-static_assert(SFTP_ANSWER_HEAD + PROTOCORE_SFTP_ENTRY_MAX <= PROTOCORE_SFTP_RESP_CAP - 8,
-              "one READDIR entry does not fit an answer - raise SSH_PKT_BUF_SIZE in protocore_config.h");
-static_assert(SFTP_ANSWER_HEAD + PROTOCORE_SFTP_MAX_READ <= PROTOCORE_SFTP_RESP_CAP,
-              "PROTOCORE_SFTP_MAX_READ does not fit an answer - raise SSH_PKT_BUF_SIZE in protocore_config.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_SFTP_ENTRY_MAX >= 2 * (PROTOCORE_FILESYSTEM_PATH_MAX - 1) + SFTP_ENTRY_FIXED,
+    "PROTOCORE_SFTP_ENTRY_MAX is short of an entry with the longest name - raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(SFTP_ANSWER_HEAD + PROTOCORE_SFTP_ENTRY_MAX <= PROTOCORE_SFTP_RESP_CAP - 8,
+                    "one READDIR entry does not fit an answer - raise SSH_PKT_BUF_SIZE in protocore_config.h");
+EMBED_STATIC_ASSERT(SFTP_ANSWER_HEAD + PROTOCORE_SFTP_MAX_READ <= PROTOCORE_SFTP_RESP_CAP,
+                    "PROTOCORE_SFTP_MAX_READ does not fit an answer - raise SSH_PKT_BUF_SIZE in protocore_config.h");
 
 // All SFTP state is in one owner with internal linkage, work buffers included. A stack array is the only allocation
 // that the fixed-footprint count cannot see. The server serves one request at a time. Thus one of each buffer serves
@@ -80,17 +81,18 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SFTP_OFF_CTX 0u
-static_assert(SSH_SFTP_OFF_CTX + sizeof(SshSftpCtx) <= PROTOCORE_SSH_SFTP_BORROW,
-              "PROTOCORE_SSH_SFTP_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SSH_SFTP_OFF_CTX + sizeof(SshSftpCtx) <= PROTOCORE_SSH_SFTP_BORROW,
+                    "PROTOCORE_SSH_SFTP_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(SSH_SFTP_OFF_CTX % _Alignof(SshSftpCtx) == 0,
-              "SSH_SFTP_OFF_CTX is not a multiple of alignof(SshSftpCtx) - SSH_SFTP_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(
+    SSH_SFTP_OFF_CTX % _Alignof(SshSftpCtx) == 0,
+    "SSH_SFTP_OFF_CTX is not a multiple of alignof(SshSftpCtx) - SSH_SFTP_CTX() would return a misaligned "
+    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define SSH_SFTP_CTX(w)                                                                                                \
@@ -126,8 +128,8 @@ uint8_t *protocore_ssh_sftp_span(void)
 }
 
 // --- handle table ---------------------------------------------------------------------------------
-static_assert(PROTOCORE_SFTP_MAX_HANDLES > 0 && PROTOCORE_SFTP_MAX_HANDLES <= 32,
-              "the open-handle set is one 32-bit word, one bit per handle");
+EMBED_STATIC_ASSERT(PROTOCORE_SFTP_MAX_HANDLES > 0 && PROTOCORE_SFTP_MAX_HANDLES <= 32,
+                    "the open-handle set is one 32-bit word, one bit per handle");
 #define PROTOCORE_SFTP_HANDLE_BITS ((uint32_t)(((uint64_t)1 << PROTOCORE_SFTP_MAX_HANDLES) - 1u))
 
 static embed_bool handle_open(const SftpSession *s, int h)

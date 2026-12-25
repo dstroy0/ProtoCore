@@ -107,9 +107,10 @@ struct SshConnectionStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_CONNECTION_OFF_CTX 0u
-static_assert(SSH_CONNECTION_OFF_CTX + sizeof(struct SshConnectionStorage) <= PROTOCORE_SSH_CONNECTION_BORROW,
-              "PROTOCORE_SSH_CONNECTION_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    SSH_CONNECTION_OFF_CTX + sizeof(struct SshConnectionStorage) <= PROTOCORE_SSH_CONNECTION_BORROW,
+    "PROTOCORE_SSH_CONNECTION_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define SSH_CONNECTION_CTX(w)                                                                                          \
@@ -1895,7 +1896,8 @@ void protocore_ssh_connection_channel_send_close(const uint8_t *work)
 
 // byte SSH_MSG_CHANNEL_REQUEST, uint32 recipient, string "exit-status", boolean FALSE, uint32 exit_status.
 #define EXIT_STATUS_LEN 25u
-static_assert(SSH_WIRE_CAP - SSH_WIRE_PAYLOAD_OFF >= EXIT_STATUS_LEN, "the wire span holds an exit-status request");
+EMBED_STATIC_ASSERT(SSH_WIRE_CAP - SSH_WIRE_PAYLOAD_OFF >= EXIT_STATUS_LEN,
+                    "the wire span holds an exit-status request");
 
 void protocore_ssh_connection_channel_send_exit_status(const uint8_t *work)
 {

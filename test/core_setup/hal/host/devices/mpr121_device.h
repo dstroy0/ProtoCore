@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: NXP / Freescale MPR121 12-channel capacitive touch controller.
@@ -32,7 +32,7 @@
 
 #include "protocore_net_host.h" // protocore_bus_host_attach
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // Table 2: the addresses this model acts on.
 #define PROTOCORE_MPR121_DEV_TOUCH_LO 0x00u

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SenML codec (services/iot/senml): building a SenML-JSON pack
@@ -8,10 +8,6 @@
 #include "device_bench.h"
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "services/iot/senml/senml.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t senml_work[16]; // the borrow an entry takes; Senml never reads it
 
@@ -41,10 +37,10 @@ static size_t senml_cbor(uint8_t *out, size_t cap, const SenmlRecord *recs, size
 void dbench_run(void)
 {
     static const SenmlRecord recs[3] = {
-        {"urn:dev:ow:10e2073a01080063:", true, 1720700000.0, "temp", "Cel", SENML_VALUE_NUMBER, 21.4, NULL, false,
-         false, 0},
-        {NULL, false, 0, "humidity", "%RH", SENML_VALUE_NUMBER, 48.0, NULL, false, true, 10.0},
-        {NULL, false, 0, "status", NULL, SENML_VALUE_STRING, 0, "ok", false, false, 0},
+        {"urn:dev:ow:10e2073a01080063:", EMBED_TRUE, 1720700000.0, "temp", "Cel", SENML_VALUE_NUMBER, 21.4, NULL,
+         EMBED_FALSE, EMBED_FALSE, 0},
+        {NULL, EMBED_FALSE, 0, "humidity", "%RH", SENML_VALUE_NUMBER, 48.0, NULL, EMBED_FALSE, EMBED_TRUE, 10.0},
+        {NULL, EMBED_FALSE, 0, "status", NULL, SENML_VALUE_STRING, 0, "ok", EMBED_FALSE, EMBED_FALSE, 0},
     };
 
     for (;;)

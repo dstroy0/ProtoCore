@@ -14,7 +14,6 @@
 #include "network_drivers/presentation/codec/cbor/cbor.h"
 #include "services/iot/senml/senml.h"
 
-#include <math.h>
 #include <unity.h>
 
 static uint8_t senml_work[16]; // the borrow an entry takes; Senml never reads it
@@ -442,7 +441,7 @@ void test_a_large_value_is_a_double(void)
 // RFC 8259 sec 6: JSON has no NaN and no infinity. Each of the three number fields refuses them.
 void test_a_number_that_is_not_finite_is_refused(void)
 {
-    const double EACH[3] = {NAN, INFINITY, -INFINITY};
+    const double EACH[3] = {__builtin_nan(""), __builtin_inf(), -__builtin_inf()};
     for (size_t i = 0u; i < 3u; i++)
     {
         const SenmlRecord PACKS[3] = {
@@ -459,7 +458,8 @@ void test_a_number_that_is_not_finite_is_refused(void)
         }
     }
     // The field is not in use here. Thus its content does not count.
-    const SenmlRecord UNUSED = {.name = "a", .value = NAN, .time = NAN, .base_time = NAN};
+    const SenmlRecord UNUSED = {
+        .name = "a", .value = __builtin_nan(""), .time = __builtin_nan(""), .base_time = __builtin_nan("")};
     TEST_ASSERT_TRUE(json_build(&UNUSED, 1, sizeof(g_json)) > 0u);
 }
 

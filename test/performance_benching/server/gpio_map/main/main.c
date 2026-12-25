@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the GPIO pin-mapper / browser diag core (server/signaling/gpio_map):
@@ -21,10 +21,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/signaling/gpio_map/gpio_map.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t gpio_map_work[16]; // the borrow an entry takes; GpioMap never reads it
 
@@ -91,7 +87,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("gpio_map");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
         volatile const char *csink = NULL;
 
         // Direction -> short name: a tiny switch, the cheapest op; large N.

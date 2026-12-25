@@ -32,8 +32,8 @@ EMBED_BEGIN_DECLS
 // 5-bit counts can name 288 and 32. Thus the decoder refuses a count past these bounds, as zlib does.
 #define PROTOCORE_HLIT_MAX 286
 #define PROTOCORE_HDIST_MAX 30
-static_assert(PROTOCORE_HLIT_MAX <= PROTOCORE_MAXLCODES, "PROTOCORE_HLIT_MAX must fit the literal table");
-static_assert(PROTOCORE_HDIST_MAX <= PROTOCORE_MAXDCODES, "PROTOCORE_HDIST_MAX must fit the distance table");
+EMBED_STATIC_ASSERT(PROTOCORE_HLIT_MAX <= PROTOCORE_MAXLCODES, "PROTOCORE_HLIT_MAX must fit the literal table");
+EMBED_STATIC_ASSERT(PROTOCORE_HDIST_MAX <= PROTOCORE_MAXDCODES, "PROTOCORE_HDIST_MAX must fit the distance table");
 
 // Huffman decoding table: count[len] = #codes of that length, symbol[] = symbols
 // in canonical order. Both point into the caller's table scratch.
@@ -52,7 +52,7 @@ typedef struct
     short dsym[PROTOCORE_MAXDCODES];
     short lengths[PROTOCORE_MAXLCODES + PROTOCORE_MAXDCODES]; // code lengths during construction
 } Tables;
-static_assert(sizeof(Tables) <= INFLATE_SCRATCH_SIZE, "bump INFLATE_SCRATCH_SIZE");
+EMBED_STATIC_ASSERT(sizeof(Tables) <= INFLATE_SCRATCH_SIZE, "bump INFLATE_SCRATCH_SIZE");
 
 // Decoder state.
 typedef struct

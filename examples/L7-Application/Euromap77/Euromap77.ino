@@ -29,11 +29,9 @@
 #include "protocore.h"
 #include "network_drivers/physical/physical/physical.h"
 #include "services/opcua/models/euromap77/euromap77.h"
-#include <math.h>
 
 static const char *SSID = "YOUR_SSID";
 static const char *PASSWORD = "YOUR_PASSWORD";
-
 
 // The IMM the EUROMAP 77 server exposes. Own it statically and refresh its live fields each loop from
 // your real machine I/O; the resolvers read straight out of it (no copy).

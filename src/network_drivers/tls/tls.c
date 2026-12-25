@@ -79,9 +79,9 @@ struct TlsStorage
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define TLS_OFF_CTX 0u
-static_assert(TLS_OFF_CTX + sizeof(struct TlsStorage) <= PROTOCORE_TLS_BORROW,
-              "PROTOCORE_TLS_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(TLS_OFF_CTX + sizeof(struct TlsStorage) <= PROTOCORE_TLS_BORROW,
+                    "PROTOCORE_TLS_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define TLS_CTX(w)                                                                                                     \
@@ -199,8 +199,8 @@ static embed_bool emit(uint8_t *work, uint8_t slot, size_t len)
 #define TLS_RECORD_ADDS (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1u + PROTOCORE_TLS_TAG_LEN)
 /** @brief The plaintext of the largest record that the flight buffer holds. */
 #define TLS_RECORD_TEXT (PROTOCORE_TLS_SEAM_OUT_CAP - TLS_RECORD_ADDS)
-static_assert(TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
-              "PROTOCORE_TLS_SEAM_OUT_CAP is larger than the largest record of RFC 8446 sec 5.1");
+EMBED_STATIC_ASSERT(TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
+                    "PROTOCORE_TLS_SEAM_OUT_CAP is larger than the largest record of RFC 8446 sec 5.1");
 
 // The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter.
 static size_t tls_room(size_t wire)
@@ -223,8 +223,8 @@ static const TcpSecureLayer s_tcp_secure_layer = {
 
 #if PROTOCORE_ENABLE_X509
 // The flight buffer holds no flight before the install. Thus the derive of the public key of the seed works in it.
-static_assert(PROTOCORE_TLS_SEAM_OUT_CAP >= PROTOCORE_ED25519_BORROW,
-              "PROTOCORE_TLS_SEAM_OUT_CAP must hold the work of the Ed25519 key derive");
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP >= PROTOCORE_ED25519_BORROW,
+                    "PROTOCORE_TLS_SEAM_OUT_CAP must hold the work of the Ed25519 key derive");
 
 // The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
 // is Ed25519 (RFC 8410 sec 4), and that key is the public key of the seed. The public key goes to ed_pub.

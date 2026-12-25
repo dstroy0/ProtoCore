@@ -110,23 +110,24 @@ typedef struct
 #define QSRV_OFF_CTX 0u
 #define QSRV_OFF_POOL (QSRV_OFF_CTX + sizeof(QuicServerCtx))
 #define QSRV_OFF_RING (QSRV_OFF_POOL + (size_t)PROTOCORE_QUIC_MAX_CONNS * sizeof(QuicSlot))
-static_assert(QSRV_OFF_RING + (size_t)PROTOCORE_QUIC_INGEST_RING * sizeof(QuicIngest) <= PROTOCORE_QUIC_SERVER_BORROW,
-              "PROTOCORE_QUIC_SERVER_BORROW is short of the server - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(QSRV_OFF_RING + (size_t)PROTOCORE_QUIC_INGEST_RING * sizeof(QuicIngest) <=
+                        PROTOCORE_QUIC_SERVER_BORROW,
+                    "PROTOCORE_QUIC_SERVER_BORROW is short of the server - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(QSRV_OFF_CTX % _Alignof(QuicServerCtx) == 0,
-              "QSRV_OFF_CTX is not a multiple of alignof(QuicServerCtx) - QSRV_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
-static_assert(QSRV_OFF_POOL % _Alignof(QuicSlot) == 0,
-              "QSRV_OFF_POOL is not a multiple of alignof(QuicSlot) - QSRV_POOL() would return a misaligned "
-              "pointer; pad the region ahead of it");
-static_assert(QSRV_OFF_RING % _Alignof(QuicIngest) == 0,
-              "QSRV_OFF_RING is not a multiple of alignof(QuicIngest) - QSRV_RING() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(QSRV_OFF_CTX % _Alignof(QuicServerCtx) == 0,
+                    "QSRV_OFF_CTX is not a multiple of alignof(QuicServerCtx) - QSRV_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(QSRV_OFF_POOL % _Alignof(QuicSlot) == 0,
+                    "QSRV_OFF_POOL is not a multiple of alignof(QuicSlot) - QSRV_POOL() would return a misaligned "
+                    "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(QSRV_OFF_RING % _Alignof(QuicIngest) == 0,
+                    "QSRV_OFF_RING is not a multiple of alignof(QuicIngest) - QSRV_RING() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define QSRV_CTX(w)                                                                                                    \

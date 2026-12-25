@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the BACnet/IP BVLC + NPDU codec (services/fieldbus/bacnet):
@@ -19,10 +19,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/bacnet/bacnet.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
 
@@ -49,7 +45,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("bacnet");
         volatile size_t sinkz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         BacnetV.bvlc_build_args.buf = bvlc_buf;
         BacnetV.bvlc_build_args.cap = sizeof(bvlc_buf);
@@ -72,9 +68,9 @@ void dbench_run(void)
 
         BacnetV.npdu_build_args.buf = npdu_buf;
         BacnetV.npdu_build_args.cap = sizeof(npdu_buf);
-        BacnetV.npdu_build_args.expecting_reply = false;
+        BacnetV.npdu_build_args.expecting_reply = EMBED_FALSE;
         BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
-        BacnetV.npdu_build_args.has_dest = false;
+        BacnetV.npdu_build_args.has_dest = EMBED_FALSE;
         BacnetV.npdu_build_args.dnet = 0;
         BacnetV.npdu_build_args.dadr = NULL;
         BacnetV.npdu_build_args.dadr_len = 0;
@@ -85,9 +81,9 @@ void dbench_run(void)
 
         BacnetV.npdu_build_args.buf = npdu_buf;
         BacnetV.npdu_build_args.cap = sizeof(npdu_buf);
-        BacnetV.npdu_build_args.expecting_reply = true;
+        BacnetV.npdu_build_args.expecting_reply = EMBED_TRUE;
         BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
-        BacnetV.npdu_build_args.has_dest = true;
+        BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
         BacnetV.npdu_build_args.dnet = 0x0005;
         BacnetV.npdu_build_args.dadr = dadr_routed;
         BacnetV.npdu_build_args.dadr_len = sizeof(dadr_routed);

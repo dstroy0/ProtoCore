@@ -42,8 +42,9 @@ typedef struct
 #define OIDC_JWK_E_LEN 8u
 #define OIDC_FIND_WORK (OIDC_JWK_B64_LEN + OIDC_JWK_N_LEN + OIDC_JWK_E_LEN + PROTOCORE_OIDC_KID_LEN)
 
-static_assert(OIDC_FIND_WORK <= PROTOCORE_PLAINTEXT_WORK_OIDC, "the cell of a JWK Set find exceeds the OIDC scratch");
-static_assert(PROTOCORE_PLAINTEXT_WORK_OIDC <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "OIDC scratch exceeds the arena");
+EMBED_STATIC_ASSERT(OIDC_FIND_WORK <= PROTOCORE_PLAINTEXT_WORK_OIDC,
+                    "the cell of a JWK Set find exceeds the OIDC scratch");
+EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_OIDC <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "OIDC scratch exceeds the arena");
 
 // The longest member name that this module looks for, with its terminator.
 #define OIDC_NAME_MAX 8u

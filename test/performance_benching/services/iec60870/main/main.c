@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEC 60870-5-101/-104 telecontrol codec
@@ -29,10 +29,6 @@
 #include "device_bench.h"
 #include "services/energy/iec60870/iec60870.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // A tiny spec-conformant ASDU (header only), straight out of test_iec60870.cpp.
@@ -55,10 +51,10 @@ void dbench_run(void)
     // A populated ASDU header to encode.
     IecAsduHeader hdr;
     hdr.type_id = IEC_TYPE_M_ME_NC_1;
-    hdr.sq = false;
+    hdr.sq = EMBED_FALSE;
     hdr.count = 3;
-    hdr.test = false;
-    hdr.negative = false;
+    hdr.test = EMBED_FALSE;
+    hdr.negative = EMBED_FALSE;
     hdr.cot = IEC_COT_SPONTANEOUS;
     hdr.orig_addr = 0;
     hdr.common_addr = 0x000A;

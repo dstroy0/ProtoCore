@@ -65,17 +65,18 @@
 #define MLDSA_FIELD_MAX 640u
 #define MLDSA_BYTES_LEN (MLDSA_FIELD_MAX + 8u)
 #define MLDSA_OFF_POLY (MLDSA_OFF_BYTES + MLDSA_BYTES_LEN)
-static_assert(MLDSA_OFF_POLY == 2u * PROTOCORE_SHA3_BORROW + 1120u,
-              "the fixed part of the ML-DSA borrow is not the 1,120 octets that feature_en_error.h states");
-static_assert(MLDSA_OFF_POLY + 4u * MLDSA_POLY_BYTES <= PROTOCORE_MLDSA_VERIFY_BORROW,
-              "PROTOCORE_MLDSA_VERIFY_BORROW is short of four polynomials - raise it in feature_en_error.h");
-static_assert(MLDSA_OFF_POLY + (MLDSA_K_MAX + 3u) * MLDSA_POLY_BYTES <= PROTOCORE_MLDSA_BORROW,
-              "PROTOCORE_MLDSA_BORROW is short of k + 3 polynomials - raise it in feature_en_error.h");
-static_assert(PROTOCORE_PQC_PREHASH_BORROW <= 4u * MLDSA_POLY_BYTES,
-              "the pre-hash runs in the first four polynomials, and they are short of PROTOCORE_PQC_PREHASH_BORROW");
-static_assert(PROTOCORE_PQC_PREHASH_MAX <= 80u, "the pre-hash place is short of OID || PH(M)");
-static_assert(MLDSA_OFF_SPONGE % 8u == 0u && MLDSA_OFF_HASH % 8u == 0u && MLDSA_OFF_POLY % 8u == 0u,
-              "an ML-DSA region is not on an 8-octet boundary - pad the region ahead of it");
+EMBED_STATIC_ASSERT(MLDSA_OFF_POLY == 2u * PROTOCORE_SHA3_BORROW + 1120u,
+                    "the fixed part of the ML-DSA borrow is not the 1,120 octets that feature_en_error.h states");
+EMBED_STATIC_ASSERT(MLDSA_OFF_POLY + 4u * MLDSA_POLY_BYTES <= PROTOCORE_MLDSA_VERIFY_BORROW,
+                    "PROTOCORE_MLDSA_VERIFY_BORROW is short of four polynomials - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(MLDSA_OFF_POLY + (MLDSA_K_MAX + 3u) * MLDSA_POLY_BYTES <= PROTOCORE_MLDSA_BORROW,
+                    "PROTOCORE_MLDSA_BORROW is short of k + 3 polynomials - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_PQC_PREHASH_BORROW <= 4u * MLDSA_POLY_BYTES,
+    "the pre-hash runs in the first four polynomials, and they are short of PROTOCORE_PQC_PREHASH_BORROW");
+EMBED_STATIC_ASSERT(PROTOCORE_PQC_PREHASH_MAX <= 80u, "the pre-hash place is short of OID || PH(M)");
+EMBED_STATIC_ASSERT(MLDSA_OFF_SPONGE % 8u == 0u && MLDSA_OFF_HASH % 8u == 0u && MLDSA_OFF_POLY % 8u == 0u,
+                    "an ML-DSA region is not on an 8-octet boundary - pad the region ahead of it");
 
 #define MLDSA_SPONGE(w) ((w) + MLDSA_OFF_SPONGE)
 #define MLDSA_HASH(w) ((w) + MLDSA_OFF_HASH)

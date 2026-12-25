@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Shared host microbench macros for performance_benching/<layer>/<feature>/host.c. Times an
@@ -10,7 +10,6 @@
 #define PROTOCORE_PERF_HOST_BENCH_H
 
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include <stdint.h>
 
 /// Monotonic nanoseconds.
 static inline double hbench_now_ns(void)

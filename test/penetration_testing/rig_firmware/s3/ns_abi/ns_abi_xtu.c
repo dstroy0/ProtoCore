@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The shape a real module has: the namespace struct is defined in the owning TU and reached from
@@ -9,7 +9,7 @@
 // Built twice from this one file (see ../build_s3_nsabi.sh): PROTOCORE_NS_XTU=1 is the owning TU, =2 is the
 // caller. Link the two and disassemble app_main.
 
-#include <stdint.h>
+#include "embed_types.h"
 
 typedef struct RadioCtx RadioCtx;
 

@@ -16,7 +16,6 @@
 #include "server/clock/clock.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
-#include <stdint.h>
 
 #include <unity.h>
 

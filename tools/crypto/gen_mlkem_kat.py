@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Write the kyber-py known-answer vector of the ML-KEM-768 suite:
@@ -111,7 +111,7 @@ def render(octets):
         "#ifndef PROTOCORE_TEST_MLKEM_KAT_H",
         "#define PROTOCORE_TEST_MLKEM_KAT_H",
         "",
-        "#include <stdint.h>",
+        '#include "embed_types.h"',
         "",
         "// clang-format off",
     ]

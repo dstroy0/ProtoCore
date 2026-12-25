@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -54,7 +54,7 @@ EMBED_ENUM_BYTE(protocore_tcp_op, PROTOCORE_OP_SEND, PROTOCORE_OP_OUTPUT, PROTOC
                 PROTOCORE_OP_RECVED,      // In stack context: open the receive window again (ack-on-consume).
                 PROTOCORE_OP_SET_TTL,     // In stack context: put the TTL on a control block. `len` has the value.
 );
-static_assert(sizeof(protocore_tcp_op) == 1, "protocore_tcp_op must stay one byte (EMBED_ENUM_BYTE)");
+EMBED_STATIC_ASSERT(sizeof(protocore_tcp_op) == 1, "protocore_tcp_op must stay one byte (EMBED_ENUM_BYTE)");
 
 /**
  * @brief The lower-level interface: what this endpoint can ask the module below it to do.

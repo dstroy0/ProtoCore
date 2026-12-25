@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CIP message codec (services/fieldbus/cip): the EPATH
@@ -21,10 +21,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/cip/cip.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t cip_work[16]; // the borrow an entry takes; Cip never reads it
 
@@ -54,14 +50,14 @@ void dbench_run(void)
         CipV.build_epath_args.class_id = 0x01;
         CipV.build_epath_args.instance_id = 0x01;
         CipV.build_epath_args.attribute_id = 0x07;
-        CipV.build_epath_args.with_attribute = true;
+        CipV.build_epath_args.with_attribute = EMBED_TRUE;
         DBENCH_OP("Cip.build_epath 8bit", 100000, sink += (Cip.build_epath(cip_work), CipV.n));
         CipV.build_epath_args.buf = epath16;
         CipV.build_epath_args.cap = sizeof(epath16);
         CipV.build_epath_args.class_id = 0x0100;
         CipV.build_epath_args.instance_id = 0x01;
         CipV.build_epath_args.attribute_id = 0;
-        CipV.build_epath_args.with_attribute = false;
+        CipV.build_epath_args.with_attribute = EMBED_FALSE;
         DBENCH_OP("Cip.build_epath 16bit", 100000, sink += (Cip.build_epath(cip_work), CipV.n));
         CipV.build_get_attr_single_args.buf = req;
         CipV.build_get_attr_single_args.cap = sizeof(req);

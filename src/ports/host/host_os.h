@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,8 +16,7 @@
 #ifndef PROTOCORE_HOST_OS_H
 #define PROTOCORE_HOST_OS_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h" // the widths, size_t and embed_bool
 
 #include "cellularum_laboro/cellularum_laboro.h" // cellul: the walk over the environment block
 
@@ -31,13 +30,23 @@
 #include <windows.h>
 #else
 #include <fcntl.h>
-#include <time.h> // clock_gettime: the monotonic clock of POSIX
+#if defined(__APPLE__)
+#include <mach/mach_time.h> // mach_absolute_time: the monotonic count of the kernel
+#else
+#include <sys/syscall.h> // SYS_clock_gettime and SYS_nanosleep: the clock and the wait of the kernel
+#endif
 #include <unistd.h>
 #endif
 
 #ifdef __cplusplus
 extern "C"
 {
+#endif
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+    /** @brief The function syscall of the C library: call @p number of the kernel. A strict C11 build has no prototype
+     * of it. */
+    extern long protocore_kernel_call(long number, ...) __asm__("syscall");
 #endif
 
 /** @brief The console streams: the output of the program, and its errors. */
@@ -185,10 +194,54 @@ extern "C"
         (void)QueryPerformanceCounter(&count);
         (void)QueryPerformanceFrequency(&rate);
         return (double)count.QuadPart * 1e9 / (double)rate.QuadPart;
+#elif defined(__APPLE__)
+    mach_timebase_info_data_t scale;
+    (void)mach_timebase_info(&scale);
+    return (double)mach_absolute_time() * (double)scale.numer / (double)scale.denom;
 #else
-    struct timespec ts;
-    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e9 + (double)ts.tv_nsec;
+    // The kernel writes two words of long: the seconds, and the nanoseconds. The clock 1 is the monotonic one.
+    struct
+    {
+        long seconds;
+        long nanoseconds;
+    } now = {0, 0};
+    (void)protocore_kernel_call(SYS_clock_gettime, 1L, &now);
+    return (double)now.seconds * 1e9 + (double)now.nanoseconds;
+#endif
+    }
+
+    /** @brief The milliseconds of the monotonic clock, modulo 2^32. */
+    static inline uint32_t protocore_platform_monotonic_ms(void)
+    {
+        // Explicit casts drop the fraction, and then keep the low 32 bits of the count
+        return (uint32_t)(uint64_t)(protocore_platform_monotonic_ns() / 1e6);
+    }
+
+    /** @brief Wait @p ms milliseconds. A signal does not cut the wait. */
+    static inline void protocore_platform_wait_ms(uint32_t ms)
+    {
+#if defined(_WIN32)
+        Sleep(ms);
+#else
+    const double end = protocore_platform_monotonic_ns() + (double)ms * 1e6;
+    double left = (double)ms * 1e6;
+    while (left > 0.0)
+    {
+#if defined(__APPLE__)
+        // Explicit cast drops the fraction of a microsecond. A wait of one second is the most that usleep takes.
+        (void)usleep((left < 1e9) ? (useconds_t)(left / 1e3) + 1u : 999999u);
+#else
+        // Explicit casts give the whole seconds, and then the rest in nanoseconds.
+        const long seconds = (long)(left / 1e9);
+        const struct
+        {
+            long seconds;
+            long nanoseconds;
+        } gap = {seconds, (long)(left - (double)seconds * 1e9)};
+        (void)protocore_kernel_call(SYS_nanosleep, &gap, NULL);
+#endif
+        left = end - protocore_platform_monotonic_ns();
+    }
 #endif
     }
 

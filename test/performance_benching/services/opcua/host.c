@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the OPC UA Binary server codec (IEC 62541 / OPC UA Part 6). It covers the UACP
@@ -23,19 +23,17 @@
 #include "services/opcua/opcua.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 // The call opcua_rx() (not exercised) references these transport symbols. Satisfy the linker with stubs. Thus the pure
 // codec benches with no transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
-bool pc_conn_send(uint8_t slot, const void *data, uint16_t len)
+embed_bool pc_conn_send(uint8_t slot, const void *data, uint16_t len)
 {
     (void)slot;
     (void)data;
     (void)len;
-    return true;
+    return EMBED_TRUE;
 }
 
 void protocore_conn_flush(uint8_t slot)
@@ -115,7 +113,7 @@ int main(void)
                 w.o = out;
                 w.cap = sizeof(out);
                 w.n = 0;
-                w.ok = true;
+                w.ok = EMBED_TRUE;
                 protocore_ua_w_datavalue(&w, &v, 0);
                 sink += w.n;
             },
@@ -124,7 +122,7 @@ int main(void)
         w.o = out;
         w.cap = sizeof(out);
         w.n = 0;
-        w.ok = true;
+        w.ok = EMBED_TRUE;
         protocore_ua_w_datavalue(&w, &v, 0);
         hbench_row("opcua", "encode DataValue (f64)", ns, (double)w.n);
         (void)sink;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Shared CCOUNT microbench macros for performance_benching/<layer>/<feature>/main/main.c.
@@ -16,8 +16,6 @@
 
 #include "server/clock/clock.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-
-#include <stdint.h>
 
 #if PROTOCORE_VENDOR_SILICON
 #include "freertos/FreeRTOS.h"

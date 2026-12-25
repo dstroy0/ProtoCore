@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Test-only throwaway key material. A functional test that needs "a host key"
@@ -25,7 +25,6 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include <stdint.h>
 
 // Value of one hex digit, or -1 if the character is not one.
 static inline int throwaway_nib(char c)

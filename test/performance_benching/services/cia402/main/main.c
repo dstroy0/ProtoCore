@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CiA 402 / IEC 61800-7-201 drive profile
@@ -21,10 +21,6 @@
 #include "services/fieldbus/canopen/canopen.h"
 #include "services/fieldbus/cia402/cia402.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t cia402_work[16]; // the borrow an entry takes; Cia402 never reads it
 
 void dbench_run(void)
@@ -37,8 +33,8 @@ void dbench_run(void)
     // Statusword index 0x6041, value 0x0637 LE - mirrors test_cia402.cpp's test_sdo_get_roundtrip.
     CanFrame sdo_resp = {0};
     sdo_resp.id = 0x587u;
-    sdo_resp.extended = false;
-    sdo_resp.rtr = false;
+    sdo_resp.extended = EMBED_FALSE;
+    sdo_resp.rtr = EMBED_FALSE;
     sdo_resp.dlc = 8;
     sdo_resp.data[0] = 0x4B;
     sdo_resp.data[1] = 0x41;
@@ -64,7 +60,7 @@ void dbench_run(void)
         volatile uint8_t sink8 = 0;
         volatile uint16_t sink16 = 0;
         volatile size_t sinksz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         CanFrame f = {0};
 
         Cia402V.state_args.statusword = sw_op_enabled;

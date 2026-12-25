@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OAuth2 token-endpoint client core (services/security/oauth2):
@@ -24,10 +24,6 @@
 #include "device_bench.h"
 #include "services/security/oauth2/oauth2.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // Realistic authorization_code parameters (redirect_uri needs percent-encoding of ':' and '/',
@@ -50,7 +46,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("oauth2");
         volatile int sinki = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         // Confidential client: build authorization_code form body (percent-encodes redirect_uri + secret).
         DBENCH_OP("pc_oauth2_build_code_request", 100000,

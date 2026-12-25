@@ -16,9 +16,9 @@
 #include "crypto/entropy_source/entropy_source.h"
 #include "crypto/hmac_drbg/hmac_drbg.h"
 #include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 #include "test/core_setup/hal/host/host_noise_source.h"
 
-#include <stdio.h>
 #include <unity.h>
 
 #include "acvp_reader.h"
@@ -62,8 +62,19 @@ static char g_name[64];
 
 static const char *name_of(const AcvpRecord *record)
 {
-    snprintf(g_name, sizeof(g_name), "source %u tg %u tc %u pr %u", record->set, record->tg_id, record->tc_id,
-             record->form);
+    static const mmgr_field SPEC[] = {{MMGR_FK_LIT, 0u, 7u, "source "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " tg "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " tc "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " pr "},
+                                      MMGR_U64,
+                                      MMGR_END};
+    const mmgr_fval values[] = {MMGR_VU64(record->set), MMGR_VU64(record->tg_id), MMGR_VU64(record->tc_id),
+                                MMGR_VU64(record->form)};
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = g_name, .cap = sizeof(g_name), .spec = SPEC, .vals = values,
+                     .nvals = 4u);
     return g_name;
 }
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the WebSocket client codec (services/net/ws_client): the RFC 6455
@@ -8,10 +8,6 @@
 // Build/flash:  idf.py -C test/performance_benching/ws_client -t upload --upload-port COM7
 #include "device_bench.h"
 #include "services/net/ws_client/ws_client.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -38,7 +34,7 @@ void dbench_run(void)
                   sink += ws_client_build_frame(out, sizeof(out), WSC_OP_TEXT, payload, sizeof(payload), mask));
         DBENCH_OP("ws_client_parse_frame", 200000, {
             uint8_t op;
-            bool fin;
+            embed_bool fin;
             size_t poff;
             size_t plen;
             size_t consumed;

@@ -70,13 +70,13 @@ typedef struct
 
 // A response goes out in frames that the output region holds. The type and the length of a frame have 16 bytes at most.
 #define H3_FRAME_ADDS 16u
-static_assert(PROTOCORE_H3_STREAM_BUF >= PROTOCORE_H3_QPACK_BLOCK + H3_FRAME_ADDS,
-              "PROTOCORE_H3_STREAM_BUF must hold a whole response HEADERS frame: the QPACK field section of "
-              "PROTOCORE_H3_QPACK_BLOCK bytes, and the frame type and length");
+EMBED_STATIC_ASSERT(PROTOCORE_H3_STREAM_BUF >= PROTOCORE_H3_QPACK_BLOCK + H3_FRAME_ADDS,
+                    "PROTOCORE_H3_STREAM_BUF must hold a whole response HEADERS frame: the QPACK field section of "
+                    "PROTOCORE_H3_QPACK_BLOCK bytes, and the frame type and length");
 // A field section is not longer than the HTTP/1.1 text of its fields. Each literal has a prefix of 3 bytes at most. A
 // line of the text has a separator and an end of 3 bytes or more.
-static_assert(PROTOCORE_H3_QPACK_BLOCK >= RESP_HDR_BUF_SIZE,
-              "PROTOCORE_H3_QPACK_BLOCK must hold the fields of the largest response head");
+EMBED_STATIC_ASSERT(PROTOCORE_H3_QPACK_BLOCK >= RESP_HDR_BUF_SIZE,
+                    "PROTOCORE_H3_QPACK_BLOCK must hold the fields of the largest response head");
 
 // Each entry takes the PROTOCORE_H3_CONN_BORROW bytes of the caller. The context is first, and then each region at its
 // offset. The stride of a stream region is a power of two. Thus a stream gets to its bytes with a shift.
@@ -86,24 +86,24 @@ static_assert(PROTOCORE_H3_QPACK_BLOCK >= RESP_HDR_BUF_SIZE,
 #define H3_OFF_QPACK (H3_OFF_BODY + (size_t)PROTOCORE_H3_STREAM_BUF)
 #define H3_OFF_BLOCK (H3_OFF_QPACK + (size_t)PROTOCORE_H3_QPACK_SCRATCH)
 #define H3_OFF_OUT (H3_OFF_BLOCK + (size_t)PROTOCORE_H3_QPACK_BLOCK)
-static_assert(sizeof(H3ConnCtx) <= PROTOCORE_H3_CONN_CTX,
-              "PROTOCORE_H3_CONN_CTX is short of the connection context - raise it in protocore_config.h, "
-              "which derives PROTOCORE_H3_CONN_BORROW and PROTOCORE_PLAINTEXT_ARENA_SIZE from it");
-static_assert(H3_OFF_OUT + (size_t)PROTOCORE_H3_STREAM_BUF <= PROTOCORE_H3_CONN_BORROW,
-              "PROTOCORE_H3_CONN_BORROW is short of the context, one reassembly region per stream, and the body "
-              "and QPACK regions a dispatch reads - raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(sizeof(H3ConnCtx) <= PROTOCORE_H3_CONN_CTX,
+                    "PROTOCORE_H3_CONN_CTX is short of the connection context - raise it in protocore_config.h, "
+                    "which derives PROTOCORE_H3_CONN_BORROW and PROTOCORE_PLAINTEXT_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(H3_OFF_OUT + (size_t)PROTOCORE_H3_STREAM_BUF <= PROTOCORE_H3_CONN_BORROW,
+                    "PROTOCORE_H3_CONN_BORROW is short of the context, one reassembly region per stream, and the body "
+                    "and QPACK regions a dispatch reads - raise it in protocore_config.h");
 // The shortest Huffman code has 5 bits (RFC 7541 appendix B). Thus a field in the stream buffer decodes to 8/5 of its
 // bytes at most, after a name of the static table. A smaller scratch cannot tell a long field from a bad one.
-static_assert(PROTOCORE_H3_QPACK_SCRATCH >= (size_t)PROTOCORE_H3_STREAM_BUF * 8u / 5u + 64u,
-              "PROTOCORE_H3_QPACK_SCRATCH is short of the largest field that PROTOCORE_H3_STREAM_BUF can have");
+EMBED_STATIC_ASSERT(PROTOCORE_H3_QPACK_SCRATCH >= (size_t)PROTOCORE_H3_STREAM_BUF * 8u / 5u + 64u,
+                    "PROTOCORE_H3_QPACK_SCRATCH is short of the largest field that PROTOCORE_H3_STREAM_BUF can have");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(H3_OFF_CTX % _Alignof(H3ConnCtx) == 0,
-              "H3_OFF_CTX is not a multiple of alignof(H3ConnCtx) - H3_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(H3_OFF_CTX % _Alignof(H3ConnCtx) == 0,
+                    "H3_OFF_CTX is not a multiple of alignof(H3ConnCtx) - H3_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's span.
 #define H3_CTX(w)                                                                                                      \

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SAE J2735 V2X codec (services/transportation/j2735): the ASN.1 UPER
@@ -25,10 +25,6 @@
 #include "device_bench.h"
 #include "services/transportation/j2735/j2735.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // --- BSMcore: the NYC position sample from test_bsm_core_roundtrip. ---
@@ -51,9 +47,9 @@ void dbench_run(void)
     // --- MAP: the 3-lane intersection from test_map_roundtrip. ---
     J2735MapIntersection isect = {12345, 40000, 55000};
     J2735Lane lanes[3];
-    lanes[0] = (J2735Lane){1, true, -100, 200};
-    lanes[1] = (J2735Lane){2, false, 2047, -2048};
-    lanes[2] = (J2735Lane){9, true, 0, 0};
+    lanes[0] = (J2735Lane){1, EMBED_TRUE, -100, 200};
+    lanes[1] = (J2735Lane){2, EMBED_FALSE, 2047, -2048};
+    lanes[2] = (J2735Lane){9, EMBED_TRUE, 0, 0};
 
     // Pre-encode each block once so the decode benches read a real, spec-conformant octet stream.
     static uint8_t bsm_buf[64];
@@ -69,7 +65,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("j2735");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         // BSMcore encode/decode - the high-rate (10 Hz) safety kernel every BSM carries.
         DBENCH_OP("protocore_j2735_bsm_core_encode", 50000,

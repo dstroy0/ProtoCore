@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SERCOS III codec (services/fieldbus/sercos): the IDN build/parse
@@ -7,10 +7,6 @@
 // Build/flash:  idf.py -C test/performance_benching/sercos -t upload --upload-port COM7
 #include "device_bench.h"
 #include "services/fieldbus/sercos/sercos.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t sercos_work[16]; // the borrow an entry takes; Sercos never reads it
 
@@ -33,11 +29,11 @@ void dbench_run(void)
     {
         DBENCH_BANNER("sercos");
         volatile size_t sink = 0;
-        SercosV.idn_args.is_product = false;
+        SercosV.idn_args.is_product = EMBED_FALSE;
         SercosV.idn_args.param_set = 0;
         SercosV.idn_args.data_block = 100;
         DBENCH_OP("Sercos.idn", 200000, sink += (Sercos.idn(sercos_work), SercosV.value));
-        bool prod;
+        embed_bool prod;
         uint8_t ps;
         uint16_t db;
         DBENCH_OP("Sercos.idn_parse", 200000, {

@@ -45,9 +45,10 @@ struct SnmpNotifyStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SNMP_NOTIFY_OFF_CTX 0u
-static_assert(SNMP_NOTIFY_OFF_CTX + sizeof(struct SnmpNotifyStorage) <= PROTOCORE_SNMP_NOTIFY_BORROW,
-              "PROTOCORE_SNMP_NOTIFY_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    SNMP_NOTIFY_OFF_CTX + sizeof(struct SnmpNotifyStorage) <= PROTOCORE_SNMP_NOTIFY_BORROW,
+    "PROTOCORE_SNMP_NOTIFY_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define SNMP_NOTIFY_CTX(w)                                                                                             \

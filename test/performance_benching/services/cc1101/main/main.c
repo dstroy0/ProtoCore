@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CC1101 sub-GHz radio driver (services/radio/cc1101): the TI SPI
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "services/radio/cc1101/cc1101.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t cc1101_work[16]; // the borrow an entry takes; Cc1101 never reads it
 
 // Canned-response SPI stub (same shape as test/test_cc1101's mock_spi): returns just enough fixed
@@ -35,7 +31,7 @@ void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
 {
     uint8_t hdr = tx[0];
     uint8_t addr = (uint8_t)(hdr & 0x3F);
-    bool read = (hdr & 0x80) != 0;
+    embed_bool read = (hdr & 0x80) != 0;
     rx[0] = 0x00;             // chip status byte: state=IDLE, fifo-bytes-available=0
     if (addr == 0x31 && read) // VERSION status register
     {
@@ -75,7 +71,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("cc1101");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile int sinki = 0;
         volatile int16_t sink16 = 0;
         DBENCH_OP("protocore_cc1101_init", 20000, sinkb = protocore_cc1101_init(&g_bus, &cfg));

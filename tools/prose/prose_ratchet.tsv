@@ -55,7 +55,7 @@ include/CMakeLists.txt	5
 src/CMakeLists.txt	9
 src/config/hardware_capabilities/hw_caps_prototypes.h	17
 src/config/platform/platform_prototypes.h	2
-src/config/platform/types.h	5
+src/config/platform/types.h	3
 src/crypto/aead/aes128gcm/aes128gcm.c	21
 src/crypto/aead/aes128gcm/aes128gcm.h	15
 src/crypto/aead/aesccm/aesccm.c	6
@@ -580,7 +580,7 @@ test/core_setup/hal/host/devices/mpr121_device.h	15
 test/core_setup/hal/host/devices/pca9685_device.h	7
 test/core_setup/hal/host/devices/vl53l0x_device.h	17
 test/core_setup/hal/host/freertos/queue.h	2
-test/core_setup/hal/host/freertos/task.h	6
+test/core_setup/hal/host/freertos/task.h	5
 test/core_setup/hal/host/host_platform.c	14
 test/core_setup/hal/host/host_platform.h	5
 test/core_setup/hal/host/mnt_mock.h	12

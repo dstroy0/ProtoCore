@@ -13,7 +13,6 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "server/core/proto_handler/proto_handler.h"
-#include <stdint.h>
 
 #include <unity.h>
 

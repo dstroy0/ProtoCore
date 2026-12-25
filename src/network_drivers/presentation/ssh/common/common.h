@@ -194,8 +194,8 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 // queue: the channel messages that wait for the end of a key exchange. Each one is its length in two bytes, then its
 // payload.
 #define PROTOCORE_SSH_OFF_HELD SSH_PACKET_END
-static_assert(PROTOCORE_SSH_HELD_CAP % 16u == 0u && PROTOCORE_SSH_HELD_CAP <= 0xFFF0u,
-              "PROTOCORE_SSH_HELD_CAP must be a multiple of 16 that a uint16_t can count");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_HELD_CAP % 16u == 0u && PROTOCORE_SSH_HELD_CAP <= 0xFFF0u,
+                    "PROTOCORE_SSH_HELD_CAP must be a multiple of 16 that a uint16_t can count");
 
 // rx: the bytes drained off the transport ring, then the reassembly that they feed. Last. Thus an overrun goes into the
 // wire of the next span.
@@ -343,7 +343,8 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, size_t
 // place at SSH_WIRE_PAYLOAD_OFF. Thus each packet costs its own bytes and no copy of them. The span rounds
 // up to 16 bytes, and thus the session region after it stays aligned.
 #define SSH_WIRE_CAP ((2u * SSH_PKT_WIRE_MAX + 15u) & ~(size_t)15u)
-static_assert(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX, "the wire span must frame two of this end's largest packets");
+EMBED_STATIC_ASSERT(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX,
+                    "the wire span must frame two of this end's largest packets");
 
 // The scratch that the transport layer (RFC 4253) borrows to frame one packet, and only that. The wire buffer and the
 // payload of the frame belong to the caller, because this layer only frames, and is not the wire.
@@ -361,29 +362,29 @@ static_assert(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX, "the wire span must frame t
 // The secure-pool term that the connection declares against PROTOCORE_SECURE_ARENA_SIZE, proved against the real
 // borrows. The wire is not a borrow. It is the own span of the connection at SSH_OFF_WIRE, framed in place by
 // ssh_pkt_send_at(). Only a payload-sized transient stays on the pool.
-static_assert(PROTOCORE_WORK_SSH_CONN >= (size_t)SSH_PKT_BUF_SIZE,
-              "PROTOCORE_WORK_SSH_CONN must cover one transient payload: raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_WORK_SSH_CONN >= (size_t)SSH_PKT_BUF_SIZE,
+                    "PROTOCORE_WORK_SSH_CONN must cover one transient payload: raise it in protocore_config.h");
 
 // protocore_config.h sets the size PROTOCORE_SSH_SLOT_BYTES, and it cannot see the offset chain above. This translation
 // unit includes both. Thus the check of the number against the span that it must cover is here.
-static_assert(PROTOCORE_SSH_SLOT_BYTES >= SSH_SLOT_BORROW,
-              "PROTOCORE_SSH_SLOT_BYTES must cover one connection's whole span: raise it in protocore_config.h, "
-              "which sums it into the secure arena");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_SLOT_BYTES >= SSH_SLOT_BORROW,
+                    "PROTOCORE_SSH_SLOT_BYTES must cover one connection's whole span: raise it in protocore_config.h, "
+                    "which sums it into the secure arena");
 
 // protocore_config.h sets the size PROTOCORE_SSH_CPUB_MAX, and it cannot see the PQC key sizes. This translation unit
 // includes both. Thus the check of the two forms against it is here.
 #if PROTOCORE_ENABLE_PQC_KEX
-static_assert(PROTOCORE_SSH_CPUB_MAX >= MLKEM768_EK_BYTES + 32u,
-              "PROTOCORE_SSH_CPUB_MAX must cover an ML-KEM-768 C_INIT: raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= MLKEM768_EK_BYTES + 32u,
+                    "PROTOCORE_SSH_CPUB_MAX must cover an ML-KEM-768 C_INIT: raise it in protocore_config.h");
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-static_assert(PROTOCORE_SSH_CPUB_MAX >= PROTOCORE_SNTRUP761_PK_BYTES + 32u,
-              "PROTOCORE_SSH_CPUB_MAX must cover an sntrup761 C_INIT: raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= PROTOCORE_SNTRUP761_PK_BYTES + 32u,
+                    "PROTOCORE_SSH_CPUB_MAX must cover an sntrup761 C_INIT: raise it in protocore_config.h");
 #endif
 
 // The own caller of the library is the connection. Every KDF here runs in the crypto_work of connection i.
-static_assert(PROTOCORE_CRYPTO_BORROW_MAX >= PROTOCORE_SSH_KDF_BORROW,
-              "a slot's crypto_work must cover the RFC 4253 sec 7.2 KDF: raise PROTOCORE_CRYPTO_BORROW_MAX");
+EMBED_STATIC_ASSERT(PROTOCORE_CRYPTO_BORROW_MAX >= PROTOCORE_SSH_KDF_BORROW,
+                    "a slot's crypto_work must cover the RFC 4253 sec 7.2 KDF: raise PROTOCORE_CRYPTO_BORROW_MAX");
 
 /**
  * @brief Where a payload sits inside a wire buffer: past packet_length and padding_length.

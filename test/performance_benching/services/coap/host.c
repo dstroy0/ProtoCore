@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the CoAP server codec (RFC 7252): protocore_coap_server_process() takes a full
@@ -21,7 +21,6 @@
 #include "services/iot/coap/coap/coap.h"
 
 #include "host_bench.h"
-#include <stdint.h>
 
 static void h_info(const CoapRequest *req, CoapResponse *resp)
 {

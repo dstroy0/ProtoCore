@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SPA router core (server/web/spa_router): the path
@@ -8,10 +8,6 @@
 // Build/flash:  idf.py -C test/performance_benching/spa_router -t upload --upload-port COM7
 #include "device_bench.h"
 #include "server/web/spa_router/spa_router.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t spa_router_work[16]; // the borrow an entry takes; SpaRouter never reads it
 

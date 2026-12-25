@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the DNP3 (IEEE 1815) data-link frame codec. It covers the CRC-16/DNP inner op (run once
@@ -19,7 +19,6 @@
 #include "services/energy/dnp3/dnp3.h"
 
 #include "host_bench.h"
-#include <stdint.h>
 
 int main(void)
 {

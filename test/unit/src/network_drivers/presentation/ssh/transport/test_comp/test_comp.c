@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // transport/comp.c (RFC 4253 sec 6.2): when each direction's compression starts, and when it starts
@@ -8,7 +8,6 @@
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include <stdint.h>
 
 #include <unity.h>
 

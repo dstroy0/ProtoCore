@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -29,9 +29,9 @@
 #define HKDF_OFF_INFO (HKDF_OFF_T + PROTOCORE_HKDF_HASH_LEN)
 // uint16 length, the label's own length byte and its 255 bytes, then the context's.
 #define HKDF_INFO_CAP (2 + 1 + 255 + 1 + 255)
-static_assert(HKDF_OFF_INFO + HKDF_INFO_CAP <= PROTOCORE_HKDF_BORROW,
-              "PROTOCORE_HKDF_BORROW is short of the split - raise it in protocore_config.h, which every "
-              "consumer sizes its own borrow from");
+EMBED_STATIC_ASSERT(HKDF_OFF_INFO + HKDF_INFO_CAP <= PROTOCORE_HKDF_BORROW,
+                    "PROTOCORE_HKDF_BORROW is short of the split - raise it in protocore_config.h, which every "
+                    "consumer sizes its own borrow from");
 
 // The regions, at their offsets in the caller's borrow.
 #define HKDF_HMAC(w) ((w) + HKDF_OFF_HMAC)

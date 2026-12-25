@@ -90,9 +90,10 @@ struct HttpClientStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_CLIENT_OFF_CTX 0u
-static_assert(HTTP_CLIENT_OFF_CTX + sizeof(struct HttpClientStorage) <= PROTOCORE_HTTP_CLIENT_BORROW,
-              "PROTOCORE_HTTP_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    HTTP_CLIENT_OFF_CTX + sizeof(struct HttpClientStorage) <= PROTOCORE_HTTP_CLIENT_BORROW,
+    "PROTOCORE_HTTP_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define HTTP_CLIENT_CTX(w)                                                                                             \
@@ -328,7 +329,8 @@ void protocore_http_client_build_request(const uint8_t *work)
 // The most digits of a Content-Length that the parse converts. A longer run is past each buffer. Thus the parse takes
 // it as the largest length, and to_ulong does not wrap it to a short one.
 #define HTTP_CLIENT_LENGTH_DIGITS 9u
-static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
+EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1,
+                    "HTTP_CLIENT_LENGTH_DIGITS must fit an embed_word");
 
 // The offset of the first LF in @p b[at..n), or @p n when there is none. The caller holds @p at below @p n.
 static size_t line_feed_at(const uint8_t *b, size_t n, size_t at)

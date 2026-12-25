@@ -38,7 +38,7 @@ static const char NAME_BYTES[] = "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstu
 // The most digits of a Content-Length that this server reads. A longer run is past each body that it takes, and its
 // value can wrap a size_t.
 #define LENGTH_DIGITS 9u
-static_assert(999999999ULL <= (unsigned long long)SIZE_MAX, "LENGTH_DIGITS must fit in a size_t");
+EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)SIZE_MAX, "LENGTH_DIGITS must fit in a size_t");
 
 // True when the text of @p len characters at @p text is @p want.
 static embed_bool text_is(const char *text, size_t len, const char *want, size_t want_len)

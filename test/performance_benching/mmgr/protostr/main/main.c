@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // CCOUNT microbenchmark for the bounded-run search (cellularum_laboro/cellularum_laboro.h).
@@ -14,9 +14,6 @@
 // call dominate, with a marker planted at a known head and tail offset.
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "device_bench.h"
-
-#include <stddef.h>
-#include <stdint.h>
 
 #define HAY_LEN 32768u
 #define MARK "X-Marker-Here"

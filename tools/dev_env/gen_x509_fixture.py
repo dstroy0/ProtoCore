@@ -59,8 +59,7 @@ parts = ["""// ProtoCore v1.0.16 - Copyright (C) 2026 Douglas Quigg (dstroy0) <d
 #ifndef PROTOCORE_TEST_X509_FIXTURE_H
 #define PROTOCORE_TEST_X509_FIXTURE_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 """]
 
 for stem, label in [

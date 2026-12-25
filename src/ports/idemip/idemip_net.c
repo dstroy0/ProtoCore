@@ -110,7 +110,8 @@ EMBED_BEGIN_DECLS
 
 /** @brief The longest message that this file builds for Output: an Ethernet payload with no IPv4 header. */
 #define NET_MESSAGE_BYTES (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN)
-static_assert(IDEMIP_OUTPUT_BYTES >= IDEMIP_ETH_MAX_PAYLOAD, "a row of Output has the largest datagram of this file");
+EMBED_STATIC_ASSERT(IDEMIP_OUTPUT_BYTES >= IDEMIP_ETH_MAX_PAYLOAD,
+                    "a row of Output has the largest datagram of this file");
 
 /** @brief The MSS that RFC 9293 sec 3.7.1 assumes when the peer announces none. */
 #define NET_MSS_DEFAULT 536u
@@ -136,7 +137,8 @@ EMBED_STATIC_ASSERT(NET_DHCP_MSG_BYTES >= IDEMIP_DHCP6_FIXED_LEN + 4u * 8u + NET
 #define NET_LOOP_ADDR4 0x7F000001u
 /** @brief The most frames that one pass takes from the loopback interface. A reply of a frame can add a frame. */
 #define NET_LOOP_TURNS (4u * IDEMIP_LOOPIF_FRAMES)
-static_assert(NET_LOOP_IF < IDEMIP_NETIF_COUNT, "the loopback interface needs a second entry of the interface table");
+EMBED_STATIC_ASSERT(NET_LOOP_IF < IDEMIP_NETIF_COUNT,
+                    "the loopback interface needs a second entry of the interface table");
 
 // The hardware address of the loopback interface. No wire reaches it. Thus each frame on it carries this address in
 // both places of its Ethernet header, and Dispatch reads the frame as one to this interface.
@@ -147,10 +149,10 @@ static const uint8_t s_net_loop6[IDEMIP_IP6_ADDR_LEN] = {0u, 0u, 0u, 0u, 0u, 0u,
                                                          0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u};
 #endif
 
-static_assert(PROTOCORE_NET_SND_BYTES <= 0xFFFFu, "a send storage offset is 16 bits");
-static_assert(PROTOCORE_NET_RCV_WND <= 0xFFFFu, "the window of a connection fits the 16-bit Window field");
-static_assert(PROTOCORE_NET_CALL_SHIFT <= EMBED_TICKET_RING_SHIFT_MAX,
-              "PROTOCORE_NET_CALL_SHIFT: the slot count of the call ring stays below the ticket width");
+EMBED_STATIC_ASSERT(PROTOCORE_NET_SND_BYTES <= 0xFFFFu, "a send storage offset is 16 bits");
+EMBED_STATIC_ASSERT(PROTOCORE_NET_RCV_WND <= 0xFFFFu, "the window of a connection fits the 16-bit Window field");
+EMBED_STATIC_ASSERT(PROTOCORE_NET_CALL_SHIFT <= EMBED_TICKET_RING_SHIFT_MAX,
+                    "PROTOCORE_NET_CALL_SHIFT: the slot count of the call ring stays below the ticket width");
 
 // ---------------------------------------------------------------------------
 // The context
@@ -383,8 +385,8 @@ LocusCarcerum(net_unit_site, MMGR_MINIMUM_SECURITY(net_unit_cells));
 LocusCarcerum(net_ctx_site, MMGR_MINIMUM_SECURITY(net_ctx_cells));
 LocusCarcerum(net_send_site, MMGR_MINIMUM_SECURITY(net_send_cells));
 
-static_assert(MMGR_CARCER_ALIGN >= IDEMIP_ALIGN,
-              "a cell of MMgr starts on MMGR_CARCER_ALIGN, and a unit needs IDEMIP_ALIGN");
+EMBED_STATIC_ASSERT(MMGR_CARCER_ALIGN >= IDEMIP_ALIGN,
+                    "a cell of MMgr starts on MMGR_CARCER_ALIGN, and a unit needs IDEMIP_ALIGN");
 
 // The context. The start sets the pointer once, and only the stack task reads through it after that.
 static struct IdemipNetStorage *s_net;
@@ -795,12 +797,12 @@ static embed_bool net_addr4_put(struct IdemipNetStorage *n, uint32_t address, ui
     return EMBED_TRUE;
 }
 
-static_assert(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
-static_assert(IDEMIP_ENABLE_IP4_IDENT_PERMUTE, "the port gives Ip4Ident of idemIP a key");
-static_assert(IDEMIP_ENABLE_TCP_ICMP, "the port takes the TCB of each ICMP error from Dispatch of idemIP");
-static_assert(IDEMIP_ENABLE_TCP_TIME_WAIT_REUSE, "the port lets a SYN open a connection from TIME-WAIT");
-static_assert(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
-              "the port takes the lifetimes of each prefix from Nd6Io::view of idemIP");
+EMBED_STATIC_ASSERT(IDEMIP_ENABLE_IP4_IDENT, "the port takes each IPv4 Identification from Ip4Ident of idemIP");
+EMBED_STATIC_ASSERT(IDEMIP_ENABLE_IP4_IDENT_PERMUTE, "the port gives Ip4Ident of idemIP a key");
+EMBED_STATIC_ASSERT(IDEMIP_ENABLE_TCP_ICMP, "the port takes the TCB of each ICMP error from Dispatch of idemIP");
+EMBED_STATIC_ASSERT(IDEMIP_ENABLE_TCP_TIME_WAIT_REUSE, "the port lets a SYN open a connection from TIME-WAIT");
+EMBED_STATIC_ASSERT(IDEMIP_ENABLE_ND6_SOURCE_ROUTER,
+                    "the port takes the lifetimes of each prefix from Nd6Io::view of idemIP");
 
 // ---------------------------------------------------------------------------
 // TCP
@@ -3990,11 +3992,11 @@ embed_bool protocore_net_get_addr6(uint8_t slot, protocore_net_ip *address, uint
     return EMBED_TRUE;
 }
 
-static_assert(PROTOCORE_NET_ADDR6_TENTATIVE == IDEMIP_NETIF_ADDR6_TENTATIVE &&
-                  PROTOCORE_NET_ADDR6_PREFERRED == IDEMIP_NETIF_ADDR6_PREFERRED &&
-                  PROTOCORE_NET_ADDR6_DEPRECATED == IDEMIP_NETIF_ADDR6_DEPRECATED &&
-                  PROTOCORE_NET_ADDR6_DUPLICATE == IDEMIP_NETIF_ADDR6_DUPLICATE,
-              "PROTOCORE_NET_ADDR6_* name the states of Netif one for one");
+EMBED_STATIC_ASSERT(PROTOCORE_NET_ADDR6_TENTATIVE == IDEMIP_NETIF_ADDR6_TENTATIVE &&
+                        PROTOCORE_NET_ADDR6_PREFERRED == IDEMIP_NETIF_ADDR6_PREFERRED &&
+                        PROTOCORE_NET_ADDR6_DEPRECATED == IDEMIP_NETIF_ADDR6_DEPRECATED &&
+                        PROTOCORE_NET_ADDR6_DUPLICATE == IDEMIP_NETIF_ADDR6_DUPLICATE,
+                    "PROTOCORE_NET_ADDR6_* name the states of Netif one for one");
 
 // The stack, started on the first call that needs it. A caller opens a listener before the link starts. Thus the
 // first control block starts the stack, and the start of the link finds it running. NULL where the stack cannot start.

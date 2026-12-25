@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IO-Link (SDCI, IEC 61131-9) data-link message codec
@@ -22,10 +22,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/iolink/iolink.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t iolink_work[16]; // the borrow an entry takes; Iolink never reads it
 
 void dbench_run(void)
@@ -37,7 +33,7 @@ void dbench_run(void)
                                0xAB,  // process data
                                0xCD,  // process data
                                0x00}; // CKT (type 2, checksum 0), filled below
-    IolinkV.mc_args.read = false;
+    IolinkV.mc_args.read = EMBED_FALSE;
     IolinkV.mc_args.channel = IOL_CH_PROCESS;
     IolinkV.mc_args.address = 0x01;
     Iolink.mc(iolink_work);
@@ -60,18 +56,18 @@ void dbench_run(void)
     {
         DBENCH_BANNER("iolink");
         volatile uint8_t sink8 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         // Control-octet builders: cheap bit-packing, large N.
-        IolinkV.mc_args.read = true;
+        IolinkV.mc_args.read = EMBED_TRUE;
         IolinkV.mc_args.channel = IOL_CH_PAGE;
         IolinkV.mc_args.address = 0x10;
         DBENCH_OP("Iolink.mc build", 200000, sink8 += (Iolink.mc(iolink_work), IolinkV.value));
         IolinkV.ckt_args.mseq_type = IOL_MSEQ_TYPE_1;
         IolinkV.ckt_args.checksum6 = 0x15;
         DBENCH_OP("Iolink.ckt build", 200000, sink8 += (Iolink.ckt(iolink_work), IolinkV.value));
-        IolinkV.cks_args.event = true;
-        IolinkV.cks_args.pd_invalid = false;
+        IolinkV.cks_args.event = EMBED_TRUE;
+        IolinkV.cks_args.pd_invalid = EMBED_FALSE;
         IolinkV.cks_args.checksum6 = 0x0A;
         DBENCH_OP("Iolink.cks build", 200000, sink8 += (Iolink.cks(iolink_work), IolinkV.value));
 

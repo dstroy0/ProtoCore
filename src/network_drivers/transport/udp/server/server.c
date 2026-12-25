@@ -53,10 +53,10 @@ typedef struct
     protocore_udp_pcb *pcb; ///< The control block of the stack; NULL when the entry is free.
 } UdpBind;
 
-static_assert(MMGR_RING_POW2(PROTOCORE_UDP_RX_RING),
-              "PROTOCORE_UDP_RX_RING must be a power of two: a ring index wraps with a mask");
-static_assert(PROTOCORE_MAX_UDP_LISTENERS <= 32,
-              "the bound-slot bitmask (UdpListenerInternal::bound) is a uint32; raise it or fall back to a scan");
+EMBED_STATIC_ASSERT(MMGR_RING_POW2(PROTOCORE_UDP_RX_RING),
+                    "PROTOCORE_UDP_RX_RING must be a power of two: a ring index wraps with a mask");
+EMBED_STATIC_ASSERT(PROTOCORE_MAX_UDP_LISTENERS <= 32,
+                    "the bound-slot bitmask (UdpListenerInternal::bound) is a uint32; raise it or fall back to a scan");
 
 /**
  * @brief The compile-time storage of the receive side: the port pool and every stage buffer.
@@ -81,9 +81,10 @@ struct UdpListenerStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define UDP_LISTENER_OFF_CTX 0u
-static_assert(UDP_LISTENER_OFF_CTX + sizeof(struct UdpListenerStorage) <= PROTOCORE_UDP_LISTENER_BORROW,
-              "PROTOCORE_UDP_LISTENER_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    UDP_LISTENER_OFF_CTX + sizeof(struct UdpListenerStorage) <= PROTOCORE_UDP_LISTENER_BORROW,
+    "PROTOCORE_UDP_LISTENER_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define UDP_LISTENER_CTX(w)                                                                                            \

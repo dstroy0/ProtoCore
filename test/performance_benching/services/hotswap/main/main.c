@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the removable-storage hot-swap state machine
@@ -23,10 +23,6 @@
 #include "device_bench.h"
 #include "server/storage/hotswap/hotswap.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // Two cores parked in known, stable states so every timing block does the identical branch each
@@ -47,8 +43,8 @@ void dbench_run(void)
         HotswapV.core_init_args.now = 100000;
         Hotswap.core_init(protocore_hotswap_span());
         HotswapV.core_probe_args.c = &ready;
-        HotswapV.core_probe_args.present = true;
-        HotswapV.core_probe_args.mounted = true;
+        HotswapV.core_probe_args.present = EMBED_TRUE;
+        HotswapV.core_probe_args.mounted = EMBED_TRUE;
         HotswapV.core_probe_args.now = 100000;
         Hotswap.core_probe(protocore_hotswap_span()); // -> READY
         HotswapV.core_init_args.c = &absent;
@@ -65,14 +61,14 @@ void dbench_run(void)
         // outside the timed expression and calls the entry inside it. Thus the time is the time of one call, and not of
         // the work before it.
         HotswapV.core_io_args.c = &ready;
-        HotswapV.core_io_args.ok = true;
+        HotswapV.core_io_args.ok = EMBED_TRUE;
         DBENCH_OP("Hotswap.core_io ok", 200000, (Hotswap.core_io(w), sink += HotswapV.ok ? 1u : 0u));
 
         // A redundant probe of an already-mounted volume: the full mount-decision work with no
         // transition. Thus it stays READY and repeats identically.
         HotswapV.core_probe_args.c = &ready;
-        HotswapV.core_probe_args.present = true;
-        HotswapV.core_probe_args.mounted = true;
+        HotswapV.core_probe_args.present = EMBED_TRUE;
+        HotswapV.core_probe_args.mounted = EMBED_TRUE;
         HotswapV.core_probe_args.now = 100000;
         DBENCH_OP("Hotswap.core_probe mount", 200000, (Hotswap.core_probe(w), sink += HotswapV.ok ? 1u : 0u));
 

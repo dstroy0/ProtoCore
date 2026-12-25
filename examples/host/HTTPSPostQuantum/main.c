@@ -31,13 +31,6 @@
 
 #if defined(__linux__) || defined(_WIN32)
 
-#if defined(__linux__)
-#include <time.h> // The monotonic clock and the sleep of POSIX: clock_gettime and nanosleep.
-#endif
-
-#include <stdio.h>  // The files of the credential: fopen, fread and fclose.
-#include <stdlib.h> // The names of the files of the credential: getenv.
-
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The length of a line of the console: cellul.len.
@@ -79,40 +72,36 @@ static void https_pq_say(const char *text)
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
 static uint32_t https_pq_now_ms(void)
 {
-#if defined(_WIN32)
-    // Explicit cast keeps the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)GetTickCount64();
-#else
-    struct timespec now = {0};
-    (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits. Unsigned arithmetic is modulo 2^32, and so the sum has the low 32 bits of
-    // the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)now.tv_sec * 1000u + (uint32_t)(now.tv_nsec / 1000000L);
-#endif
+    return protocore_platform_monotonic_ms();
 }
 
 // Waits about one millisecond, the gap between two loops.
 static void https_pq_gap(void)
 {
-#if defined(_WIN32)
-    Sleep(1u);
-#else
-    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
-    (void)nanosleep(&gap, NULL);
-#endif
+    protocore_platform_wait_ms(1u);
 }
+
+/** @brief The longest value of an environment variable, with its terminator. */
+#define HOST_VALUE_MAX 4096u
 
 // Reads the file that @p path names into @p out, at most @p cap octets. The result is the count of octets, or 0 for a
 // file that does not open, or a file of @p cap octets or more.
 static size_t https_pq_read(const char *path, uint8_t *out, size_t cap)
 {
-    FILE *const file = fopen(path, "rb");
-    if (file == NULL)
+    const intptr_t file = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
+    if (file == -1)
     {
         return 0u;
     }
-    const size_t len = fread(out, 1u, cap, file);
-    (void)fclose(file);
+    size_t len = 0u;
+    int32_t got = 1;
+    while (got > 0 && len < cap)
+    {
+        // Explicit cast narrows the room, which the buffer above holds far below 4 GiB
+        got = protocore_platform_file_read(file, out + len, (uint32_t)(cap - len));
+        len += got > 0 ? (size_t)got : 0u;
+    }
+    protocore_platform_file_close(file);
     if (len >= cap)
     {
         return 0u;
@@ -131,9 +120,11 @@ static void https_pq_root(uint8_t slot, HttpReq *request)
 // raw public key. The result is false for one variable without the other, or for a file that does not read.
 static embed_bool https_pq_credential(void)
 {
-    const char *const cert_path = getenv("PROTOCORE_TLS_CERT");
-    const char *const seed_path = getenv("PROTOCORE_TLS_SEED");
-    if (cert_path == NULL && seed_path == NULL)
+    static char cert_path[HOST_VALUE_MAX];
+    static char seed_path[HOST_VALUE_MAX];
+    const embed_bool has_cert = protocore_platform_env_get("PROTOCORE_TLS_CERT", cert_path, sizeof(cert_path));
+    const embed_bool has_seed = protocore_platform_env_get("PROTOCORE_TLS_SEED", seed_path, sizeof(seed_path));
+    if (!has_cert && !has_seed)
     {
         RngV.fill_args.out = https_pq_seed;
         RngV.fill_args.len = HTTPS_PQ_KEY_BYTES;
@@ -142,7 +133,7 @@ static embed_bool https_pq_credential(void)
         https_pq_cert_len = HTTPS_PQ_KEY_BYTES;
         return EMBED_TRUE;
     }
-    if (cert_path == NULL || seed_path == NULL)
+    if (!has_cert || !has_seed)
     {
         return EMBED_FALSE;
     }

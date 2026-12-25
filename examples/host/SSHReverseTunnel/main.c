@@ -35,11 +35,6 @@
 
 #if defined(__linux__) || defined(_WIN32)
 
-#if defined(__linux__)
-#include <time.h> // The monotonic clock and the sleep of POSIX: clock_gettime and nanosleep.
-#endif
-#include <stdlib.h> // The seed of the device key: getenv.
-
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The text lengths: cellul.len.
@@ -83,27 +78,13 @@ static void tunnel_say(const char *text)
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
 static uint32_t tunnel_now_ms(void)
 {
-#if defined(_WIN32)
-    // Explicit cast keeps the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)GetTickCount64();
-#else
-    struct timespec now = {0};
-    (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits. Unsigned arithmetic is modulo 2^32, and so the sum has the low 32 bits of
-    // the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)now.tv_sec * 1000u + (uint32_t)(now.tv_nsec / 1000000L);
-#endif
+    return protocore_platform_monotonic_ms();
 }
 
 // Waits about one millisecond, the gap between two loops.
 static void tunnel_gap(void)
 {
-#if defined(_WIN32)
-    Sleep(1u);
-#else
-    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
-    (void)nanosleep(&gap, NULL);
-#endif
+    protocore_platform_wait_ms(1u);
 }
 
 // Reads 64 hex digits into the 32 bytes at @p out. False when @p text is absent, has a different length, or holds a
@@ -147,7 +128,9 @@ static void tunnel_say_pubkey(void)
 
 int main(int argc, char **argv)
 {
-    if (argc < 4 || !tunnel_hex32(getenv("PROTOCORE_TUNNEL_SEED"), tunnel_seed) || !tunnel_hex32(argv[3], tunnel_pin))
+    static char seed[TUNNEL_HEX_DIGITS + 1u];
+    if (argc < 4 || !protocore_platform_env_get("PROTOCORE_TUNNEL_SEED", seed, sizeof(seed)) ||
+        !tunnel_hex32(seed, tunnel_seed) || !tunnel_hex32(argv[3], tunnel_pin))
     {
         tunnel_say("usage: PROTOCORE_TUNNEL_SEED=<64 hex digits> SSHReverseTunnel <TAP device> <user> <pin>\n");
         return 2;

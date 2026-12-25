@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the Server-Sent Events framing hot op (sse_format), the pure
@@ -18,20 +18,18 @@
 #include "network_drivers/presentation/http/sse/sse.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 // sse.c's protocore_sse_write() (not exercised here) references the transport layer. The bench only calls
 // the pure protocore_sse_format(). Thus satisfy the linker with stubs and not pulling in the transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 const TcpNs Tcp = {0};
 
-bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
+embed_bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
 {
     (void)slot;
     (void)data;
     (void)len;
-    return true;
+    return EMBED_TRUE;
 }
 
 int main(void)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA Binary server codec (services/fieldbus/opcua): the pure,
@@ -34,14 +34,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/opcua/opcua.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Build a `HEL` Hello (mirrors test_opcua.cpp build_hello): UACP header + 5 x UInt32 + EndpointUrl.
 static size_t build_hello(uint8_t *out, size_t cap, uint32_t recv, uint32_t send, uint32_t maxmsg)
 {
-    UaWriter w = {out, cap, 0, true};
+    UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'H');
     protocore_ua_w_u8(&w, 'E');
     protocore_ua_w_u8(&w, 'L');
@@ -63,7 +59,7 @@ static size_t build_hello(uint8_t *out, size_t cap, uint32_t recv, uint32_t send
 static size_t build_open(uint8_t *out, size_t cap, uint32_t channel, uint32_t seq, uint32_t req_id, uint32_t handle,
                          uint32_t mode, uint32_t lifetime)
 {
-    UaWriter w = {out, cap, 0, true};
+    UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'O');
     protocore_ua_w_u8(&w, 'P');
     protocore_ua_w_u8(&w, 'N');
@@ -106,7 +102,7 @@ static size_t build_open(uint8_t *out, size_t cap, uint32_t channel, uint32_t se
 static size_t build_read(uint8_t *out, size_t cap, uint32_t token, uint32_t seq, uint32_t req_id, uint32_t handle,
                          const uint32_t *ids, uint32_t n)
 {
-    UaWriter w = {out, cap, 0, true};
+    UaWriter w = {out, cap, 0, EMBED_TRUE};
     protocore_ua_w_u8(&w, 'M');
     protocore_ua_w_u8(&w, 'S');
     protocore_ua_w_u8(&w, 'G');

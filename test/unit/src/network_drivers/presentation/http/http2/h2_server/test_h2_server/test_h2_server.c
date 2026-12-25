@@ -471,7 +471,7 @@ void test_h2s_the_long_headers_are_whole(void)
 
     static char past[PROTOCORE_DAV_DESTINATION_CAP + 1u];
     static const char *const NAMES[] = {"destination", "if"};
-    static_assert(PROTOCORE_DAV_DESTINATION_CAP == PROTOCORE_DAV_IF_CAP, "one text is past both bounds");
+    EMBED_STATIC_ASSERT(PROTOCORE_DAV_DESTINATION_CAP == PROTOCORE_DAV_IF_CAP, "one text is past both bounds");
     EMBED_CALL(memor.set, MemoriaCfg, .dst = past, .val = 'x', .bytes = PROTOCORE_DAV_DESTINATION_CAP);
     past[PROTOCORE_DAV_DESTINATION_CAP] = 0;
     for (size_t i = 0u; i < sizeof NAMES / sizeof NAMES[0]; i++)

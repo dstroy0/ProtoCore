@@ -64,17 +64,17 @@ typedef struct
 #define RSA_OFF_SHA512 (RSA_OFF_SHA256 + PROTOCORE_SHA256_BORROW)
 #define RSA_OFF_BIGNUM (RSA_OFF_SHA512 + PROTOCORE_SHA512_BORROW)
 #define RSA_OFF_CTX (RSA_OFF_BIGNUM + PROTOCORE_BIGNUM_BORROW)
-static_assert(RSA_OFF_CTX + sizeof(RsaCtx) <= PROTOCORE_RSA_BORROW,
-              "PROTOCORE_RSA_BORROW is short of the two digest regions, the bignum region and the ladder's "
-              "working set - raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(RSA_OFF_CTX + sizeof(RsaCtx) <= PROTOCORE_RSA_BORROW,
+                    "PROTOCORE_RSA_BORROW is short of the two digest regions, the bignum region and the ladder's "
+                    "working set - raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(RSA_OFF_CTX % _Alignof(RsaCtx) == 0,
-              "RSA_OFF_CTX is not a multiple of alignof(RsaCtx) - RSA_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(RSA_OFF_CTX % _Alignof(RsaCtx) == 0,
+                    "RSA_OFF_CTX is not a multiple of alignof(RsaCtx) - RSA_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define RSA_SHA256(w) ((w) + RSA_OFF_SHA256)
@@ -393,8 +393,8 @@ static embed_bool rsa_pss_consistent(uint8_t *work)
     Sha256.hash(RSA_SHA256(work), ctx->msg, ctx->msg_len, ctx->digest);
 
     // steps 3 and 4
-    static_assert(PROTOCORE_RSA_KEY_BYTES >= 2u * PROTOCORE_SHA256_DIGEST_LEN + 2u,
-                  "the block has the digest and salt");
+    EMBED_STATIC_ASSERT(PROTOCORE_RSA_KEY_BYTES >= 2u * PROTOCORE_SHA256_DIGEST_LEN + 2u,
+                        "the block has the digest and salt");
     if (em[emlen - 1u] != 0xBCu)
     {
         return EMBED_FALSE;

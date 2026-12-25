@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the dbm log-structured key-value store (services/storage/dbm): put
@@ -26,10 +26,6 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "services/storage/dbm/dbm.h"
 #include "services/storage/wal/wal_store/wal_store.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // RAM-backed WalDev (same shape as test/test_dbm/test_dbm.cpp's RamDisk) - satisfies the WAL's
 // block-device seam with a plain buffer instead of a real FS/SD transaction.
@@ -59,9 +55,9 @@ static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (d->buf + off), .src = (buf), .bytes = (len));
     return len;
 }
-static bool ram_sync(void *)
+static embed_bool ram_sync(void *)
 {
-    return true; // RAM has no durability barrier to wait on
+    return EMBED_TRUE; // RAM has no durability barrier to wait on
 }
 static WalDev dev_over(RamDisk *d)
 {
@@ -80,7 +76,7 @@ static WalDev g_dev;
 static WalStore g_wal;
 static protocore_dbm g_db;
 
-static bool put_s(const char *k, const char *v)
+static embed_bool put_s(const char *k, const char *v)
 {
     return protocore_dbm_put(
         &g_db, k, (uint16_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (k), .cap = MMGR_CARCER_MAX),
@@ -91,7 +87,7 @@ static bool put_s(const char *k, const char *v)
 // test_dbm.cpp uses to saturate the index) so each of the 256 delete calls below removes a real, still-
 // live key instead of repeatedly missing on an already-gone one.
 static int g_del_idx = 0;
-static bool del_next(void)
+static embed_bool del_next(void)
 {
     char k[16];
     ((int)EMBED_CALL(numer.build, NumerosCfg, .out = (char *)(k), .cap = (size_t)(sizeof(k)),
@@ -118,7 +114,7 @@ void dbench_run(void)
 
         DBENCH_BANNER("dbm");
 
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile long sinkl = 0;
         static uint8_t getbuf[PROTOCORE_DBM_VAL_MAX];
 

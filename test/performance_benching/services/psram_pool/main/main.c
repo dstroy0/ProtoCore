@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PSRAM buffer-placement policy + DMA ping-pong index
@@ -25,10 +25,6 @@
 #include "device_bench.h"
 #include "memoria_externa/memoria_externa.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // Realistic headroom figures lifted from test/test_psram_pool/test_psram_pool.cpp: ~120KB free
@@ -48,13 +44,13 @@ void dbench_run(void)
 
         // Large 64KB cold asset, no DMA -> prefers PSRAM.
         DBENCH_OP("protocore_psram_place large-cold->PSRAM", 200000,
-                  sink += (int)protocore_psram_place(65536, false, free_dram, free_psram, threshold, reserve));
+                  sink += (int)protocore_psram_place(65536, EMBED_FALSE, free_dram, free_psram, threshold, reserve));
         // Small 512B hot buffer, no DMA -> prefers DRAM.
         DBENCH_OP("protocore_psram_place small-hot->DRAM", 200000,
-                  sink += (int)protocore_psram_place(512, false, free_dram, free_psram, threshold, reserve));
+                  sink += (int)protocore_psram_place(512, EMBED_FALSE, free_dram, free_psram, threshold, reserve));
         // 8KB buffer that must be DMA-capable -> forced to DRAM (PSRAM is not DMA-capable).
         DBENCH_OP("protocore_psram_place dma->DRAM", 200000,
-                  sink += (int)protocore_psram_place(8192, true, free_dram, free_psram, threshold, reserve));
+                  sink += (int)protocore_psram_place(8192, EMBED_TRUE, free_dram, free_psram, threshold, reserve));
         // Ping-pong role flip: swap + read the new fill/drain indices (one DMA swap's worth of work).
         DBENCH_OP("protocore_pingpong_swap+index", 200000,
                   sink += protocore_pingpong_swap(&pp) + protocore_pingpong_fill_index(&pp) +

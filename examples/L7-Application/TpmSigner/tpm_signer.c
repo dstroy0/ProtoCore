@@ -32,7 +32,7 @@
 #define TPM_SIGNER_PK_BYTES PROTOCORE_MLDSA65_PK_BYTES
 #define TPM_SIGNER_SIG_BYTES PROTOCORE_MLDSA65_SIG_BYTES
 
-static_assert(MAX_CONNS == 1, "TpmSigner has one reply cellblock for one connection: set MAX_CONNS to 1");
+EMBED_STATIC_ASSERT(MAX_CONNS == 1, "TpmSigner has one reply cellblock for one connection: set MAX_CONNS to 1");
 
 /** @brief The cellblocks of the signer. Each cell costs PROTOCORE_CELL_COST, and PROTOCORE_CELLBLOCK_BYTES adds it. */
 #define TPM_SIGNER_PUBLIC_BYTES PROTOCORE_CELLBLOCK_BYTES(TPM_SIGNER_PK_BYTES)

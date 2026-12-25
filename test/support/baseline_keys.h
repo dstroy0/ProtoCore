@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // A concrete, committed set of baseline Ed25519 host-key seeds. Functional SSH
@@ -19,7 +19,7 @@
 #ifndef PROTOCORE_TEST_BASELINE_KEYS_H
 #define PROTOCORE_TEST_BASELINE_KEYS_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // RFC 8032 sec 7.1 Test 1 and Test 3 private-key seeds.
 static const uint8_t BASELINE_ED25519_SEEDS[][32] = {

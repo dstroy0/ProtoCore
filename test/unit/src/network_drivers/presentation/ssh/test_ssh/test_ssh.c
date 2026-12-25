@@ -6,7 +6,6 @@
 
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/ssh.h"
-#include <stdint.h>
 
 #include <unity.h>
 

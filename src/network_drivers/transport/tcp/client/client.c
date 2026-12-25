@@ -78,8 +78,8 @@ typedef struct
     mmgr_ring ring; // producer the stack recv cb, consumer the caller: SPSC, same as the server ring
 } ClientConn;
 
-static_assert(MMGR_RING_POW2(PROTOCORE_CLIENT_RX_BUF),
-              "PROTOCORE_CLIENT_RX_BUF must be a power of two: a ring index wraps with a mask");
+EMBED_STATIC_ASSERT(MMGR_RING_POW2(PROTOCORE_CLIENT_RX_BUF),
+                    "PROTOCORE_CLIENT_RX_BUF must be a power of two: a ring index wraps with a mask");
 
 /**
  * @brief The compile-time storage of the dial side: the outbound connection pool.
@@ -99,9 +99,9 @@ static void cc_pump(uint8_t *work);
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define TCP_CLIENT_OFF_CTX 0u
-static_assert(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROTOCORE_TCP_CLIENT_BORROW,
-              "PROTOCORE_TCP_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(TCP_CLIENT_OFF_CTX + sizeof(struct TcpClientStorage) <= PROTOCORE_TCP_CLIENT_BORROW,
+                    "PROTOCORE_TCP_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define TCP_CLIENT_CTX(w)                                                                                              \

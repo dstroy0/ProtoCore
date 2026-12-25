@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: TI LDC1612 / LDC1614 inductance-to-digital converter.
@@ -30,7 +30,7 @@
 
 #include "protocore_net_host.h" // protocore_bus_host_attach
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // Figure 14: the addresses this model acts on.
 #define PROTOCORE_LDC1614_DEV_DATA0_MSB 0x00u

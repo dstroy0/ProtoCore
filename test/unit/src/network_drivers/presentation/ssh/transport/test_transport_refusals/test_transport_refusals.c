@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The input that transport/transport.c refuses. That is a connection past the pool, a message that ends early, a bad
@@ -14,7 +14,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 
-#include <stdint.h>
 #include <unity.h>
 
 /** @brief The server end of the pair. */

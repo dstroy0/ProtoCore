@@ -586,8 +586,8 @@ void test_a_body_past_the_entry_is_a_502(void)
     static const char HEAD[] = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n";
     EMBED_CALL(memor.set, MemoriaCfg, .dst = answer, .val = 'b', .bytes = sizeof(answer));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
-    static_assert(sizeof(HEAD) + PROTOCORE_EDGE_BODY_MAX + 1u < PROTOCORE_EDGE_FETCH_BUF,
-                  "the fetch must hold the body");
+    EMBED_STATIC_ASSERT(sizeof(HEAD) + PROTOCORE_EDGE_BODY_MAX + 1u < PROTOCORE_EDGE_FETCH_BUF,
+                        "the fetch must hold the body");
     answer[sizeof(HEAD) - 1u + PROTOCORE_EDGE_BODY_MAX + 1u] = '\0';
     origin_begin();
     client_gets(REQUEST_FR, answer);
@@ -760,7 +760,7 @@ void test_an_answer_with_no_entry_is_a_502(void)
     static const char HEAD[] = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nConnection: close\r\n\r\n";
     static char answer[sizeof(HEAD) + 1500u];
     char request[] = "GET /cdn/0 HTTP/1.1\r\nHost: h\r\n\r\n";
-    static_assert(PROTOCORE_EDGE_CACHE_SLOTS < MAX_CONNS, "each entry needs a client, and one more asks");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CACHE_SLOTS < MAX_CONNS, "each entry needs a client, and one more asks");
     origin_begin();
     for (uint8_t k = 0u; k < PROTOCORE_EDGE_CACHE_SLOTS; k++)
     {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HTTP/1.1 request parser (network_drivers/presentation/
@@ -8,10 +8,6 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "device_bench.h"
 #include "network_drivers/presentation/http/http_parser/http_parser.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static const char *GET_REQ = "GET /api/v1/status?verbose=1 HTTP/1.1\r\n"
                              "Host: pc.local\r\nUser-Agent: curl/8.5\r\nAccept: */*\r\n"

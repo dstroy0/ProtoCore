@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DMX512 + RDM (ANSI E1.20) codec (server/peripherals/dmx):
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/dmx/dmx.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t dmx_work[16]; // the borrow an entry takes; Dmx never reads it
 
@@ -101,7 +97,7 @@ void dbench_run(void)
         volatile uint8_t sink8 = 0;
         volatile uint16_t sink16 = 0;
         volatile uint64_t sink64 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         DmxV.build_args.buf = dmx_frame;
         DmxV.build_args.cap = sizeof(dmx_frame);

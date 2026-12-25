@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus):
@@ -18,10 +18,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/mbplus/mbplus.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t mbplus_work[16]; // the borrow an entry takes; Mbplus never reads it
 
@@ -51,7 +47,7 @@ void dbench_run(void)
         volatile size_t sink = 0;
         volatile uint16_t sink16 = 0;
         volatile uint8_t sink8 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         // CRC-16/X-25 FCS over the 9-byte check vector - bulk op. Thus we also get ns/byte + MB/s.
         MbplusV.crc_args.bytes = crc_vec;

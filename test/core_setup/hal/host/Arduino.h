@@ -1,6 +1,4 @@
 #pragma once
-#include <stddef.h>
-#include <stdint.h>
 
 #include "memoria_operor/memoria_operor.h" // memor.cpy: the octets of each word that the fill writes
 

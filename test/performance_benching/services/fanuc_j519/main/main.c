@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the FANUC Stream Motion / option J519 UDP codec
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/machine_tool/fanuc_j519/fanuc_j519.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -97,7 +93,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("fanuc_j519");
         volatile size_t sink = 0;
-        volatile bool ok = false;
+        volatile embed_bool ok = EMBED_FALSE;
 
         DBENCH_OP("protocore_j519_build_motion", 100000,
                   sink += protocore_j519_build_motion(motion_buf, sizeof(motion_buf), &cmd));

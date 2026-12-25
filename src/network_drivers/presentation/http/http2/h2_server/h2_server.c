@@ -60,7 +60,7 @@ typedef struct
 
 // One request fills the entry of the connection in http_pool, and its response can go out over many loops. Thus a
 // second stream has no place to go.
-static_assert(PROTOCORE_H2_MAX_STREAMS == 1, "the HTTP/2 server has one request for each connection");
+EMBED_STATIC_ASSERT(PROTOCORE_H2_MAX_STREAMS == 1, "the HTTP/2 server has one request for each connection");
 
 // One entry for each transport connection. Only what is not derivable: the region is at a fixed
 // offset in the caller's borrow. Thus the macro below computes it from the pointer.
@@ -73,17 +73,18 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define H2_SERVER_OFF_CTX 0u
-static_assert(H2_SERVER_OFF_CTX + sizeof(H2ServerCtx) <= PROTOCORE_H2_SERVER_BORROW,
-              "PROTOCORE_H2_SERVER_BORROW is short of the module context - raise it in"
-              " protocore_config.h, which sums it into its arena");
+EMBED_STATIC_ASSERT(H2_SERVER_OFF_CTX + sizeof(H2ServerCtx) <= PROTOCORE_H2_SERVER_BORROW,
+                    "PROTOCORE_H2_SERVER_BORROW is short of the module context - raise it in"
+                    " protocore_config.h, which sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(H2_SERVER_OFF_CTX % _Alignof(H2ServerCtx) == 0,
-              "H2_SERVER_OFF_CTX is not a multiple of alignof(H2ServerCtx) - H2_SERVER_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(
+    H2_SERVER_OFF_CTX % _Alignof(H2ServerCtx) == 0,
+    "H2_SERVER_OFF_CTX is not a multiple of alignof(H2ServerCtx) - H2_SERVER_CTX() would return a misaligned "
+    "pointer; pad the region ahead of it");
 
 // The engine's bytes, stated at link time. Every width here is a compile-time constant. Thus the
 // storage is BSS that the loader zeroes, and no run-time draw. It is one engine borrow for each

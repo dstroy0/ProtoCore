@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -36,9 +36,9 @@ typedef struct MdCtx
 #define MD_OFF_OPAD (MD_OFF_IPAD + 64u)
 #define MD_OFF_INNER (MD_OFF_OPAD + 64u)
 #define MD_OFF_KCTX (MD_OFF_INNER + PROTOCORE_MD_DIGEST_LEN)
-static_assert(MD_OFF_KCTX + sizeof(struct MdCtx) <= PROTOCORE_MD_BORROW,
-              "PROTOCORE_MD_BORROW is short of the digest state and the HMAC regions - raise it in "
-              "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(MD_OFF_KCTX + sizeof(struct MdCtx) <= PROTOCORE_MD_BORROW,
+                    "PROTOCORE_MD_BORROW is short of the digest state and the HMAC regions - raise it in "
+                    "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 static inline uint32_t rotl(uint32_t v, unsigned n)
 {

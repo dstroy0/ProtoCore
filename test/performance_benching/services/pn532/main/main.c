@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PN532 NFC frame codec (server/peripherals/pn532): the NXP PN532
@@ -22,10 +22,6 @@
 #include "device_bench.h"
 #include "server/peripherals/pn532/pn532.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t pn532_work[16]; // the borrow an entry takes; Pn532 never reads it
 
 void dbench_run(void)
@@ -43,7 +39,7 @@ void dbench_run(void)
         DBENCH_BANNER("pn532");
         volatile size_t sink = 0;
         volatile int isink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         // Build the GetFirmwareVersion command frame (LEN/LCS + TFI + DCS + postamble). The entry
         // call stays inside DBENCH_OP so the timed loop measures the framing, not the read.
