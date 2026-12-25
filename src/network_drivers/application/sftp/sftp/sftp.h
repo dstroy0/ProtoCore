@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -234,19 +234,21 @@ typedef struct
     size_t max;
 } SftpFrameLenArgs;
 
-/** @brief What build_version takes: out, cap. */
+/** @brief What build_version takes: version, out, cap. */
 typedef struct
 {
+    uint32_t version; ///< the version of the session
     uint8_t *out;
     size_t cap;
 } SftpBuildVersionArgs;
 
-/** @brief What build_status takes: id, code, msg, out, cap. */
+/** @brief What build_status takes: id, code, msg, no_text, out, cap. */
 typedef struct
 {
     uint32_t id;
     uint32_t code;
     const char *msg;
+    embed_bool no_text; ///< true for a session below version 3, where a STATUS has no message and no language tag
     uint8_t *out;
     size_t cap;
 } SftpBuildStatusArgs;
@@ -352,9 +354,9 @@ typedef struct
  * @var SftpVars::frame_len_args
  *                                what frame_len takes: buf, have, max
  * @var SftpVars::build_version_args
- *                                    what build_version takes: out, cap
+ *                                    what build_version takes: version, out, cap
  * @var SftpVars::build_status_args
- *                                   what build_status takes: id, code, msg, out, cap
+ *                                   what build_status takes: id, code, msg, no_text, out, cap
  * @var SftpVars::build_handle_args
  *                                   what build_handle takes: id, handle, hlen, out, cap
  * @var SftpVars::build_attrs_args

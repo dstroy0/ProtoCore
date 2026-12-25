@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -94,7 +94,8 @@ typedef struct
  * @var Base64Ns::url_encode
  *                            the same encode in the '-' '_' alphabet with no '=' padding
  * @var Base64Ns::url_decode
- *                            read src_len base64url characters, stopping at an '='. Strict: the
+ *                            read src_len base64url characters. An '=' or another character outside the
+ *                            alphabet gives a length of 0
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.

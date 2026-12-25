@@ -63,6 +63,28 @@ size_t protocore_modbus_master_build_read(const uint8_t *work, uint8_t fc, uint1
     return request_head(out, txid, unit, fc, READ_PDU_LEN, start, count);
 }
 
+// MODBUS Messaging on TCP/IP Implementation Guide V1.0b sec 3.1.3: the Length field counts the octets after it, the
+// unit id and the PDU. The result is the length of the response that starts at @p adu, or 0 where the header is not
+// valid. A response has a function code and one octet more at the least. Octets past the response are not part of it.
+static size_t response_len(const uint8_t *adu, size_t len)
+{
+    if (!adu || len < 9u || adu[2] != 0u || adu[3] != 0u) // the protocol id must be 0
+    {
+        return 0u;
+    }
+    // Explicit casts widen the two octets of the field
+    const size_t whole = 6u + (((size_t)adu[4] << 8) | (size_t)adu[5]);
+    return (whole < 9u || whole > len) ? 0u : whole;
+}
+
+embed_bool protocore_modbus_master_response_matches(const uint8_t *work, const uint8_t *req, const uint8_t *adu,
+                                                    size_t len)
+{
+    (void)work;
+    return (embed_bool)(req != NULL && response_len(adu, len) != 0u && adu[0] == req[0] && adu[1] == req[1] &&
+                        adu[6] == req[6] && (adu[7] & 0x7Fu) == req[7]);
+}
+
 int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *adu, size_t len, uint16_t *regs_out,
                                            size_t max_regs, uint8_t *exception_out)
 {
@@ -72,11 +94,8 @@ int protocore_modbus_master_parse_response(const uint8_t *work, const uint8_t *a
     {
         *exception_out = 0;
     }
-    if (!adu || len < 9) // MBAP(7) + FC(1) + at least one more byte
-    {
-        return -1;
-    }
-    if (adu[2] != 0 || adu[3] != 0) // protocol id must be 0
+    len = response_len(adu, len);
+    if (len == 0u)
     {
         return -1;
     }
@@ -146,11 +165,8 @@ int protocore_modbus_master_parse_read_bits_response(const uint8_t *work, const 
     {
         *exception_out = 0;
     }
-    if (!adu || len < 9) // MBAP(7) + FC(1) + byte count(1)
-    {
-        return -1;
-    }
-    if (adu[2] != 0 || adu[3] != 0) // protocol id must be 0
+    len = response_len(adu, len);
+    if (len == 0u)
     {
         return -1;
     }
@@ -319,11 +335,8 @@ int protocore_modbus_master_parse_write_response(const uint8_t *work, const uint
     {
         *addr_out = 0;
     }
-    if (!adu || len < 9) // MBAP(7) + FC(1) + at least one more byte
-    {
-        return -1;
-    }
-    if (adu[2] != 0 || adu[3] != 0) // protocol id must be 0
+    len = response_len(adu, len);
+    if (len == 0u)
     {
         return -1;
     }
@@ -420,11 +433,8 @@ int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const
     {
         *exception_out = 0;
     }
-    if (!adu || len < 9)
-    {
-        return -1;
-    }
-    if (adu[2] != 0 || adu[3] != 0) // protocol id must be 0
+    len = response_len(adu, len);
+    if (len == 0u)
     {
         return -1;
     }

@@ -770,6 +770,40 @@ static void test_sec8_change_while_one_is_in_flight_is_refused(void)
     (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
     TEST_ASSERT_FALSE(s_change_seen);
 
+    auth_pw_change_report(0, EMBED_FALSE);
+    auth_set_password_change_cb(NULL);
+    auth_reset(0);
+}
+
+// RFC 4252 sec 5: a new request abandons the attempt before it. The change that the application still does then answers
+// no request, on this connection and on the next one with the same number. After the report, a change can start again.
+static void test_sec5_the_outcome_of_an_abandoned_change_answers_nothing(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_reset(0);
+    auth_set_password_change_cb(change_cb);
+    clock_past_cooldown();
+    const size_t n = build_pw_change(p, "oldpass", "newpass");
+    s_change_seen = EMBED_FALSE;
+    (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
+    TEST_ASSERT_TRUE(s_change_seen);
+
+    clock_past_cooldown();
+    auth_reset(0); // the connection closes, and a new one takes its number
+    s_change_seen = EMBED_FALSE;
+    (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
+    TEST_ASSERT_FALSE(s_change_seen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+    auth_pw_change_report(0, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_NONE, protocore_ssh_auth_pw_change_take(0));
+
+    clock_past_cooldown();
+    (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
+    TEST_ASSERT_TRUE(s_change_seen);
+    auth_pw_change_report(0, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_SSH_PW_CHANGE_OK, protocore_ssh_auth_pw_change_take(0));
     auth_set_password_change_cb(NULL);
     auth_reset(0);
 }
@@ -1065,6 +1099,34 @@ static void test_sec3_4_count_past_the_packet_fails(void)
     TEST_ASSERT_EQUAL_INT(0, auth_handle_info_response(0, pkt, n, out, &olen, sizeof(out)));
     TEST_ASSERT_EQUAL(SSH_MSG_USERAUTH_FAILURE, out[0]);
     TEST_ASSERT_EQUAL_INT(0, s_calls);
+}
+
+// RFC 4252 sec 5: a new request at any time abandons the attempt before it. The response to the old prompt then gives
+// no authentication, for a new request of the same user and for one of another user.
+static void test_sec5_a_new_request_abandons_the_prompt(void)
+{
+    static const char *const USERS[2] = {"alice", "bob"};
+    const char *r[] = {"hunter2"};
+    uint8_t pkt[64];
+    uint8_t req[128];
+    uint8_t out[128];
+    const size_t pn = build_info_response(pkt, 1, r);
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        size_t olen = 0;
+        auth_reset(0);
+        (void)arm("alice", out, sizeof(out));
+        req[0] = SSH_MSG_USERAUTH_REQUEST;
+        // Explicit cast narrows the length of a short name
+        size_t n = put_str(req, 1u, USERS[k], (uint32_t)strlen_of(USERS[k]));
+        n = put_str(req, n, "ssh-connection", 14);
+        n = put_str(req, n, "none", 4);
+        TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, req, n, out, &olen, sizeof(out)));
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_USERAUTH_FAILURE, out[0]);
+        TEST_ASSERT_EQUAL_INT(-1, auth_handle_info_response(0, pkt, pn, out, &olen, sizeof(out)));
+        TEST_ASSERT_FALSE(ssh_sess[0].authed);
+        TEST_ASSERT_EQUAL_INT(0, s_calls);
+    }
 }
 
 // RFC 4256 sec 3.1: without a verifier, the server gives no prompt, and the method fails. A prompt that does not fit
@@ -1785,6 +1847,7 @@ int main(void)
     RUN_TEST(test_sec8_change_refusal_round_trip);
     RUN_TEST(test_sec8_second_change_inside_the_cooldown_is_refused);
     RUN_TEST(test_sec8_change_while_one_is_in_flight_is_refused);
+    RUN_TEST(test_sec5_the_outcome_of_an_abandoned_change_answers_nothing);
     RUN_TEST(test_sec8_change_without_a_callback_is_refused);
     RUN_TEST(test_out_of_range_slot_is_ignored);
     RUN_TEST(test_sec7_ed25519_name_with_its_own_blob);
@@ -1830,6 +1893,7 @@ int main(void)
     RUN_TEST(test_sec3_4_zero_responses_against_one_prompt_fails);
     RUN_TEST(test_sec3_4_two_responses_against_one_prompt_fails);
     RUN_TEST(test_sec3_4_count_past_the_packet_fails);
+    RUN_TEST(test_sec5_a_new_request_abandons_the_prompt);
     RUN_TEST(test_sec3_1_no_prompt_without_a_verifier_or_room);
     RUN_TEST(test_sec3_4_a_response_with_no_count_or_no_verifier_fails);
     RUN_TEST(test_sec3_4_response_without_a_prompt_is_refused);

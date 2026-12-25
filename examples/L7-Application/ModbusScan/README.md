@@ -118,7 +118,11 @@ void setup()
         size_t pn = ModbusV.n;
         uint16_t regs[3];
         uint8_t ex = 0;
-        int n = ModbusMaster.parse_response(modbus_master_work, resp, pn, regs, 3, &ex);
+        int n = -1;
+        if (ModbusMaster.response_matches(modbus_master_work, req, resp, pn)) // the answer to this request
+        {
+            n = ModbusMaster.parse_response(modbus_master_work, resp, pn, regs, 3, &ex);
+        }
         char b[96];
         if (n > 0)
         {

@@ -230,7 +230,7 @@ void protocore_base64_decode(const uint8_t *work)
 // Base64url (RFC 4648 section 5): '-' / '_' replace '+' / '/', no '=' padding.
 // Shared by JWT (HS256) and OIDC (RS256) so the alphabet lives in one place.
 // The encoder calls protocore_base64_encode, then changes the two characters in place. The decoder takes the URL
-// alphabet alone, and stops at '='. Thus it needs no second buffer and no pads.
+// alphabet alone, and refuses each '='. Thus it needs no second buffer and no pads.
 // ---------------------------------------------------------------------------
 
 void protocore_base64_url_encode(const uint8_t *work)
@@ -266,8 +266,10 @@ void protocore_base64_url_encode(const uint8_t *work)
 }
 
 // Constant-time base64url decode (RFC 4648 sec 5, '-'/'_'), used by JWT / JWS (RFC 7515) and OIDC - a
-// secret path. Thus it takes the classifier above, and refuses the standard '+' and '/'. A base64url text has no pads.
-// Thus its last group can have 2 or 3 characters.
+// secret path. Thus it takes the classifier above, and refuses the standard '+' and '/'. RFC 7515 sec 2: a base64url
+// text has no '=' at its end. RFC 4648 sec 3.3: the decoder MUST reject a character outside the alphabet, and '=' is
+// one. The last group can have 2 or 3 characters. One character has 6 bits and gives no octet, and the text is not
+// valid.
 void protocore_base64_url_decode(const uint8_t *work)
 {
     (void)work;
@@ -283,10 +285,6 @@ void protocore_base64_url_decode(const uint8_t *work)
     for (size_t i = 0; i < src_len; i++)
     {
         uint32_t ch = (uint8_t)src[i];
-        if (ch == '=')
-        {
-            break; // optional padding ends the input (public length information)
-        }
         uint32_t vp = ct_b64_val_plus1(ch, 1);
         bad |= ct_is_zero(vp);
         acc = (acc << 6) | ((vp - 1u) & 0x3Fu);
@@ -302,7 +300,7 @@ void protocore_base64_url_decode(const uint8_t *work)
             dst[o++] = (uint8_t)((acc >> bits) & 0xFF);
         }
     }
-    if (bad)
+    if (bad || (src_len & 3u) == 1u)
     {
         Base64V.n = 0;
         return;

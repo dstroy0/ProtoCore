@@ -604,8 +604,11 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     n = (int)EMBED_CALL(verba_finis.finish, VerbaFinisCfg, .out = tmp3, .cap = sizeof(tmp3), .at = sb_tmp3);
     sha256_hex(work, (const uint8_t *)tmp3, (size_t)n, expected);
 
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = expected, .other = response, .cap = sizeof(expected),
-                    .ci = EMBED_TRUE))
+    // RFC 7616 sec 3.4.1: the response is the digest in lower-case hexadecimal. It is an authentication tag. Thus the
+    // compare reads each character, and its time does not show the first one that differs.
+    const size_t tag_len = sizeof(expected) - 1u;
+    if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = response, .cap = sizeof(response)) != tag_len ||
+        !protocore_ct_eq(expected, response, tag_len))
     {
         return EMBED_FALSE; // wrong credentials - leave *stale untouched (no transparent retry)
     }

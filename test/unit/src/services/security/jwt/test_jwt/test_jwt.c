@@ -267,9 +267,9 @@ void test_time_claims_window(void)
     TEST_ASSERT_TRUE(time_valid(2000000000L, 1));  // the same instant, one second of skew allowed
     TEST_ASSERT_FALSE(time_valid(2000000001L, 1)); // the skew is over
 
-    // now <= 0 states there is no wall clock. Thus neither claim can be judged.
-    TEST_ASSERT_TRUE(time_valid(0, 0));
-    TEST_ASSERT_TRUE(time_valid(-1, 0));
+    // now <= 0 states there is no wall clock. The call cannot check the claims of this token. Thus it refuses it.
+    TEST_ASSERT_FALSE(time_valid(0, 0));
+    TEST_ASSERT_FALSE(time_valid(-1, 0));
 
     // A payload with no time claims is unconstrained by them: RFC 7515 A.1 carries no nbf, and its
     // exp of 1300819380 is in the past. Thus only exp can refuse it.
@@ -505,7 +505,19 @@ void test_a_date_that_does_not_read_fails_closed(void)
     TEST_ASSERT_FALSE(JwtV.ok);
     JwtV.token.jws = NULL;
     Jwt.time_claims_valid(jwt_work);
-    TEST_ASSERT_TRUE(JwtV.ok);
+    TEST_ASSERT_FALSE(JwtV.ok);
+}
+
+// RFC 7519 sec 4.1.4 and sec 4.1.5: a token with `exp` or `nbf` MUST NOT pass outside its time. With no clock, a check
+// is not possible, and only a token with neither claim passes.
+void test_no_clock_refuses_a_token_with_a_time_claim(void)
+{
+    TEST_ASSERT_TRUE(window("{}", 0L));
+    TEST_ASSERT_TRUE(window("{\"sub\":\"exp\"}", 0L));
+    TEST_ASSERT_FALSE(window("{\"exp\":2000000000}", 0L));
+    TEST_ASSERT_FALSE(window("{\"nbf\":1}", 0L));
+    TEST_ASSERT_FALSE(window("{\"exp\":null}", -1L));
+    TEST_ASSERT_FALSE(window("[1]", 0L));
 }
 
 // A claim read of a token that is no token gives nothing.

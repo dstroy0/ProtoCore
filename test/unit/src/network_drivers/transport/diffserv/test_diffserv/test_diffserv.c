@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for DiffServ QoS marking (RFC 2474): the DSCP -> TOS encode, the two server-wide
@@ -45,6 +45,17 @@ void test_dscp_to_tos_encode()
     TEST_ASSERT_EQUAL_UINT8(0x88, protocore_dscp_to_tos(PROTOCORE_DSCP_AF41));
     TEST_ASSERT_EQUAL_UINT8(0xFC, protocore_dscp_to_tos(63));
     TEST_ASSERT_EQUAL_UINT8(0x04, protocore_dscp_to_tos(0x41));
+}
+
+// RFC 3168 sec 5: the low two bits of the octet are the ECN field. The write of a DSCP keeps them.
+void test_a_dscp_keeps_the_ecn_bits()
+{
+    for (uint8_t ecn = 0u; ecn < 4u; ecn++)
+    {
+        // Explicit casts keep one octet
+        TEST_ASSERT_EQUAL_UINT8((uint8_t)(0xB8u | ecn), protocore_tos_with_dscp(ecn, PROTOCORE_DSCP_EF));
+        TEST_ASSERT_EQUAL_UINT8(ecn, protocore_tos_with_dscp((uint8_t)(0xFCu | ecn), PROTOCORE_DSCP_CS0));
+    }
 }
 
 void test_default_dscp_roundtrip()

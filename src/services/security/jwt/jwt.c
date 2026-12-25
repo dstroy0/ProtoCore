@@ -171,6 +171,14 @@ static char *claims_open(const uint8_t *work)
     return part_open(work, parts.payload, parts.payload_len, PROTOCORE_JWT_MAX_LEN, 0u);
 }
 
+// True when the outer object of @p claims has no member @p name. False for a text that is no JSON object.
+static embed_bool claim_absent(const uint8_t *work, const char *claims, const char *name)
+{
+    JsonV.lacks_args = (JsonLacksArgs){.json = claims, .key = name};
+    Json.lacks(work);
+    return JsonV.ok;
+}
+
 // Read the NumericDate claim @p name into @p date (RFC 7519 sec 2: seconds, with or without a fraction). A claim that
 // is absent leaves @p date as it is. False when the claim is there and is no number, and when the payload is no JSON
 // object. The token then fails closed.
@@ -182,9 +190,7 @@ static embed_bool claim_date(const uint8_t *work, const char *claims, const char
     {
         return EMBED_TRUE;
     }
-    JsonV.lacks_args = (JsonLacksArgs){.json = claims, .key = name};
-    Json.lacks(work);
-    return JsonV.ok;
+    return claim_absent(work, claims, name);
 }
 
 // RFC 7515 sec 5.2: the call checks the JWS Signature over the JWS Signing Input, with the algorithm of `alg`. RFC 7518
@@ -257,27 +263,34 @@ void protocore_jwt_verify_bearer(const uint8_t *work)
 // RFC 7519 sec 4.1.4: a verifier MUST NOT accept a token at or after its `exp`. Sec 4.1.5: it MUST NOT accept one
 // before its `nbf`. Both are OPTIONAL. Thus an absent claim has no effect. Both get the small leeway that those
 // sections give for the skew of a clock. A double has each second of the calendar with no error.
+//
+// With no wall clock, the call cannot check a claim that the token has. Thus it refuses that token.
 void protocore_jwt_time_claims_valid(const uint8_t *work)
 {
     // Explicit casts widen a long, and a date in seconds keeps its value
     const double now = (double)JwtV.time.now;
     const double leeway_s = (double)JwtV.time.leeway_s;
-    JwtV.ok = EMBED_TRUE;
-    if (!JwtV.token.jws || JwtV.time.now <= 0)
+    JwtV.ok = EMBED_FALSE;
+    if (!JwtV.token.jws)
     {
-        return; // no wall clock: the call can check neither claim, and the MAC decides
+        return;
     }
-
     char *const claims = claims_open(work);
     if (claims == NULL)
     {
-        JwtV.ok = EMBED_FALSE;
         return;
     }
-    double exp = now + 1.0; // an absent `exp` is still to come, and an absent `nbf` is here
-    double nbf = now;
-    JwtV.ok = claim_date(work, claims, "exp", &exp) && claim_date(work, claims, "nbf", &nbf) && now - leeway_s < exp &&
-              nbf <= now + leeway_s;
+    if (JwtV.time.now <= 0)
+    {
+        JwtV.ok = claim_absent(work, claims, "exp") && claim_absent(work, claims, "nbf");
+    }
+    else
+    {
+        double exp = now + 1.0; // an absent `exp` is still to come, and an absent `nbf` is here
+        double nbf = now;
+        JwtV.ok = claim_date(work, claims, "exp", &exp) && claim_date(work, claims, "nbf", &nbf) &&
+                  now - leeway_s < exp && nbf <= now + leeway_s;
+    }
     protocore_plain_guard()->buf_release(claims, protocore_plain_owner());
 }
 
