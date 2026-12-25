@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,11 +16,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The entries that this file calls before their definitions. --- the entries
-// -----------------------------------------------------------
-
-// No context and no borrow: every operand is the caller's. The borrow an entry takes is
-// never read.
+// The entries that this file calls before their definitions. Each operand is in DevicenetV. Thus no entry reads its
+// borrow.
 
 void protocore_devicenet_encode_id(const uint8_t *work);
 void protocore_devicenet_frag_octet(const uint8_t *work);
@@ -257,25 +254,16 @@ void protocore_devicenet_frag_reset(const uint8_t *work)
     }
 }
 
-// The two "cannot overflow" exclusions below (the non-fragmented and FIRST appends) hold only because a
-// single append into a freshly reset buffer fits PROTOCORE_DEVICENET_MSG_MAX. body_len is a uint8_t. Thus the
-// largest such append is body_len - 1 == 254 octets; anything smaller than that turns those excluded
-// error returns into live code. PROTOCORE_DEVICENET_MSG_MAX is a plain #ifndef in protocore_config.h and can be
-// overridden. Thus pin the invariant here and not trusting the default.
-static_assert(PROTOCORE_DEVICENET_MSG_MAX >= 254,
-              "PROTOCORE_DEVICENET_MSG_MAX must be >= 254 (the largest single-frame append, body_len - 1 with "
-              "body_len at its uint8_t maximum) or frag_append can overflow on the first frame");
+// A single append into an empty buffer always fits. Its count has 8 bits, and the header octet of the body is not in
+// it.
+static_assert(PROTOCORE_DEVICENET_MSG_MAX >= UINT8_MAX - 1,
+              "PROTOCORE_DEVICENET_MSG_MAX must be 254 or more: the largest body of one frame without its header");
 
-// Append @p n octets to the reassembly buffer; false if it would overflow.
-static embed_bool frag_append(DeviceNetFragRx *rx, const uint8_t *p, uint8_t n)
+// Append @p n octets to the reassembly buffer. The caller knows that they fit.
+static void frag_append(DeviceNetFragRx *rx, const uint8_t *p, uint8_t n)
 {
-    if ((uint32_t)rx->len + n > PROTOCORE_DEVICENET_MSG_MAX)
-    {
-        return EMBED_FALSE;
-    }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rx->buf + rx->len, .src = p, .bytes = n);
-    rx->len = (uint16_t)(rx->len + n);
-    return EMBED_TRUE;
+    rx->len = (uint16_t)(rx->len + n); // narrow: PROTOCORE_DEVICENET_MSG_MAX bounds the sum
 }
 
 void protocore_devicenet_frag_feed(const uint8_t *work)
@@ -294,11 +282,7 @@ void protocore_devicenet_frag_feed(const uint8_t *work)
     {
         DevicenetV.frag_reset_args.rx = rx;
         protocore_devicenet_frag_reset(work);
-        if (body_len > 1 && !frag_append(rx, body + 1, (uint8_t)(body_len - 1)))
-        {
-            DevicenetV.frag = DEVICENET_FRAG_ERR;
-            return;
-        }
+        frag_append(rx, body + 1, (uint8_t)(body_len - 1)); // narrow: body_len is 1 or more
         DevicenetV.frag = DEVICENET_FRAG_COMPLETE;
         return;
     }
@@ -319,48 +303,23 @@ void protocore_devicenet_frag_feed(const uint8_t *work)
         protocore_devicenet_frag_reset(work);
         rx->active = EMBED_TRUE;
         rx->next_count = (uint8_t)((count + 1u) & DEVICENET_FRAG_COUNT_MASK);
-        if (data_len && !frag_append(rx, data, data_len))
-        {
-            DevicenetV.frag = DEVICENET_FRAG_ERR;
-            return;
-        }
+        frag_append(rx, data, data_len);
         DevicenetV.frag = DEVICENET_FRAG_STARTED;
         return;
     case DEVICENET_FRAG_MIDDLE:
-        if (!rx->active || count != rx->next_count)
-        {
-            DevicenetV.frag_reset_args.rx = rx;
-            protocore_devicenet_frag_reset(work);
-            DevicenetV.frag = DEVICENET_FRAG_ERR;
-            return;
-        }
-        if (data_len && !frag_append(rx, data, data_len))
-        {
-            DevicenetV.frag_reset_args.rx = rx;
-            protocore_devicenet_frag_reset(work);
-            DevicenetV.frag = DEVICENET_FRAG_ERR;
-            return;
-        }
-        rx->next_count = (uint8_t)((count + 1u) & DEVICENET_FRAG_COUNT_MASK);
-        DevicenetV.frag = DEVICENET_FRAG_PROGRESS;
-        return;
     case DEVICENET_FRAG_LAST:
-        if (!rx->active || count != rx->next_count)
+        // The message ends at a fragment out of sequence, and at one that does not fit.
+        if (!rx->active || count != rx->next_count || data_len > PROTOCORE_DEVICENET_MSG_MAX - rx->len)
         {
             DevicenetV.frag_reset_args.rx = rx;
             protocore_devicenet_frag_reset(work);
             DevicenetV.frag = DEVICENET_FRAG_ERR;
             return;
         }
-        if (data_len && !frag_append(rx, data, data_len))
-        {
-            DevicenetV.frag_reset_args.rx = rx;
-            protocore_devicenet_frag_reset(work);
-            DevicenetV.frag = DEVICENET_FRAG_ERR;
-            return;
-        }
-        rx->active = EMBED_FALSE;
-        DevicenetV.frag = DEVICENET_FRAG_COMPLETE;
+        frag_append(rx, data, data_len);
+        rx->next_count = (uint8_t)((count + 1u) & DEVICENET_FRAG_COUNT_MASK);
+        rx->active = type == DEVICENET_FRAG_MIDDLE;
+        DevicenetV.frag = rx->active ? DEVICENET_FRAG_PROGRESS : DEVICENET_FRAG_COMPLETE;
         return;
     default: // DEVICENET_FRAG_ACK is flow control, not data
         DevicenetV.frag = DEVICENET_FRAG_IGNORED;

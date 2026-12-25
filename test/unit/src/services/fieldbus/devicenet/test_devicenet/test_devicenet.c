@@ -1,15 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DeviceNet link adaptation (services/fieldbus/devicenet/devicenet.h).
 //
-// The load-bearing case is test_group_ranges_match_the_identifier_allocation. ODVA's DeviceNet
-// CAN Identifier Fields table assigns each message group a contiguous slice of the 11-bit
-// identifier space, and publishes the slice boundaries: Group 1 0x000-0x3FF, Group 2 0x400-0x5FF,
-// Group 3 0x600-0x7BF, Group 4 0x7C0-0x7EF, and 0x7F0-0x7FF invalid. Those boundaries are what the
-// bit packing has to reproduce. Thus the encoder is checked at the first and last identifier of every
-// group and the decoder must hand each one back to the group it came from. An encoder that emits
-// outside its own group collides with another group's traffic on a live segment.
+// The DeviceNet CAN Identifier Fields table of ODVA gives each message group its part of the 11-bit identifiers: Group
+// 1 0x000-0x3FF, Group 2 0x400-0x5FF, Group 3 0x600-0x7BF, Group 4 0x7C0-0x7EF. The identifiers 0x7F0-0x7FF are not
+// valid. The case test_group_ranges_match_the_identifier_allocation has the first and the last identifier of each
+// group. An identifier out of its group is the identifier of another message on the bus.
 
 #include "services/fieldbus/devicenet/devicenet.h"
 #include "shared/can/can.h"
@@ -833,4 +830,102 @@ void test_fragment_count_wraps_at_sixty_four(void)
     static const uint8_t WANT[6] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
     TEST_ASSERT_EQUAL_UINT16(6u, rx.len);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, rx.buf, 6);
+}
+
+static DeviceNetFragResult feed(DeviceNetFragRx *rx, const uint8_t *body, uint8_t len)
+{
+    DevicenetV.frag_feed_args.rx = rx;
+    DevicenetV.frag_feed_args.body = body;
+    DevicenetV.frag_feed_args.body_len = len;
+    Devicenet.frag_feed(devicenet_work);
+    return DevicenetV.frag;
+}
+
+// A message that fills the buffer is whole. One more octet ends the reassembly, in a middle and in a last fragment.
+void test_a_message_past_the_buffer_is_refused(void)
+{
+    static const uint8_t TYPES[2] = {DEVICENET_FRAG_MIDDLE, DEVICENET_FRAG_LAST};
+    static uint8_t body[2u + UINT8_MAX - 2u];
+    for (size_t i = 0u; i < 2u; i++)
+    {
+        for (size_t extra = 0u; extra < 2u; extra++)
+        {
+            DeviceNetFragRx rx = {0};
+            body[0] = DEVICENET_HDR_FRAG;
+            body[1] = DEVICENET_FRAG_FIRST;
+            TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, body, 2u));
+            size_t left = PROTOCORE_DEVICENET_MSG_MAX;
+            uint8_t count = 1u;
+            while (left > 200u)
+            {
+                body[1] = (uint8_t)(DEVICENET_FRAG_MIDDLE | (count++ & DEVICENET_FRAG_COUNT_MASK));
+                TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, feed(&rx, body, 102u));
+                left -= 100u;
+            }
+            body[1] = (uint8_t)(TYPES[i] | (count & DEVICENET_FRAG_COUNT_MASK));
+            const DeviceNetFragResult whole = i == 0u ? DEVICENET_FRAG_PROGRESS : DEVICENET_FRAG_COMPLETE;
+            TEST_ASSERT_EQUAL_INT(extra == 0u ? whole : DEVICENET_FRAG_ERR,
+                                  feed(&rx, body, (uint8_t)(2u + left + extra)));
+            TEST_ASSERT_EQUAL_UINT16(extra == 0u ? PROTOCORE_DEVICENET_MSG_MAX : 0u, rx.len);
+        }
+    }
+}
+
+// A fragment can have no data. A last fragment out of sequence ends the reassembly, and a reset takes no NULL.
+void test_empty_fragments_and_a_last_one_out_of_sequence(void)
+{
+    static const uint8_t FIRST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_FIRST};
+    static const uint8_t MIDDLE[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_MIDDLE | 1u};
+    static const uint8_t LAST[2] = {DEVICENET_HDR_FRAG, DEVICENET_FRAG_LAST | 2u};
+    DeviceNetFragRx rx = {0};
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, sizeof(FIRST)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_PROGRESS, feed(&rx, MIDDLE, sizeof(MIDDLE)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_COMPLETE, feed(&rx, LAST, sizeof(LAST)));
+    TEST_ASSERT_EQUAL_UINT16(0u, rx.len);
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_STARTED, feed(&rx, FIRST, sizeof(FIRST)));
+    TEST_ASSERT_EQUAL_INT(DEVICENET_FRAG_ERR, feed(&rx, LAST, sizeof(LAST)));
+    TEST_ASSERT_FALSE(rx.active);
+    DevicenetV.frag_reset_args.rx = NULL;
+    Devicenet.frag_reset(devicenet_work);
+}
+
+// Each operand of a fragment out of its range gives no frame.
+void test_each_operand_of_a_fragment_out_of_range(void)
+{
+    static const uint8_t DATA[7] = {0};
+    CanFrame f;
+    DevicenetV.build_fragment_args.out = &f;
+    DevicenetV.build_fragment_args.group = DEVICENET_GROUP_2;
+    DevicenetV.build_fragment_args.msg_id = 3u;
+    DevicenetV.build_fragment_args.mac_id = 5u;
+    DevicenetV.build_fragment_args.xid = EMBED_FALSE;
+    DevicenetV.build_fragment_args.frag_type = DEVICENET_FRAG_FIRST;
+    DevicenetV.build_fragment_args.frag_count = 0u;
+    DevicenetV.build_fragment_args.data = NULL;
+    DevicenetV.build_fragment_args.data_len = 0u;
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_TRUE(DevicenetV.ok);
+    TEST_ASSERT_EQUAL_UINT8(2u, f.dlc);
+    DevicenetV.build_fragment_args.data_len = 1u;
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_FALSE(DevicenetV.ok);
+    DevicenetV.build_fragment_args.data = DATA;
+    DevicenetV.build_fragment_args.data_len = sizeof(DATA);
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_FALSE(DevicenetV.ok);
+    DevicenetV.build_fragment_args.data_len = 6u;
+    DevicenetV.build_fragment_args.frag_type = 0x20u;
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_FALSE(DevicenetV.ok);
+    DevicenetV.build_fragment_args.frag_type = DEVICENET_FRAG_FIRST;
+    DevicenetV.build_fragment_args.frag_count = 0x40u;
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_FALSE(DevicenetV.ok);
+    DevicenetV.build_fragment_args.frag_count = 0u;
+    DevicenetV.build_fragment_args.mac_id = 64u;
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_FALSE(DevicenetV.ok);
+    DevicenetV.build_fragment_args.out = NULL;
+    Devicenet.build_fragment(devicenet_work);
+    TEST_ASSERT_FALSE(DevicenetV.ok);
 }
