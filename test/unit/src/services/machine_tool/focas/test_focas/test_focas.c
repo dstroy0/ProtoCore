@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the FANUC FOCAS Ethernet codec (services/machine_tool/focas/focas.h).
@@ -11,9 +11,8 @@
 // hold whatever the layout is (build then parse is the identity, a declared length longer than the
 // buffer is refused, a wrong magic is refused, a short buffer writes nothing).
 //
-// test_open_request_is_byte_exact is the load-bearing case: the open frame is the shortest complete
-// telegram the protocol has. Thus writing all twelve of its octets out pins the magic, the version
-// field, the frame-type number, the big-endian length and the FRAME_DST payload in one assertion.
+// The open request is the shortest frame with a payload. The case test_open_request_is_byte_exact compares its twelve
+// octets: the magic, the version, the frame type, the big-endian length and FRAME_DST.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/machine_tool/focas/focas.h"
@@ -307,4 +306,95 @@ void test_value8_sentinel_and_unknown_base_are_invalid(void)
     // fewer than eight octets is not a value at all
     static const uint8_t SHORT[7] = {0};
     TEST_ASSERT_FALSE(protocore_focas_decode8(SHORT, sizeof(SHORT), &v));
+}
+
+// Each request builder gives its selector and its arguments. A capacity one octet too small gives no frame.
+void test_each_request_builder(void)
+{
+    static const size_t WHOLE = FOCAS_FRAME_HDR_LEN + FOCAS_REQ_BODY_LEN;
+    uint8_t buf[64];
+    for (size_t cap = WHOLE - 1u; cap <= WHOLE; cap++)
+    {
+        const size_t want = cap < WHOLE ? 0u : WHOLE;
+        TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_alarm(buf, cap));
+        TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_feedrate(buf, cap));
+        TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_spindle(buf, cap));
+        TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_macro(buf, cap, 100, 101));
+        TEST_ASSERT_EQUAL_size_t(want, protocore_focas_build_read_param(buf, cap, 1320, 1321, -1));
+    }
+    static const uint8_t PARAM[FOCAS_REQ_BODY_LEN] = {0,    1, 0, 1,    0,    0x0E, 0,    0,    0x05,
+                                                      0x28, 0, 0, 0x05, 0x29, 0xFF, 0xFF, 0xFF, 0xFF};
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(PARAM, buf + FOCAS_FRAME_HDR_LEN, FOCAS_REQ_BODY_LEN);
+
+    TEST_ASSERT_EQUAL_size_t(WHOLE, protocore_focas_build_read_macro(buf, sizeof(buf), 100, 101));
+    TEST_ASSERT_EQUAL_HEX8(0x15, buf[FOCAS_FRAME_HDR_LEN + 5]);
+    TEST_ASSERT_EQUAL_UINT8(100, buf[FOCAS_FRAME_HDR_LEN + 9]);
+    TEST_ASSERT_EQUAL_UINT8(101, buf[FOCAS_FRAME_HDR_LEN + 13]);
+    TEST_ASSERT_EQUAL_size_t(WHOLE, protocore_focas_build_read_alarm(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_HEX8(0x1A, buf[FOCAS_FRAME_HDR_LEN + 5]);
+    TEST_ASSERT_EQUAL_size_t(WHOLE, protocore_focas_build_read_feedrate(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_HEX8(0x24, buf[FOCAS_FRAME_HDR_LEN + 5]);
+    TEST_ASSERT_EQUAL_size_t(WHOLE, protocore_focas_build_read_spindle(buf, sizeof(buf)));
+    TEST_ASSERT_EQUAL_HEX8(0x25, buf[FOCAS_FRAME_HDR_LEN + 5]);
+}
+
+// The payload length has 16 bits. Extra data needs a pointer.
+void test_extra_data_that_does_not_fit_is_refused(void)
+{
+    static const uint8_t EXTRA[2] = {1, 2};
+    uint8_t buf[64];
+    TEST_ASSERT_EQUAL_size_t(
+        0u, protocore_focas_build_request(buf, sizeof(buf), FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, NULL, 1u));
+    TEST_ASSERT_EQUAL_size_t(0u, protocore_focas_build_request(buf, SIZE_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, EXTRA,
+                                                               0xFFFFu - FOCAS_REQ_BODY_LEN + 1u));
+    TEST_ASSERT_EQUAL_size_t(
+        0u, protocore_focas_build_request(buf, SIZE_MAX, FOCAS_CMD_SYS_INFO, 0, 0, 0, 0, 0, EXTRA, SIZE_MAX));
+}
+
+// Each octet of the magic counts, and an absent argument gives false.
+void test_parser_refusals(void)
+{
+    uint8_t buf[64] = {0};
+    FocasFrame f;
+    FocasResponse r;
+    FocasSysInfo info;
+    FocasValue v;
+    uint32_t alarm = 7u;
+    const size_t n = protocore_focas_build_close(buf, sizeof(buf));
+    TEST_ASSERT_TRUE(protocore_focas_parse_frame(buf, n, &f));
+    for (size_t i = 0u; i < 4u; i++)
+    {
+        buf[i] ^= 0x01u;
+        TEST_ASSERT_FALSE(protocore_focas_parse_frame(buf, n, &f));
+        TEST_ASSERT_FALSE(protocore_focas_parse_command_frame(buf, n, &r));
+        buf[i] ^= 0x01u;
+    }
+    TEST_ASSERT_FALSE(protocore_focas_parse_frame(NULL, n, &f));
+    TEST_ASSERT_FALSE(protocore_focas_parse_frame(buf, n, NULL));
+    TEST_ASSERT_FALSE(protocore_focas_parse_response(NULL, FOCAS_RESP_HDR_LEN, &r));
+    TEST_ASSERT_FALSE(protocore_focas_parse_response(buf, FOCAS_RESP_HDR_LEN, NULL));
+    TEST_ASSERT_FALSE(protocore_focas_parse_sysinfo(NULL, FOCAS_SYSINFO_LEN, &info));
+    TEST_ASSERT_FALSE(protocore_focas_parse_sysinfo(buf, FOCAS_SYSINFO_LEN, NULL));
+    TEST_ASSERT_FALSE(protocore_focas_parse_sysinfo(buf, FOCAS_SYSINFO_LEN - 1u, &info));
+    TEST_ASSERT_FALSE(protocore_focas_decode8(NULL, FOCAS_VALUE_LEN, &v));
+    TEST_ASSERT_FALSE(protocore_focas_decode8(buf, FOCAS_VALUE_LEN, NULL));
+    TEST_ASSERT_FALSE(protocore_focas_decode8(buf, FOCAS_VALUE_LEN - 1u, &v));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, protocore_focas_value_f(NULL));
+
+    static const uint8_t STATUS[4] = {0x80, 0x00, 0x00, 0x01};
+    TEST_ASSERT_FALSE(protocore_focas_parse_alarm(NULL, sizeof(STATUS), &alarm));
+    TEST_ASSERT_FALSE(protocore_focas_parse_alarm(STATUS, sizeof(STATUS), NULL));
+    TEST_ASSERT_FALSE(protocore_focas_parse_alarm(STATUS, sizeof(STATUS) - 1u, &alarm));
+    TEST_ASSERT_EQUAL_UINT32(7u, alarm);
+    TEST_ASSERT_TRUE(protocore_focas_parse_alarm(STATUS, sizeof(STATUS), &alarm));
+    TEST_ASSERT_EQUAL_HEX32(0x80000001u, alarm);
+}
+
+// The sentinel of an absent value is 0xFFFF in octets 6 and 7. A value with one of the two octets at 0xFF is a value.
+void test_value8_sentinel_needs_both_octets(void)
+{
+    static const uint8_t FIRST_ONLY[FOCAS_VALUE_LEN] = {0, 0, 0, 5, 0, 10, 0xFF, 0};
+    FocasValue v;
+    TEST_ASSERT_TRUE(protocore_focas_decode8(FIRST_ONLY, sizeof(FIRST_ONLY), &v));
+    TEST_ASSERT_EQUAL_FLOAT(5.0f, protocore_focas_value_f(&v));
 }
