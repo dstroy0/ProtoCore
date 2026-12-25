@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -190,9 +190,10 @@ typedef struct
  * advance. 0 when a build did not fit @c cap or the message would exceed the 16-bit Length field.
  * @var MqttsnNs::make_flags
  * Pack @c flags.dup, @c flags.qos, @c flags.retain, @c flags.will, @c flags.clean_session and
- * @c flags.topic_id_type into @c flags.octet (sec 5.3.4).
+ * @c flags.topic_id_type into @c flags.octet (sec 5.3.4). False, and an octet of zero, for a QoS above 3 or the
+ * reserved TopicIdType 3.
  * @var MqttsnNs::build_connect
- * CONNECT: Flags, ProtocolId, Duration, ClientId (sec 5.4.4).
+ * CONNECT: Flags, ProtocolId, Duration, ClientId (sec 5.4.4). False for a ClientId of no or more than 23 characters.
  * @var MqttsnNs::build_register
  * REGISTER: TopicId, MsgId, TopicName. A client codes TopicId 0x0000 (sec 5.4.10).
  * @var MqttsnNs::build_regack

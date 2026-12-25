@@ -1,14 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Wi-SUN FAN border-router connector (services/radio/wisun/wisun.h).
 //
-// The FAN mesh is reached as ordinary CoAP over IPv6. Thus RFC 7252 governs every octet this module
-// emits: sec 3 the 4-octet header, sec 3.1 the option (delta, length) nibble header, sec 5.10 the
-// Uri-Path option number 11, and sec 3 the 0xFF payload marker. test_rfc7252_figure_16_request is
-// the load-bearing case: RFC 7252 Appendix A prints that exact GET, names its Message ID 0x7d34 and
-// states it is 16 octets long. Thus reproducing it octet for octet settles the header packing, the
-// option delta, and the total length in one assertion.
+// A node of the mesh is a CoAP server on IPv6. RFC 7252 gives each octet: sec 3 the header of four octets and the
+// payload marker 0xFF, sec 3.1 the delta and the length of an option, and sec 5.10 the Uri-Path number 11. Appendix A
+// prints a GET with the Message ID 0x7d34 and gives its length, 16 octets. The case test_rfc7252_figure_16_request
+// compares each of them.
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
@@ -357,4 +355,66 @@ void test_nodes_json(void)
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
     wisun_n = Wisun.nodes_json(wisun_work, &fan, NULL, sizeof(out));
     TEST_ASSERT_EQUAL_size_t(0, wisun_n);
+}
+
+// RFC 7252 sec 5.10: a Uri-Path has 255 octets at most. A longer segment gives no request, because a cut one names
+// another resource.
+void test_a_segment_past_its_limit_is_refused(void)
+{
+    static char path[0x10000u + 8u];
+    static uint8_t out[0x10000u + 64u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = path, .val = (uint8_t)'a', .bytes = sizeof(path) - 1u);
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, path, NULL, 0, out, sizeof(out)));
+    path[256] = '\0';
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, path, NULL, 0, out, sizeof(out)));
+    path[255] = '\0';
+    TEST_ASSERT_EQUAL_size_t(4u + 2u + 255u,
+                             Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, path, NULL, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_HEX8(0xBD, out[4]); // delta 11, and the length in one more octet
+    TEST_ASSERT_EQUAL_UINT8(255u - 13u, out[5]);
+}
+
+// Each capacity below the whole request gives none, and a payload length near the top of size_t does not wrap the test.
+void test_each_short_capacity_gives_no_request(void)
+{
+    static const uint8_t TOKEN[2] = {1, 2};
+    static const uint8_t PAYLOAD[3] = {7, 8, 9};
+    static const char PATH[] = "//sensors/temperature-1//";
+    uint8_t out[64];
+    const size_t whole = Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 2, PATH, PAYLOAD, 3, out, sizeof(out));
+    TEST_ASSERT_EQUAL_size_t(4u + 2u + 1u + 7u + 2u + 13u + 1u + 3u, whole);
+    for (size_t cap = 0u; cap < whole; cap++)
+    {
+        TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 2, PATH, PAYLOAD, 3, out, cap));
+    }
+    TEST_ASSERT_EQUAL_size_t(0u,
+                             Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, "", PAYLOAD, SIZE_MAX, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, "", NULL, 1, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 1, "", NULL, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, TOKEN, 9, "", NULL, 0, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, "", NULL, 0, NULL, sizeof(out)));
+    TEST_ASSERT_EQUAL_size_t(4u, Wisun.build_coap(wisun_work, 0, 1, 1, NULL, 0, NULL, NULL, 0, out, sizeof(out)));
+}
+
+// Each absent argument of the registry is refused. The index of a node that the call finds is an optional output.
+void test_registry_absent_arguments(void)
+{
+    WisunNode nodes[2];
+    WisunFan fan;
+    const protocore_ip a = addr("fd00::1");
+    Wisun.init(wisun_work, NULL, &a, nodes, 2);
+    Wisun.init(wisun_work, &fan, NULL, nodes, 2);
+    TEST_ASSERT_EQUAL_INT(-1, Wisun.node_register(wisun_work, NULL, &a, 1));
+    TEST_ASSERT_EQUAL_INT(-1, Wisun.node_register(wisun_work, &fan, NULL, 1));
+    TEST_ASSERT_EQUAL_INT(0, Wisun.node_register(wisun_work, &fan, &a, 1));
+    TEST_ASSERT_TRUE(Wisun.node_find(wisun_work, &fan, &a, NULL));
+    TEST_ASSERT_FALSE(Wisun.node_find(wisun_work, NULL, &a, NULL));
+    TEST_ASSERT_FALSE(Wisun.node_find(wisun_work, &fan, NULL, NULL));
+    TEST_ASSERT_EQUAL_size_t(1u, Wisun.joined_count(wisun_work, &fan));
+    nodes[0].joined = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.joined_count(wisun_work, &fan));
+    TEST_ASSERT_EQUAL_size_t(0u, Wisun.joined_count(wisun_work, NULL));
+    char json[64];
+    TEST_ASSERT_TRUE(Wisun.nodes_json(wisun_work, &fan, json, sizeof(json)) > 0u);
+    TEST_ASSERT_EQUAL_STRING("[{\"addr\":\"fd00::1\",\"joined\":false}]", json);
 }

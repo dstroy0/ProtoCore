@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MQTT-SN wire codec (services/iot/mqtt/mqtt_sn.h).
@@ -543,5 +543,111 @@ void test_builders_fail_closed(void)
     Mqttsn.build_puback(mqtt_sn_work);
     TEST_ASSERT_FALSE(MqttsnV.ok);
     Mqttsn.build_subscribe_id(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+}
+
+// Sec 5.3.4: QoS has two bits, and the document reserves TopicIdType 3. Another value gives no Flags octet.
+void test_flags_out_of_range_are_refused(void)
+{
+    TEST_ASSERT_EQUAL_HEX8(0x00, make_flags(EMBED_TRUE, 4, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, MQTTSN_TOPIC_NORMAL));
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_HEX8(0x00, make_flags(EMBED_TRUE, 1, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, 3));
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_HEX8(0x60,
+                           make_flags(EMBED_FALSE, 3, EMBED_FALSE, EMBED_FALSE, EMBED_FALSE, MQTTSN_TOPIC_NORMAL));
+    TEST_ASSERT_TRUE(MqttsnV.ok);
+}
+
+// Sec 5.3.1: a ClientId has 1 to 23 characters. A topic name has one at least.
+void test_the_length_of_an_id_and_a_name(void)
+{
+    static const char LONGEST[] = "abcdefghijklmnopqrstuvw";
+    static const char LONGER[] = "abcdefghijklmnopqrstuvwx";
+    TEST_ASSERT_EQUAL_UINT(24u, sizeof(LONGEST));
+    bind_out();
+    MqttsnV.field.client_id = LONGEST;
+    Mqttsn.build_connect(mqtt_sn_work);
+    TEST_ASSERT_TRUE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_UINT(6u + 23u, MqttsnV.n);
+    Mqttsn.build_pingreq(mqtt_sn_work);
+    TEST_ASSERT_TRUE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_UINT(2u + 23u, MqttsnV.n);
+    MqttsnV.field.client_id = LONGER;
+    Mqttsn.build_connect(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_UINT(0u, MqttsnV.n);
+    Mqttsn.build_pingreq(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    MqttsnV.field.client_id = "";
+    Mqttsn.build_connect(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    MqttsnV.topic.topic_name = "";
+    Mqttsn.build_register(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    Mqttsn.build_subscribe_name(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+}
+
+// Each builder refuses each capacity below its whole message, and it writes nothing.
+void test_each_short_capacity_gives_no_message(void)
+{
+    void (*const builders[])(const uint8_t *) = {
+        Mqttsn.build_connect,        Mqttsn.build_register,     Mqttsn.build_regack,  Mqttsn.build_publish,
+        Mqttsn.build_puback,         Mqttsn.build_subscribe_id, Mqttsn.build_pingreq, Mqttsn.build_disconnect,
+        Mqttsn.build_subscribe_name, Mqttsn.build_searchgw};
+    static const uint8_t DATA[3] = {1, 2, 3};
+    MqttsnV.field.client_id = "node";
+    MqttsnV.field.with_duration = EMBED_TRUE;
+    MqttsnV.topic.topic_name = "a/b";
+    MqttsnV.data.data = DATA;
+    MqttsnV.data.data_len = sizeof(DATA);
+    for (size_t i = 0u; i < sizeof(builders) / sizeof(builders[0]); i++)
+    {
+        bind_out();
+        builders[i](mqtt_sn_work);
+        TEST_ASSERT_TRUE(MqttsnV.ok);
+        const size_t whole = MqttsnV.n;
+        bind_out();
+        for (size_t cap = 0u; cap < whole; cap++)
+        {
+            MqttsnV.buf.cap = cap;
+            builders[i](mqtt_sn_work);
+            TEST_ASSERT_FALSE(MqttsnV.ok);
+            TEST_ASSERT_EQUAL_UINT(0u, MqttsnV.n);
+            TEST_ASSERT_EQUAL_HEX8(0u, g_out[0]);
+        }
+    }
+}
+
+// Sec 5.2.1: the Length has 16 bits. A data length near the largest size_t does not wrap the test, and it copies
+// nothing.
+void test_a_message_past_the_length_field_is_refused(void)
+{
+    static uint8_t data[0x10000u];
+    static uint8_t out[0x10000u + 16u];
+    MqttsnV.buf.out = out;
+    MqttsnV.buf.cap = sizeof(out);
+    MqttsnV.data.data = data;
+    MqttsnV.data.data_len = 0xFFFFu - 9u; // the head of a long PUBLISH has nine octets
+    Mqttsn.build_publish(mqtt_sn_work);
+    TEST_ASSERT_TRUE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_UINT(0xFFFFu, MqttsnV.n);
+    TEST_ASSERT_TRUE(parse_header(out, 0xFFFFu));
+    MqttsnV.data.data_len++;
+    Mqttsn.build_publish(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    MqttsnV.buf.cap = SIZE_MAX;
+    MqttsnV.data.data_len = SIZE_MAX - 4u;
+    Mqttsn.build_publish(mqtt_sn_work);
+    TEST_ASSERT_FALSE(MqttsnV.ok);
+    TEST_ASSERT_EQUAL_UINT(0u, MqttsnV.n);
+}
+
+// A REGACK needs a buffer to read.
+void test_regack_with_no_buffer_is_refused(void)
+{
+    MqttsnV.buf.in = NULL;
+    MqttsnV.buf.avail = 5u;
+    Mqttsn.parse_regack(mqtt_sn_work);
     TEST_ASSERT_FALSE(MqttsnV.ok);
 }
