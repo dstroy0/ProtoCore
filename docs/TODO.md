@@ -134,7 +134,7 @@ sections below give the details of each item (search for the bold name). The sta
   - The remote forward is the `ssh_forward` owner and the `protocore_ssh_conn_open_forwarded` code, which the
     `tcpip-forward` global request starts. The **device as the server for `ssh -R`** has a hardware
     verification on an ESP32-P4.
-  - A real OpenSSH `ssh -R 8080:localhost:9091` made the device listen on `:8080`. A connection to it went
+  - A real OpenSSH `ssh -R '*:8080:localhost:9091'` made the device listen on `:8080`. A connection to it went
     through the tunnel back to the target of the client, with an exact reverse round trip.
   - X11 forwarding is not a goal, by decision, because no X11 client runs on an embedded server.
 

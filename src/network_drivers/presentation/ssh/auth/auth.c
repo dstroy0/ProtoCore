@@ -246,6 +246,14 @@ void protocore_ssh_auth_reset(const uint8_t *work)
                   sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
 }
 
+void protocore_ssh_auth_user_of(const uint8_t *work)
+{
+    (void)work;
+    const uint8_t i = SshAuthV.slot;
+    const embed_bool known = (embed_bool)(i < MAX_SSH_CONNS && SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known);
+    SshAuthV.userauth.user = known ? SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user : NULL;
+}
+
 void protocore_ssh_auth_set_password_cb(const uint8_t *work)
 {
     (void)work;

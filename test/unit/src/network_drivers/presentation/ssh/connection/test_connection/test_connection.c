@@ -13,12 +13,15 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess: the authed flag of a dispatch
 #include <unity.h>
 #if PROTOCORE_SSH_PORT_FORWARD
+#include "network_drivers/application/dns/dns_resolver/dns_resolver.h" // the name server of a target name
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/server/server.h"
 #include "network_drivers/session/session.h"
+#include "network_drivers/transport/tcp/client/client.h"
 #include "network_drivers/transport/tcp/common/common.h" // conn_pool: the block of an accepted socket
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
+#include "server/clock/clock.h"
 #include "server/core/proto_handler/proto_handler.h"
 #include "server/core/worker/worker.h" // protocore_plain_guard(): the cellblock that a case fills
 #include "test/core_setup/hal/host/host_peer.h"
@@ -903,10 +906,10 @@ void test_sec6_7_truncated_is_refused(void)
 // The reason code of the last CHANNEL_OPEN_FAILURE that open_direct_tcpip read (sec 5.1).
 static uint32_t direct_reason;
 
-// RFC 4254 sec 7.2: a direct-tcpip open carries the host to connect to, its port, and the origin of the request.
-// The reply to it is the first octet of out. A failure also leaves its reason code in direct_reason. The open is on
-// SSH connection @p slot.
-static uint8_t open_direct_tcpip_on(uint8_t slot, const char *host, uint16_t port)
+// RFC 4254 sec 7.2: a direct-tcpip open carries the host to connect to, its port, and the origin of the request. The
+// call gives the first octet of the reply, or 0 where the answer comes later. A failure also leaves its reason code in
+// direct_reason. The open is on SSH connection @p slot.
+static uint8_t open_direct_tcpip_start(uint8_t slot, const char *host, uint32_t port)
 {
     uint8_t pkt[128];
     size_t n = 0;
@@ -923,11 +926,45 @@ static uint8_t open_direct_tcpip_on(uint8_t slot, const char *host, uint16_t por
     wr_u32(pkt + n, 50000u);
     n += 4;
 
-    uint8_t out[64];
+    uint8_t out[64] = {0};
     size_t olen = 0;
     (void)channel_handle_open(slot, pkt, n, out, &olen, sizeof(out));
     direct_reason = rd_u32(out + 5);
-    return out[0];
+    return olen != 0u ? out[0] : 0u;
+}
+
+// Gives the first octet of the answer to the open of the one tunnel on SSH connection @p slot. The result is 0 where no
+// answer came after some passes. The stream is plaintext. Each packet has a length of four octets and a padding length
+// in front (RFC 4253 sec 6).
+static uint8_t direct_tcpip_answer(uint8_t slot)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tcp_capture_reset();
+    for (unsigned turn = 0u; turn < 4u; turn++)
+    {
+        host_peer_pump();
+        SshConnectionV.fwd.slot = slot;
+        SshConnection.forward_pump(protocore_ssh_connection_span());
+        host_peer_pump();
+        size_t len = 0u;
+        const uint8_t *const sent = protocore_net_host_sent(&len);
+        if (len >= 5u + 17u)
+        {
+            direct_reason = rd_u32(sent + 5u + 5u);
+            return sent[5];
+        }
+    }
+#else
+    (void)slot;
+#endif
+    return 0u;
+}
+
+// The same open, and its answer.
+static uint8_t open_direct_tcpip_on(uint8_t slot, const char *host, uint16_t port)
+{
+    const uint8_t answer = open_direct_tcpip_start(slot, host, port);
+    return answer != 0u ? answer : direct_tcpip_answer(slot);
 }
 
 // The same open on SSH connection 0.
@@ -943,15 +980,32 @@ static embed_bool deny_all(const char *host, uint16_t port)
     (void)port;
     return EMBED_FALSE;
 }
+
+static embed_bool permit_all(const char *host, uint16_t port)
+{
+    (void)host;
+    (void)port;
+    return EMBED_TRUE;
+}
 #endif
 
-// The forward module installs the open. Thus a destination given as an address connects, and the channel opens.
+// The forward module installs the open. Thus a destination given as an address connects. The channel opens after the
+// handshake, and not before it.
 void test_sec7_2_a_direct_tcpip_open_to_an_address_is_confirmed(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
+    stream_claim();
     SshForward.begin(NULL);
     TEST_ASSERT_TRUE(SshForwardV.ok);
-    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_start(0, "10.0.0.5", 8080));
+    TEST_ASSERT_FALSE(ssh_chan[0][0].open);
+    TEST_ASSERT_TRUE(ssh_chan[0][0].opening);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));
+    TEST_ASSERT_TRUE(ssh_chan[0][0].open);
+    SshConnectionV.fwd.slot = 0;
+    SshConnection.forward_reset(protocore_ssh_connection_span());
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif
@@ -2640,9 +2694,9 @@ void test_s5_each_send_puts_its_message_on_the_stream(void)
 #endif
 }
 
-// RFC 4254 sec 7.1: the forward owner refuses a forward to port 0, a second forward of one port, and a forward past its
-// tables. A cancel of a port with no forward fails, and a cancel of a forwarded port succeeds. A reset of the
-// connection ends each of its forwards.
+// RFC 4254 sec 7.1: the forward owner refuses a second forward of one port, and a forward past its tables. A cancel of
+// a port with no forward fails, and a cancel of a forwarded port succeeds. A reset of the connection ends each of its
+// forwards.
 void test_s7_1_the_forward_owner_refuses_what_it_cannot_bind(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -2650,8 +2704,6 @@ void test_s7_1_the_forward_owner_refuses_what_it_cannot_bind(void)
     SshForward.begin(NULL);
     uint8_t out[16];
     size_t olen = 0;
-    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 0, out, sizeof(out), &olen));
-    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, out[0]);
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, out[0]);
     TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, "0.0.0.0", 2022, out, sizeof(out), &olen));
@@ -3297,7 +3349,7 @@ void test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward(void)
 }
 
 // RFC 4254 sec 7.1: with each listener in use, the server refuses the forward. An empty address means each address, and
-// the open of a channel names it as 0.0.0.0.
+// the open of a channel gives the empty address back. The client finds its forward by that text.
 void test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -3326,7 +3378,9 @@ void test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address(void)
     (void)forwarded_port_connects();
     size_t sent_len = 0u;
     const uint8_t *const sent = protocore_net_host_sent(&sent_len);
-    TEST_ASSERT_TRUE(find_bytes(sent, sent_len, "0.0.0.0", 7u) >= 0);
+    // The empty string, the port 2022, and the length of the text 192.0.2.2 of the originator.
+    static const char NAMES[] = "\000\000\000\000\000\000\007\346\000\000\000\011192.0.2.2";
+    TEST_ASSERT_TRUE(find_bytes(sent, sent_len, NAMES, sizeof(NAMES) - 1u) >= 0);
     rfwd_bridge_end();
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
@@ -3900,7 +3954,7 @@ void test_sec7_1_a_forward_belongs_to_one_connection(void)
     SshConnectionV.fwd.slot = 1;
     SshConnection.forward_pump(protocore_ssh_connection_span());
     TEST_ASSERT_FALSE(ssh_chan[0][ch].close_sent);
-    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip_on(1, "10.0.0.5", 8080));
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_on(1, "10.0.0.5", 8080)); // connection 1 has no stream
     SshConnectionV.fwd.slot = 1;
     SshConnection.forward_reset(protocore_ssh_connection_span());
     const int late = host_peer_connect(2022u);
@@ -3911,6 +3965,478 @@ void test_sec7_1_a_forward_belongs_to_one_connection(void)
     rfwd_bridge_end();
 #else
     TEST_IGNORE_MESSAGE("the build has one SSH connection, or no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// Start the forward on a fresh stream of connection 0. The clock of a case starts at the reading of the host link.
+static void tunnel_case_begin(void)
+{
+    stream_claim();
+    SshForward.begin(NULL);
+}
+
+static void tunnel_case_end(void)
+{
+    host_peer_syn_answer(8080u, HOST_PEER_SYN_ACCEPT);
+    rfwd_bridge_end();
+}
+#endif
+
+// RFC 4254 sec 5.1: a target that refuses the connect fails the open, with the reason SSH_OPEN_CONNECT_FAILED. A silent
+// target fails it after PROTOCORE_SSH_FWD_CONNECT_MS. The channel number is then free again.
+void test_sec5_1_a_connect_that_fails_fails_the_open(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_case_begin();
+    host_peer_syn_answer(8080u, HOST_PEER_SYN_REFUSE);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    TEST_ASSERT_FALSE(ssh_chan[0][0].opening);
+
+    host_peer_syn_answer(8080u, HOST_PEER_SYN_DROP);
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_TRUE(ssh_chan[0][0].opening);
+    host_peer_advance(PROTOCORE_SSH_FWD_CONNECT_MS);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, direct_tcpip_answer(0));
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    TEST_ASSERT_FALSE(ssh_chan[0][0].opening);
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.2: the target can take the connection, send its octets and close, all before the next pass. The open
+// then succeeds, and the octets and the EOF go to the client.
+void test_sec7_2_a_target_that_closes_at_once_still_opens_the_channel(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const char PAGE[] = "the page of the target";
+    tunnel_case_begin();
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_start(0, "10.0.0.5", 8080));
+    host_peer_pump();
+    const int target = host_peer_conn_to(8080u);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, target);
+    TEST_ASSERT_EQUAL_size_t(sizeof(PAGE), host_peer_send(target, PAGE, sizeof(PAGE)));
+    host_peer_close(target);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));
+    const uint32_t window = ssh_chan[0][0].flow.peer_window;
+    pump();
+    TEST_ASSERT_EQUAL_UINT32(window - sizeof(PAGE), ssh_chan[0][0].flow.peer_window);
+    TEST_ASSERT_TRUE(ssh_chan[0][0].eof_sent);
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4253 sec 7.1: the answer to an open is a message of the connection protocol. It waits for the end of a key
+// exchange, and the peer then gets it one time.
+void test_the_answer_of_a_tunnel_waits_for_the_end_of_a_key_exchange(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_case_begin();
+    const uint32_t seq = ssh_pkt[0].seq_no_send;
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip_start(0, "10.0.0.5", 8080));
+    kex_window(EMBED_TRUE);
+    host_peer_pump();
+    pump();
+    TEST_ASSERT_TRUE(ssh_chan[0][0].opening);
+    TEST_ASSERT_EQUAL_UINT32(seq, ssh_pkt[0].seq_no_send);
+    kex_window(EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));
+    pump();
+    TEST_ASSERT_EQUAL_UINT32(seq + 1u, ssh_pkt[0].seq_no_send);
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// Answer the last DNS question of the stack with the address 10.0.0.5 (RFC 1035 sec 4.1). The name in the question has
+// @p name_len octets, with the length octets of its labels.
+static void name_server_answers(size_t name_len)
+{
+    // NAME is a pointer to the question. Then TYPE A, CLASS IN, a TTL of 60 seconds, RDLENGTH 4 and the address.
+    static const uint8_t RECORD[] = {0xC0u, 12u, 0u, 1u, 0u, 1u, 0u, 0u, 0u, 60u, 0u, 4u, 10u, 0u, 0u, 5u};
+    uint8_t message[128];
+    const protocore_net_host_dgram *const asked = protocore_net_host_udp_at(protocore_net_host_udp_count() - 1u);
+    TEST_ASSERT_NOT_NULL(asked);
+    const size_t question = 12u + name_len + 4u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message, .src = asked->data, .bytes = question);
+    message[2] = 0x81u; // a response, with RD
+    message[3] = 0x80u; // RA
+    message[7] = 1u;    // ANCOUNT
+    message[11] = 0u;   // ARCOUNT
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = message + question, .src = RECORD, .bytes = sizeof(RECORD));
+    // Explicit cast narrows the length, which the message holds below 65536
+    TEST_ASSERT_EQUAL_INT(1, protocore_net_host_udp_deliver(asked->src_port, "9.9.9.9", 53u, message,
+                                                            (uint16_t)(question + sizeof(RECORD))));
+}
+
+static void name_server_set(void)
+{
+    ResolverV.server.ip = "9.9.9.9";
+    Resolver.set_server(protocore_dns_resolver_span());
+    TEST_ASSERT_TRUE(ResolverV.ok);
+}
+#endif
+
+// RFC 4254 sec 7.2: the target of a tunnel can be a name. The open gives the worker back while the name resolves. The
+// other channels of the connection go on, and a second open takes its own channel. After the answer of the name server,
+// the connect goes out, and the client gets the confirmation.
+void test_sec7_2_a_target_name_resolves_with_no_wait(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD && PROTOCORE_SSH_MAX_CHANNELS > 1
+    static const char HOST[] = "db.example";
+    tunnel_case_begin();
+    name_server_set();
+    Clock.millis(Clock.internal);
+    const uint32_t start = Clock.ms;
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip(HOST, 8080));
+    Clock.millis(Clock.internal);
+    TEST_ASSERT_LESS_THAN_UINT32(PROTOCORE_SSH_FWD_CONNECT_MS, Clock.ms - start);
+    TEST_ASSERT_TRUE(ssh_chan[0][0].opening);
+    TEST_ASSERT_EQUAL_INT(-1, host_peer_conn_to(8080u));
+
+    const uint32_t session = open_session(7u, 32768u);
+    TEST_ASSERT_EQUAL_UINT32(1u, session);
+    TEST_ASSERT_EQUAL_INT(4, send_on(SshConnection.channel_send_data, session));
+
+    name_server_answers(sizeof(HOST) + 1u);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, direct_tcpip_answer(0));
+    TEST_ASSERT_TRUE(ssh_chan[0][0].open);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_conn_to(8080u));
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has one channel, or no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.1: a name with no answer in PROTOCORE_SSH_FWD_CONNECT_MS fails the open as a connect failure. An empty
+// host and a host past PROTOCORE_SSH_FWD_HOST_MAX fail at once.
+void test_sec5_1_a_target_with_no_address_fails_the_open(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_case_begin();
+    name_server_set();
+    TEST_ASSERT_EQUAL_UINT8(0u, open_direct_tcpip("gone.example", 8080));
+    host_peer_advance(PROTOCORE_SSH_FWD_CONNECT_MS);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, direct_tcpip_answer(0));
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+
+    char longest[PROTOCORE_SSH_FWD_HOST_MAX + 1u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = longest, .val = 'a', .bytes = PROTOCORE_SSH_FWD_HOST_MAX);
+    longest[PROTOCORE_SSH_FWD_HOST_MAX] = '\0';
+    const char *const hosts[] = {"", longest};
+    for (size_t k = 0u; k < sizeof(hosts) / sizeof(hosts[0]); k++)
+    {
+        direct_reason = 0u;
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, hosts[k], 8080));
+        TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    }
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// An open that waits needs an owner for its steps. With no owner, it fails as a connect failure (RFC 4254 sec 5.1).
+void test_sec5_1_an_open_with_no_owner_for_its_steps_fails(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_case_begin();
+    open_hook_install(open_hook);
+    s_open_answer = PROTOCORE_SSH_FORWARD_OPENING;
+    SshConnectionV.forward_poll_cb = NULL;
+    SshConnection.set_forward_poll_cb(protocore_ssh_connection_span());
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip("10.0.0.5", 8080));
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    s_open_answer = 0;
+    open_hook_install(NULL);
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// Ask for a remote forward of @p port on @p addr, with a reply. The call gives the number of the reply, and @p bound
+// the port in it, or 0 where it has none.
+static uint8_t rfwd_ask(const char *addr, int32_t port, uint32_t *bound)
+{
+    uint8_t out[16] = {0};
+    size_t olen = 0u;
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 1, addr, port, out, sizeof(out), &olen));
+    *bound = olen == 5u ? rd_u32(out + 1) : 0u;
+    return out[0];
+}
+
+// Cancel the remote forward of @p port on @p addr, and give the number of the reply.
+static uint8_t rfwd_cancel(const char *addr, int32_t port)
+{
+    uint8_t out[16] = {0};
+    size_t olen = 0u;
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "cancel-tcpip-forward", 1, addr, port, out, sizeof(out), &olen));
+    return out[0];
+}
+
+static uint16_t s_privileged_port;
+static embed_bool s_privileged;
+
+static embed_bool privileged_rule(uint8_t slot, uint16_t port)
+{
+    TEST_ASSERT_EQUAL_UINT8(0u, slot);
+    s_privileged_port = port;
+    return s_privileged;
+}
+
+static void privileged_rule_install(SshPrivilegedPortCb rule)
+{
+    SshConnectionV.privileged_port_cb = rule;
+    SshConnection.set_privileged_port_cb(protocore_ssh_connection_span());
+}
+
+static void rfwd_case_begin(void)
+{
+    stream_claim();
+    SshServer.rfwd_proto_handler(protocore_ssh_server_span());
+    Protocols.register_builtins(protocore_session_span());
+    SshForward.begin(NULL);
+}
+
+// The count of open listeners of remote forwards.
+static unsigned rfwd_listeners(void)
+{
+    unsigned count = 0u;
+    for (unsigned listener = 0u; listener < MAX_LISTENERS; listener++)
+    {
+        count += (listener_pool[listener].active && listener_pool[listener].proto == PROTO_SSH_RFWD) ? 1u : 0u;
+    }
+    return count;
+}
+#endif
+
+// RFC 4254 sec 7.1: only a privileged user can forward a privileged port. The rule of the application decides that, and
+// with no rule, the server refuses each port below 1024.
+void test_sec7_1_a_privileged_port_needs_a_privileged_user(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    uint32_t bound = 0u;
+    rfwd_case_begin();
+    privileged_rule_install(NULL);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 80, &bound));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 1023, &bound));
+    s_privileged = EMBED_FALSE;
+    privileged_rule_install(privileged_rule);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 80, &bound));
+    TEST_ASSERT_EQUAL_UINT16(80u, s_privileged_port);
+    TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
+    s_privileged = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("", 80, &bound));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel("", 80));
+    privileged_rule_install(NULL);
+    s_privileged_port = 0u;
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("", 1024, &bound));
+    TEST_ASSERT_EQUAL_UINT16(0u, s_privileged_port);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.1: for the port 0, the server allocates the next free port above the privileged ones. The reply has
+// its number. Where the client wants no reply, it could not learn the port, and nothing binds. A number past 65535 is
+// not a port.
+void test_sec7_1_the_server_allocates_a_port_for_the_port_zero(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    uint32_t bound = 0u;
+    uint8_t out[16];
+    size_t olen = 0u;
+    rfwd_case_begin();
+    TEST_ASSERT_EQUAL_INT(0, global_request(0, "tcpip-forward", 0, "", 0, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_size_t(0u, olen);
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("", 0x10000 + 2022, &bound));
+    TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
+
+    // Another listener has the first port of the range. Thus the allocation takes the next one.
+    TcpListenerV.idx = 1;
+    TcpListenerV.bind.port = 49152u;
+    TcpListenerV.bind.proto = PROTO_NONE;
+    TcpListenerV.bind.tls = EMBED_FALSE;
+    TcpListenerV.bind.idle_ms = 0u;
+    TcpListener.add(protocore_tcp_listener_span());
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("", 0, &bound));
+    TEST_ASSERT_EQUAL_UINT32(49153u, bound);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect((uint16_t)bound)); // Explicit cast: the port is in 16 bits
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel("", (int32_t)bound));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("not an address", 0, &bound));
+    TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
+    TcpListenerV.idx = 1;
+    TcpListener.stop(protocore_tcp_listener_span());
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.1: the address to bind says where the server accepts. A loopback address accepts no connection of
+// another host. "localhost" is the loopback address of each protocol family, and it takes two listeners or none.
+void test_sec7_1_the_address_to_bind_limits_who_can_connect(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const char *const LOCAL[] = {"127.0.0.1", "::1", "localhost"};
+    static const char *const REACHED[] = {"", "0.0.0.0", "192.0.2.200"};
+    static const char *const REFUSED[] = {"db.example", "10.0.0", "127.0.0.1.example",
+                                          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
+    uint32_t bound = 0u;
+    rfwd_case_begin();
+    for (size_t k = 0u; k < sizeof(LOCAL) / sizeof(LOCAL[0]); k++)
+    {
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_SUCCESS, rfwd_ask(LOCAL[k], 2022, &bound), LOCAL[k]);
+        TEST_ASSERT_EQUAL_UINT(k < 2u ? 1u : 2u, rfwd_listeners());
+        TEST_ASSERT_TRUE_MESSAGE(host_peer_syn_refused(2022u), LOCAL[k]);
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel(LOCAL[k], 2022));
+        TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
+    }
+    for (size_t k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    {
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_FAILURE, rfwd_ask(REFUSED[k], 2022, &bound), REFUSED[k]);
+    }
+
+    // One free listener: "localhost" needs two, and the refused request leaves none open.
+    const embed_bool taken = listener_pool[1].active;
+    listener_pool[1].active = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_ask("localhost", 2022, &bound));
+    listener_pool[1].active = taken;
+    TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
+
+    for (size_t k = 0u; k < sizeof(REACHED) / sizeof(REACHED[0]); k++)
+    {
+        // Explicit cast: each port is in 16 bits
+        const uint16_t port = (uint16_t)(2023u + k);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_REQUEST_SUCCESS, rfwd_ask(REACHED[k], port, &bound), REACHED[k]);
+        const int peer = host_peer_connect(port);
+        TEST_ASSERT_NOT_EQUAL_INT_MESSAGE(-1, peer, REACHED[k]);
+        host_peer_reset(peer);
+        host_peer_pump();
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel(REACHED[k], port));
+    }
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.1: a cancel names the address and the port of the forward. Another address cancels nothing.
+void test_sec7_1_a_cancel_names_the_address_of_the_forward(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    uint32_t bound = 0u;
+    rfwd_case_begin();
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("127.0.0.1", 2022, &bound));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_cancel("", 2022));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_cancel("127.0.0.2", 2022));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE, rfwd_cancel("127.0.0.10", 2022));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_FAILURE,
+                            rfwd_cancel("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 2022));
+    TEST_ASSERT_EQUAL_UINT(1u, rfwd_listeners());
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_cancel("127.0.0.1", 2022));
+    TEST_ASSERT_EQUAL_UINT(0u, rfwd_listeners());
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.2: the open of a forwarded connection names the address and the port of its originator.
+void test_sec7_2_a_forwarded_open_names_its_originator(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    rfwd_case_begin();
+    uint32_t bound = 0u;
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_REQUEST_SUCCESS, rfwd_ask("0.0.0.0", 2022, &bound));
+    tcp_capture_reset();
+    const int peer = host_peer_connect(2022u);
+    TEST_ASSERT_NOT_EQUAL_INT(-1, peer);
+    const uint16_t port = pool_entry_of(peer)->pcb->remote_port;
+    TEST_ASSERT_NOT_EQUAL_UINT16(0u, port);
+    Session.tick(protocore_session_span());
+    host_peer_pump();
+    uint8_t want[32];
+    const size_t len = put_string(want, "192.0.2.2");
+    wr_u32(want + len, port);
+    size_t sent_len = 0u;
+    const uint8_t *const sent = protocore_net_host_sent(&sent_len);
+    TEST_ASSERT_TRUE(find_bytes(sent, sent_len, (const char *)want, len + 4u) >= 0);
+    rfwd_bridge_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 7.2: no host has the port 0 or a port past 65535. The open fails before the policy and before a dial. An
+// answer of the owner that is not a reason code of sec 5.1 is a connect failure.
+void test_sec7_2_an_open_to_no_port_fails(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_case_begin();
+    static const uint32_t PORTS[] = {0u, 0x10000u + 8080u};
+    for (size_t k = 0u; k < sizeof(PORTS) / sizeof(PORTS[0]); k++)
+    {
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", PORTS[k]));
+        TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    }
+    static const int ANSWERS[] = {-9, 7};
+    open_hook_install(open_hook);
+    for (size_t k = 0u; k < sizeof(ANSWERS) / sizeof(ANSWERS[0]); k++)
+    {
+        s_open_answer = ANSWERS[k];
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", 8080));
+        TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    }
+    s_open_answer = 0;
+    open_hook_install(NULL);
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.1: with each client connection in use, the open fails as a connect failure. The policy permits the
+// target.
+void test_sec5_1_an_open_with_no_free_connection_fails(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    tunnel_case_begin();
+    SshConnectionV.forward_policy_cb = permit_all;
+    SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+    int held[PROTOCORE_CLIENT_CONNS];
+    for (unsigned k = 0u; k < PROTOCORE_CLIENT_CONNS; k++)
+    {
+        TcpClientV.dial.ipv4 = HOST_PEER_IP;
+        TcpClientV.dial.port = 9u;
+        TcpClientV.dial.timeout_ms = 1000u;
+        TcpClient.open(protocore_tcp_client_span());
+        held[k] = TcpClientV.i32;
+    }
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, open_direct_tcpip_start(0, "10.0.0.5", 8080));
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_CONNECT_FAILED, direct_reason);
+    for (unsigned k = 0u; k < PROTOCORE_CLIENT_CONNS; k++)
+    {
+        TcpClientV.cid = held[k];
+        TcpClient.close(protocore_tcp_client_span());
+    }
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
+    SshConnectionV.forward_policy_cb = NULL;
+    SshConnection.set_forward_policy_cb(protocore_ssh_connection_span());
+    tunnel_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif
 }
 

@@ -51,6 +51,7 @@ typedef struct
 {
     SshChannelDataCb data_cb;
     SshForwardOpenCb forward_open_cb;
+    SshForwardPollCb forward_poll_cb;
     SshForwardOpenCb forwarded_open_cb;
     SshForwardDataCb forward_data_cb;
     SshRemoteForwardOpenCb rfwd_open_cb;
@@ -74,7 +75,8 @@ typedef struct
 {
     embed_bool active;
     uint8_t ssh_slot;
-    uint8_t listener_idx;                       // handle from ssh_rfwd_listener_open()
+    uint8_t listener_idx[2];                    // handles from rfwd_listener_open(): localhost takes two
+    uint8_t listener_count;                     // how many of them are open
     uint16_t bind_port;                         // port bound on the device
     char bind_addr[PROTOCORE_SSH_FWD_HOST_MAX]; // address the client requested (echoed in CHANNEL_OPEN)
 } SshRFwdBind;
@@ -101,6 +103,7 @@ struct SshConnectionStorage
     SshRFwdBridge rbridge[PROTOCORE_SSH_RFWD_BRIDGE_MAX]; ///< the accepted sockets of the bindings, one channel each
     SshConnHandlers handlers;                             ///< the application hooks this layer calls back into
     SshForwardPolicyCb policy;                            ///< the admission rule of a local forward (ssh -L)
+    SshPrivilegedPortCb privileged;                       ///< the rule for a port below 1024 (ssh -R)
 };
 
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
@@ -543,6 +546,12 @@ void protocore_ssh_connection_set_forward_open_cb(const uint8_t *work)
     SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_open_cb = cb;
 }
 
+void protocore_ssh_connection_set_forward_poll_cb(const uint8_t *work)
+{
+    (void)work;
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_poll_cb = SshConnectionV.forward_poll_cb;
+}
+
 void protocore_ssh_connection_set_forward_data_cb(const uint8_t *work)
 {
     (void)work;
@@ -663,9 +672,9 @@ static void tunnel_drop(uint8_t i, uint32_t slot)
 // Take the entry `slot` for a new channel, and clear what the earlier channel left behind.
 //
 // RFC 4254 sec 5.3: after a party sent and received SSH_MSG_CHANNEL_CLOSE, its channel is not open. It can then use the
-// channel number again. chan_alloc tests only open/pending. Thus a used entry still carries the EOF latches of the
-// earlier channel, the same pair that the close path set. Every open goes through here. Thus a new channel starts with
-// none of it.
+// channel number again. chan_alloc tests only open/pending/opening. Thus a used entry still carries the EOF latches of
+// the earlier channel, the same pair that the close path set. Every open goes through here. Thus a new channel starts
+// with none of it.
 static SshChannel *chan_take(uint8_t i, int slot)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -689,7 +698,7 @@ void protocore_ssh_connection_chan_alloc(const uint8_t *work)
     }
     for (int c = 0; c < PROTOCORE_SSH_MAX_CHANNELS; c++)
     {
-        if (!ssh_chan[i][c].open && !ssh_chan[i][c].pending)
+        if (!ssh_chan[i][c].open && !ssh_chan[i][c].pending && !ssh_chan[i][c].opening)
         {
             SshConnectionV.i32 = c;
             return;
@@ -787,12 +796,19 @@ void protocore_ssh_connection_global_request_handle(const uint8_t *work)
             SshConnectionV.i32 = -1;
             return;
         }
-        uint16_t bind_port = (uint16_t)(uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + off,
-                                                            .width = MMGR_ENDIAN_32);
+        const uint32_t named =
+            (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + off, .width = MMGR_ENDIAN_32);
+        // Explicit cast narrows the port, which the test of each owner call below holds in 16 bits
+        const uint16_t bind_port = (uint16_t)named;
 
-        // The owner allocates (or cancels) the real listener; -1 means "refused".
+        // The owner allocates (or cancels) the real listener; -1 means "refused". A number past 65535 is no port. The
+        // server allocates a port for the number 0 only where the client wants a reply, which carries that port.
         int bound = -1;
-        if (is_fwd && SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.rfwd_open_cb)
+        if (named > 0xFFFFu || (named == 0u && !want_reply))
+        {
+            bound = -1;
+        }
+        else if (is_fwd && SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.rfwd_open_cb)
         {
             bound = SSH_CONNECTION_CTX(protocore_ssh_connection_span())
                         ->handlers.rfwd_open_cb(i, (const char *)addr, addr_len, bind_port);
@@ -971,6 +987,33 @@ void protocore_ssh_connection_channel_handle_open_failure(const uint8_t *work)
     return;
 }
 
+// The answer to the open of the tunnel @p c (RFC 4254 sec 5.1). @p opened is 0 for a confirmation. For a failure it is
+// the negative of the reason code. A value that is not a reason code is a connect failure. The return is 0, or -1 where
+// @p cap has no room for the answer.
+static int tunnel_open_answer(uint8_t i, SshChannel *c, int opened, uint8_t *out, size_t cap, size_t *out_len)
+{
+    c->opening = EMBED_FALSE;
+    c->open = (embed_bool)(opened == 0);
+    if (!c->open)
+    {
+        uint32_t reason = SSH_OPEN_CONNECT_FAILED;
+        if (opened < 0 && opened >= -SSH_OPEN_RESOURCE_SHORTAGE)
+        {
+            // Explicit cast takes the magnitude of a value in -4..-1, which is a reason code of sec 5.1
+            reason = (uint32_t)(-opened);
+        }
+        return build_open_failure(out, cap, c->peer_id, reason, out_len);
+    }
+#if PROTOCORE_SSH_PORT_FORWARD
+    const uint32_t room = tunnel_room(i, c);
+    c->flow.local_max = room < SSH_CHAN_WINDOW ? room : SSH_CHAN_WINDOW;
+    c->flow.local_window = c->flow.local_max;
+#else
+    (void)i;
+#endif
+    return build_open_confirm(c, out, cap, out_len);
+}
+
 void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
@@ -1051,8 +1094,14 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
             SshConnectionV.i32 = -1;
             return;
         }
-        fport = (uint16_t)(uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + off,
-                                               .width = MMGR_ENDIAN_32); // orig host/port follow but are advisory
+        const uint32_t named = // orig host/port follow but are advisory
+            (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + off, .width = MMGR_ENDIAN_32);
+        if (named == 0u || named > 0xFFFFu)
+        {
+            SshConnectionV.i32 = build_open_failure(out, cap, sender, SSH_OPEN_CONNECT_FAILED, out_len);
+            return; // no host has that port
+        }
+        fport = (uint16_t)named; // Explicit cast narrows the port, which the test above holds in 16 bits
     }
 
     SshConnectionV.chan.slot = i;
@@ -1074,35 +1123,25 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
     SshConnectionV.flow.peer_max_pkt = max_pkt;
     protocore_ssh_connection_flow_init(work);
 
-    // The owner does the actual TCP connect, and this codec does no I/O. A refusal is the negative of the sec 5.1
-    // reason code. The codec frees the channel and fails closed. A negative value that is not a reason code is a
-    // connect failure.
-    int opened = 0;
-    if (is_bridge)
+    if (!is_bridge)
     {
-        opened = open_cb(i, c->local_id, (const char *)fhost, fhost_len, fport);
-    }
-    if (opened < 0)
-    {
-        c->open = EMBED_FALSE;
-        uint32_t reason = SSH_OPEN_CONNECT_FAILED;
-        if (opened >= -SSH_OPEN_RESOURCE_SHORTAGE)
-        {
-            // Explicit cast takes the magnitude of a value in -4..-1, which is a reason code of sec 5.1
-            reason = (uint32_t)(-opened);
-        }
-        SshConnectionV.i32 = build_open_failure(out, cap, sender, reason, out_len);
+        SshConnectionV.i32 = build_open_confirm(c, out, cap, out_len);
         return;
     }
+    // The owner does the actual TCP connect, and this codec does no I/O.
+    const int opened = open_cb(i, c->local_id, (const char *)fhost, fhost_len, fport);
 #if PROTOCORE_SSH_PORT_FORWARD
-    if (is_bridge)
+    if (opened == PROTOCORE_SSH_FORWARD_OPENING)
     {
-        const uint32_t room = tunnel_room(i, c);
-        c->flow.local_max = room < SSH_CHAN_WINDOW ? room : SSH_CHAN_WINDOW;
-        c->flow.local_window = c->flow.local_max;
+        // The connect runs. The pump sends the answer after it, and this message has none.
+        c->open = EMBED_FALSE;
+        c->opening = EMBED_TRUE;
+        *out_len = 0u;
+        SshConnectionV.i32 = 0;
+        return;
     }
 #endif
-    SshConnectionV.i32 = build_open_confirm(c, out, cap, out_len);
+    SshConnectionV.i32 = tunnel_open_answer(i, c, opened, out, cap, out_len);
     return;
 }
 
@@ -2297,15 +2336,94 @@ static SshRFwdBind *rbind_find(uint8_t ssh_slot, uint16_t port)
     return NULL;
 }
 
-// Open a listener bound to bind_port and remember it for this SSH connection.
-// Returns the bound port (>= 0) on success, -1 to refuse.
+// Stop each listener of a binding.
+static void rbind_close(SshRFwdBind *bind)
+{
+    for (uint8_t k = 0; k < bind->listener_count; k++)
+    {
+        SshServerV.handle = bind->listener_idx[k];
+        SshServer.rfwd_listener_close(protocore_ssh_server_span());
+    }
+    bind->listener_count = 0u;
+}
+
+// Listen on @p port of each address that the text bind_addr names (RFC 4254 sec 7.1):
+//
+//   ""            each address of the device
+//   "localhost"   the loopback address of IPv4 and of IPv6
+//   "0.0.0.0"     each IPv4 address, and "::" each IPv6 address
+//   other text    that one address. Text that is not an address binds nothing.
+//
+// False where a listener does not open. The binding then has none.
+static embed_bool rbind_listen(SshRFwdBind *bind, uint16_t port)
+{
+    static const protocore_ip loopback[2] = {
+        {PROTOCORE_IP_V4, {127u, 0u, 0u, 1u}},
+        {PROTOCORE_IP_V6, {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u}}};
+    protocore_ip literal;
+    const protocore_ip *addr = NULL;
+    uint8_t count = 1u;
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bind->bind_addr, .other = "localhost",
+                   .cap = sizeof(bind->bind_addr), .ci = EMBED_FALSE))
+    {
+        addr = loopback;
+        count = 2u;
+    }
+    else if (bind->bind_addr[0] != '\0')
+    {
+        IpV.args.text = bind->bind_addr;
+        IpV.args.out = &literal;
+        Ip.parse(protocore_ssh_connection_span());
+        if (!IpV.ok)
+        {
+            return EMBED_FALSE;
+        }
+        addr = &literal;
+    }
+    bind->listener_count = 0u;
+    for (uint8_t k = 0; k < count; k++)
+    {
+        SshServerV.bind_port = port;
+        SshServerV.bind_ip = addr != NULL ? &addr[k] : NULL;
+        SshServer.rfwd_listener_open(protocore_ssh_server_span());
+        SshServerV.bind_ip = NULL;
+        if (SshServerV.i32 < 0)
+        {
+            rbind_close(bind); // no listener capacity, or another socket has the port
+            return EMBED_FALSE;
+        }
+        // Explicit cast narrows the handle, an index of the listener pool, whose size is below 256
+        bind->listener_idx[k] = (uint8_t)SshServerV.i32;
+        bind->listener_count++;
+    }
+    return EMBED_TRUE;
+}
+
+// RFC 6335 sec 6 has the ranges: 0 to 1023 are the System Ports, which need a privileged user, and 49152 to 65535 the
+// Dynamic Ports, which no service has.
+#define SSH_RFWD_SYSTEM_PORTS 1024u
+#define SSH_RFWD_DYNAMIC_PORT 49152u
+// The ports that an allocation tries. Each port in use belongs to a listener or a connection of the device.
+#define SSH_RFWD_PORT_TRIES (MAX_LISTENERS + MAX_CONNS + 1u)
+
+// Open the listeners of a remote forward and remember them for this SSH connection. For the port 0, the server
+// allocates the next free Dynamic Port. A System Port needs the rule of the application. Returns the bound port, or -1
+// to refuse.
 static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len, uint16_t bind_port)
 {
-    if (bind_port == 0)
+    if (addr_len >= PROTOCORE_SSH_FWD_HOST_MAX)
     {
-        return -1; // no support for an ephemeral-port allocation: require an explicit port
+        return -1; // no address of sec 7.1 is that long
     }
-    if (rbind_find(ssh_slot, bind_port))
+    if (bind_port != 0u && bind_port < SSH_RFWD_SYSTEM_PORTS)
+    {
+        const SshPrivilegedPortCb privileged = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->privileged;
+        if (privileged == NULL || !privileged(ssh_slot, bind_port))
+        {
+            return -1;
+        }
+    }
+    if (bind_port != 0u && rbind_find(ssh_slot, bind_port))
     {
         return -1; // already forwarding this port on this connection
     }
@@ -2314,41 +2432,39 @@ static int on_rforward_open(uint8_t ssh_slot, const char *addr, size_t addr_len,
     {
         return -1; // remote-forward table full
     }
-    // sec 7.1 decides that this binding exists, and the listen role owns the socket that it accepts on.
-    SshServerV.bind_port = bind_port;
-    SshServer.rfwd_listener_open(protocore_ssh_server_span());
-    const int li = SshServerV.i32;
-    if (li < 0)
+    // sec 7.1 decides that this binding exists, and the listen role owns the sockets that it accepts on.
+    SshRFwdBind *const bind = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bind->bind_addr, .src = addr, .bytes = addr_len);
+    bind->bind_addr[addr_len] = '\0';
+    uint32_t port = bind_port != 0u ? bind_port : SSH_RFWD_DYNAMIC_PORT;
+    const uint32_t last = bind_port != 0u ? port : port + SSH_RFWD_PORT_TRIES - 1u;
+    // Explicit cast narrows the port, which stays below 65536: the tries are some more than the sockets of the device
+    while (!rbind_listen(bind, (uint16_t)port))
     {
-        return -1; // no listener capacity, or the port could not be bound
+        if (port == last)
+        {
+            return -1;
+        }
+        port++;
     }
-
-    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].active = EMBED_TRUE;
-    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].ssh_slot = ssh_slot;
-    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].listener_idx = (uint8_t)li;
-    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].bind_port = bind_port;
-    size_t al = addr_len < sizeof(SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].bind_addr) - 1
-                    ? addr_len
-                    : sizeof(SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].bind_addr) - 1;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].bind_addr,
-               .src = addr, .bytes = al);
-    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[bi].bind_addr[al] = 0;
-    return bind_port;
+    bind->active = EMBED_TRUE;
+    bind->ssh_slot = ssh_slot;
+    bind->bind_port = (uint16_t)port; // Explicit cast, as above
+    return (int)port;                 // Explicit cast widens a port
 }
 
-// Cancel a remote forward: accept no new connections, and let the current bridges finish.
+// Cancel a remote forward: accept no new connections, and let the current bridges finish. The request names the address
+// and the port of the forward (RFC 4254 sec 7.1).
 static int on_rforward_cancel(uint8_t ssh_slot, const char *addr, size_t addr_len, uint16_t bind_port)
 {
-    (void)addr;
-    (void)addr_len;
-    SshRFwdBind *b = rbind_find(ssh_slot, bind_port);
-    if (!b)
+    SshRFwdBind *const bind = rbind_find(ssh_slot, bind_port);
+    if (bind == NULL || addr_len >= sizeof(bind->bind_addr) || bind->bind_addr[addr_len] != '\0' ||
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = addr, .other = bind->bind_addr, .bytes = addr_len) != 0)
     {
         return -1;
     }
-    SshServerV.handle = b->listener_idx;
-    SshServer.rfwd_listener_close(protocore_ssh_server_span());
-    b->active = EMBED_FALSE;
+    rbind_close(bind);
+    bind->active = EMBED_FALSE;
     return 0;
 }
 
@@ -2393,12 +2509,14 @@ void protocore_ssh_connection_forward_binding(const uint8_t *work)
     const char **bind_addr = &SshConnectionV.fwd.bind_addr;
     for (int i = 0; i < PROTOCORE_SSH_RFWD_MAX; i++)
     {
-        if (SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].active &&
-            SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].listener_idx == listener_idx)
+        const SshRFwdBind *const bind = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i];
+        // The compare of a binding with one listener reads its handle two times.
+        const uint8_t second = bind->listener_idx[bind->listener_count > 1u ? 1u : 0u];
+        if (bind->active && (bind->listener_idx[0] == listener_idx || second == listener_idx))
         {
-            *ssh_slot = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].ssh_slot;
-            *bind_port = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].bind_port;
-            *bind_addr = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].bind_addr;
+            *ssh_slot = bind->ssh_slot;
+            *bind_port = bind->bind_port;
+            *bind_addr = bind->bind_addr;
             SshConnectionV.ok = EMBED_TRUE;
             return;
         }
@@ -2420,6 +2538,14 @@ void protocore_ssh_connection_set_forward_policy_cb(const uint8_t *work)
     SSH_CONNECTION_CTX(protocore_ssh_connection_span())->policy = cb;
 #else
     (void)work;
+#endif
+}
+
+void protocore_ssh_connection_set_privileged_port_cb(const uint8_t *work)
+{
+    (void)work;
+#if PROTOCORE_SSH_PORT_FORWARD
+    SSH_CONNECTION_CTX(protocore_ssh_connection_span())->privileged = SshConnectionV.privileged_port_cb;
 #endif
 }
 
@@ -2454,8 +2580,7 @@ void protocore_ssh_connection_forward_begin(const uint8_t *work)
         SshRFwdBind *const bind = &SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i];
         if (bind->active)
         {
-            SshServerV.handle = bind->listener_idx;
-            SshServer.rfwd_listener_close(protocore_ssh_server_span());
+            rbind_close(bind);
         }
         bind->active = EMBED_FALSE;
     }
@@ -2490,6 +2615,47 @@ void protocore_ssh_connection_forward_begin(const uint8_t *work)
 #endif
 }
 
+#if PROTOCORE_SSH_PORT_FORWARD
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_FWD_CHUNK >= 17u,
+                    "PROTOCORE_SSH_FWD_CHUNK is short of an open answer - raise it in protocore_config.h");
+
+// One step of the tunnel @p ch, whose connect runs. The answer goes out as soon as the socket has its handshake, or
+// after the connect failed. @p msg holds PROTOCORE_SSH_FWD_CHUNK octets for it. A shut wire (RFC 4253 sec 7.1) leaves
+// the step for the next pass.
+static void tunnel_open_step(uint8_t ssh_slot, uint32_t ch, uint8_t *msg)
+{
+    if (!wire_takes(ssh_slot))
+    {
+        return;
+    }
+    SshNetworkV.stream.channel = ch;
+    SshNetwork.chan_connect(protocore_ssh_network_span());
+    int opened = SshNetworkV.i32;
+    if (!SshNetworkV.ok)
+    {
+        const SshForwardPollCb poll = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->handlers.forward_poll_cb;
+        opened = poll != NULL ? poll(ssh_slot, ch) : -SSH_OPEN_CONNECT_FAILED;
+    }
+    if (opened == PROTOCORE_SSH_FORWARD_OPENING)
+    {
+        return;
+    }
+    SshNetworkV.ssh_slot = ssh_slot;
+    SshNetworkV.stream.channel = ch;
+    if (opened != 0)
+    {
+        SshNetwork.chan_close(protocore_ssh_network_span());
+    }
+    size_t len = 0u;
+    // The chunk has room for each answer. Thus the build cannot fail.
+    (void)tunnel_open_answer(ssh_slot, &ssh_chan[ssh_slot][ch], opened, msg, PROTOCORE_SSH_FWD_CHUNK, &len);
+    SshNetworkV.ssh_slot = ssh_slot;
+    SshNetworkV.msg.payload = msg;
+    SshNetworkV.msg.len = len;
+    SshNetwork.write_msg(protocore_ssh_network_span());
+}
+#endif
+
 void protocore_ssh_connection_forward_pump(const uint8_t *work)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -2512,6 +2678,12 @@ void protocore_ssh_connection_forward_pump(const uint8_t *work)
                                                (c->type == SSH_CHAN_FORWARDED_TCPIP && ssh_pkt[ssh_slot].is_client));
         if (!dialed)
         {
+            continue;
+        }
+
+        if (c->opening)
+        {
+            tunnel_open_step(ssh_slot, ch, buf);
             continue;
         }
 
@@ -2615,8 +2787,7 @@ void protocore_ssh_connection_forward_reset(const uint8_t *work)
         if (SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].active &&
             SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].ssh_slot == ssh_slot)
         {
-            SshServerV.handle = SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].listener_idx;
-            SshServer.rfwd_listener_close(protocore_ssh_server_span());
+            rbind_close(&SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i]);
             SSH_CONNECTION_CTX(protocore_ssh_connection_span())->rbind[i].active = EMBED_FALSE;
         }
     }
@@ -2674,8 +2845,8 @@ void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work)
         ConnPool.close(protocore_conn_pool_span()); // bridge table full
         return;
     }
-    // The originator address (advisory, RFC 4254 sec 7.2). The transport does not give the peer port. Thus the open
-    // reports it as 0. A refused borrow drops the connection, as a full bridge table does.
+    // The address and the port of the originator (RFC 4254 sec 7.2). A refused borrow drops the connection, as a full
+    // bridge table does.
     char *const orig =
         (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_IP_STR_MAX, protocore_plain_owner());
     if (orig == NULL)
@@ -2687,8 +2858,10 @@ void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work)
     orig[0] = 0;
     protocore_ip rip;
     ConnPoolV.slot = conn_slot;
+    ConnPoolV.u16 = 0u;
     ConnPoolV.out = &rip;
     ConnPool.remote_addr(protocore_conn_pool_span());
+    const uint16_t orig_port = ConnPoolV.u16;
     if (ConnPoolV.ok)
     {
         IpV.args.ip = &rip;
@@ -2696,13 +2869,14 @@ void protocore_ssh_connection_rfwd_bridge_open(const uint8_t *work)
         IpV.args.cap = PROTOCORE_IP_STR_MAX;
         Ip.format(protocore_ssh_connection_span());
     }
-    // Open the forwarded-tcpip channel back to the client. The open gives the bind address of the request as the
-    // "address that was connected" (RFC 4254 sec 7.2).
+    // Open the forwarded-tcpip channel back to the client. The open gives the bind address of the request, letter for
+    // letter, as the "address that was connected" (RFC 4254 sec 7.2). The client finds its forward by that text and the
+    // port, and OpenSSH refuses a channel with another text.
     SshConnectionV.chan.slot = ssh_slot;
-    SshConnectionV.fwd.conn_addr = bind_addr[0] ? bind_addr : "0.0.0.0";
+    SshConnectionV.fwd.conn_addr = bind_addr;
     SshConnectionV.fwd.conn_port = bind_port;
     SshConnectionV.fwd.orig_addr = orig;
-    SshConnectionV.fwd.orig_port = 0;
+    SshConnectionV.fwd.orig_port = orig_port;
     ConnPoolV.slot = conn_slot;
     ConnPool.sndbuf(protocore_conn_pool_span());
     SshConnectionV.fwd.window = ConnPoolV.u16; // the window of a tunnel stays within the room of its socket
@@ -3059,10 +3233,13 @@ static void route(const uint8_t *work)
             SshConnectionV.i32 = -1;
             return;
         }
-        SshNetworkV.ssh_slot = i;
-        SshNetworkV.msg.payload = reply.buf;
-        SshNetworkV.msg.len = n;
-        SshNetwork.emit(protocore_ssh_network_span());
+        if (n > 0) // a tunnel whose connect runs gets its answer later
+        {
+            SshNetworkV.ssh_slot = i;
+            SshNetworkV.msg.payload = reply.buf;
+            SshNetworkV.msg.len = n;
+            SshNetwork.emit(protocore_ssh_network_span());
+        }
         protocore_plain_guard()->buf_release(reply.buf, protocore_plain_owner());
         SshConnectionV.i32 = 0;
         return;

@@ -25,8 +25,9 @@
  * Connect with:  ssh -p 22 admin@<ip>      (password below)
  * Then type; the server echoes each line back over the channel.
  * ssh -L (local):   ssh -L 8080:example.com:80 admin@<ip>   then curl localhost:8080
- * ssh -R (remote):  ssh -R 8080:localhost:9000 admin@<ip>   then a connection to
- *                   <ip>:8080 tunnels back to your local :9000.
+ * ssh -R (remote):  ssh -R '*:8080:localhost:9000' admin@<ip>   then a connection to
+ *                   <ip>:8080 tunnels back to your local :9000. With no "*:", only
+ *                   the board itself can connect to the port.
  */
 
 // Enable the SSH stack for this sketch (overrides the default-off config).

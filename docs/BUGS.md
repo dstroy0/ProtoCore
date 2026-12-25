@@ -10,11 +10,16 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ## An SSH port forward to a host name stops the worker
 
-- **Status:** OPEN. A read of the code that calls the resolver found it on 2026-12-25.
+- **Status:** FIXED 2026-12-25. A read of the code that calls the resolver found it on 2026-12-25.
 - **What happens:** an SSH client asks for a port forward to a host name. The worker does no other work until the DNS
-  answer comes or the time limit ends. Each other connection of that worker stops for that time.
-- **Root cause:** `ssh_forward.c` asks the resolver in a loop, with a sleep of 5 ms between two calls.
-- **Fix:** not written. The channel must stay in an open state, and each pass must ask for the name one time.
+  answer comes or the time limit ends. Each other connection of that worker stops for that time. The client also gets
+  the confirmation of the channel before the target accepts, and thus also for a target that refuses the connection.
+- **Root cause:** `ssh_forward.c` asked the resolver in a loop, with a sleep of 5 ms between two calls. The answer to
+  the open went out from the same call, before the handshake with the target.
+- **Fix:** the channel has an open state of its own, and each pass does one step of it. The answer goes out after the
+  handshake, or after the connect failed (RFC 4254 sec 5.1). The SSH client does the same for a channel of its reverse
+  tunnel. The cases `test_sec7_2_a_target_name_resolves_with_no_wait` and
+  `test_sec5_1_a_connect_that_fails_fails_the_open` cover it.
 
 ## Any host can answer a DNS question of the device
 
@@ -490,39 +495,32 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Not fixed:** to send it, the application needs a way to report the code when its exec stops.
   That is a new interface, and the owner decides it.
 
-## RFC 4254 sec 5.1 refusal codes: direct-tcpip reports the wrong one, and one is unreachable
+## RFC 4254 sec 5.1: a `direct-tcpip` open reports the wrong reason
 
-- **Status:** OPEN. The suite for `ssh_forward.c` found both. Two tests hold them:
-  `test_s7_2_a_denied_target_is_not_dialed` and
-  `test_s7_2_a_refused_connect_is_reported_after_the_confirmation`. They assert what the code does
-  now, and not what the RFC names.
-- **Each rejection by the owner reports code 2.** `SshForwardOpenCb` returns `int`, and
-  `ssh_channel.c:436` maps each `< 0` to `build_open_failure(..., 2u)`. Thus three cases all report
-  SSH_OPEN_CONNECT_FAILED: a target that the policy denies, a host longer than
-  `PROTOCORE_SSH_FWD_HOST_MAX` and a full `PROTOCORE_SSH_FWD_MAX` table. Sec 5.1 names 1
-  (ADMINISTRATIVELY_PROHIBITED) for the policy denial and 4 (RESOURCE_SHORTAGE) for the full table.
-  The callback cannot tell which case it is. Thus the fix changes the contract, and it is not a local
-  fix.
-- **No case reaches code 2, and code 2 names that case.** `on_forward_open` (`ssh_forward.c:238`) takes
-  `Tcp.client->open() < 0` as the connect failure. But `protocore_client_open` (`tcp_client.c:308`) calls `cc_pump`,
-  then returns the connection id, and does not read `c->closed`. The transport does not block, and the connect has no
-  result yet. Thus a target that rejects the connect gives CHANNEL_OPEN_CONFIRMATION, then EOF + CLOSE on the next
-  `protocore_ssh_forward_pump`, and never SSH_OPEN_CONNECT_FAILED. This does not violate the protocol, but the client
-  sees a channel open to a host that no connection reached.
-- **Old comment:** `ssh_forward.c:238` states that the open waits on DNS and the connect. It does
-  not.
+- **Status:** FIXED 2026-12-25. A suite for the port forward found it.
+- **What happens:** the client asks for a tunnel to a target that refuses the connection. The client gets
+  SSH_MSG_CHANNEL_OPEN_CONFIRMATION, then EOF and CLOSE. A target that the policy denies gave the reason
+  SSH_OPEN_CONNECT_FAILED.
+- **Root cause:** the open did not read the result of the connect, and the hook of the owner had one value for each
+  error.
+- **Fix:** the hook gives the reason code of sec 5.1, and the open waits for the result of the connect. The cases
+  `test_sec7_2_a_direct_tcpip_open_that_the_policy_denies_fails`, `test_sec5_1_a_connect_that_fails_fails_the_open` and
+  `test_sec7_2_an_open_to_no_port_fails` cover it.
 
-## RFC 4254 sec 7.1: no privileged-port check on a remote forward
+## RFC 4254 sec 7.1 and sec 7.2: a remote forward listens on each address, and on each port
 
-- **Status:** OPEN. Sec 7.1 tells an implementation to let only a privileged user forward a
-  privileged port.
-- **What is absent:** `on_rforward_open` (`ssh_forward.c:274`) checks port 0, a duplicate binding, the
-  `PROTOCORE_SSH_RFWD_MAX` capacity and the `MAX_LISTENERS` capacity. The file has no port range
-  check. Thus each authenticated user can bind 22, 80 or 443 on the device with `ssh -R`.
-- **Reach:** the default of `PROTOCORE_SSH_PORT_FORWARD` is 0. Remote forward has no effect until the
-  application calls `protocore_ssh_forward_begin()`, and thus no default configuration has the gap.
-  A deployment that turns forward on gets the whole port range.
-- **Not fixed:** a privileged port gate is a new policy, and the owner decides it.
+- **Status:** FIXED 2026-12-25. A comparison of the code with RFC 4254 found it.
+- **What happens:** `ssh -R 8080:localhost:9000` asks for a port that only the device can reach. The device opened the
+  port to each host of the network. Each user with a login could open a port below 1024. A request for port 0 failed. A
+  cancel did not compare the address, and the open of a channel gave 0 as the port of the originator. OpenSSH did
+  not accept a channel of `ssh -R '*:8080:localhost:9000'`, because the open named `0.0.0.0` for an empty address.
+- **Root cause:** the code kept the address of the request only as text, and bound each address. It had no rule for the
+  port.
+- **Fix:** the listener binds the address of the request. `localhost` binds the loopback address of IPv4 and of IPv6. A
+  port below 1024 needs the callback of `SshConnection.set_privileged_port_cb()`, and with no callback the server
+  refuses it. For port 0, the server selects a free port from 49152 up, and the reply has its number. To reach the port
+  from another host, use `ssh -R '*:8080:localhost:9000'`. The cases with `test_sec7_1_` in
+  `test/unit/src/network_drivers/presentation/ssh/connection` cover it.
 
 ## ssh_forward.c does not compile: `Session` undeclared
 

@@ -555,6 +555,28 @@ void protocore_ssh_network_chan_by_cid(uint8_t *work)
     return;
 }
 
+// Reports the connect of the socket of the channel in i32. PROTOCORE_SSH_FORWARD_OPENING: it runs. 0: the handshake is
+// complete. The negative of SSH_OPEN_CONNECT_FAILED: it failed (RFC 4254 sec 5.1). The outcome ok is false for a
+// channel with no socket.
+void protocore_ssh_network_chan_connect(uint8_t *work)
+{
+    (void)work;
+    const int *const slot = chan_cid_of(SshNetworkV.ssh_slot, SshNetworkV.stream.channel);
+    SshNetworkV.ok = (embed_bool)(slot != NULL && *slot >= 0);
+    if (!SshNetworkV.ok)
+    {
+        return;
+    }
+    SshNetworkV.i32 = 0;
+    TcpClientV.cid = *slot;
+    TcpClient.opened(protocore_tcp_client_span());
+    if (!TcpClientV.ok)
+    {
+        TcpClient.is_closed(protocore_tcp_client_span());
+        SshNetworkV.i32 = TcpClientV.ok ? -SSH_OPEN_CONNECT_FAILED : PROTOCORE_SSH_FORWARD_OPENING;
+    }
+}
+
 // The write takes all of the bytes, or it takes none and gives -1.
 void protocore_ssh_network_chan_write(uint8_t *work)
 {

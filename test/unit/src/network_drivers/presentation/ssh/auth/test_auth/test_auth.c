@@ -1154,6 +1154,31 @@ static void test_slot_past_the_pool_is_refused(void)
 
 #endif
 
+static const char *user_of(uint8_t slot)
+{
+    SshAuthV.slot = slot;
+    SshAuth.user_of(protocore_ssh_auth_span());
+    return SshAuthV.userauth.user;
+}
+
+// RFC 4252 sec 5: each request names a user. The connection has that name until its reset. A connection with no
+// request, and a connection past the pool, have none.
+static void test_sec5_the_connection_has_the_user_of_its_request(void)
+{
+    uint8_t p[256];
+    uint8_t out[256];
+    size_t out_len = 0;
+    auth_reset(0);
+    TEST_ASSERT_NULL(user_of(0));
+    clock_past_cooldown();
+    const size_t n = build_pw_change(p, "oldpass", "newpass");
+    (void)auth_handle_request(0, p, n, out, &out_len, sizeof(out));
+    TEST_ASSERT_EQUAL_STRING("root", user_of(0));
+    TEST_ASSERT_NULL(user_of(MAX_SSH_CONNS));
+    auth_reset(0);
+    TEST_ASSERT_NULL(user_of(0));
+}
+
 // The session id of the publickey cases. The exchange hash of a first key exchange is this long (RFC 4253 sec 7.2).
 static uint8_t s_sid[sizeof(AUTH_SESSION_ID)];
 static uint32_t s_key_calls;
@@ -1812,5 +1837,6 @@ int main(void)
     RUN_TEST(test_sec3_4_wrong_message_number_is_refused);
     RUN_TEST(test_slot_past_the_pool_is_refused);
 #endif
+    RUN_TEST(test_sec5_the_connection_has_the_user_of_its_request);
     return UNITY_END();
 }
