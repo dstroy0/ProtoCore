@@ -302,7 +302,9 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
     // signature, and does not verify it against that.
     size_t sid_len = 0;
     const uint8_t *sid = ssh_session_id(i, &sid_len);
-    if (sid == NULL)
+    // The cell below holds SSH_PKT_BUF_SIZE octets of the request. No key that this end verifies needs more. A longer
+    // request gets a USERAUTH_FAILURE.
+    if (sid == NULL || req->signed_prefix_len > SSH_PKT_BUF_SIZE)
     {
         SshAuthV.out_args.out = out;
         SshAuthV.out_args.cap = cap;
@@ -313,8 +315,8 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
     }
     mmgr_span signed_data = EMBED_CALL(spat.from, SpatiumCfg,
                                        .buf = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(
-                                           SSH_PKT_BUF_SIZE + 4 + SSH_KEXHASH_MAX_LEN, protocore_plain_owner()),
-                                       .cap = SSH_PKT_BUF_SIZE + 4 + SSH_KEXHASH_MAX_LEN);
+                                           PROTOCORE_SSH_SIGNED_DATA_MAX, protocore_plain_owner()),
+                                       .cap = PROTOCORE_SSH_SIGNED_DATA_MAX);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = signed_data))
     {
         SshAuthV.out_args.out = out;
@@ -324,7 +326,7 @@ static int protocore_ssh_auth_handle_pubkey(uint8_t i, const SshAuthReq *req, ui
         *out_len = SshAuthV.out_args.out_len;
         return SshAuthV.i32; // arena exhausted: fail closed
     }
-    // The cell holds the largest session id and the largest request. handle_request refuses a longer request.
+    // The cell holds the largest session id and the request, by the test above.
     size_t sd = 0;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = signed_data.buf + sd, .val = (uint32_t)sid_len,
                .width = MMGR_ENDIAN_32);
@@ -605,8 +607,7 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
     uint8_t *out = SshAuthV.out_args.out;
     size_t *out_len = &SshAuthV.out_args.out_len;
     const size_t cap = SshAuthV.out_args.cap;
-    // A request comes from one packet. Thus a longer one is not valid, and no cell below holds it.
-    if (i >= MAX_SSH_CONNS || len > SSH_PKT_BUF_SIZE)
+    if (i >= MAX_SSH_CONNS)
     {
         SshAuthV.i32 = -1;
         return;

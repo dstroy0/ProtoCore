@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,7 +28,7 @@
 #ifndef PROTOCORE_CHACHAPOLY_H
 #define PROTOCORE_CHACHAPOLY_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for embed_bool and the widths
+#include "protocore_config.h" // the entry point: embed_types.h for embed_bool and the widths
 
 #if PROTOCORE_ENABLE_CHACHAPOLY
 
@@ -70,6 +70,16 @@ typedef struct
     uint32_t payload_len; ///< payload bytes following the length field
 } ChachaPolyDecryptArgs;
 
+/** @brief One packet that arrives in parts, and the part that a call takes. */
+typedef struct
+{
+    const uint8_t *key; ///< PROTOCORE_CHACHAPOLY_KEY_LEN bytes, the same ones for each call of a packet
+    uint32_t seqnr;     ///< the begin: the packet sequence number
+    uint8_t *data;      ///< the begin: the encrypted length field; a part: its ciphertext, decrypted in place
+    uint32_t len;       ///< a part: its length, a multiple of 64 for each part but the last
+    const uint8_t *tag; ///< the end: PROTOCORE_CHACHAPOLY_TAG_LEN bytes
+} ChachaPolyPartArgs;
+
 /**
  * @brief chacha20-poly1305@openssh.com (OpenSSH PROTOCOL.chacha20poly1305).
  *
@@ -91,6 +101,8 @@ typedef struct
  *                                    the packet an encryption covers
  * @var ChachaPolyVars::decrypt_args
  *                                    the packet a decryption verifies
+ * @var ChachaPolyVars::part_args
+ *                                    the packet that arrives in parts
  * @var ChachaPolyVars::ok
  *                                    a call's true/false outcome; false on a null pointer, and on a tag mismatch
  * @var ChachaPolyVars::length
@@ -102,6 +114,16 @@ typedef struct
  *                                  encrypt and authenticate one packet, tag appended
  * @var ChachaPolyNs::decrypt
  *                                  verify the tag, then decrypt; no plaintext is produced unless it verified
+ * @var ChachaPolyNs::open_begin
+ *                                  start a packet that is longer than the memory of the caller
+ * @var ChachaPolyNs::open_part
+ *                                  decrypt the next part in place, before the check of the tag
+ * @var ChachaPolyNs::open_end
+ *                                  check the tag over all parts
+ *
+ * The plaintext of @ref ChachaPolyNs::open_part is not authentic until @ref ChachaPolyNs::open_end gives ok. The caller
+ * must not act on it before that, and must drop it after a tag that does not match. The work bytes hold the state from
+ * the begin to the end. Thus no other packet can use them in that time.
  *
  * @c work is PROTOCORE_CHACHAPOLY_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
  * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
@@ -116,6 +138,7 @@ typedef struct
     ChachaPolyLengthArgs length_args;
     ChachaPolyEncryptArgs encrypt_args;
     ChachaPolyDecryptArgs decrypt_args;
+    ChachaPolyPartArgs part_args;
     embed_bool ok;
     uint32_t length;
 } ChachaPolyVars;
@@ -129,6 +152,9 @@ typedef struct
     void (*const get_length)(uint8_t *work);
     void (*const encrypt)(uint8_t *work);
     void (*const decrypt)(uint8_t *work);
+    void (*const open_begin)(uint8_t *work);
+    void (*const open_part)(uint8_t *work);
+    void (*const open_end)(uint8_t *work);
 } ChachaPolyNs;
 
 // What the table binds, defined once in the .c, with one parameter each. Each other value that an entry needs
@@ -136,6 +162,9 @@ typedef struct
 void protocore_chacha_poly_get_length(uint8_t *work);
 void protocore_chacha_poly_encrypt(uint8_t *work);
 void protocore_chacha_poly_decrypt(uint8_t *work);
+void protocore_chacha_poly_open_begin(uint8_t *work);
+void protocore_chacha_poly_open_part(uint8_t *work);
+void protocore_chacha_poly_open_end(uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
 // sees the initializer, and thus the compiler knows the table. Thus `ChachaPoly.get_length(work)` resolves to a named
@@ -145,6 +174,9 @@ static const ChachaPolyNs ChachaPoly __attribute__((unused)) = {
     .get_length = protocore_chacha_poly_get_length,
     .encrypt = protocore_chacha_poly_encrypt,
     .decrypt = protocore_chacha_poly_decrypt,
+    .open_begin = protocore_chacha_poly_open_begin,
+    .open_part = protocore_chacha_poly_open_part,
+    .open_end = protocore_chacha_poly_open_end,
 };
 
 EMBED_END_DECLS

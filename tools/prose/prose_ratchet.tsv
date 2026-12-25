@@ -109,7 +109,7 @@ src/crypto/mac/hmac_sha384/hmac_sha384.c	20
 src/crypto/mac/hmac_sha384/hmac_sha384.h	9
 src/crypto/mac/hmac_sha512/hmac_sha512.c	20
 src/crypto/mac/hmac_sha512/hmac_sha512.h	9
-src/crypto/mac/poly1305/poly1305.c	11
+src/crypto/mac/poly1305/poly1305.c	10
 src/crypto/mac/poly1305/poly1305.h	2
 src/crypto/pqc/mlkem/mlkem.c	9
 src/crypto/pqc/mlkem/mlkem.h	17

@@ -39,7 +39,7 @@ static const char HYBRIDS[] = "mlkem768x25519-sha256,sntrup761x25519-sha512@open
 #endif
 
 // The KEXINIT of this end, and the expected kex_algorithms list.
-static uint8_t s_out[SSH_KEXINIT_MAX];
+static uint8_t s_out[2048];
 static char s_want[256];
 
 // The ten name-lists of an SSH_MSG_KEXINIT of a client, in the order of RFC 4253 sec 7.1. The first list changes in
@@ -47,7 +47,7 @@ static char s_want[256];
 #define KEXINIT_LISTS 10u
 static const char *s_lists[KEXINIT_LISTS] = {
     "", "ssh-ed25519", "aes256-ctr", "aes256-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "", ""};
-static uint8_t s_kexinit[SSH_KEXINIT_MAX];
+static uint8_t s_kexinit[2048];
 
 // The first_kex_packet_follows byte of the next KEXINIT of the client, and the number of bytes that the parse gets.
 // A cut of 0 gives the parse the whole message.

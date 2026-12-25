@@ -14,8 +14,9 @@
 #endif
 #include "crypto/aead/chachapoly/chachapoly.h"  // The chacha keys in the memory map (PROTOCORE_CHACHAPOLY_KEY_LEN).
 #include "crypto/asymmetric/bignum/bignum.h"    // The DH ephemeral in the memory map (protocore_bignum).
+#include "crypto/asymmetric/ecdsa/ecdsa.h"      // The key and the signature of a login (PROTOCORE_ECDSA_P256_PUB_LEN).
 #include "crypto/cipher/aes256ctr/aes256ctr.h"  // The aes keys and IVs (PROTOCORE_AES256CTR_KEY_LEN / _CTR_LEN).
-#include "crypto/mac/hmac_sha256/hmac_sha256.h" // The packet MAC scratch (PROTOCORE_HMAC_SHA256_BORROW).
+#include "crypto/mac/hmac_sha512/hmac_sha512.h" // The packet MAC scratch (PROTOCORE_HMAC_SHA512_BORROW).
 
 #include "crypto/pqc/mlkem/mlkem.h"         // The ML-KEM key in the memory map (MLKEM768_EK_BYTES).
 #include "crypto/pqc/sntrup761/sntrup761.h" // The PQC public key in the memory map (PROTOCORE_SNTRUP761_PK_BYTES).
@@ -24,7 +25,7 @@
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h" // The mmgr_span, the bytes.* writers, and the byteio readers.
 #include "spatium/spatium.h"
 
-#include "protocore_config.h" // protocore_types.h for the fixed widths, EMBED_INLINE, the SSH sizing constants
+#include "protocore_config.h" // embed_types.h for the fixed widths, EMBED_INLINE, the SSH sizing constants
 
 // ---------------------------------------------------------------------------
 // Sizing
@@ -37,27 +38,12 @@
 #define SSH_VERSION_CONTENT_MAX 253
 
 /**
- * @brief Max stored size of our own KEXINIT (I_S). Sized for the full advertised suite. That is
+ * @brief Max stored size of our own KEXINIT, in each role. Sized for the full advertised suite. That is
  * the kex list (mlkem + dh + ecdsa-nistp256 + curve25519 x2 + ext-info-s), and all three host-key
  * types. It also has the cipher (chacha + 2x aes) and MAC (2x aes + 2x plain) lists, and zlib s2c
  * compression. The worst case is ~580 bytes, and 704 leaves headroom for more algorithms.
  */
 #define PROTOCORE_SSH_KEXINIT_S_MAX 704
-
-/**
- * @brief Capacity of I_C and I_S. A buffer takes the peer bound in the role that receives into it,
- * our own bound in the role that writes it.
- */
-#if PROTOCORE_ENABLE_SSH_CLIENT && PROTOCORE_ENABLE_SSH_SERVER
-#define PROTOCORE_SSH_I_C_MAX SSH_KEXINIT_MAX
-#define PROTOCORE_SSH_I_S_MAX SSH_KEXINIT_MAX
-#elif PROTOCORE_ENABLE_SSH_CLIENT
-#define PROTOCORE_SSH_I_C_MAX PROTOCORE_SSH_KEXINIT_S_MAX
-#define PROTOCORE_SSH_I_S_MAX SSH_KEXINIT_MAX
-#else
-#define PROTOCORE_SSH_I_C_MAX SSH_KEXINIT_MAX
-#define PROTOCORE_SSH_I_S_MAX PROTOCORE_SSH_KEXINIT_S_MAX
-#endif
 
 /** @brief Server identification string (no CR LF; appended on the wire). */
 #define SSH_SERVER_VERSION "SSH-2.0-1.0"
@@ -164,14 +150,28 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 #define SSH_SESSION_END (SSH_OFF_EPOCH_1 + SSH_EPOCH_STRIDE)
 
 // exchange: the data that an exchange needs, and that no other code reads after NEWKEYS goes out. That is the peer
-// identification in its collection, and both KEXINIT payloads that the exchange hash covers. It is also the public
-// value of the client, and every ephemeral private. One exchange runs at a time per worker.
+// identification in its collection, and the KEXINIT of this end. It is also the digest that takes the KEXINIT of the
+// peer when it arrives, the public value of the client, and every ephemeral private. One exchange runs at a time per
+// worker.
 #define SSH_OFF_IDENT SSH_SESSION_END
-#define SSH_OFF_I_C (SSH_OFF_IDENT + SSH_VERSION_MAX)
-#define SSH_OFF_I_S (SSH_OFF_I_C + PROTOCORE_SSH_I_C_MAX)
-#define SSH_OFF_KEXINIT (SSH_OFF_I_S + PROTOCORE_SSH_I_S_MAX)
+#define PROTOCORE_SSH_OFF_OWN_KEXINIT (SSH_OFF_IDENT + SSH_VERSION_MAX)
+#define PROTOCORE_SSH_OFF_KEX_HASH (PROTOCORE_SSH_OFF_OWN_KEXINIT + PROTOCORE_SSH_KEXINIT_S_MAX)
+/** @brief One digest of an exchange, to a multiple of 16. Thus each region after it stays aligned. */
+#define PROTOCORE_SSH_KEX_HASH_LEN (((size_t)PROTOCORE_SSH_KEXHASH_BORROW + 15u) & ~(size_t)15u)
+/**
+ * @brief The digests that take the KEXINIT of the peer. The message names the method, and the method names the hash.
+ * Thus a build with a method of each hash runs both, up to the end of the message.
+ */
+#if PROTOCORE_ENABLE_SSH_SNTRUP761
+#define PROTOCORE_SSH_KEX_HASHES 2u
+#else
+#define PROTOCORE_SSH_KEX_HASHES 1u
+#endif
+#define SSH_OFF_KEXINIT (PROTOCORE_SSH_OFF_KEX_HASH + (PROTOCORE_SSH_KEX_HASHES * PROTOCORE_SSH_KEX_HASH_LEN))
 #define SSH_OFF_CPUB (SSH_OFF_KEXINIT + PROTOCORE_SSH_KEXINIT_S_MAX)
-#define SSH_OFF_DH_Y (SSH_OFF_CPUB + PROTOCORE_SSH_CPUB_MAX)
+/** @brief The room for the public value of the client, to a multiple of 16. The value of sntrup761 has 1190 octets. */
+#define PROTOCORE_SSH_CPUB_LEN (((size_t)PROTOCORE_SSH_CPUB_MAX + 15u) & ~(size_t)15u)
+#define SSH_OFF_DH_Y (SSH_OFF_CPUB + PROTOCORE_SSH_CPUB_LEN)
 #define SSH_OFF_DH_F (SSH_OFF_DH_Y + sizeof(protocore_bignum))
 #define SSH_OFF_DH_K (SSH_OFF_DH_F + sizeof(protocore_bignum))
 #define SSH_OFF_ECDH_SK (SSH_OFF_DH_K + sizeof(protocore_bignum))
@@ -184,9 +184,10 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 // packet: the bytes one message's MAC works out of, then the bytes its cipher does. Live for that
 // message only. The two are separate regions and not one shared max. Thus a MAC and a cipher on
 // the same packet cannot reach each other's bytes whatever order a mode runs them in. The cipher's
-// width is the wider of the two negotiable ones, since a connection runs one of them.
+// width is the wider of the two negotiable ones, since a connection runs one of them. The MAC has the width of
+// HMAC-SHA-512, the wider of its two.
 #define SSH_OFF_MAC_WORK SSH_EXCHANGE_END
-#define SSH_OFF_CIPHER_WORK (SSH_OFF_MAC_WORK + PROTOCORE_HMAC_SHA256_BORROW)
+#define SSH_OFF_CIPHER_WORK (SSH_OFF_MAC_WORK + PROTOCORE_HMAC_SHA512_BORROW)
 #if PROTOCORE_CHACHAPOLY_BORROW > PROTOCORE_AES256CTR_BORROW
 #define SSH_CIPHER_WORK_LEN PROTOCORE_CHACHAPOLY_BORROW
 #endif
@@ -198,8 +199,9 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 // queue: the channel messages that wait for the end of a key exchange. Each one is its length in two bytes, then its
 // payload.
 #define PROTOCORE_SSH_OFF_HELD SSH_PACKET_END
-EMBED_STATIC_ASSERT(PROTOCORE_SSH_HELD_CAP % 16u == 0u && PROTOCORE_SSH_HELD_CAP <= 0xFFF0u,
-                    "PROTOCORE_SSH_HELD_CAP must be a multiple of 16 that a uint16_t can count");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_HELD_CAP % 16u == 0u, "PROTOCORE_SSH_HELD_CAP must be a multiple of 16");
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_SESSION_WINDOW >= SSH_CHAN_MAX_PACKET,
+                    "PROTOCORE_SSH_SESSION_WINDOW must take one message of the largest size");
 
 // rx: the bytes drained off the transport ring, then the reassembly that they feed. Last. Thus an overrun goes into the
 // wire of the next span.
@@ -207,11 +209,27 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_HELD_CAP % 16u == 0u && PROTOCORE_SSH_HELD_CAP
 #define SSH_OFF_RX_ASM (SSH_OFF_RX_READ + RX_BUF_SIZE)
 
 /**
- * @brief Capacity of the reassembly region at SSH_OFF_RX_ASM: the real span of rx_buf. It holds the largest packet that
- *        this end accepts, one framed SSH_PKT_BUF_SIZE payload, rounded up to 16 bytes. Thus the next span stays
- *        aligned.
+ * @brief 1 where a packet can be larger than the receive region of its connection, and then passes in parts.
+ *
+ * A build with compression has the region for the largest packet of RFC 4253 sec 6.1, because the decompression reads
+ * the whole payload.
  */
-#define SSH_RX_ASM_CAP ((SSH_PKT_WIRE_MAX + 15u) & ~(size_t)15u)
+#if PROTOCORE_ENABLE_SSH_ZLIB
+#define PROTOCORE_SSH_LONG_PACKETS 0
+#define PROTOCORE_SSH_RX_PACKET_MAX (SSH_RFC_MAX_PACKET > SSH_PKT_WIRE_MAX ? SSH_RFC_MAX_PACKET : SSH_PKT_WIRE_MAX)
+#else
+#define PROTOCORE_SSH_LONG_PACKETS 1
+#define PROTOCORE_SSH_RX_PACKET_MAX SSH_PKT_WIRE_MAX
+#endif
+/**
+ * @brief Capacity of the receive region at SSH_OFF_RX_ASM: the real span of rx_buf. It holds the largest packet of this
+ *        end. The size is a multiple of 16. Thus the next span stays aligned.
+ */
+#define SSH_RX_ASM_CAP ((PROTOCORE_SSH_RX_PACKET_MAX + 15u) & ~(size_t)15u)
+/** @brief The largest packet that this end accepts, from its length field to its MAC. */
+#define PROTOCORE_SSH_PACKET_LIMIT (SSH_RFC_MAX_PACKET > SSH_RX_ASM_CAP ? SSH_RFC_MAX_PACKET : SSH_RX_ASM_CAP)
+/** @brief The plaintext that this end keeps of a packet that passes in parts: the head of its message. */
+#define PROTOCORE_SSH_LONG_HEAD 256u
 
 /** @brief The whole span of one connection, and the stride between spans. */
 #define SSH_SLOT_BORROW (SSH_OFF_RX_ASM + SSH_RX_ASM_CAP)
@@ -331,10 +349,9 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, size_t
  * @brief Uncompressed payload RFC 4253 sec 6.1 requires an implementation to process.
  *
  * "All implementations MUST be able to process packets with an uncompressed payload length of
- * 32768 bytes or less". The spans of this tree take SSH_PKT_BUF_SIZE in place of it. This end sends no
- * payload past SSH_PKT_BUF_SIZE. The channel data of a peer stays under the SSH_CHAN_MAX_PACKET that
- * this end advertises (RFC 4254 sec 5.1), and the receive path decompresses into SSH_PKT_BUF_SIZE
- * bytes. A larger packet ends the connection.
+ * 32768 bytes or less". A packet larger than the receive region passes in parts. A build with compression has the
+ * region for the whole packet, and comp.c has the room for its payload. This end sends no payload past
+ * SSH_PKT_BUF_SIZE.
  */
 #define SSH_RFC_MAX_PAYLOAD 32768u
 
@@ -350,18 +367,21 @@ EMBED_INLINE void protocore_ssh_wr_mpint(mmgr_span *w, const uint8_t *be, size_t
 EMBED_STATIC_ASSERT(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX,
                     "the wire span must frame two of this end's largest packets");
 
-// The scratch that the transport layer (RFC 4253) borrows to frame one packet, and only that. The wire buffer and the
-// payload of the frame belong to the caller, because this layer only frames, and is not the wire.
-//
-// The receive side is the peak. A plaintext scratch (the largest across the cipher modes) is live while the code
-// decompresses the payload into a second buffer. The send side borrows only the output bound of the compressor. RFC
-// 4251 sec 1 puts auth and connection on top of this. Thus the arena sums the layers, and does not fold them into each
-// other.
-#if PROTOCORE_ENABLE_SSH_ZLIB
-#define PROTOCORE_PLAINTEXT_WORK_SSH_TRANSPORT ((size_t)(SSH_PKT_BUF_SIZE + 64 + SSH_PKT_BUF_SIZE))
-#else
-#define PROTOCORE_PLAINTEXT_WORK_SSH_TRANSPORT ((size_t)(SSH_PKT_BUF_SIZE + 64))
-#endif
+// The deepest nest of the SSH borrows in the plaintext scratch. A dispatch has its reply. Under it, a public key login
+// has the signed data (RFC 4252 sec 7) and the parts of the key and of the signature. Or the send of the reply has the
+// output of the compressor. No borrow holds an inbound packet, because each cipher decrypts in place.
+#define PROTOCORE_SSH_SIGNED_DATA_MAX ((size_t)SSH_PKT_BUF_SIZE + 4u + SSH_KEXHASH_MAX_LEN)
+#define PROTOCORE_SSH_KEY_PARTS_MAX                                                                                    \
+    ((size_t)PROTOCORE_RSA_KEY_BYTES + 4u + 32u + PROTOCORE_ECDSA_P256_PUB_LEN + PROTOCORE_ECDSA_P256_SIG_LEN)
+#define PROTOCORE_SSH_LOGIN_NEST (PROTOCORE_SSH_SIGNED_DATA_MAX + PROTOCORE_SSH_KEY_PARTS_MAX)
+#define PROTOCORE_SSH_NEST_CELLS 8u
+#define PROTOCORE_PLAINTEXT_WORK_SSH                                                                                   \
+    ((size_t)SSH_PKT_BUF_SIZE +                                                                                        \
+     (PROTOCORE_SSH_LOGIN_NEST > SSH_MAX_EFFECTIVE_PAYLOAD ? PROTOCORE_SSH_LOGIN_NEST : SSH_MAX_EFFECTIVE_PAYLOAD) +   \
+     (PROTOCORE_SSH_NEST_CELLS * PROTOCORE_CELL_COST))
+EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_SSH <= PROTOCORE_PLAINTEXT_SCRATCH,
+                    "PROTOCORE_PLAINTEXT_SCRATCH must hold the deepest nest of an SSH dispatch: raise it in "
+                    "protocore_config.h");
 
 // The secure-pool term that the connection declares against PROTOCORE_SECURE_ARENA_SIZE, proved against the real
 // borrows. The wire is not a borrow. It is the own span of the connection at SSH_OFF_WIRE, framed in place by

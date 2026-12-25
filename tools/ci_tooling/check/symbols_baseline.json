@@ -307,7 +307,6 @@
  "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_AUTH_USER_MAX lacks the PROTOCORE_ prefix",
  "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_CHAN_MAX_PACKET lacks the PROTOCORE_ prefix",
  "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_CHAN_WINDOW lacks the PROTOCORE_ prefix",
- "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_KEXINIT_MAX lacks the PROTOCORE_ prefix",
  "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_MAX_AUTH_ATTEMPTS lacks the PROTOCORE_ prefix",
  "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_MAX_PASSWORD_LEN lacks the PROTOCORE_ prefix",
  "macro-prefix|src/config/memory_sizing/buffer_sizing.h|macro SSH_MAX_USERNAME_LEN lacks the PROTOCORE_ prefix",

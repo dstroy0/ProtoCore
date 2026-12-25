@@ -593,10 +593,10 @@
 #define PROTOCORE_WORK_AES128GCM PROTOCORE_WORK_AES128GCM_SW
 #endif
 #endif
-// The chacha20-poly1305 borrow, split by offset in chachapoly.c. First the per-packet working set, 60 octets: the
-// nonce, the derived one-time Poly1305 key, the computed tag, and the decrypted length word. Then a region for the
-// nested ChaCha20, and one for the nested Poly1305. Each runs through its own namespace. Proved by a static_assert in
-// chachapoly.c.
+// The chacha20-poly1305 borrow, split by offset in chachapoly.c. First the per-packet working set, 64 octets: the
+// nonce, the one-time Poly1305 key, the computed tag, the length word, and the next keystream block. Then a region for
+// the nested ChaCha20, and one for the nested Poly1305. Each runs through its own namespace. Proved by a static_assert
+// in chachapoly.c.
 #ifndef PROTOCORE_CHACHAPOLY_BORROW
 #define PROTOCORE_CHACHAPOLY_BORROW (64 + PROTOCORE_CHACHA20_BORROW + PROTOCORE_POLY1305_BORROW)
 #endif
@@ -610,8 +610,9 @@
 #ifndef PROTOCORE_AES256CTR_BORROW
 #define PROTOCORE_AES256CTR_BORROW 384
 #endif
-// The Poly1305 borrow: the clamped key part, its reduction multipliers and the accumulator, five
-// 26-bit limbs each, then the padded final block. 76 octets. Proved by a static_assert in poly1305.c.
+// The Poly1305 borrow: the clamped key part, its reduction multipliers and the accumulator, five 26-bit limbs each.
+// Then the count of the octets that wait for a full block, and that block. 80 octets. A static_assert in poly1305.c
+// proves it.
 #ifndef PROTOCORE_POLY1305_BORROW
 #define PROTOCORE_POLY1305_BORROW 96
 #endif
@@ -940,7 +941,7 @@
 #endif
 
 /**
- * @brief Size in bytes of the per-partition SECURE pool (see mmgr/secure.h), DERIVED.
+ * @brief Size in bytes of the per-partition SECURE pool (see worker.h), DERIVED.
  *
  * Not a chosen number. Every borrow from this pool is a working set that a module declares. See the PROTOCORE_WORK_*
  * constants. A static_assert in the module that owns each one proves it against the sizeof of its struct. The floor is
@@ -1817,7 +1818,7 @@ EMBED_STATIC_ASSERT((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS,
  *        or a hybrid C_INIT), kept for the exchange hash.
  *
  * Worst case for the build: an ML-KEM-768 ek (1184) or sntrup761 pk (1158), then the 32-byte X25519 public. If not, the
- * 256-byte dh-group14 'e'. ssh_transport.c static_asserts this against MLKEM768_EK_BYTES and
+ * 256-byte dh-group14 'e'. transport.c static_asserts this against MLKEM768_EK_BYTES and
  * PROTOCORE_SNTRUP761_PK_BYTES, which only that translation unit can see.
  */
 #ifndef PROTOCORE_SSH_CPUB_MAX

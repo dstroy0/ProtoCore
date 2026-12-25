@@ -110,6 +110,7 @@ typedef struct
     // again while the CLOSE of the peer is still in flight.
     embed_bool close_sent;     ///< We sent CHANNEL_CLOSE.
     embed_bool close_received; ///< The peer sent CHANNEL_CLOSE.
+    uint32_t failures_due;     ///< Requests that found no room in an exchange. Each one gets a CHANNEL_FAILURE.
     // sec 6.2: a terminal allocated for this session, and the dimensions sec 6.7 updates. The
     // dimensions are "only informational". Thus this layer carries them, and does not act on them.
     embed_bool pty;       ///< The codec accepted a "pty-req" on this channel.

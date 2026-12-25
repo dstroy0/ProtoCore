@@ -323,10 +323,10 @@ static void test_the_tunnel_opens_with_ecdh_nistp256(void)
     protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
     SshClient.poll(protocore_ssh_client_span());
     host_peer_pump();
-    hide_curve25519(ssh_sess[CLIENT_SLOT].i_c, ssh_sess[CLIENT_SLOT].i_c_len);
+    hide_curve25519(ssh_sess[CLIENT_SLOT].own_kexinit, ssh_sess[CLIENT_SLOT].own_kexinit_len);
     forward_without_curve25519(s_to_server);
     server_pass();
-    hide_curve25519(ssh_sess[SERVER_SLOT].i_s, ssh_sess[SERVER_SLOT].i_s_len);
+    hide_curve25519(ssh_sess[SERVER_SLOT].own_kexinit, ssh_sess[SERVER_SLOT].own_kexinit_len);
     forward_without_curve25519(host_peer_conn_to(RELAY_PORT));
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, relay_to_the_end());
     TEST_ASSERT_EQUAL_UINT8(SSH_KEX_ECDH_NISTP256, ssh_sess[CLIENT_SLOT].kex_alg);
@@ -788,7 +788,7 @@ static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
     // Explicit casts narrow the two octets of the port.
     open[38] = (uint8_t)(FORWARD_PORT >> 8);
     open[39] = (uint8_t)FORWARD_PORT;
-    static const uint8_t SHORT_DATA[] = {SSH_MSG_CHANNEL_DATA, 0u, 0u};
+    static const uint8_t SHORT_OPEN[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
     local_service_begin();
     open_the_tunnel();
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
@@ -801,7 +801,7 @@ static void test_a_message_in_a_key_exchange_waits_for_its_end(void)
     TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, forwarded_channels(), "the message of the key exchange is lost");
 
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_TRUE;
-    server_sends(SHORT_DATA, sizeof(SHORT_DATA));
+    server_sends(SHORT_OPEN, sizeof(SHORT_OPEN));
     relay_pass();
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
     ssh_sess[CLIENT_SLOT].kexinit_sent = EMBED_FALSE;
@@ -918,14 +918,14 @@ static void test_a_hang_up_gives_the_ssh_entry_back(void)
 // SSH entry and its keys go.
 static void test_an_invalid_held_message_gives_the_ssh_entry_back(void)
 {
-    static const uint8_t SHORT_DATA[] = {SSH_MSG_CHANNEL_DATA, 0u, 0u};
+    static const uint8_t SHORT_OPEN[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
     open_the_tunnel();
     TEST_ASSERT_EQUAL_UINT8(0xFFu, free_ssh_entry());
     ssh_sess[SERVER_SLOT].kexinit_sent = EMBED_TRUE;
     SshConnectionV.chan.slot = SERVER_SLOT;
-    SshConnectionV.msg_type = SSH_MSG_CHANNEL_DATA;
-    SshConnectionV.chan.payload = SHORT_DATA;
-    SshConnectionV.chan.len = sizeof(SHORT_DATA);
+    SshConnectionV.msg_type = SSH_MSG_CHANNEL_OPEN;
+    SshConnectionV.chan.payload = SHORT_OPEN;
+    SshConnectionV.chan.len = sizeof(SHORT_OPEN);
     SshConnection.dispatch(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
     ssh_sess[SERVER_SLOT].kexinit_sent = EMBED_FALSE;
@@ -1479,31 +1479,26 @@ static void test_the_server_answers_a_request_in_flight_after_the_exchange(void)
     TEST_ASSERT_EQUAL_UINT32(ssh_pkt[SERVER_SLOT].seq_no_send, ssh_pkt[CLIENT_SLOT].seq_no_recv);
 }
 
-// The server keeps a bounded count of octets for the time after the exchange. A client that sends more in one exchange
-// loses the connection, and the server does not drop a message in silence.
-static void test_messages_past_the_room_of_an_exchange_end_the_connection(void)
+// The room for the requests of an exchange has a bound. A request past it gets its failure after the exchange, and the
+// connection stays.
+static void test_a_request_past_the_room_of_an_exchange_gets_a_failure(void)
 {
-    static uint8_t ask[1024] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x'};
+    static uint8_t s_ask[PROTOCORE_SSH_HELD_REQUESTS] = {SSH_MSG_GLOBAL_REQUEST, 0, 0, 0, 1, 'x', 1u};
     open_the_tunnel();
     server_starts_an_exchange();
     tcp_capture_reset();
-    for (size_t total = 0u; total <= PROTOCORE_SSH_HELD_CAP; total += sizeof(ask))
-    {
-        client_sends(ask, sizeof(ask));
-    }
+    client_sends(s_ask, sizeof(s_ask));
+    client_sends(s_ask, 7u);
     host_peer_pump();
-    // The server can close before it reads the last octets. Thus this case does not ask for each of them.
-    size_t len = 0u;
-    const uint8_t *const sent = protocore_net_host_sent(&len);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_copy, .src = sent, .bytes = len);
-    size_t at = 0u;
-    for (unsigned turn = 0u; turn < 16u && ssh_sess[SERVER_SLOT].authed; turn++)
+    forward_capture(s_to_server, &s_client_octets, 0u);
+    for (unsigned pass = 0u; pass < 8u; pass++)
     {
-        at += host_peer_send(s_to_server, s_copy + at, len - at);
-        host_peer_pump();
-        server_pass();
+        relay_pass();
     }
-    TEST_ASSERT_FALSE_MESSAGE(ssh_sess[SERVER_SLOT].authed, "the server dropped a message and kept the connection");
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_UP, client_state());
+    TEST_ASSERT_FALSE(ssh_sess[SERVER_SLOT].kex_active);
+    TEST_ASSERT_EQUAL_UINT32(2u, ssh_pkt[SERVER_SLOT].seq_no_send);
+    TEST_ASSERT_EQUAL_UINT32(2u, ssh_pkt[CLIENT_SLOT].seq_no_recv);
 }
 
 // RFC 4253 sec 9: an exchange that is due waits while data arrives, and starts after a time with no data. Thus few
@@ -1674,7 +1669,7 @@ int main(void)
     RUN_TEST(test_the_client_changes_the_keys);
     RUN_TEST(test_a_volume_of_packets_changes_the_keys_one_time);
     RUN_TEST(test_the_server_answers_a_request_in_flight_after_the_exchange);
-    RUN_TEST(test_messages_past_the_room_of_an_exchange_end_the_connection);
+    RUN_TEST(test_a_request_past_the_room_of_an_exchange_gets_a_failure);
     RUN_TEST(test_a_due_exchange_waits_for_a_pause_in_the_data);
     RUN_TEST(test_the_server_refuses_a_malformed_kexinit);
     RUN_TEST(test_the_server_refuses_a_malformed_kexdh_init);

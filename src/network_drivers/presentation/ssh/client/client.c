@@ -291,7 +291,6 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     SshTransportV.kexhash.ks = ks;
     SshTransportV.kexhash.ks_len = ks_len;
     SshTransportV.kexhash.k_is_string = k_is_string;
-    SshTransportV.kexhash.is512 = ssh_kex_is_sha512(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex);
     SshTransport.exchange_hash(protocore_ssh_transport_span()); // it refuses only an entry past the pool
     h_len = SshTransportV.kexhash.hash_len;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = H, .src = SshTransportV.kexhash.hash, .bytes = h_len);

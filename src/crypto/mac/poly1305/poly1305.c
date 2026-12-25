@@ -24,7 +24,6 @@
 // Poly1305 is a hot, pure-integer MAC (the other half of chacha20-poly1305). Like ChaCha it has no vector
 // path on the S3 and runs materially faster than the framework -Os. It is constant-time by structure
 // (the final reduction is branchless). Thus a higher level for this TU is side-channel safe. Byte-exact.
-// See the ChaCha note in protocore_chacha20.cpp.
 // Only what is not derivable: the buffer the padded final block is composed in lives at a fixed offset
 // in the caller's borrow. Thus a helper computes it from the pointer and not the context storing it.
 typedef struct
@@ -32,6 +31,7 @@ typedef struct
     uint32_t r[5];  ///< Clamped key part r, five 26-bit limbs.
     uint32_t sr[5]; ///< r times 5, the reduction multipliers.
     uint32_t h[5];  ///< Accumulator, five 26-bit limbs.
+    uint32_t kept;  ///< Octets of a block that did not fill, at POLY1305_BUF.
 } Poly1305Ctx;
 
 // The caller's borrow, split: the limbs, and the 16 bytes the padded final block is composed in.
@@ -148,38 +148,59 @@ static void poly1305_state_init(uint8_t *work, const uint8_t *key)
     h[2] = 0;
     h[3] = 0;
     h[4] = 0;
+    ctx->kept = 0;
 }
 
-// Run the whole message through the accumulator: full blocks as they stand, then the short tail
-// composed in the borrow's block buffer.
+// Run @p len octets of the message through the accumulator: full blocks as they stand. The octets of a block that does
+// not fill stay in the block buffer of the borrow, for the next part or for the end.
 static void poly1305_absorb(uint8_t *work, const uint8_t *msg, size_t len)
 {
     Poly1305Ctx *ctx = POLY1305_CTX(work);
     uint8_t *buf = POLY1305_BUF(work);
 
+    if (ctx->kept != 0u)
+    {
+        const size_t room = 16u - ctx->kept;
+        const size_t n = len < room ? len : room;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + ctx->kept, .src = msg, .bytes = n);
+        ctx->kept += (uint32_t)n; // Explicit cast narrows a count of 16 or less
+        msg += n;
+        len -= n;
+        if (ctx->kept < 16u)
+        {
+            return;
+        }
+        poly_block(ctx->h, ctx->r, ctx->sr, buf, 1u << 24);
+        ctx->kept = 0;
+    }
     while (len >= 16)
     {
         poly_block(ctx->h, ctx->r, ctx->sr, msg, 1u << 24);
         msg += 16;
         len -= 16;
     }
-    if (len)
+    if (len != 0u)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = buf, .val = 0, .bytes = 16);
-        for (size_t i = 0; i < len; i++)
-        {
-            buf[i] = msg[i];
-        }
-        buf[len] = 1; // the message-terminating high bit for the partial block
-        poly_block(ctx->h, ctx->r, ctx->sr, buf, 0);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf, .src = msg, .bytes = len);
+        ctx->kept = (uint32_t)len; // Explicit cast narrows a count below 16
     }
 }
 
 // Carry h out, reduce it modulo 2^130 - 5 in constant time, and write (h + s) mod 2^128.
-static void poly1305_finish(uint8_t *work, const uint8_t *key, uint8_t tag[PROTOCORE_POLY1305_TAG_LEN])
+static void poly1305_reduce(uint8_t *work, const uint8_t *key, uint8_t tag[PROTOCORE_POLY1305_TAG_LEN])
 {
     Poly1305Ctx *ctx = POLY1305_CTX(work);
     uint32_t *h = ctx->h;
+
+    if (ctx->kept != 0u)
+    {
+        // RFC 8439 sec 2.5: the last block has a one after its last octet, and zeros after that
+        uint8_t *const buf = POLY1305_BUF(work);
+        buf[ctx->kept] = 1;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = buf + ctx->kept + 1u, .val = 0, .bytes = 15u - ctx->kept);
+        poly_block(h, ctx->r, ctx->sr, buf, 0);
+        ctx->kept = 0;
+    }
 
     // Fully carry h.
     uint32_t c;
@@ -261,8 +282,23 @@ embed_bool protocore_poly1305_mac(uint8_t *work, const uint8_t *key, const uint8
     }
     poly1305_state_init(work, key);
     poly1305_absorb(work, msg, len);
-    poly1305_finish(work, key, out);
+    poly1305_reduce(work, key, out);
     return EMBED_TRUE;
+}
+
+void protocore_poly1305_begin(uint8_t *work, const uint8_t *key)
+{
+    poly1305_state_init(work, key);
+}
+
+void protocore_poly1305_take(uint8_t *work, const uint8_t *msg, size_t len)
+{
+    poly1305_absorb(work, msg, len);
+}
+
+void protocore_poly1305_finish(uint8_t *work, const uint8_t *key, uint8_t *out)
+{
+    poly1305_reduce(work, key, out);
 }
 
 #endif // PROTOCORE_ENABLE_POLY1305
