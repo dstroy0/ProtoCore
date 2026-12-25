@@ -368,11 +368,10 @@ typedef struct
 #define QUIC_OFF_CRYPTO (QUIC_OFF_TX + (size_t)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX)
 EMBED_STATIC_ASSERT(sizeof(QuicConnCtx) <= PROTOCORE_QUIC_CONN_CTX_BORROW,
                     "PROTOCORE_QUIC_CONN_CTX_BORROW is short of the connection context - raise it in "
-                    "protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+                    "protocore_config.h");
 EMBED_STATIC_ASSERT(QUIC_OFF_CRYPTO + 3u * (size_t)PROTOCORE_QUIC_CRYPTO_RX <= PROTOCORE_QUIC_CONN_BORROW,
                     "PROTOCORE_QUIC_CONN_BORROW is short of one outbound buffer per stream and one CRYPTO window "
-                    "per packet-number space - raise it in protocore_config.h, which derives "
-                    "PROTOCORE_PLAINTEXT_ARENA_SIZE from it");
+                    "per packet-number space - raise it in protocore_config.h");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this

@@ -616,7 +616,7 @@ void protocore_tls_conn_free(uint8_t slot)
     }
     TlsConn *c = &TLS_CTX(work)->conn[slot];
 
-    // The borrow goes back with the connection, and not with the index. MAX_TLS_CONNS borrows fit the secure pool, and
+    // The borrow goes back with the connection, and not with the index. Its cellblock has MAX_TLS_CONNS borrows, and
     // each live connection on any index takes one of them.
     TlsConnectionV.conn = c;
     TlsConnection.release(protocore_tls_span());

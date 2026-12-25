@@ -1,4 +1,4 @@
-<!-- ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
+<!-- ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com> -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception -->
 
 # Put a large static pool in PSRAM (no heap): a complete guide, step by step
@@ -12,7 +12,7 @@ it has PSRAM. Each flag below follows it, and a flag that you set takes its plac
 
 | Flag                             | Pool                                                  |
 | -------------------------------- | ----------------------------------------------------- |
-| `PROTOCORE_TLS_ARENA_IN_PSRAM`   | the TLS arena                                         |
+| `PROTOCORE_TLS_ARENA_IN_PSRAM`   | the bytes of each TLS connection                      |
 | `PROTOCORE_H2_POOL_IN_PSRAM`     | the HTTP/2 engine pool (~`MAX_CONNS` x 28 KB)         |
 | `PROTOCORE_TCP_CLIENT_IN_PSRAM`  | the outbound TCP client pool                          |
 | `PROTOCORE_SSH_ZLIB_IN_PSRAM`    | the SSH compression state of each connection          |

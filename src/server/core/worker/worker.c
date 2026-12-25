@@ -149,26 +149,6 @@ const CellOwner *protocore_secure_owner(void)
     return protocore_owner_secure;
 }
 
-void *protocore_plain_persist(size_t n)
-{
-    void *p = protocore_plain_guard()->persistent_buf_alloc(n, protocore_plain_owner());
-    if (p != NULL)
-    {
-        mmgr_buf_zero(p, n);
-    }
-    return p;
-}
-
-void *protocore_secure_persist(size_t n)
-{
-    void *p = protocore_secure_guard()->persistent_buf_alloc(n, protocore_secure_owner());
-    if (p != NULL)
-    {
-        mmgr_buf_zero(p, n);
-    }
-    return p;
-}
-
 void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t n)
 {
     void *const p = cellblock->persistent_buf_alloc(n, protocore_plain_owner());

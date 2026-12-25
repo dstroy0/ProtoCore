@@ -18,10 +18,6 @@
 #include "network_drivers/presentation/ssh/transport/zlib/zlib.h"
 #include "server/core/worker/worker.h" // The persistent end that holds the state of this module.
 
-// The per-connection compressor holds a window-sized work buffer + a window-sized hash chain (tens
-// of KB).
-#define PROTOCORE_SSH_COMP_ATTR
-
 // Per-connection compression state (large buffers -> PSRAM; the flags are trivial).
 typedef struct
 {
@@ -74,7 +70,8 @@ EMBED_STATIC_ASSERT(COMP_OFF_CTX % _Alignof(SshCompCtx) == 0,
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-PROTOCORE_POOL_STORAGE(ssh_comp_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_COMP_BORROW));
+PROTOCORE_POOL_STORAGE_AT(PROTOCORE_SSH_ZLIB_IN_PSRAM, ssh_comp_span_cells,
+                          PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_SSH_COMP_BORROW));
 LocusCarcerum(ssh_comp_span_site, MMGR_MINIMUM_SECURITY(ssh_comp_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow. The transport and the

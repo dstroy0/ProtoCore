@@ -17,7 +17,8 @@
  * PSRAM did not start.
  *
  * A frame pool that a driver reads by DMA, and a pool that an interrupt reads, use ParsMemoriaeInternae. Each
- * other pool uses PROTOCORE_POOL_STORAGE, or PROTOCORE_POOL_PLACEMENT on a static array.
+ * other pool uses PROTOCORE_POOL_STORAGE, or PROTOCORE_POOL_PLACEMENT on a static array. A pool with a flag of its
+ * own uses PROTOCORE_POOL_STORAGE_AT, or PROTOCORE_POOL_PLACEMENT_AT on a static array.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -41,7 +42,24 @@
 #endif
 #endif
 
-#if PROTOCORE_POOLS_IN_PSRAM
+// True where a pool goes to PSRAM: each pool, or one that a build flag names. A die with no vendor configuration has
+// one memory. There, a flag changes nothing.
+#if defined(CONFIG_IDF_TARGET) &&                                                                                      \
+    (PROTOCORE_POOLS_IN_PSRAM || (defined(PROTOCORE_TLS_ARENA_IN_PSRAM) && PROTOCORE_TLS_ARENA_IN_PSRAM) ||            \
+     (defined(PROTOCORE_H2_POOL_IN_PSRAM) && PROTOCORE_H2_POOL_IN_PSRAM) ||                                            \
+     (defined(PROTOCORE_TCP_CLIENT_IN_PSRAM) && PROTOCORE_TCP_CLIENT_IN_PSRAM) ||                                      \
+     (defined(PROTOCORE_SSH_ZLIB_IN_PSRAM) && PROTOCORE_SSH_ZLIB_IN_PSRAM) ||                                          \
+     (defined(PROTOCORE_QUIC_SERVER_IN_PSRAM) && PROTOCORE_QUIC_SERVER_IN_PSRAM))
+#define PROTOCORE_HAS_PSRAM_POOL 1
+#else
+#define PROTOCORE_HAS_PSRAM_POOL 0
+#endif
+
+#if PROTOCORE_HAS_PSRAM_POOL
+#if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY)
+#error                                                                                                                 \
+    "ProtoCore: a pool in PSRAM needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, EXT_RAM_BSS_ATTR does nothing, and the pool stays in internal DRAM. Rebuild the core (tools/psram/README.md), or set each PROTOCORE_*_IN_PSRAM flag to 0."
+#endif
 #include "esp_attr.h" // EXT_RAM_BSS_ATTR: the section of the external .bss
 #ifndef MMGR_ENABLE_EXTRAM
 #define MMGR_ENABLE_EXTRAM 1
@@ -49,12 +67,38 @@
 #ifndef MMGR_EXTRAM_ATTR
 #define MMGR_EXTRAM_ATTR EXT_RAM_BSS_ATTR
 #endif
-#define PROTOCORE_POOL_PLACEMENT EXT_RAM_BSS_ATTR
-#define PROTOCORE_POOL_STORAGE(name_, bytes_) ParsMemoriaeExternum(name_, bytes_)
-#else
-#define PROTOCORE_POOL_PLACEMENT
-#define PROTOCORE_POOL_STORAGE(name_, bytes_) ParsMemoriaeInternae(name_, bytes_)
 #endif
+
+// The declarator and the attribute for each value of a flag. Where a vendor configuration exists and no flag of the
+// build asks for PSRAM, the names for 1 do not exist. Thus a flag that a source file sets later stops the compiler, and
+// no pool stays in internal DRAM in silence.
+#define PROTOCORE_POOL_IN_0(name_, bytes_) ParsMemoriaeInternae(name_, bytes_)
+#define PROTOCORE_PLACE_IN_0
+#if PROTOCORE_HAS_PSRAM_POOL
+#define PROTOCORE_POOL_IN_1(name_, bytes_) ParsMemoriaeExternum(name_, bytes_)
+#define PROTOCORE_PLACE_IN_1 EXT_RAM_BSS_ATTR
+#elif !defined(CONFIG_IDF_TARGET)
+#define PROTOCORE_POOL_IN_1(name_, bytes_) ParsMemoriaeInternae(name_, bytes_)
+#define PROTOCORE_PLACE_IN_1
+#endif
+#define PROTOCORE_POOL_IN(flag_, name_, bytes_) PROTOCORE_POOL_IN_##flag_(name_, bytes_)
+#define PROTOCORE_PLACE_IN(flag_) PROTOCORE_PLACE_IN_##flag_
+
+/**
+ * @brief Declares a pool in PSRAM where its flag is 1, and in internal RAM where its flag is 0.
+ *
+ * @param[in] flag_  The PROTOCORE_*_IN_PSRAM flag of the pool.
+ * @param[in] name_  Name of the pool, which is also the array.
+ * @param[in] bytes_ Bytes in it.
+ */
+#define PROTOCORE_POOL_STORAGE_AT(flag_, name_, bytes_) PROTOCORE_POOL_IN(flag_, name_, bytes_)
+/** @brief The same choice as PROTOCORE_POOL_STORAGE_AT, as the attribute of a static array. */
+#define PROTOCORE_POOL_PLACEMENT_AT(flag_) PROTOCORE_PLACE_IN(flag_)
+
+/** @brief Declares a pool that has no flag of its own. PROTOCORE_POOLS_IN_PSRAM places it. */
+#define PROTOCORE_POOL_STORAGE(name_, bytes_) PROTOCORE_POOL_STORAGE_AT(PROTOCORE_POOLS_IN_PSRAM, name_, bytes_)
+/** @brief The attribute of a static array that has no flag of its own. */
+#define PROTOCORE_POOL_PLACEMENT PROTOCORE_POOL_PLACEMENT_AT(PROTOCORE_POOLS_IN_PSRAM)
 
 // The second segment of internal DRAM on each Xtensa variant. The ROM keeps its data and its stacks at addresses
 // between the static segment and this RAM. Thus the linker places no static data here, and the heap gets it. A pool

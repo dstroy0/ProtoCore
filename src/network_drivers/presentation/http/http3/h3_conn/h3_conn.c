@@ -88,7 +88,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_H3_QPACK_BLOCK >= RESP_HDR_BUF_SIZE,
 #define H3_OFF_OUT (H3_OFF_BLOCK + (size_t)PROTOCORE_H3_QPACK_BLOCK)
 EMBED_STATIC_ASSERT(sizeof(H3ConnCtx) <= PROTOCORE_H3_CONN_CTX,
                     "PROTOCORE_H3_CONN_CTX is short of the connection context - raise it in protocore_config.h, "
-                    "which derives PROTOCORE_H3_CONN_BORROW and PROTOCORE_PLAINTEXT_ARENA_SIZE from it");
+                    "which derives PROTOCORE_H3_CONN_BORROW from it");
 EMBED_STATIC_ASSERT(H3_OFF_OUT + (size_t)PROTOCORE_H3_STREAM_BUF <= PROTOCORE_H3_CONN_BORROW,
                     "PROTOCORE_H3_CONN_BORROW is short of the context, one reassembly region per stream, and the body "
                     "and QPACK regions a dispatch reads - raise it in protocore_config.h");

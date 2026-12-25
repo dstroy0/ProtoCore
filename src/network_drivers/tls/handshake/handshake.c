@@ -34,15 +34,16 @@
 #include "crypto/pqc/mlkem/mlkem.h" // MlKem.encaps: the ML-KEM-768 half of X25519MLKEM768
 #endif
 
-// The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. It is one borrow for each live TLS
-// connection, from the persistent end. The init takes it, and the release gives it back.
+// The bytes of one live TLS connection. The init takes them, and the release wipes them and gives them back.
 #define PROTOCORE_TLS_CONN_BORROW                                                                                      \
     ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + PROTOCORE_TLS_CONN_REC_CAP + PROTOCORE_TLS_CONN_TERMS_CAP +                  \
      PROTOCORE_TLS_CONN_STATE_CAP + PROTOCORE_TLS_CONN_PEERKEY_CAP + PROTOCORE_TLS_CONN_KEM_CAP)
-EMBED_STATIC_ASSERT(
-    PROTOCORE_WORK_TLS_CONN >= (size_t)MAX_TLS_CONNS * PROTOCORE_TLS_CONN_BORROW,
-    "PROTOCORE_WORK_TLS_CONN must cover one TX + RX + terms + state borrow per TLS connection: raise it in "
-    "protocore_config.h");
+
+// The cellblock of the connections, apart from the secure arena: MAX_TLS_CONNS cells. PROTOCORE_TLS_ARENA_IN_PSRAM
+// places it.
+PROTOCORE_POOL_STORAGE_AT(PROTOCORE_TLS_ARENA_IN_PSRAM, tls_conn_cells,
+                          (size_t)MAX_TLS_CONNS *PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TLS_CONN_BORROW));
+LocusCarcerum(tls_conn_site, MMGR_MAXIMUM_SECURITY(tls_conn_cells));
 
 // The work bytes of the Ed25519 signature of the CertificateVerify and of each X25519 of the key share. The two take
 // the region in turn. Thus it has the size of the wider borrow.
@@ -940,9 +941,9 @@ static void server_on_finished(const uint8_t *work, const uint8_t *msg, size_t l
 // The Ns
 // ---------------------------------------------------------------------------
 
-// The persistent storage of the connection, split by offset. One borrow from the persistent end of the secure pool on
-// first use, kept for the life of the connection. Thus a second init of a connection uses again the bytes that it
-// already holds.
+// The persistent storage of the connection, split by offset. One borrow from the cellblock of the connections on first
+// use, which stays for the life of the connection. Thus a second init of a connection uses again the bytes that it
+// already has.
 static embed_bool slot_storage(const uint8_t *work)
 {
     (void)work;
@@ -951,9 +952,10 @@ static embed_bool slot_storage(const uint8_t *work)
     {
         return EMBED_TRUE;
     }
-    mmgr_span b =
-        EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_TLS_CONN_BORROW),
-                   .cap = PROTOCORE_TLS_CONN_BORROW);
+    mmgr_span b = EMBED_CALL(
+        spat.from, SpatiumCfg,
+        .buf = (uint8_t *)protocore_secure_persist_from(&tls_conn_site.tls_conn_cells, PROTOCORE_TLS_CONN_BORROW),
+        .cap = PROTOCORE_TLS_CONN_BORROW);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = b))
     {
         return EMBED_FALSE;
@@ -972,9 +974,9 @@ void protocore_tls_connection_release(const uint8_t *work)
 {
     (void)work;
     TlsConn *const conn = TlsConnectionV.conn;
-    // The release of the secure pool wipes the bytes before it gives them back. A connection that holds no borrow
+    // The release of a secure cellblock wipes the bytes before it gives them back. A connection that has no borrow
     // gives a NULL, and the release changes nothing.
-    protocore_secure_guard()->buf_release(conn->tx, protocore_secure_owner());
+    tls_conn_site.tls_conn_cells.buf_release(conn->tx, protocore_secure_owner());
     conn->tx = NULL;
     conn->rx = NULL;
     conn->terms = NULL;

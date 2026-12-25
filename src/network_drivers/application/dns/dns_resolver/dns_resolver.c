@@ -12,7 +12,7 @@
 #if PROTOCORE_ENABLE_DNS_RESOLVER
 
 #include "config/platform/platform.h"  // protocore_net_dns_*: the lookup, and the name server that the stack holds
-#include "server/core/worker/worker.h" // protocore_secure_persist: this module's storage
+#include "server/core/worker/worker.h" // protocore_secure_persist_from: this module's storage
 #include "shared/ip/ip.h"              // Ip.parse: the text of an address
 
 // --- the program's shared state, beside the namespace not on it -------------

@@ -3202,7 +3202,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_THREAD_MAX_DATA` | `256` | Max spinel payload bytes carried in one HDLC-lite frame. |
 | `PROTOCORE_TIME_SOURCE_MAX` | `4` | Maximum registered time sources. |
 | `PROTOCORE_TLS_ACK_MULTI_CONN_DRAM` | `0` | Acknowledge that a MAX_TLS_CONNS > 1 build has a size that fits. |
-| `PROTOCORE_TLS_ARENA_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the arena of @ref PROTOCORE_TLS_ARENA_SIZE in external PSRAM instead of internal DRAM (ESP32). |
+| `PROTOCORE_TLS_ARENA_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the bytes of each TLS connection in external PSRAM instead of internal DRAM (ESP32). |
 | `PROTOCORE_TLS_ECDHE_PREFER_P256` | `PROTOCORE_HW_ECC` | Lead the ECDHE curve/group preference with secp256r1 (P-256) instead of x25519. |
 | `PROTOCORE_TLS_MAX_FRAG_LEN` | `0` | Cap TLS records via the Maximum Fragment Length extension (RFC 6066). |
 | `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400u` | The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys. |

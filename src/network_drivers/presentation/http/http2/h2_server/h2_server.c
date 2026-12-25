@@ -23,27 +23,6 @@
 
 EMBED_BEGIN_DECLS
 
-// The engine of each connection is large (~28 KB). Thus the pool does not fit internal DRAM beside
-// TLS, and PSRAM holds it (PROTOCORE_H2_POOL_IN_PSRAM). Same mechanism/caveat as the TLS arena: it
-// needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, EXT_RAM_BSS_ATTR does
-// nothing. See tools/psram/README.md.
-#if PROTOCORE_H2_POOL_IN_PSRAM && PROTOCORE_HAS_PSRAM
-#include <esp_attr.h> // pulls in sdkconfig.h -> CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
-#if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY)
-#error                                                                                                                 \
-    "PROTOCORE_H2_POOL_IN_PSRAM needs a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, EXT_RAM_BSS_ATTR does nothing, and the pool would overflow internal DRAM. Rebuild the core (tools/psram/README.md) or unset PROTOCORE_H2_POOL_IN_PSRAM."
-#endif
-#if defined(EXT_RAM_BSS_ATTR)
-#define PROTOCORE_H2_POOL_ATTR EXT_RAM_BSS_ATTR // IDF v5 / arduino-esp32 3.x
-#elif defined(EXT_RAM_ATTR)
-#define PROTOCORE_H2_POOL_ATTR EXT_RAM_ATTR // IDF v4 / arduino-esp32 2.x
-#else
-#define PROTOCORE_H2_POOL_ATTR
-#endif
-#else
-#define PROTOCORE_H2_POOL_ATTR
-#endif
-
 /**
  * @brief The engine's compile-time storage: one HTTP/2 connection for each transport connection.
  *
@@ -89,8 +68,12 @@ EMBED_STATIC_ASSERT(
 // The engine's bytes, stated at link time. Every width here is a compile-time constant. Thus the
 // storage is BSS that the loader zeroes, and no run-time draw. It is one engine borrow for each
 // transport connection, and the table of connection entries.
-static uint8_t s_conn[MAX_CONNS][PROTOCORE_H2_CONN_BORROW];
-static uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
+//
+// The engine of each connection is large (~28 KB). PROTOCORE_H2_POOL_IN_PSRAM places the table.
+static EMBED_ALIGN(MMGR_CARCER_ALIGN) uint8_t s_conn[MAX_CONNS][PROTOCORE_H2_CONN_BORROW] PROTOCORE_POOL_PLACEMENT_AT(
+    PROTOCORE_H2_POOL_IN_PSRAM);
+EMBED_STATIC_ASSERT(PROTOCORE_H2_CONN_BORROW % MMGR_CARCER_ALIGN == 0u, "each engine starts on MMGR_CARCER_ALIGN");
+static EMBED_ALIGN(MMGR_CARCER_ALIGN) uint8_t s_work[PROTOCORE_H2_SERVER_BORROW];
 
 // The region, at its offset in the caller's borrow.
 #define H2_SERVER_CTX(w)                                                                                               \

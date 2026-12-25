@@ -37,7 +37,7 @@ EMBED_BEGIN_DECLS
 /**
  * @brief This module's draw on the plaintext pool, declared here and asserted in h2_conn.c.
  *
- * One borrow for each connection from the persistent end of the secure pool. Offsets split it into
+ * One borrow for each connection, from the table of h2_server.c. Offsets split it into
  * the engine context, the frame payload buffer, the header-block buffer, the HPACK emit scratch and
  * the 9-octet frame header. HTTP/2 runs over TLS. Thus the bytes are secure and the connection owns them.
  */

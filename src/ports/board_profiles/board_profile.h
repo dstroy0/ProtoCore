@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -80,6 +80,8 @@
 #define PROTOCORE_PSRAM_MB 2
 #endif
 #endif
+
+#include "ports/board_profiles/pool_placement.h" // PROTOCORE_POOLS_IN_PSRAM: the pools sit in the PSRAM of the board
 
 // --- PSRAM-size profile (most specific: RAM-backed buffers scale with available PSRAM) ---
 #if defined(PROTOCORE_PSRAM_MB)
