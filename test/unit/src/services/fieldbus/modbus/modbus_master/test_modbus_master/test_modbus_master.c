@@ -745,6 +745,57 @@ void test_each_parser_refuses_a_wrong_response(void)
     }
 }
 
+// MODBUS Messaging on TCP/IP Implementation Guide V1.0b sec 3.1.3: the Length field counts the unit id and the PDU. A
+// length past the octets that arrived, and one with no room for a function code and one octet more, are not valid.
+void test_the_length_field_bounds_the_response(void)
+{
+    uint8_t adu[14];
+    for (size_t which = 0u; which < PARSERS; which++)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = adu, .src = RESPONSE[which], .bytes = sizeof(adu));
+        // Explicit cast widens the low octet of the field
+        const size_t whole = 6u + (size_t)adu[5];
+        TEST_ASSERT_TRUE(parse_one(which, adu, whole) > 0);
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, whole - 1u));
+        static const uint8_t WRONG[3] = {0u, 2u, 9u};
+        for (size_t k = 0u; k < 3u; k++)
+        {
+            adu[5] = WRONG[k];
+            TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
+        }
+        adu[5] = RESPONSE[which][5];
+        adu[4] = 1u;
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
+        // The octets that the function needs are past the end that the field gives.
+        adu[4] = 0u;
+        adu[5] = 3u;
+        TEST_ASSERT_EQUAL_INT(-1, parse_one(which, adu, sizeof(adu)));
+    }
+}
+
+// Sec 4.4.1.3: a client discards a response whose transaction id refers to no pending transaction. The unit and the
+// function are those of the request too, and an exception sets the high bit of the function.
+void test_a_response_matches_its_request_only(void)
+{
+    uint8_t req[12];
+    TEST_ASSERT_EQUAL_size_t(12u,
+                             ModbusMaster.build_read(modbus_master_work, 3u, 0x0102u, 7u, 0u, 1u, req, sizeof(req)));
+    uint8_t resp[11] = {1, 2, 0, 0, 0, 5, 7, 3, 2, 0x12, 0x34};
+    TEST_ASSERT_TRUE(ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp)));
+    static const uint8_t PLACES[] = {0u, 1u, 2u, 3u, 4u, 6u, 7u};
+    for (size_t k = 0u; k < sizeof(PLACES); k++)
+    {
+        resp[PLACES[k]] ^= 1u;
+        TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp)));
+        resp[PLACES[k]] ^= 1u;
+    }
+    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp) - 1u));
+    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, req, NULL, sizeof(resp)));
+    TEST_ASSERT_FALSE(ModbusMaster.response_matches(modbus_master_work, NULL, resp, sizeof(resp)));
+    static const uint8_t EXCEPTION[9] = {1, 2, 0, 0, 0, 3, 7, 0x83, 2};
+    TEST_ASSERT_TRUE(ModbusMaster.response_matches(modbus_master_work, req, EXCEPTION, sizeof(EXCEPTION)));
+}
+
 // The count of bits comes from the request, and a count that no request has is wrong.
 void test_a_bit_count_that_no_request_has_is_refused(void)
 {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the base64 codec (network_drivers/presentation/codec/base64/base64.h).
@@ -211,18 +211,23 @@ void test_decode_guards_every_octet_of_a_quad(void)
 }
 
 // sec 5: base64url carries no padding. Thus its encoded length is the character count alone and the
-// final group may be 2 or 3 characters. "Zm9v" is the sec 10 encoding of "foo" in an alphabet that
-// happens to spell it identically, and a caller that hands in a padded string stops at the pad.
-void test_url_decode_stops_at_padding(void)
+// final group may be 2 or 3 characters. Sec 3.3: the decoder MUST reject a character outside the alphabet, and '='
+// is one. A text with a pad thus has no value, and a text with octets after a pad has none. One character in the final
+// group carries no octet, and it is not valid.
+void test_url_decode_refuses_padding(void)
 {
     uint8_t out[8];
-    Base64V.url_decode_args.src = "Zm9v=";
-    Base64V.url_decode_args.src_len = 5;
-    Base64V.url_decode_args.dst = out;
-    Base64V.url_decode_args.dst_cap = sizeof(out);
-    Base64.url_decode(base64_work);
-    TEST_ASSERT_EQUAL_size_t(3, Base64V.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"foo", out, 3);
+    static const char *const REFUSED[] = {"Zm9v=", "Zm8=", "Zg==", "=", "Zm9v=Zm9", "Z", "Zm9vZ"};
+    for (size_t k = 0u; k < sizeof(REFUSED) / sizeof(REFUSED[0]); k++)
+    {
+        Base64V.url_decode_args.src = REFUSED[k];
+        Base64V.url_decode_args.src_len =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = REFUSED[k], .cap = sizeof("Zm9v=Zm9"));
+        Base64V.url_decode_args.dst = out;
+        Base64V.url_decode_args.dst_cap = sizeof(out);
+        Base64.url_decode(base64_work);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, Base64V.n, REFUSED[k]);
+    }
 
     // The unpadded tails sec 3.2 allows: 2 characters carry one octet, 3 carry two.
     Base64V.url_decode_args.src = "Zg";

@@ -51,6 +51,9 @@ struct SshAuthStorage
     uint32_t pw_change_last_ms;
     embed_bool pw_change_ran; ///< false until the first change after a boot: the time above then means nothing
     SshPwChange pw_change[MAX_SSH_CONNS]; ///< Per-connection flight state. A poll drains OK/FAIL.
+    // True from the start callback to the report of the application. The report has the number of the connection only.
+    // Thus a report for a change that ended with its request must not answer a later change of the same number.
+    embed_bool pw_change_open[MAX_SSH_CONNS];
     // sec 4: the implementation SHOULD limit the count of failed authentication attempts that a client can make. Per
     // connection, counted only on a real USERAUTH_FAILURE.
     uint8_t failures[MAX_SSH_CONNS];
@@ -153,23 +156,11 @@ static void auth_flush_state(uint8_t i)
 #endif
 }
 
-// RFC 4252 sec 5: check the user of this request against the user of the state of the connection. Flush that state when
-// the user changes.
-static void auth_identity_check(uint8_t i, const char *user)
+// RFC 4252 sec 5: a client can send a new request at any time. The server MUST then abandon the attempt before it, and
+// continue with the new one. Thus each request flushes the state of the connection, for the same user and for another.
+static void auth_attempt_begin(uint8_t i, const char *user)
 {
-    const embed_bool same =
-        SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known &&
-        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user,
-                   .other = user, .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user),
-                   .ci = EMBED_FALSE);
-    if (same)
-    {
-        return;
-    }
-    if (SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known)
-    {
-        auth_flush_state(i);
-    }
+    auth_flush_state(i);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user, .src = user,
                .cap = sizeof(SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].user));
     SSH_AUTH_CTX(protocore_ssh_auth_span())->ident[i].known = EMBED_TRUE;
@@ -635,7 +626,7 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
     // sec 5: every new authentication attempt repeats the 'user name' and 'service name', and they MAY change. The
     // server MUST check them in every message. If they change, it MUST flush all collected authentication states. The
     // parse checked the service name.
-    auth_identity_check(i, req.user);
+    auth_attempt_begin(i, req.user);
 
     // ---- publickey method (RFC 4252 §7) ----
     if (req.is_pubkey)
@@ -678,13 +669,14 @@ void protocore_ssh_auth_handle_request(const uint8_t *work)
     {
         uint32_t now = Clock.ms;
         uint32_t elapsed = now - SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_last_ms;
-        if (SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] == PROTOCORE_SSH_PW_CHANGE_NONE &&
+        if (!SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_open[i] &&
             (!SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_ran ||
              elapsed >= PROTOCORE_SSH_PW_CHANGE_COOLDOWN_MS) &&
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_cb != NULL)
         {
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_last_ms = now;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_ran = EMBED_TRUE;
+            SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_open[i] = EMBED_TRUE;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[i] = PROTOCORE_SSH_PW_CHANGE_BUSY;
             SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_cb(i, req.user, req.password, req.new_password);
             mmgr_buf_zero(req.password, sizeof(req.password));
@@ -740,8 +732,14 @@ void protocore_ssh_auth_pw_change_report(const uint8_t *work)
     (void)work;
     const uint8_t slot = SshAuthV.slot;
     const embed_bool ok = SshAuthV.ok;
-    if (slot >= MAX_SSH_CONNS ||
-        SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[slot] != PROTOCORE_SSH_PW_CHANGE_BUSY)
+    if (slot >= MAX_SSH_CONNS)
+    {
+        return;
+    }
+    SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change_open[slot] = EMBED_FALSE;
+    // The request of this change ended, by a new request or by the close of the connection. The outcome answers
+    // nothing.
+    if (SSH_AUTH_CTX(protocore_ssh_auth_span())->pw_change[slot] != PROTOCORE_SSH_PW_CHANGE_BUSY)
     {
         return;
     }

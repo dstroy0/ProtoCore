@@ -225,7 +225,7 @@ static protocore_net_err cc_do_connect(protocore_net_call *cd)
         uint8_t dscp = protocore_diffserv_default_dscp();
         if (dscp)
         {
-            c->pcb->tos = protocore_dscp_to_tos(dscp);
+            c->pcb->tos = protocore_tos_with_dscp(c->pcb->tos, dscp);
         }
     }
 #endif

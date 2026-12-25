@@ -243,7 +243,7 @@ static void apply_dscp(const protocore_udp_pcb *pcb)
     uint8_t dscp = protocore_diffserv_udp_dscp();
     if (pcb != NULL && dscp != 0)
     {
-        pcb->tos = protocore_dscp_to_tos(dscp);
+        pcb->tos = protocore_tos_with_dscp(pcb->tos, dscp);
     }
 #else
     (void)pcb;

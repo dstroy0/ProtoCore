@@ -636,7 +636,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
         uint8_t dscp = (lst->dscp != PROTOCORE_DSCP_UNSET) ? lst->dscp : protocore_diffserv_default_dscp();
         if (dscp)
         {
-            newpcb->tos = protocore_dscp_to_tos(dscp);
+            newpcb->tos = protocore_tos_with_dscp(newpcb->tos, dscp);
         }
     }
 #endif

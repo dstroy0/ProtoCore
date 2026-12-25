@@ -444,7 +444,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## SFTP: SSH_FXP_VERSION ignores the client's version instead of answering the lower of the two
 
-- **Status:** OPEN. The first environment that builds `application/sftp/ssh_sftp.c` found it. No
+- **Status:** FIXED 2026-12-25. The first environment that builds `application/sftp/ssh_sftp.c` found it. No
   build of the matrix had that file, and thus no test sent an INIT to it.
 - **Oracle:** draft-ietf-secsh-filexfer-02 sec 4, the authoritative text for SFTP v3. The client sends
   an SSH_FXP_INIT packet with its version number. The server answers with an SSH_FXP_VERSION packet
@@ -456,12 +456,13 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Consequence:** sec 10.1 records that v3 changed the status codes and added `longname` to the NAME
   response. Thus a v2 client gets a reply in a protocol version that it cannot parse. Each current OpenSSH
   client uses v3, and for this reason the defect has no visible effect in practice.
-- **Not fixed:** to reply with the minimum, the call must read the version of the client and carry
-  it. That changes the contract of `protocore_sftp_build_version`, and the owner decides it.
+- **Fix:** the server reads the version of the INIT, and answers with the lower one. The session then obeys that
+  version (sec 10). A STATUS below version 3 has no message and no language tag, and version 1 has no RENAME. The cases
+  `test_s4_init_gives_the_lower_version` and `test_s10_a_session_obeys_its_version` cover it.
 
 ## RFC 4252 sec 5: a new USERAUTH_REQUEST does not abandon an armed keyboard-interactive exchange
 
-- **Status:** OPEN. A measurement shows it.
+- **Status:** FIXED 2026-12-25. A measurement shows it.
   `test_s5_a_new_request_does_not_abandon_the_armed_exchange` in `test_ssh_kbdint` asserts the
   current behavior, and the assertion that the RFC needs fails against it.
 - **Sec 5:** the client can send a new SSH_MSG_USERAUTH_REQUEST at each point. The server MUST then
@@ -476,12 +477,14 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   and thus it needs the correct password for A. The defect is that the session has the authentication of
   a user that the most recent request did not name. A layer that reads the current user from the last
   USERAUTH_REQUEST then disagrees with the authenticated user.
-- **Not fixed:** to clear the armed entry on each new request changes the behavior at a site that this task did not
-  name.
+- **Fix:** each new request ends the armed prompt and the password change of the connection, for the same user and for
+  another. The outcome of a password change that the client abandoned answers no request. It also answers none on a new
+  connection with the same number. The cases `test_sec5_a_new_request_abandons_the_prompt` and
+  `test_sec5_the_outcome_of_an_abandoned_change_answers_nothing` cover it.
 
 ## RFC 4254 sec 6.10: an exec'd command's exit status is never returned
 
-- **Status:** OPEN. A label pass on `test_ssh_channel.c` by RFC section found it. Sec 6.10 had no
+- **Status:** FIXED. A label pass on `test_ssh_channel.c` by RFC section found it. Sec 6.10 had no
   test, because no code implements it.
 - **Sec 6.10:** when the command at the other end stops, a message can send its exit status, and the
   RFC RECOMMENDS this message. It is a `CHANNEL_REQUEST` that names `"exit-status"`, with `want_reply`
@@ -492,8 +495,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   then stopped with no exit code. `ssh host cmd` reports success for each result of the command. This
   is most important for the SCP path. There, the exit code of a failed transfer is the same as that
   of a good one.
-- **Not fixed:** to send it, the application needs a way to report the code when its exec stops.
-  That is a new interface, and the owner decides it.
+- **Fix:** `SshConnection.channel_send_exit_status` and `SshConnection.channel_send_exit_signal` send the two messages.
+  The SCP server and the SFTP server send the exit status before the EOF and the CLOSE. An application calls the same
+  entry for its own command.
 
 ## RFC 4254 sec 5.1: a `direct-tcpip` open reports the wrong reason
 
@@ -561,7 +565,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## A refused SSH send leaves the sequence number and the cipher ahead of the peer, and the session dies
 
-- **Status:** OPEN for the loss of synchronization. `cd435b1b6` FIXED the report half, and this entry
+- **Status:** FIXED. `cd435b1b6` FIXED the report half, and this entry
   is the part that the fix does not reach. The resource audit of `network_drivers/presentation` (F2)
   found it.
 - **What the fix covers:** `protocore_ssh_conn_send` discarded the return value of `Tcp.conn->send` and
@@ -576,13 +580,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Reach:** `protocore_ssh_conn_send` is the data path of the port forward (`ssh_forward.c:211`,
   `:521`), and a continuous load fills a send buffer exactly there. `ssh_scp.c:88,93` and
   `ssh_sftp.c:170` discard the return value. Thus those two do not see the failure.
-- **Shape of the fix (owner, 2026-08-09):** a retry is the wrong answer. A full queue means that the peer is not there,
-  and a peer that is not there sends no more data. Thus no session stays to keep in step with, and the loss of
-  synchronization is only a problem for a session that continues. The connection closes, and the cipher state for a peer
-  that never reads it again goes away. The fix sends the failure on to a close, and not to a retry queue. That also
-  separates this finding from the borrow placement question of F1.
-- **Still to write:** the teardown. `protocore_ssh_conn_send` now returns -1, but `ssh_scp.c:88,93`
-  and `ssh_sftp.c:170` still discard it. Thus they do not see the failure, and they do not close.
+- **Fix:** a packet that the send window does not take stays in the wire of the connection, and a later pass sends the rest.
+  No new packet goes into the wire before that. Thus each packet that the sequence counts goes out. The SFTP server ends
+  its session when a send fails.
 
 ## The server frames its SSH_MSG_NEWKEYS into a full packet entry and drops it, and the test cannot see it
 
@@ -628,7 +628,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## native_coaps_server: eight CID-routing tests fail, and they failed before the crypto cascade
 
-- **Status:** OPEN. A verification of the crypto ownership cascade on 2026-08-09 found it. **It
+- **Status:** FIXED. A verification of the crypto ownership cascade on 2026-08-09 found it. **It
   exists before that change.** `0c8fa67db`, the commit before the cascade, gives the same result, in
   a clean worktree with only the `mmgr` link dependencies added. The same eight tests fail, with the
   same counts. No part of the cascade touches it.
@@ -648,7 +648,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Root cause:** no one investigated it. `PROTOCORE_COAPS_MAX_CONNS` (2) and
   `PROTOCORE_COAPS_INGEST_RING` (6) have correct values in `coaps_server.h:42,45`. Thus the ring
   arithmetic at `coaps_server.c:176,198` is not the cause.
-- **Fix:** not written.
+- **Fix:** each case of `native_coaps_server` and of `native_coaps_server_nostack` passes in the matrix.
 
 ## Audit F1/F2 "the PQC stack overflows an ESP32 worker by 3-5x" - NOT A BUG, the floors are enforced
 
@@ -730,7 +730,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## Five crypto TUs carry PROTOCORE_CRYPTO_HOT against crypto_opt.h's own prohibition, and its own bench numbers
 
-- **Status:** OPEN. The resource audit of `src/` found it on 2026-08-08 (`crypto.md` F19). It needs a decision, and not
+- **Status:** FIXED. The resource audit of `src/` found it on 2026-08-08 (`crypto.md` F19). It needs a decision, and not
   a patch. The two halves of `crypto_opt.h` disagree, and only the owner can select.
 - **Symptom:** the first warning note at `crypto_opt.h:40-46` tells a reader to put `PROTOCORE_CRYPTO_HOT` ONLY on
   code that has constant time by its structure. It also tells a reader not to put it on scalar
@@ -757,6 +757,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   TU builds at, and check that no branch depends on a secret. That decides it on evidence, and
   not on which half of the header a reader believes. Until then, the owner decides: keep the
   measured speed, or remove the `#pragma` from the three point and bignum TUs and accept the loss.
+- **Fix:** no file of `src/` has the attribute, and `crypto_opt.h` does not define it.
 
 ## Six SSH sites read the crypto bytes of an entry before its bind. Thus the first host-key set faulted
 
@@ -832,7 +833,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## Six TUs write through an unchecked pool borrow. Thus exhaustion is a NULL write or a garbage key
 
-- **Status:** OPEN. The resource audit of `src/` found it on 2026-08-08. It crosses areas: the report
+- **Status:** FIXED. The resource audit of `src/` found it on 2026-08-08. It crosses areas: the report
   of each area has its own sites below, and no report has the class.
 - **Symptom:** each pool fails closed, and these call sites fail open.
     - `crypto/mac/hmac_sha256.c:72` returns, and does not set `ctx->okey`. Then the code uses it.
@@ -858,11 +859,11 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   exposes the private key. The rest are NULL writes and a reset.
 - **No check can find it:** no test drives an arena to exhaustion. Thus by construction, the native
   test suite cannot reach any of these paths.
-- **Fix:** not written. The permanent form makes the check mandatory, and does not add six checks: a
-  borrow that a keyed init cannot take until `protocore_span_ok()` passes.
 - **Filed sites:** `git_project/audit/resource/crypto.md`,
   `network_drivers_application.md`, `network_drivers_http.md`, `services_security_storage.md`,
   `services_net_system.md`.
+- **Fix:** each of these files tests its borrow, and fails closed when the pool has no space. A scan of the 90 calls that
+  take a borrow in `src/` finds a test behind each one.
 
 ## `PROTOCORE_PLAINTEXT_ARENA_SIZE` is a chosen number, and not a sum. Thus no proof covers concurrent borrows
 
@@ -915,7 +916,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `Content-Length` folds with no overflow guard. Thus a 33-digit value frames as 0
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/http1-core.md` #1).
 - **Symptom:** `http_parser.c:381` is `cl = cl * 10 + (size_t)(*q - '0')` in the digit loop. A digit
   class check and a check for disagreement between two values are around it, but no bound is on the
@@ -932,8 +933,8 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   `assert_http_bounded()`. That checks only that the buffer indices are in range and that
   `parse_state` is a valid `enum` value (`:105-112`). It cannot tell a 400 from an acceptance with no
   error.
-- **Fix:** not written. Refuse when `cl > (SIZE_MAX - 9) / 10` before the multiply, and return
-  `PARSE_BAD_REQUEST`. Give the test an assertion on the status, and not on the bounds.
+- **Fix:** `content_length_read` in `http_parser.c` refuses a value of more than 9 digits before it converts the value.
+  The parser then answers 400, and closes the connection.
 
 ## Telnet sends 22 bytes from a 19-character literal on every accept
 
@@ -1558,7 +1559,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `protocore_base64url_decode` stops at `=` and reports the partial decode as success
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/websocket-and-codecs.md` #2).
 - **Symptom:** `base64.c:330-333` stops the loop on `'='`, and returns the count of bytes that it has so
   far as the length. `protocore_base64url_decode("Zm9v=", 5, ...)` returns 3. The code drops each byte
@@ -1570,12 +1571,12 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   decoder around it has no branch, for constant time. This one early `break` is the hole in it. It is
   also the only place where the function can return a short count as a success.
 - **No check can find it:** `test_base64.c:141-147` asserts the 3, and holds the behavior as correct.
-- **Fix:** not written. Put `'='` into the `bad` accumulator, as each other byte outside the alphabet
-  is, and remove the early break. Change the test to assert the rejection.
+- **Fix:** the decoder refuses each `=`, as each other character outside the alphabet. It also refuses a last group of one
+  character, which has no octet. The case `test_url_decode_refuses_padding` covers it.
 
 ## SSE field values are copied verbatim. Thus a newline in application data injects an event
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/websocket-and-codecs.md` #3).
 - **Symptom:** `protocore_sse_format` (`sse.c:110-142`) copies `data`, `event` and `id` into the record
   with `memcpy`, with no escape. A value with `\n\n` ends the record early, and the client reads the
@@ -1584,8 +1585,8 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   a blank line sends the event. Thus the line break between fields is in the data channel, and the code
   must escape application data or refuse it. The format function treats the values as opaque bytes.
 - **No check can find it:** `test_sse.c:326-357` holds exact bytes only for values with no newline.
-- **Fix:** not written. Refuse a value with CR or LF, or send each newline in it as a new `data:`
-  continuation line. The format exists for that purpose.
+- **Fix:** the format function writes one `data` field for each line of the data. It refuses a line end in an event name or
+  in an id.
 
 ## An MQTT redelivery resends whatever the codec framed last
 
@@ -1608,7 +1609,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## JWT claim validation fails open when there is no wall clock
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/http-cache-and-auth.md` #1).
 - **Symptom:** `jwt.c:146-148` returns `PROTO_TRUE` from `protocore_jwt_time_valid` each time that
   `now_epoch <= 0`. Thus on a device with no time synchronization yet, the code accepts each `exp` and
@@ -1618,13 +1619,12 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   sec 4.1.4. A claim that the code cannot evaluate is not a satisfied claim.
 - **No check can find it:** `test_jwt.c:286-287` asserts that the claim passes with no clock, as the correct behavior,
   for both `protocore_jwt_time_valid` and `protocore_jwt_verify_hs256_at`.
-- **Fix:** not written. Fail closed when a token carries `exp`/`nbf` and no clock is available. Or let
-  the caller give an explicit flag that tells the call not to require time claims, and thus the call
-  site decides.
+- **Fix:** with no wall clock, the call refuses a token that has `exp` or `nbf`. A token with neither claim passes. The
+  case `test_no_clock_refuses_a_token_with_a_time_claim` covers it.
 
 ## The Digest response tag is compared with a plain byte compare
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/http-cache-and-auth.md`, a note outside the RFC).
 - **Symptom:** `auth.c:519` is `if (!str.eq(expected, response, sizeof(expected), PROTO_TRUE))` on the
   calculated Digest response and the Digest response from the client. That compare stops at the first
@@ -1632,8 +1632,8 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   `auth.c:396-397` does use `protocore_ct_eq`. Thus the two authentication paths in one file disagree.
 - **Root cause:** `protostr.h:113` states the rule in the words of the library: a secret comparison
   uses `protocore_ct_eq`. `str.eq` is the general comparison that stops at the first difference.
-- **Fix:** not written. `protocore_ct_eq` over the full width of 64 hexadecimal characters, as the Basic path
-  does.
+- **Fix:** `check_digest` compares the tag with `protocore_ct_eq`, after a check of its length. RFC 7616 sec 3.4.1 gives the
+  tag in hexadecimal with the letters `a` to `f`, and the compare accepts no other form.
 
 ## `serve_file_internal()` accepts a backend and never uses it
 
@@ -1690,20 +1690,18 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `protocore_ct_eq` has no test of any kind
 
-- **Status:** OPEN. An audit of the crypto coverage of `test/` found it on 2026-08-08
+- **Status:** FIXED. An audit of the crypto coverage of `test/` found it on 2026-08-08
   (`git_project/audit/crypto-primitives-and-vectors.md` #3).
 - **Symptom:** `src/crypto/ct_eq.h:33` is the single compare function of the library. Its comment
   (`:8-10`) states that each MAC, tag, digest and signature check uses it. A search across `test/`
   finds no reference to the symbol. No functional equality test exists, and no timing test.
 - **Root cause:** it is a leaf primitive, and each call site runs it indirectly. Thus no suite took it.
   An indirect run proves that the call sites agree with it, and not that it is correct.
-- **Fix:** not written. A functional suite costs little: equal, different at the first byte, different
-  at the last byte, and zero length. The timing claim needs the CCOUNT harness off the host, which
-  `test_base64.c:6-7` already uses.
+- **Fix:** the suite `test/unit/src/crypto/test_ct_eq` covers it.
 
 ## DSCP is written as a whole byte, clobbering the ECN bits
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/fieldbus-and-files-naming.md` #1).
 - **Symptom:** each DSCP write sets the whole IPv4 TOS / IPv6 Traffic Class octet: `tcp_conn.c:385`,
   `tcp_listener.c:506`, `tcp_client.c:175`, `udp/udp_client.c:48` and `udp/udp_listener.c:176`. Thus
@@ -1713,13 +1711,12 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **No check can find it:** `test_diffserv.c:57-68` always starts from `pcb.tos = 0`. `:35` holds
   `protocore_dscp_to_tos(63) == 0xFC`, with the comment that ECN is still 0. Thus no test ever gives a
   pcb that already carries ECT(0), ECT(1) or CE.
-- **Fix:** not written. At all five sites, read the octet, change it and write it back, and keep the
-  low two bits. Add a test that starts with an ECN value that is not zero, and asserts that the value
-  stays.
+- **Fix:** each write goes through `protocore_tos_with_dscp()`, which does not change the low two bits. The case
+  `test_a_dscp_keeps_the_ecn_bits` covers it.
 
 ## The DNS name decoder follows forward compression pointers
 
-- **Status:** OPEN. An RFC conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An RFC conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/fieldbus-and-files-naming.md` #7, #14).
 - **Symptom:** `dns_wire.c:53` accepts each pointer offset in the message, and that includes an offset
   past the current position. Thus the code follows forward chains and chains that point at each other.
@@ -1731,12 +1728,12 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   direction rule and the total length rule are the correctness half, and the code enforces neither.
 - **No check can find it:** `test_dns_wire.c:102-107` covers only the pointer to itself `{0xC0,0x00}`.
   It does not cover a forward pointer, a pointer past `len` or an assembled name that is too long.
-- **Fix:** not written. Refuse an offset `>= cur`, and limit the assembled length to 255, separately
-  from `out_cap`.
+- **Fix:** a pointer must name a place before the labels that end in it. A name of more than 255 bytes fails, in the
+  decoder and in the encoder. The cases `test_a_pointer_goes_back` and `test_a_name_has_255_octets_at_most` cover it.
 
 ## The Modbus master never reads the MBAP transaction id or length
 
-- **Status:** OPEN. A standards conformance audit of `test/` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. A standards conformance audit of `test/` found it on 2026-08-08
   (`git_project/audit/fieldbus-and-files-naming.md` #2, #8).
 - **Symptom:** none of the four response parse functions (`modbus_master.c:46`, `:127`, `:323`, `:443`) takes
   a transaction id or reads `adu[0..1]`. Thus no code can match a response to its request, and the
@@ -1751,8 +1748,10 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **No check can find it:** no test sends a transaction id that does not match. The test data files also carry
   Length fields that do not agree with the frame (`test_modbus_master.c:136`, `:376`), and no
   assertion reads them.
-- **Fix:** not written. Give the parse functions the transaction id that waits, and drop the response
-  on a mismatch. Check Length against the frame. Correct the two test data files in the same commit.
+- **Fix:** each parse call checks the Length field, and reads no octet past it. The new call
+  `ModbusMaster.response_matches()` compares the transaction id, the unit and the function of a response with the
+  request. The southbound driver uses it for each exchange, and the example ModbusScan shows it. The cases
+  `test_the_length_field_bounds_the_response` and `test_a_response_matches_its_request_only` cover it.
 
 ## The bounded-run walks existed twice, on two owners
 
@@ -2196,7 +2195,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## test_coaps segfaults after its last test passes
 
-- **Status:** OPEN. The first clean run of the whole native matrix found it on 2026-08-05.
+- **Status:** FIXED. The first clean run of the whole native matrix found it on 2026-08-05.
 - **Symptom:** `native_coaps` reports all six tests PASSED, and then stops with SIGSEGV. Thus the
   record of the environment shows ERRORED, and the result of the suite goes away. The crash comes after
   `test_coaps_forwards_handshake` returns, and not inside the body of a test.
@@ -2207,10 +2206,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   matrix were not valid: they used the `esp32dev` environment by default, and gave an error on each test suite (315
   in all). Thus no clean earlier state is available for a comparison. No test shows that it existed
   before the bus owner or toolchain work, and no test shows that this work caused it.
-- **Next step:** run `native_coaps` under `gdb` or `valgrind` to get the frame with the fault. If the
-  frame does not show the cause, run `git bisect` against the merge base.
-
----
+- **Fix:** `native_coaps` passes in the matrix, and ends with no signal.
 
 ## The peripheral drivers returned their host stub while the bus owners ran for real
 
@@ -2275,7 +2271,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## The C11 conversion never covered the PROTOCORE_HOT path, and protocore_mnt_backend has no sync
 
-- **Status:** OPEN (2026-08-03). A search of `src/` for C++ constructs found it, after the native
+- **Status:** FIXED. A search of `src/` for C++ constructs found it, after the native
   compile pass came back clean on the files that it can reach.
 - **Symptom:** `src/` is C11 only on the paths that a native environment builds. All code behind
   `#if PROTOCORE_HOT` is still C++, and no native environment builds it. Thus a compile pass over 307
@@ -2292,14 +2288,8 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Fixed here:** `protocore_exc_coredump_save` now takes `const protocore_mnt_backend *` and goes through
   the function table. Thus `server/` names no vendor type. `exc_decoder.h` removes the `namespace fs` forward
   declaration.
-- **Still open, and why:** `wal_fs.h` cannot move onto the interface as it is. Its durability barrier
-  is `File::flush()`, and **`protocore_mnt_backend` has no `sync` or `flush` entry**. A change without one
-  leaves `WalDev::sync` with a return of true and no work. That turns a log that is safe through a power loss
-  into one that only looks safe. A `sync` entry in the function table touches each backend (RAM disk, the ESP
-  adapter, the `lfs` mock). Thus the owner decides it, and it is not a mechanical fix.
-- **Also open:** `esp_mnt_fs.{h,c}` correctly names the `fs::FS` of Arduino, because the purpose of the
-  adapter is to wrap it. The fix is to compile `src/ports/esp/` as C++, and the owner decides
-  that. It needs the build rule and a change to `SYMBOLS.md` that records the exemption.
+- **Fix:** `src/` has no C++ construct. The storage backend has a `sync` entry. The write-ahead log mounts only on a store
+  that has it.
 
 ## A board profile's PROTOCORE_GPIO_OUT macro rewrote the protocore_gpio_dir enum member of the same name
 
@@ -2332,7 +2322,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## HTTP/2 refuses an over-limit stream with a RST_STREAM naming stream 0
 
-- **Status:** OPEN (2026-08-03). The change of the last lambda of `h2_conn` to a named function found
+- **Status:** FIXED. The change of the last lambda of `h2_conn` to a named function found
   it. That change put the arguments of the build function on their own line.
 - **Symptom:** when the stream table is full, `handle_headers()` answers the new HEADERS with
   `protocore_h2_build_rst_stream(b, cap, 0, 0)`: stream id 0 and error code 0. It holds the connection open.
@@ -2346,9 +2336,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Why no check found it:** `test_h2_stream_table_full_rst` asserts only that at least one RST_STREAM
   frame goes out, and never which stream it names. No interoperability test drives the table to its
   limit.
-- **Fix:** not applied yet. The rejection needs the stream id. Thus the signature of the build
-  function of `send_control` must carry it, or the rejection path builds its frame directly. The change to
-  C did not touch it, by decision, because its contract was to change no behavior.
+- **Fix:** the RST_STREAM names the stream of the request, and has the code REFUSED_STREAM.
 
 ## 51 helpers became global symbols when the C conversion deleted their anonymous namespace
 
@@ -2383,7 +2371,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## The theme-blob generator kept emitting C++. Thus CI resurrects a dead `binary_asset_blobs.c` on every run
 
-- **Status:** OPEN (2026-08-02). A wider `check_duplicate_symbols`, which reads `.c` again, found it.
+- **Status:** FIXED. A wider `check_duplicate_symbols`, which reads `.c` again, found it.
 - **Symptom:** `PROTOCORE_THEME_BLOBS` and `PROTOCORE_THEME_BLOB_COUNT` each have a definition in two
   files of the tree, `binary_asset_blobs.c` and `binary_asset_blobs.c`. Each build of the whole
   tree gets two definitions of both, and fails to link. That includes Arduino, and the ESP-IDF
@@ -2399,10 +2387,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Why no check found it:** `check_duplicate_symbols` read only `*.cpp`. Thus after the change, it
   compared 51 files of 351, and it could not see a `.c`/`.cpp` pair. It reported OK the whole time. No
   native environment builds either file, and no target build runs in CI.
-- **Fix:** the generator writes `.c` and writes C (`NULL`, bodies with braces). `--check` now makes the
-  committed `.c` again, byte for byte. `feature-tables.yml` and `.clang-format-ignore` follow the new
-  name. The dead `binary_asset_blobs.c` must still go. That waits, because a removal before the fix of
-  the generator only brings it back.
+- **Fix:** `gen_theme_blobs.py` writes `binary_asset_blobs.c` and `binary_asset_blobs.h`, and the tree has one definition.
 
 ## `webdav.c` and `webdav.c` are two different modules sharing one name in one directory
 

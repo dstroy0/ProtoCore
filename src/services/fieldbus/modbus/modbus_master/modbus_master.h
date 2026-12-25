@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_MODBUS_MASTER_H
@@ -51,10 +51,12 @@ typedef struct
                                         const uint16_t *, uint16_t, uint8_t *, size_t);
     int (*parse_mask_write_response)(const uint8_t *, const uint8_t *, size_t, uint16_t *, uint16_t *, uint16_t *,
                                      uint8_t *);
+    embed_bool (*response_matches)(const uint8_t *, const uint8_t *, const uint8_t *, size_t);
 } ModbusMasterNs;
 PROTOCORE_NS_LAYOUT(ModbusMasterNs, build_read, parse_response, build_read_bits, parse_read_bits_response,
                     build_write_single_coil, build_write_multiple_coils, build_write_single, build_write_multiple,
-                    parse_write_response, build_mask_write, build_read_write_multiple, parse_mask_write_response);
+                    parse_write_response, build_mask_write, build_read_write_multiple, parse_mask_write_response,
+                    response_matches);
 
 /**
  * @brief Build a read-request ADU (FC 0x03 holding or 0x04 input registers).
@@ -222,6 +224,21 @@ size_t protocore_modbus_master_build_read_write_multiple(const uint8_t *work, ui
 int protocore_modbus_master_parse_mask_write_response(const uint8_t *work, const uint8_t *adu, size_t len,
                                                       uint16_t *addr_out, uint16_t *and_out, uint16_t *or_out,
                                                       uint8_t *exception_out);
+/**
+ * @brief Tell if a response is the answer to a request.
+ *
+ * MODBUS Messaging on TCP/IP Implementation Guide V1.0b sec 4.4.1.3: a client discards a response whose transaction id
+ * refers to no pending transaction. A slave repeats the transaction id, the unit and the function of the request, and
+ * an exception sets the high bit of the function. A late response to an earlier request thus does not match. Call this
+ * before a parse call.
+ * @param work PROTOCORE_MODBUS_MASTER_BORROW bytes the caller took. The call does not keep it after it returns.
+ * @param req the request, as a build call wrote it
+ * @param adu response bytes (MBAP + PDU)
+ * @param len response length
+ * @return True when the response answers the request and its header is valid.
+ */
+embed_bool protocore_modbus_master_response_matches(const uint8_t *work, const uint8_t *req, const uint8_t *adu,
+                                                    size_t len);
 
 /** @brief Module namespace. */
 PROTOCORE_NS ModbusMasterNs ModbusMaster PROTOCORE_UNUSED = {
@@ -236,7 +253,8 @@ PROTOCORE_NS ModbusMasterNs ModbusMaster PROTOCORE_UNUSED = {
     .parse_write_response = protocore_modbus_master_parse_write_response,
     .build_mask_write = protocore_modbus_master_build_mask_write,
     .build_read_write_multiple = protocore_modbus_master_build_read_write_multiple,
-    .parse_mask_write_response = protocore_modbus_master_parse_mask_write_response};
+    .parse_mask_write_response = protocore_modbus_master_parse_mask_write_response,
+    .response_matches = protocore_modbus_master_response_matches};
 
 EMBED_END_DECLS
 

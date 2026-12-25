@@ -239,6 +239,7 @@ typedef struct
     embed_bool active;
     uint8_t slot;
     uint32_t channel;
+    uint32_t version; ///< the protocol version of the session (draft-ietf-secsh-filexfer-02 sec 4)
     // The open handles, one bit each. The in-use state is a single bit. Thus the answer of the whole table fits in a
     // register. An allocation is one bit scan, and not a walk. A release of all of them touches only the open ones. A
     // reset of the table is one store, with no loop.

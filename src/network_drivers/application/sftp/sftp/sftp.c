@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -416,7 +416,7 @@ void protocore_sftp_build_version(const uint8_t *work)
     SftpV.wr_u8_args.v = PROTOCORE_SSH_FXP_VERSION;
     protocore_sftp_wr_u8(work);
     SftpV.wr_u32_args.w = &w;
-    SftpV.wr_u32_args.v = PROTOCORE_SFTP_VERSION;
+    SftpV.wr_u32_args.v = SftpV.build_version_args.version;
     protocore_sftp_wr_u32(work);
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
@@ -448,15 +448,19 @@ void protocore_sftp_build_status(const uint8_t *work)
     SftpV.wr_u32_args.w = &w;
     SftpV.wr_u32_args.v = code;
     protocore_sftp_wr_u32(work);
-    size_t ml = msg ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = cap) : 0;
-    SftpV.wr_string_args.w = &w;
-    SftpV.wr_string_args.s = msg ? msg : "";
-    SftpV.wr_string_args.n = (uint32_t)ml;
-    protocore_sftp_wr_string(work);
-    SftpV.wr_string_args.w = &w;
-    SftpV.wr_string_args.s = "";
-    SftpV.wr_string_args.n = 0;
-    protocore_sftp_wr_string(work); // language tag
+    // draft-ietf-secsh-filexfer-02 sec 10.1: the message and the language tag are new in version 3.
+    if (!SftpV.build_status_args.no_text)
+    {
+        size_t ml = msg ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = msg, .cap = cap) : 0;
+        SftpV.wr_string_args.w = &w;
+        SftpV.wr_string_args.s = msg ? msg : "";
+        SftpV.wr_string_args.n = (uint32_t)ml;
+        protocore_sftp_wr_string(work);
+        SftpV.wr_string_args.w = &w;
+        SftpV.wr_string_args.s = "";
+        SftpV.wr_string_args.n = 0;
+        protocore_sftp_wr_string(work); // language tag
+    }
     SftpV.wr_finish_args.w = &w;
     protocore_sftp_wr_finish(work);
     SftpV.wr_finish_args.w = NULL;

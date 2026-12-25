@@ -19,8 +19,6 @@ EMBED_BEGIN_DECLS
 
 // The octets of an ADU: the MBAP header has seven, the unit is its last one, and the function comes behind it. A reply
 // has one more octet at least.
-#define SB_MODBUS_UNIT 6u
-#define SB_MODBUS_FUNCTION 7u
 #define SB_MODBUS_DATA 8u
 
 // Send one request and take its reply into @p resp. A slave repeats the transaction id, the unit and the function of
@@ -34,9 +32,7 @@ static int sb_modbus_exchange(protocore_sb_modbus_ctx *c, const uint8_t *req, si
         return pn;
     }
     // The cast widens a count that is not negative
-    if ((size_t)pn <= SB_MODBUS_DATA || (size_t)pn > cap ||
-        EMBED_CALL(memor.cmp, MemoriaCfg, .src = resp, .other = req, .bytes = sizeof(c->txid)) != 0 ||
-        resp[SB_MODBUS_UNIT] != req[SB_MODBUS_UNIT] || (resp[SB_MODBUS_FUNCTION] & 0x7Fu) != req[SB_MODBUS_FUNCTION])
+    if ((size_t)pn > cap || !ModbusMaster.response_matches(modbus_master_work, req, resp, (size_t)pn))
     {
         return SB_ERR_ARG;
     }

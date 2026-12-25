@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -11,6 +11,11 @@
 #include "proximus_operor/proximus_operor.h" // proxim.read: the label octets move whole
 
 EMBED_BEGIN_DECLS
+
+// RFC 1035 sec 2.3.4: a name has 255 octets or less, with its length octets and the null label of the root. The dotted
+// text of the longest name has 253 characters. It has no first length octet and no null label.
+#define DNS_NAME_MAX 255u
+#define DNS_DOTTED_MAX (DNS_NAME_MAX - 2u)
 
 // RFC 1035 sec 4.1.4: the high order two bits of a length octet. 00 is a label, 11 is a pointer,
 // and the RFC keeps 10 and 01 for future use.
@@ -37,10 +42,12 @@ void protocore_dns_wire_decode(const uint8_t *work)
         return;
     }
 
-    size_t n = 0;                  // dotted octets written
-    size_t cur = DnsWireV.msg.off; // where the next length octet sits
-    size_t after = 0;              // offset just past the name as it sits at msg.off
-    size_t hops = 0;               // pointers followed
+    size_t n = 0;                  // Dotted octets written.
+    size_t cur = DnsWireV.msg.off; // The place of the next length octet.
+    size_t after = 0;              // The offset past the name at msg.off.
+    // The labels that the loop reads now start here. A pointer must go back past this place.
+    size_t run = cur;
+    size_t hops = 0; // Pointers followed.
     embed_bool jumped = EMBED_FALSE;
     for (;;)
     {
@@ -64,6 +71,12 @@ void protocore_dns_wire_decode(const uint8_t *work)
             hops++;
             // OFFSET: the pointer's low six bits over the whole second octet.
             cur = (size_t)(((uint16_t)(b & PROTOCORE_DNS_OFFSET_MASK) << 8) | pkt[cur + 1]);
+            // A pointer names a prior occurrence. Thus it goes back, to a place before the labels that end in it.
+            if (cur >= run)
+            {
+                return;
+            }
+            run = cur;
             continue;
         }
         if ((b & PROTOCORE_DNS_LABEL_TYPE) != 0)
@@ -92,7 +105,7 @@ void protocore_dns_wire_decode(const uint8_t *work)
             out[n] = '.';
             n++;
         }
-        if (n + b >= out_cap)
+        if (n + b >= out_cap || n + b > DNS_DOTTED_MAX)
         {
             return;
         }
@@ -160,6 +173,10 @@ void protocore_dns_wire_encode(const uint8_t *work)
     }
     out[w] = 0; // the null label of the root
     w++;
+    if (w > DNS_NAME_MAX)
+    {
+        return;
+    }
     DnsWireV.n = w;
 }
 

@@ -149,7 +149,7 @@ src/network_drivers/physical/physical/physical.c	5
 src/network_drivers/physical/physical/physical.h	31
 src/network_drivers/physical/radio_power/radio_power.c	3
 src/network_drivers/physical/radio_power/radio_power.h	5
-src/network_drivers/presentation/codec/base64/base64.h	2
+src/network_drivers/presentation/codec/base64/base64.h	1
 src/network_drivers/presentation/codec/cbor/cbor.c	2
 src/network_drivers/presentation/codec/cbor/cbor.h	6
 src/network_drivers/presentation/codec/codec.h	3
@@ -1105,7 +1105,7 @@ test/unit/src/network_drivers/physical/test_iface/test_iface.c	19
 test/unit/src/network_drivers/physical/test_net_egress/test_net_egress.c	18
 test/unit/src/network_drivers/physical/test_phy/test_phy.c	17
 test/unit/src/network_drivers/physical/test_radio_power/test_radio_power.c	16
-test/unit/src/network_drivers/presentation/codec/base64/test_base64/test_base64.c	18
+test/unit/src/network_drivers/presentation/codec/base64/test_base64/test_base64.c	16
 test/unit/src/network_drivers/presentation/codec/cbor/test_cbor/test_cbor.c	22
 test/unit/src/network_drivers/presentation/codec/deflate/test_deflate/test_deflate.c	25
 test/unit/src/network_drivers/presentation/codec/multipart/test_multipart/test_multipart.c	1

@@ -221,6 +221,7 @@ static void send_status(uint8_t *work, SftpSession *s, uint32_t id, uint32_t cod
     SftpV.build_status_args.id = id;
     SftpV.build_status_args.code = code;
     SftpV.build_status_args.msg = msg;
+    SftpV.build_status_args.no_text = s->version < 3u;
     SftpV.build_status_args.out = SSH_SFTP_CTX(work)->out;
     SftpV.build_status_args.cap = PROTOCORE_SFTP_RESP_CAP;
     Sftp.build_status(work);
@@ -417,6 +418,16 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
 
     if (type == PROTOCORE_SSH_FXP_INIT)
     {
+        // draft-ietf-secsh-filexfer-02 sec 4: the server answers with the lower of its own version and the version of
+        // the client. Both ends then obey that version.
+        SftpV.rd_u32_args.r = &r;
+        Sftp.rd_u32(work);
+        if (!r.ok)
+        {
+            return;
+        }
+        s->version = SftpV.u32 < PROTOCORE_SFTP_VERSION ? SftpV.u32 : PROTOCORE_SFTP_VERSION;
+        SftpV.build_version_args.version = s->version;
         SftpV.build_version_args.out = SSH_SFTP_CTX(work)->out;
         SftpV.build_version_args.cap = PROTOCORE_SFTP_RESP_CAP;
         Sftp.build_version(work);
@@ -770,6 +781,12 @@ static void handle_packet(uint8_t *work, SftpSession *s, const uint8_t *buf, siz
         return;
     }
     case PROTOCORE_SSH_FXP_RENAME: {
+        // draft-ietf-secsh-filexfer-02 sec 10.2: version 2 added this request.
+        if (s->version < 2u)
+        {
+            send_status(work, s, id, PROTOCORE_SSH_FX_OP_UNSUPPORTED, "unsupported");
+            return;
+        }
         const uint8_t *op = NULL;
         uint32_t ol = 0;
         const uint8_t *np = NULL;
@@ -992,6 +1009,7 @@ static void protocore_sftp_on_open(uint8_t slot, uint32_t channel)
     s->active = EMBED_TRUE;
     s->slot = slot;
     s->channel = channel;
+    s->version = PROTOCORE_SFTP_VERSION; // the version of this server, until the INIT of the client
     s->acc_len = 0;
     s->writing = EMBED_FALSE;
     s->wr_remaining = 0;

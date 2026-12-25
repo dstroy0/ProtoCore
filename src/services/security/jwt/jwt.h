@@ -106,8 +106,8 @@ typedef struct
  * @c time.leeway_s of skew. An absent claim has no effect. A claim that is there and is no number refuses the token.
  * A payload that is no JSON object does also.
  *
- * A @c time.now of 0 or less tells the call that there is no wall clock, and the answer is then true. The call does
- * not check the signature. Thus use it with ::JwtNs::verify_mac.
+ * A @c time.now of 0 or less tells the call that there is no wall clock. The answer is then true only for a token with
+ * no `exp` and no `nbf`. The call does not check the signature. Thus use it with ::JwtNs::verify_mac.
  *
  * @var JwtNs::verify_mac_at
  * ::JwtNs::verify_mac and then ::JwtNs::time_claims_valid.

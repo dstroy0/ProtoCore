@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SFTP version 3 wire codec (network_drivers/application/sftp/sftp.h).
@@ -37,6 +37,7 @@ void tearDown(void)
 void test_packet_length_excludes_the_length_field(void)
 {
     uint8_t out[32];
+    SftpV.build_version_args.version = PROTOCORE_SFTP_VERSION;
     SftpV.build_version_args.out = out;
     SftpV.build_version_args.cap = sizeof(out);
     Sftp.build_version(sftp_work);
@@ -578,10 +579,12 @@ void test_writer_overflow_is_final(void)
 
     // Every builder has that rule: a nine-octet VERSION packet needs nine octets.
     uint8_t out[16];
+    SftpV.build_version_args.version = PROTOCORE_SFTP_VERSION;
     SftpV.build_version_args.out = out;
     SftpV.build_version_args.cap = 8;
     Sftp.build_version(sftp_work);
     TEST_ASSERT_EQUAL_size_t(0, SftpV.n);
+    SftpV.build_version_args.version = PROTOCORE_SFTP_VERSION;
     SftpV.build_version_args.out = out;
     SftpV.build_version_args.cap = 9;
     Sftp.build_version(sftp_work);

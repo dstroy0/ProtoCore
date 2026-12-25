@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNS name codec (network_drivers/application/dns/dns_wire.h).
@@ -218,6 +218,51 @@ void test_pointer_loops_terminate(void)
     TEST_ASSERT_FALSE(decode(OFF_END, sizeof(OFF_END), 0, out, sizeof(out), EMBED_TRUE));
 }
 
+// Sec 4.1.4: a pointer names a prior occurrence. Thus a pointer to a later name, and a pointer into its own labels,
+// name nothing.
+void test_a_pointer_goes_back(void)
+{
+    char out[64];
+    static const uint8_t FORWARD[5] = {0xC0, 0x02, 1, 'z', 0};
+    TEST_ASSERT_FALSE(decode(FORWARD, sizeof(FORWARD), 0, out, sizeof(out), EMBED_TRUE));
+    static const uint8_t OWN[4] = {1, 'a', 0xC0, 0x00};
+    TEST_ASSERT_FALSE(decode(OWN, sizeof(OWN), 0, out, sizeof(out), EMBED_TRUE));
+    static const uint8_t BACK[7] = {1, 'z', 0, 1, 'a', 0xC0, 0x00};
+    TEST_ASSERT_TRUE(decode(BACK, sizeof(BACK), 3, out, sizeof(out), EMBED_TRUE));
+    TEST_ASSERT_EQUAL_STRING("a.z", out);
+}
+
+// Sec 2.3.4: a name has 255 octets or less. Three labels of 63 and one of 61 make 255 octets, and one letter more is
+// too long, in a message and in a text.
+void test_a_name_has_255_octets_at_most(void)
+{
+    static uint8_t msg[300];
+    static char out[300];
+    static uint8_t wire[300];
+    for (uint8_t last = 61u; last <= 62u; last++)
+    {
+        size_t at = 0u;
+        for (size_t k = 0u; k < 4u; k++)
+        {
+            const uint8_t label = (k < 3u) ? 63u : last;
+            msg[at] = label;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = msg + at + 1u, .val = 'n', .bytes = label);
+            at += 1u + label;
+        }
+        msg[at] = 0u;
+        const embed_bool fits = last == 61u;
+        TEST_ASSERT_EQUAL(fits, decode(msg, at + 1u, 0, out, sizeof(out), EMBED_FALSE));
+
+        // The dotted text of the same name: a dot in place of each length octet after the first
+        for (size_t k = 1u; k < 4u; k++)
+        {
+            msg[k * 64u] = '.';
+        }
+        // Explicit cast reads the octets as text
+        TEST_ASSERT_EQUAL_size_t(fits ? 255u : 0u, encode((const char *)msg + 1, wire, sizeof(wire)));
+    }
+}
+
 // The first name in a message has no prior occurrence to point at. Thus a caller reading a question
 // clears allow_ptr and any pointer there is a decode failure and not a name.
 void test_pointers_are_refused_when_not_allowed(void)
@@ -339,27 +384,29 @@ void test_pointer_hop_cap(void)
     TEST_ASSERT_EQUAL_UINT(8u, PROTOCORE_DNS_PTR_HOPS);
     TEST_ASSERT_EQUAL_UINT(63u, PROTOCORE_DNS_LABEL_MAX);
 
-    // Nine pointers, each aimed two octets further on, with a real label after the last.
+    // A real label, and nine pointers after it. The first pointer names the label, and each other one names the pointer
+    // before it.
     uint8_t msg[64];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .val = (uint8_t)(0), .bytes = (sizeof(msg)));
+    msg[0] = 1;
+    msg[1] = 'z';
+    const size_t first = 3;
     const size_t chain = 9;
     for (size_t i = 0; i < chain; i++)
     {
-        msg[i * 2] = 0xC0;
-        msg[i * 2 + 1] = (uint8_t)((i + 1) * 2);
+        msg[first + i * 2] = 0xC0;
+        // Explicit cast narrows an offset below 64
+        msg[first + i * 2 + 1] = (uint8_t)(i == 0 ? 0 : first + (i - 1) * 2);
     }
-    msg[chain * 2] = 1;
-    msg[chain * 2 + 1] = 'z';
-    msg[chain * 2 + 2] = 0;
 
     char out[64];
-    // A start at the second link follows eight pointers, exactly what the cap permits.
-    TEST_ASSERT_TRUE(decode(msg, sizeof(msg), 2, out, sizeof(out), EMBED_TRUE));
+    // The eighth pointer starts a walk of eight, exactly what the cap permits.
+    TEST_ASSERT_TRUE(decode(msg, sizeof(msg), first + 14, out, sizeof(out), EMBED_TRUE));
     TEST_ASSERT_EQUAL_STRING("z", out);
-    TEST_ASSERT_EQUAL_size_t(4, DnsWireV.next);
+    TEST_ASSERT_EQUAL_size_t(first + 16, DnsWireV.next);
 
-    // A start at the head follows nine, one past it.
-    TEST_ASSERT_FALSE(decode(msg, sizeof(msg), 0, out, sizeof(out), EMBED_TRUE));
+    // The ninth starts a walk of nine, one past it.
+    TEST_ASSERT_FALSE(decode(msg, sizeof(msg), first + 16, out, sizeof(out), EMBED_TRUE));
 }
 
 // A failed decode reports next = 0, and a failed encode reports n = 0. Thus a name that the codec never read cannot

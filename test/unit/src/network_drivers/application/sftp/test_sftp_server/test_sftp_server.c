@@ -335,15 +335,54 @@ void tearDown(void)
     SshNetwork.release(protocore_ssh_network_span());
 }
 
-// Sec 4: the server answers INIT with its version, which is 3.
-void test_s4_init_gives_version_3(void)
+// Starts a session as a client of version @p version. The result is the version in the answer.
+static uint32_t version_for(uint32_t version)
 {
     s_request_len = 4u;
     s_request[s_request_len] = PROTOCORE_SSH_FXP_INIT;
     s_request_len++;
-    put_u32(3u);
+    put_u32(version);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_VERSION, send_request());
-    TEST_ASSERT_EQUAL_UINT32(3u, u32_at(s_answer + 1));
+    TEST_ASSERT_EQUAL_size_t(5u, s_answer_len);
+    return u32_at(s_answer + 1);
+}
+
+// Sec 4: the server answers INIT with the lower of its version, which is 3, and the version of the client.
+void test_s4_init_gives_the_lower_version(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(3u, version_for(3u));
+    TEST_ASSERT_EQUAL_UINT32(3u, version_for(6u));
+    TEST_ASSERT_EQUAL_UINT32(3u, version_for(0xFFFFFFFFu));
+    TEST_ASSERT_EQUAL_UINT32(2u, version_for(2u));
+    TEST_ASSERT_EQUAL_UINT32(1u, version_for(1u));
+    // An INIT with no version has no answer.
+    s_request_len = 4u;
+    s_request[s_request_len] = PROTOCORE_SSH_FXP_INIT;
+    s_request_len++;
+    TEST_ASSERT_EQUAL_UINT8(0u, send_request());
+}
+
+// Sec 10.1: a STATUS of version 3 has a message and a language tag. A STATUS of version 2 ends at its code. Sec 10.2:
+// version 1 has no RENAME.
+void test_s10_a_session_obeys_its_version(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_STAT, "/none"));
+    TEST_ASSERT_TRUE(s_answer_len > 9u);
+    TEST_ASSERT_EQUAL_UINT32(2u, version_for(2u));
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_STAT, "/none"));
+    TEST_ASSERT_EQUAL_size_t(9u, s_answer_len);
+
+    make_file("/first", (const uint8_t *)"one", 3u);
+    TEST_ASSERT_EQUAL_UINT32(1u, version_for(1u));
+    request(PROTOCORE_SSH_FXP_RENAME);
+    put_text("/first");
+    put_text("/second");
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OP_UNSUPPORTED, status_of());
+    TEST_ASSERT_EQUAL_UINT32(2u, version_for(2u));
+    request(PROTOCORE_SSH_FXP_RENAME);
+    put_text("/first");
+    put_text("/second");
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());
 }
 
 // Sec 6.3 and sec 6.4: a file that the client writes reads back the same. A read at its end gives EOF. FSTAT and STAT

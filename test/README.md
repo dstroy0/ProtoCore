@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7312 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7319 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -4044,12 +4044,11 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_url_decode_stops_at_padding</b> &mdash; <i>The unpadded tails sec 3.2 allows: 2 characters carry one octet, 3 carry two.</i></summary>
+    <summary><b>test_url_decode_refuses_padding</b> &mdash; <i>The unpadded tails sec 3.2 allows: 2 characters carry one octet, 3 carry two.</i></summary>
 
     * **Objective**: The unpadded tails sec 3.2 allows: 2 characters carry one octet, 3 carry two.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(3, Base64V.n);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"foo", out, 3);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, Base64V.n, REFUSED[k]);`
       * `TEST_ASSERT_EQUAL_size_t(1, Base64V.n);`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY((const uint8_t *)"f", out, 1);`
       * `TEST_ASSERT_EQUAL_size_t(2, Base64V.n);`
@@ -12576,7 +12575,7 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_diffserv (10 tests)</b></summary>
+<summary><b>test_diffserv (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_dscp_to_tos_encode</b></summary>
@@ -12588,6 +12587,15 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(0x88, protocore_dscp_to_tos(PROTOCORE_DSCP_AF41));`
       * `TEST_ASSERT_EQUAL_UINT8(0xFC, protocore_dscp_to_tos(63));`
       * `TEST_ASSERT_EQUAL_UINT8(0x04, protocore_dscp_to_tos(0x41));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_dscp_keeps_the_ecn_bits</b> &mdash; <i>Explicit casts keep one octet</i></summary>
+
+    * **Objective**: Explicit casts keep one octet
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8((uint8_t)(0xB8u | ecn), protocore_tos_with_dscp(ecn, PROTOCORE_DSCP_EF));`
+      * `TEST_ASSERT_EQUAL_UINT8(ecn, protocore_tos_with_dscp((uint8_t)(0xFCu | ecn), PROTOCORE_DSCP_CS0));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -14904,7 +14912,7 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_dns_wire (14 tests)</b></summary>
+<summary><b>test_dns_wire (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc1035_worked_message</b></summary>
@@ -14975,6 +14983,25 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
       * `Assert false (decode(PAIR, sizeof(PAIR), 0, out, sizeof(out), EMBED_TRUE))`
       * `Assert false (decode(PAIR, sizeof(PAIR), 2, out, sizeof(out), EMBED_TRUE))`
       * `Assert false (decode(OFF_END, sizeof(OFF_END), 0, out, sizeof(out), EMBED_TRUE))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_pointer_goes_back</b></summary>
+
+    * **Assertions**:
+      * `Assert false (decode(FORWARD, sizeof(FORWARD), 0, out, sizeof(out), EMBED_TRUE))`
+      * `Assert false (decode(OWN, sizeof(OWN), 0, out, sizeof(out), EMBED_TRUE))`
+      * `Assert true (decode(BACK, sizeof(BACK), 3, out, sizeof(out), EMBED_TRUE))`
+      * `Assert equal string ("a.z", out)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_has_255_octets_at_most</b> &mdash; <i>The dotted text of the same name: a dot in place of each length octet after the first</i></summary>
+
+    * **Objective**: The dotted text of the same name: a dot in place of each length octet after the first
+    * **Assertions**:
+      * `Assert equal (fits, decode(msg, at + 1u, 0, out, sizeof(out), EMBED_FALSE))`
+      * `TEST_ASSERT_EQUAL_size_t(fits ? 255u : 0u, encode((const char *)msg + 1, wire, sizeof(wire)));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -15056,16 +15083,16 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_pointer_hop_cap</b> &mdash; <i>Nine pointers, each aimed two octets further on, with a real label after the last.</i></summary>
+    <summary><b>test_pointer_hop_cap</b> &mdash; <i>A real label, and nine pointers after it.</i></summary>
 
-    * **Objective**: Nine pointers, each aimed two octets further on, with a real label after the last.
+    * **Objective**: A real label, and nine pointers after it.
     * **Assertions**:
       * `Assert equal uint (8u, PROTOCORE_DNS_PTR_HOPS)`
       * `Assert equal uint (63u, PROTOCORE_DNS_LABEL_MAX)`
-      * `Assert true (decode(msg, sizeof(msg), 2, out, sizeof(out), EMBED_TRUE))`
+      * `Assert true (decode(msg, sizeof(msg), first + 14, out, sizeof(out), EMBED_TRUE))`
       * `Assert equal string ("z", out)`
-      * `TEST_ASSERT_EQUAL_size_t(4, DnsWireV.next);`
-      * `Assert false (decode(msg, sizeof(msg), 0, out, sizeof(out), EMBED_TRUE))`
+      * `TEST_ASSERT_EQUAL_size_t(first + 16, DnsWireV.next);`
+      * `Assert false (decode(msg, sizeof(msg), first + 16, out, sizeof(out), EMBED_TRUE))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -35512,7 +35539,7 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_jwt (19 tests)</b></summary>
+<summary><b>test_jwt (20 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc7515_a1_example</b></summary>
@@ -35596,8 +35623,8 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
       * `Assert false (time_valid(2000000000L, 0))`
       * `Assert true (time_valid(2000000000L, 1))`
       * `Assert false (time_valid(2000000001L, 1))`
-      * `Assert true (time_valid(0, 0))`
-      * `Assert true (time_valid(-1, 0))`
+      * `Assert false (time_valid(0, 0))`
+      * `Assert false (time_valid(-1, 0))`
       * `Assert true (JwtV.ok)`
       * `Assert false (JwtV.ok)`
   </details>
@@ -35660,9 +35687,9 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_date_that_does_not_read_fails_closed</b> &mdash; <i>A claim read of a token that is no token gives nothing.</i></summary>
+    <summary><b>test_a_date_that_does_not_read_fails_closed</b> &mdash; <i>RFC 7519 sec 4.1.4 and sec 4.1.5: a token with `exp` or `nbf` MUST NOT pass outside its time.</i></summary>
 
-    * **Objective**: A claim read of a token that is no token gives nothing.
+    * **Objective**: RFC 7519 sec 4.1.4 and sec 4.1.5: a token with `exp` or `nbf` MUST NOT pass outside its time.
     * **Assertions**:
       * `Assert true (window("{\"exp\":1000.5}", 1000L))`
       * `Assert false (window("{\"exp\":1000.5}", 1001L))`
@@ -35671,7 +35698,13 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
       * `Assert true (window("{}", 1000L))`
       * `Assert false message (window(REFUSED[i], 1000L), REFUSED[i])`
       * `Assert false (JwtV.ok)`
-      * `Assert true (JwtV.ok)`
+      * `Assert false (JwtV.ok)`
+      * `Assert true (window("{}", 0L))`
+      * `Assert true (window("{\"sub\":\"exp\"}", 0L))`
+      * `Assert false (window("{\"exp\":2000000000}", 0L))`
+      * `Assert false (window("{\"nbf\":1}", 0L))`
+      * `Assert false (window("{\"exp\":null}", -1L))`
+      * `Assert false (window("[1]", 0L))`
       * `Assert false (JwtV.ok)`
       * `Assert equal string ("", out)`
       * `Assert false (JwtV.ok)`
@@ -35693,6 +35726,18 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
       * `Assert false (verify(NO_KEY, NULL, 0u))`
       * `Assert false (verify(NO_KEY, NULL, 32u))`
       * `Assert false (JwtV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_clock_refuses_a_token_with_a_time_claim</b></summary>
+
+    * **Assertions**:
+      * `Assert true (window("{}", 0L))`
+      * `Assert true (window("{\"sub\":\"exp\"}", 0L))`
+      * `Assert false (window("{\"exp\":2000000000}", 0L))`
+      * `Assert false (window("{\"nbf\":1}", 0L))`
+      * `Assert false (window("{\"exp\":null}", -1L))`
+      * `Assert false (window("[1]", 0L))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -40586,7 +40631,7 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_modbus_master (31 tests)</b></summary>
+<summary><b>test_modbus_master (33 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_build_read_bytes</b></summary>
@@ -40903,6 +40948,31 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
       * `Assert equal int (-1, parse_one(which, adu, sizeof(adu)))`
       * `Assert equal int (-1, parse_one(which, adu, sizeof(adu)))`
       * `Assert equal int (0, parse_one(which, adu, sizeof(adu)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_length_field_bounds_the_response</b> &mdash; <i>Explicit cast widens the low octet of the field</i></summary>
+
+    * **Objective**: Explicit cast widens the low octet of the field
+    * **Assertions**:
+      * `Assert true (parse_one(which, adu, whole) > 0)`
+      * `Assert equal int (-1, parse_one(which, adu, whole - 1u))`
+      * `Assert equal int (-1, parse_one(which, adu, sizeof(adu)))`
+      * `Assert equal int (-1, parse_one(which, adu, sizeof(adu)))`
+      * `Assert equal int (-1, parse_one(which, adu, sizeof(adu)))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_response_matches_its_request_only</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(12u,`
+      * `Assert true (ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp)))`
+      * `Assert false (ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp)))`
+      * `Assert false (ModbusMaster.response_matches(modbus_master_work, req, resp, sizeof(resp) - 1u))`
+      * `Assert false (ModbusMaster.response_matches(modbus_master_work, req, NULL, sizeof(resp)))`
+      * `Assert false (ModbusMaster.response_matches(modbus_master_work, NULL, resp, sizeof(resp)))`
+      * `Assert true (ModbusMaster.response_matches(modbus_master_work, req, EXCEPTION, sizeof(EXCEPTION)))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -61571,14 +61641,34 @@ A full directory of all **7312 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sftp_server (22 tests)</b></summary>
+<summary><b>test_sftp_server (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_s4_init_gives_version_3</b></summary>
+    <summary><b>test_s4_init_gives_the_lower_version</b> &mdash; <i>An INIT with no version has no answer.</i></summary>
+
+    * **Objective**: An INIT with no version has no answer.
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(3u, version_for(3u));`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, version_for(6u));`
+      * `TEST_ASSERT_EQUAL_UINT32(3u, version_for(0xFFFFFFFFu));`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, version_for(2u));`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, version_for(1u));`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, send_request());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s10_a_session_obeys_its_version</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_SSH_FXP_VERSION, send_request());`
-      * `TEST_ASSERT_EQUAL_UINT32(3u, u32_at(s_answer + 1));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_STAT, "/none"));`
+      * `Assert true (s_answer_len > 9u)`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, version_for(2u));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_NO_SUCH_FILE, path_status(PROTOCORE_SSH_FXP_STAT, "/none"));`
+      * `TEST_ASSERT_EQUAL_size_t(9u, s_answer_len);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, version_for(1u));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OP_UNSUPPORTED, status_of());`
+      * `TEST_ASSERT_EQUAL_UINT32(2u, version_for(2u));`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_FX_OK, status_of());`
   </details>
 
   <details style="margin-left: 20px;">

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -50,6 +50,21 @@ EMBED_BEGIN_DECLS
 static inline uint8_t protocore_dscp_to_tos(uint8_t dscp)
 {
     return (uint8_t)((dscp & 0x3F) << 2);
+}
+
+/**
+ * @brief Put a DSCP into a DS field that has a value.
+ *
+ * RFC 3168 sec 5 gives the low 2 bits of the octet to ECN. RFC 2474 sec 3 gives the high 6 bits to the DSCP. Thus the
+ * write of a DSCP keeps the two bits of ECN.
+ * @param tos  the octet as it is
+ * @param dscp the code point, 0 to 63
+ * @return The octet with the new code point.
+ */
+static inline uint8_t protocore_tos_with_dscp(uint8_t tos, uint8_t dscp)
+{
+    // Explicit cast keeps the octet, which the two masks bound
+    return (uint8_t)(protocore_dscp_to_tos(dscp) | (tos & 0x03u));
 }
 
 /**
