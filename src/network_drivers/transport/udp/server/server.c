@@ -5,7 +5,7 @@
  * @file server.c
  * @brief Layer 4 UDP receive side. See server.h.
  *
- * One body. The bind of a port, and the send of a datagram, go through the stack surface that protocore_platform.h
+ * One body. The bind of a port, and the send of a datagram, go through the stack surface that platform.h
  * names. A build with no vendor gets that surface from the host driver on its include path. Thus this file compiles and
  * runs in the same way on both.
  */

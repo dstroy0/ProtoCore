@@ -1,10 +1,10 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_DEFLATE_H
 #define PROTOCORE_DEFLATE_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 EMBED_BEGIN_DECLS
 
@@ -19,7 +19,7 @@ EMBED_BEGIN_DECLS
  * empty stored block and removes the trailing 0x00 0x00 0xff 0xff per
  * RFC 7692 sec 7.2.1 - so the result is a ready-to-frame permessage-deflate
  * payload. The peer's INFLATE re-appends that marker before decompressing (our
- * own RX path does exactly that, see websocket.cpp).
+ * own RX path does exactly that, see websocket.c).
  *
  * Matching reads from the source buffer itself - there is no kept window across
  * messages, which is correct for `no_context_takeover` (the mode the handshake

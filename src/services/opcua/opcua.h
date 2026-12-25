@@ -31,7 +31,7 @@
 #ifndef PROTOCORE_OPCUA_H
 #define PROTOCORE_OPCUA_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_OPCUA
 

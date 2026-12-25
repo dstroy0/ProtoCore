@@ -1,10 +1,10 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_QPACK_H
 #define PROTOCORE_QPACK_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 EMBED_BEGIN_DECLS
 
@@ -13,7 +13,7 @@ EMBED_BEGIN_DECLS
  * @brief QPACK field-section compression for HTTP/3 (RFC 9204).
  *
  * QPACK is HTTP/3's header compression. It reuses RFC 7541's prefix-integer coding and Huffman
- * code (shared here via protocore_hpack_prim.h) and adds a 99-entry static table, an encoded field-section
+ * code (shared here via hpack_prim.h) and adds a 99-entry static table, an encoded field-section
  * prefix, and its own field-line representations.
  *
  * This codec is static-table-only and needs no per-connection state: the encoder emits indexed /

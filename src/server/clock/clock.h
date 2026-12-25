@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -38,7 +38,7 @@
 #ifndef PROTOCORE_CLOCK_H
 #define PROTOCORE_CLOCK_H
 
-#include "protocore_config.h" // the entry point: EMBED_INLINE, protocore_types.h, and the platform time base
+#include "protocore_config.h" // the entry point: EMBED_INLINE, embed_types.h, and the platform time base
 
 EMBED_BEGIN_DECLS
 

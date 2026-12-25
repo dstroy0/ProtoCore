@@ -1,9 +1,9 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_dtls_conn.c
- * @brief DTLS 1.3 server handshake state machine (RFC 9147 §5-6). See protocore_dtls_conn.h.
+ * @file dtls_conn.c
+ * @brief DTLS 1.3 server handshake state machine (RFC 9147 §5-6). See dtls_conn.h.
  */
 
 #include "locus_carcerum/locus_carcerum.h"

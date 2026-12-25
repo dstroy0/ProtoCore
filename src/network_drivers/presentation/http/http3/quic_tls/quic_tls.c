@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_quic_tls.c
- * @brief TLS 1.3 server handshake state machine for QUIC (see protocore_quic_tls.h).
+ * @file quic_tls.c
+ * @brief TLS 1.3 server handshake state machine for QUIC (see quic_tls.h).
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

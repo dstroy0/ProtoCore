@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """One entry point for each CI operation. Thus the whole surface is in one place.
 
@@ -89,6 +89,7 @@ CHECK_DEFAULT = [
     "owned_context",
     "test_coverage",
     "src_banned",
+    "comment_files",
     "duplicate_symbols",
     "frame_specs",
     "coverage_xml",
@@ -113,6 +114,7 @@ CHECK = {
     "null_ctx": "check.check_null_ctx",
     "docs": "check.check_docs",
     "comments": "check.check_comments",
+    "comment_files": "check.check_comments",
     "examples": "check.check_examples",
     "layering": "check.check_layering",
     "module_graph": "check.check_module_graph",
@@ -122,7 +124,12 @@ CHECK = {
 }
 
 # Flags a guard needs to match how the workflow invokes it.
-CHECK_ARGS = {"src_banned": ["--all"], "version_stamps": ["--check"], "arduino_shims": ["--check"]}
+CHECK_ARGS = {
+    "src_banned": ["--all"],
+    "comment_files": ["--files"],
+    "version_stamps": ["--check"],
+    "arduino_shims": ["--check"],
+}
 
 # The ratcheted guards. Each records its current violations as a floor, and then fails only on
 # new ones. A new floor is a deliberate act. It keeps the gate of a conversion in progress useful,

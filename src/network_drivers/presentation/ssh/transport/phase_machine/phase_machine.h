@@ -18,7 +18,7 @@
 #ifndef PROTOCORE_TRANSPORT_PHASE_MACHINE_H
 #define PROTOCORE_TRANSPORT_PHASE_MACHINE_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT
 

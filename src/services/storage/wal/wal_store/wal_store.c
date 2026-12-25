@@ -3,7 +3,7 @@
 
 /**
  * @file wal_store.c
- * @brief A/B superblock + checkpoint + mount/recover over a block-device seam (see protocore_wal_store.h).
+ * @brief A/B superblock + checkpoint + mount/recover over a block-device seam (see wal_store.h).
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

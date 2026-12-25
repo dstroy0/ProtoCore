@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_h2_conn.c
- * @brief HTTP/2 connection + stream engine - implementation. See protocore_h2_conn.h.
+ * @file h2_conn.c
+ * @brief HTTP/2 connection + stream engine - implementation. See h2_conn.h.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

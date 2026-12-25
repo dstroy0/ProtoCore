@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -31,7 +31,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * EXCLUSIVITY
  * ═══════════════════════════════════════════════════════════════════════════
- * The accelerator is shared state. This HAL owns a single PC recursive mutex (see esp_crypto_hal.cpp) taken
+ * The accelerator is shared state. This HAL owns a single PC recursive mutex (see esp_crypto_hal.c) taken
  * by @ref protocore_rsa_hw_acquire and dropped by @ref protocore_rsa_hw_release; a scalar-mult holds it across its
  * whole run of multiplies.
  */
@@ -244,7 +244,7 @@ static inline uint32_t protocore_dport_read(uint32_t address)
 
 /**
  * @brief Acquire the RSA accelerator for a run of modular multiplies (PC lock + direct-register bring-up).
- * @note  Bracket every batch of @ref protocore_rsa_modmul with acquire/release. Implemented in esp_crypto_hal.cpp
+ * @note  Bracket every batch of @ref protocore_rsa_modmul with acquire/release. Implemented in esp_crypto_hal.c
  *        (the exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
  */
 EMBED_BEGIN_DECLS

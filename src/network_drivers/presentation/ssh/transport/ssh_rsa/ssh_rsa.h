@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,7 @@
  * SECURITY MODEL - PRIVATE KEY LIFETIME
  * ═══════════════════════════════════════════════════════════════════════════
  * The RSA-2048 private key MUST NEVER live in static or global memory. The private exponent is a
- * secure-pool borrow (mmgr/secure.h). The load wipes and releases its source DER before it returns,
+ * secure-pool borrow (worker.h). The load wipes and releases its source DER before it returns,
  * and ::RsaNs::sign wipes its own temporaries. The signature scheme is PKCS#1 v1.5
  * (RFC 8017 §8.2), "rsa-sha2-256" / "rsa-sha2-512" (RFC 8332) - only the hash and its DigestInfo OID
  * differ.
@@ -32,7 +32,7 @@
 #ifndef PROTOCORE_SSH_RSA_H
 #define PROTOCORE_SSH_RSA_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_SSH_RSA
 

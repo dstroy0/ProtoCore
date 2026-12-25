@@ -1,9 +1,9 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_bus.c
- * @brief SPI and I2C backends for the platform bus seam (protocore_platform.h), on the IDF drivers.
+ * @brief SPI and I2C backends for the platform bus seam (platform.h), on the IDF drivers.
  *
  * UART is a set of direct aliases in the header, because its IDF calls take no handle. SPI and I2C do take one: the
  * code installs a bus once, and transfers run against it. Thus the state lives here, and not in a header that gives

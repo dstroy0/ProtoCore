@@ -7,7 +7,7 @@
 #ifndef PROTOCORE_ED25519_COMB_TABLE_H
 #define PROTOCORE_ED25519_COMB_TABLE_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_ED25519
 

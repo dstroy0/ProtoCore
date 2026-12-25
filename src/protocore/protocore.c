@@ -82,8 +82,8 @@ static uint8_t mnt_work[16]; // the borrow an entry takes; Mnt never reads it
 // POSIX, and not ISO C. Thus they are absent under -std=c11 on a libc that conforms.
 
 // The outbound-transfer state is not here. Each kind of transfer belongs to the TU that runs it. The chunked-send state
-// belongs to server/response.cpp. The file-send state belongs to
-// network_drivers/application/file_serving/file_serving.cpp. The poll below asks each owner if it holds a connection,
+// belongs to server/response.c. The file-send state belongs to
+// network_drivers/application/file_serving/file_serving.c. The poll below asks each owner if it holds a connection,
 // and does not read its state.
 
 // The own state of the server, owned here (internal linkage). It has the handler for a request that matched nothing,
@@ -556,7 +556,7 @@ void on_not_found(Handler callback)
     Http.set_not_found(protocore_http_span());
 }
 
-// set_cors() / set_cache_control() live in server/response.cpp, with the buffers they fill.
+// set_cors() / set_cache_control() live in server/response.c, with the buffers they fill.
 
 #if PROTOCORE_ENABLE_HTTP_DELIVERY
 embed_bool set_cache_control_swr(uint32_t max_age_s, uint32_t swr_s)

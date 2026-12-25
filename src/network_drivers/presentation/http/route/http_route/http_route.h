@@ -1,11 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HTTP_ROUTE_H
 #define PROTOCORE_HTTP_ROUTE_H
 
 #include "network_drivers/presentation/http/http.h" // the complete type a public struct below holds by value
-#include "protocore_config.h"                       // the entry point: protocore_types.h for the widths
+#include "protocore_config.h"                       // the entry point: embed_types.h for the widths
 
 EMBED_BEGIN_DECLS
 
@@ -17,7 +17,7 @@ EMBED_BEGIN_DECLS
  * request needs. Every one of those is HTTP. Thus the table sits under the HTTP root and not at
  * the network layer, which routes datagrams.
  *
- * The module exports one symbol, @ref HttpRoutes. Everything in route.c has internal linkage.
+ * The module exports one symbol, @ref HttpRoutes. Everything in http_route.c has internal linkage.
  *
  * @c work is bytes the CALLER holds. This module reads none of them: it carries nothing between calls. Thus there is no
  * state to keep and nothing to wipe. The parameter lets a caller drive each namespace in the same way.
@@ -91,7 +91,7 @@ typedef struct HttpRoute
     protocore_if_kind iface_filter; ///< Interface gate; PROTOCORE_IF_ANY (0) = match any interface.
 } HttpRoute;
 
-/** @brief The table's storage. Declared, never defined here: the layout stays in route.c. */
+/** @brief The table's storage. Declared, never defined here: the layout stays in http_route.c. */
 typedef struct HttpRouteCtx HttpRouteCtx;
 
 /** @brief Dispatch table. Code addresses it by offset. Thus the asserts below pin the layout. */

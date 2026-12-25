@@ -13,7 +13,7 @@
  *
  * On the ESP32-S3 (Arduino) X25519 has a second, byte-identical implementation that runs the
  * ladder in canonical uint32[8] and does each field multiply as one 256-bit modular multiply on
- * the RSA/MPI accelerator (~4.3x the software/PIE ladder); the field layer is in protocore_fe25519.h (shared with
+ * the RSA/MPI accelerator (~4.3x the software/PIE ladder); the field layer is in fe25519.h (shared with
  * Ed25519, active as PROTOCORE_FE25519_MPI_HW). A scalar-mult takes the accelerator lock for its whole
  * run, bracketed by protocore_fe_hw_enable()/protocore_fe_hw_disable().
  *
@@ -34,7 +34,7 @@
 #include "crypto/asymmetric/curve25519/curve25519.h"
 // On the S3, X25519 runs its whole Montgomery ladder in canonical uint32[8] and does each field multiply as
 // one 256-bit modular multiply on the RSA/MPI accelerator (~4.3x the software/PIE ladder). That field layer is
-// shared with Ed25519 (protocore_ed25519.cpp) and defines PROTOCORE_FE25519_MPI_HW when active (Arduino + S3).
+// shared with Ed25519 (ed25519.c) and defines PROTOCORE_FE25519_MPI_HW when active (Arduino + S3).
 #include "crypto/asymmetric/fe25519/fe25519.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -417,7 +417,7 @@ void protocore_gf_unpack(protocore_gf out, const uint8_t in[32])
 #if PROTOCORE_FE25519_MPI_HW
 // ============================= ESP32-S3 X25519 on the RSA/MPI accelerator =================================
 // The canonical uint32[8] field layer (fe, fe_add/sub/mul/sq/..., the MODMULT, and the lock+power bring-up)
-// lives in protocore_fe25519.h - shared with Ed25519. Here is only the X25519-specific a24 and the RFC 7748 ladder.
+// lives in fe25519.h - shared with Ed25519. Here is only the X25519-specific a24 and the RFC 7748 ladder.
 static const uint32_t FE_A24[8] = {121665u, 0, 0, 0, 0, 0, 0, 0}; // X25519 a24 = (486662-2)/4 (RFC 7748 §5)
 
 // out = scalar * point. Every field element is a named member of the borrow's context, bound here so the

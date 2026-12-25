@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -6,7 +6,7 @@
  * @brief Server-side NTRIP caster listener (PROTOCORE_ENABLE_NTRIP_CASTER): the ProtoConn::PROTO_NTRIP_CASTER
  *        handler that answers rover requests and streams RTCM to subscribers.
  *
- * The pure codec (protocore_ntrip_caster.h) parses requests and builds responses / the source table; this file owns
+ * The pure codec (ntrip_caster.h) parses requests and builds responses / the source table; this file owns
  * the connection state: it reads each rover's request off its socket, replies (stream-accept, source
  * table, error, or 401), and then fans RTCM correction bytes out to every rover subscribed to a mountpoint.
  * Layered exactly like server/net/relay - the app opens the listener, adds one or more mountpoints, then
@@ -37,7 +37,7 @@
 #ifndef PROTOCORE_NTRIP_LISTENER_H
 #define PROTOCORE_NTRIP_LISTENER_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_NTRIP_CASTER
 

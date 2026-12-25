@@ -6,7 +6,7 @@
  * @brief Espressif's answers to the platform contract.
  *
  * Included by src/ports/port_detect.h once the vendor axis resolved, and by nothing else. Every
- * capability protocore_platform.h asks about is answered here; one it does not answer is refused
+ * capability platform.h asks about is answered here; one it does not answer is refused
  * there by name and not defaulted.
  *
  * @author  Douglas Quigg (dstroy0)

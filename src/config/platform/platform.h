@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -42,8 +42,8 @@
 // ---------------------------------------------------------------------------
 // Platform widths
 // ---------------------------------------------------------------------------
-// The three numbers that every primitive type and every lane mask comes from (protocore_types.h,
-// mmgr/swar.h). They are `#define`s and not typedefs. Thus they take part in preprocessor
+// The three numbers that every primitive type and every lane mask comes from (embed_types.h,
+// verbum_scrutor.h). They are `#define`s and not typedefs. Thus they take part in preprocessor
 // arithmetic, `#if` can test them, and build_opt.h or -D can override them like every other knob.
 // A check below tests each one. Thus a bad value stops the build here, with its name, and not at
 // the first expression that assumed it.

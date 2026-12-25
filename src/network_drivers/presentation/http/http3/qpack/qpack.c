@@ -6,7 +6,7 @@
  * @brief QPACK (RFC 9204) - implementation. See qpack.h.
  *
  * The static table is generated verbatim from RFC 9204 Appendix A (0-indexed). The prefix-integer
- * and Huffman primitives are shared with HPACK via protocore_hpack_prim.h. No dynamic table is maintained:
+ * and Huffman primitives are shared with HPACK via hpack_prim.h. No dynamic table is maintained:
  * we encode only against the static table and reject any dynamic-table reference on decode.
  */
 

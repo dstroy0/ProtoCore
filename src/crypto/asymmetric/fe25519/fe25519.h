@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -9,7 +9,7 @@
  * 256-bit modular multiply on the RSA accelerator (S3: ~1,386 cycles vs 7,955 for the software SIMD
  * `protocore_gf_mul`; P4: ~2,118 cycles / 5.9 us). add/sub are native 32-bit (carry + one conditional subtract
  * of p); bytes<->fe is a per-scalar-mult conversion, not per multiply. This is the shared engine behind
- * both the X25519 KEX (`protocore_curve25519.cpp`) and the Ed25519 host-key signature (`protocore_ed25519.cpp`) on
+ * both the X25519 KEX (`curve25519.c`) and the Ed25519 host-key signature (`ed25519.c`) on
  * every die with a single-shot hardware MODMULT (S3 hw_ver1, P4 and newer hw_ver3 - see the gate below);
  * the radix-2^16 `protocore_gf` path is the native / classic-ESP32 fallback in both.
  *
@@ -31,7 +31,7 @@
 #ifndef PROTOCORE_FE25519_H
 #define PROTOCORE_FE25519_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_FE25519
 
@@ -50,7 +50,7 @@ EMBED_BEGIN_DECLS
 /** @brief A field element of GF(2^255-19): canonical, eight little-endian 32-bit limbs (< p). */
 typedef uint32_t fe[8];
 
-// Constants for the 256-bit modular multiply mod p = 2^255-19 (scratchpad/montconst.py): Montgomery m'
+// Constants for the 256-bit modular multiply mod p = 2^255-19: Montgomery m'
 // and R^2 mod p (= 38^2 = 1444 = 0x5a4). Preloading R^2 into the result block makes the accelerator
 // return a plain residue X*Y mod p and not a Montgomery form (the esp_mpi_mul_mpi_mod convention).
 static const uint32_t FE_MOD_MPRIME = 0x286bca1bu;

@@ -1,11 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file dbm.h
  * @brief Log-structured hash key-value store on the WAL (PROTOCORE_ENABLE_DBM, requires PROTOCORE_ENABLE_WAL).
  *
- * A Bitcask-style key-value store: the value data lives append-only in the write-ahead log (protocore_wal_store.h)
+ * A Bitcask-style key-value store: the value data lives append-only in the write-ahead log (wal_store.h)
  * and an in-RAM open-addressed hash index maps each live key to where its latest value sits in the log.
  * This is the design the measured SD envelope wants (docs/FEATURE_PERFORMANCE.md): every write is one of
  * the WAL's fast sequential appends, never a slow durable random write.
@@ -27,7 +27,7 @@
 #ifndef PROTOCORE_DBM_H
 #define PROTOCORE_DBM_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_DBM
 

@@ -1879,7 +1879,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## Forty-six comments in `src/` name a `.cpp` file that no longer exists
 
-- **Status:** OPEN. A comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
+- **Status:** FIXED 2026-12-25. A comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
 - **Symptom:** `src/` is C: 349 `.c`, 378 `.h` and zero `.cpp`. 46 comments still point at the old
   names. Some examples: `bignum.h:48` `see protocore_bignum.cpp`, `md.h:27` `md.c`, `presentation.h:14`
   `http_parser.h / http_parser.c`, `ssh_flow_control.h:13` `ssh_channel.c held the counters`,
@@ -1888,9 +1888,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Root cause:** the change from `.cpp` to `.c` gave the files new names and did not change the text.
   `check_comments.py` already owns the class of a sentence about code that no longer exists. But it
   matches on the words, and not on whether a path in a comment resolves.
-- **Fix:** not written. Rewrite the 46 references. Add a rule to `check_comments.py` that resolves each
-  `<name>.<ext>` token in a comment against the tree. That rule is mechanical, and after it no new
-  case can come in.
+- **Fix:** each comment of `src/` names a file of the repository, or of a library in `include/`. The guard `comment_files` of CI
+  runs `check_comments.py --files`. It compares each file name in a comment with the files of the tree. The case
+  `test_a_comment_names_a_file_of_the_tree` covers the rule.
 
 ## `protocore_frame_append` re-scans the whole accumulated document on every call
 

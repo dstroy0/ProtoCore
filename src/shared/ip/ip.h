@@ -23,7 +23,7 @@
 #ifndef PROTOCORE_IP_H
 #define PROTOCORE_IP_H
 
-#include "protocore_config.h" // the entry point; it sets the widths and reaches protocore_types.h for embed_bool
+#include "protocore_config.h"          // the entry point; it sets the widths and reaches embed_types.h for embed_bool
 #include "shared/ip/ip_form/ip_form.h" // protocore_ip and its family: the form of idemIP
 
 EMBED_BEGIN_DECLS

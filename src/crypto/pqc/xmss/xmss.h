@@ -4,7 +4,7 @@
 #ifndef PROTOCORE_XMSS_H
 #define PROTOCORE_XMSS_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #include "crypto/pqc/hbs_hash/hbs_hash.h"
 

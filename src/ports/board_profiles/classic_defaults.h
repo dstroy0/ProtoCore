@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -45,7 +45,7 @@
 
 // --- Vector unit ---
 // A register file wider than a GPR that the byte-lane primitives could be issued on. The classic
-// die's LX6 has none, and neither does a host build. Thus the floor is off and mmgr/swar.h
+// die's LX6 has none, and neither does a host build. Thus the floor is off and verbum_scrutor.h
 // keeps doing its lane math in a general-purpose register. A profile raising this asserts a
 // real unit out of its own die's TRM, never inferring one from the core name.
 #ifndef PROTOCORE_HW_SIMD

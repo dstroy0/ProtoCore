@@ -547,7 +547,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     // On native, the reject branch below cannot run THROUGH THIS CALL SITE. Just above, `remote` is always
     // PROTOCORE_IP_NONE, because there is no real control block to read an address from. The first check of
     // listener_accept_allowed_ip() (protocore_ip_is_unspecified) always lets an unspecified address through, and leaves
-    // it to the global throttle. See test_per_ip_unspecified_defers in test_accept_gate.cpp.
+    // it to the global throttle. See test_per_ip_unspecified_defers in test_accept_gate.c.
     //
     // The host tests cover the own reject path of the function directly, with a synthetic protocore_ip
     // (test_per_ip_independent_budgets and others). Only ITS USE HERE cannot get to the false case, because a peer

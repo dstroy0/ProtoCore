@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_sqlite_format.c
- * @brief SQLite3 on-disk file-format parsers (see protocore_sqlite_format.h).
+ * @file sqlite_format.c
+ * @brief SQLite3 on-disk file-format parsers (see sqlite_format.h).
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
