@@ -144,7 +144,11 @@ static void put(uint8_t *work, const char *text)
 static void put_escaped(uint8_t *work, const char *text)
 {
     MtConnectCtx *c = MTC_CTX(work);
-    const char *at = text ? text : "";
+    if (text == NULL)
+    {
+        return;
+    }
+    const char *at = text;
     while (c->ok)
     {
         const size_t run = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = MMGR_CARCER_MAX,
