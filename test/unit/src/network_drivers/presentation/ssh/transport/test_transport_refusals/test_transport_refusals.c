@@ -10,9 +10,12 @@
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h" // ssh_host_pubkey
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "ports/nvs.h"                 // the store of the RSA host key
 #include "server/core/worker/worker.h" // protocore_plain_guard
 
 #include "memoria_operor/memoria_operor.h"
+
+#include "test/unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa/ssh_rsa_data.inc"
 
 #include <unity.h>
 
@@ -841,6 +844,101 @@ void test_ext_info_goes_out_one_time(void)
         {
             TEST_ASSERT_EQUAL_UINT32(sent, ssh_pkt[SERVER_SLOT].seq_no_send);
         }
+    }
+}
+
+// Read the string at @p at of s_reply, and give its length. @p at moves behind it.
+static size_t reply_string(size_t *at, const uint8_t **out)
+{
+    const uint8_t *const head = s_reply + *at;
+    const size_t len = ((size_t)head[2] << 8) | head[3]; // no string of a reply has 65536 octets
+    *out = head + 4;
+    *at += 4u + len;
+    return len;
+}
+
+// The server makes its KEXDH reply with host key @p alg. K_S goes to @p ks. True when the signature of the reply is
+// good for the exchange hash, which is also the session identifier here.
+static embed_bool reply_verifies(SshHostkeyAlg alg, const uint8_t **ks, size_t *ks_len)
+{
+    kexdh_ready(SSH_KEX_CURVE25519, alg);
+    TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
+    size_t at = 1u;
+    const uint8_t *point = NULL;
+    const uint8_t *sig = NULL;
+    *ks_len = reply_string(&at, ks);
+    TEST_ASSERT_EQUAL_size_t(32u, reply_string(&at, &point));
+    const size_t sig_len = reply_string(&at, &sig);
+    TEST_ASSERT_EQUAL_size_t(SshTransportV.out_args.out_len, at);
+    size_t id_len = 0u;
+    const uint8_t *const id = ssh_session_id(SERVER_SLOT, &id_len);
+    TEST_ASSERT_NOT_NULL(id);
+    ssh_pkt_slot_storage(&ssh_pkt[CLIENT_SLOT]);
+    ssh_sess[CLIENT_SLOT].hostkey_alg = alg;
+    return ssh_hostkey_verify(CLIENT_SLOT, *ks, *ks_len, sig, sig_len, id, id_len);
+}
+
+// RFC 8332 sec 3: one RSA key signs with rsa-sha2-256 and with rsa-sha2-512. The client checks each signature.
+void test_an_rsa_host_key_signs_with_each_hash(void)
+{
+    const uint8_t *ks = NULL;
+    size_t ks_len = 0u;
+    TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS1_DER,
+                                            sizeof(SSH_RSA_PKCS1_DER)));
+    SshRsa.load_pubkey(protocore_ssh_rsa_span());
+    TEST_ASSERT_EQUAL_INT(0, SshRsaV.n);
+    const embed_bool sha256 = reply_verifies(SSH_HOSTKEY_RSA_SHA256, &ks, &ks_len);
+    const embed_bool sha512 = reply_verifies(SSH_HOSTKEY_RSA_SHA512, &ks, &ks_len);
+    (void)protocore_nvs_clear(PROTOCORE_SSH_HOST_KEY_NS);
+    SshRsa.load_pubkey(protocore_ssh_rsa_span());
+    TEST_ASSERT_FALSE(ssh_host_pubkey.loaded);
+    TEST_ASSERT_TRUE(sha256);
+    TEST_ASSERT_TRUE(sha512);
+    TEST_ASSERT_EQUAL_size_t(sizeof(SSH_RSA_BLOB), ks_len);
+    TEST_ASSERT_EQUAL_MEMORY(SSH_RSA_BLOB, ks, ks_len);
+}
+
+// With no memory for the work on a public key, the setter of a host key changes nothing.
+void test_a_full_pool_sets_no_host_key(void)
+{
+    static const uint8_t FIRST[32] = {0x21u};
+    static const uint8_t SECOND[32] = {0x22u};
+    static const SshHostkeyAlg ALGS[2] = {SSH_HOSTKEY_ED25519, SSH_HOSTKEY_ECDSA_NISTP256};
+    static uint8_t s_before[2][256];
+    static void *s_cells[512];
+    size_t before_len[2];
+    const uint8_t *ks = NULL;
+    size_t ks_len = 0u;
+    protocore_ssh_hostkey_ed25519_set(FIRST);
+    protocore_ssh_hostkey_ecdsa_set(FIRST);
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        TEST_ASSERT_TRUE(reply_verifies(ALGS[k], &ks, &before_len[k]));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_before[k], .src = ks, .bytes = before_len[k]);
+    }
+    size_t taken = 0u;
+    for (size_t size = 65536u; size >= 256u; size /= 2u)
+    {
+        for (void *cell = protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner());
+             cell != NULL && taken < 511u;
+             cell = protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner()))
+        {
+            s_cells[taken] = cell;
+            taken++;
+        }
+    }
+    protocore_ssh_hostkey_ed25519_set(SECOND);
+    protocore_ssh_hostkey_ecdsa_set(SECOND);
+    while (taken > 0u)
+    {
+        taken--;
+        protocore_secure_guard()->buf_release(s_cells[taken], protocore_secure_owner());
+    }
+    for (size_t k = 0u; k < 2u; k++)
+    {
+        TEST_ASSERT_TRUE(reply_verifies(ALGS[k], &ks, &ks_len));
+        TEST_ASSERT_EQUAL_size_t(before_len[k], ks_len);
+        TEST_ASSERT_EQUAL_MEMORY(s_before[k], ks, ks_len);
     }
 }
 

@@ -471,8 +471,8 @@ typedef struct
 /**
  * @brief Per-connection SSH binary packet state.
  *
- * In ssh_pool[] (BSS), with one entry for each SSH connection. Key material is in ssh_keys[] - a separate BSS symbol to
- * prevent linear overflow from packet buffers into key material.
+ * The entry has the counters, the lengths, and pointers. Each octet of a packet is in the span of the connection, in
+ * secure storage.
  */
 typedef struct
 {
@@ -520,7 +520,7 @@ typedef struct
     uint8_t *crypto_work;
 } SshPacketState;
 
-/** @brief Static packet state pool (BSS). One entry for each SSH connection. */
+/** @brief The packet state, one entry for each SSH connection. */
 extern SshPacketState ssh_pkt[MAX_SSH_CONNS];
 
 /**
@@ -739,9 +739,8 @@ static inline uint8_t ssh_mac_len(uint8_t mac_mode)
 /**
  * @brief AES-256-CTR + HMAC-SHA2-256 session keys for one SSH connection.
  *
- * This struct occupies a separate BSS symbol (ssh_keys[]) from the packet
- * receive buffer (ssh_pool[].pkt_buf). See the security model at the top
- * of this file for why that separation matters.
+ * The struct has the modes, and pointers. Each key is in the kmt region of the span of the connection, in secure
+ * storage, and ssh_conn_wipe() wipes that span when the connection ends.
  *
  * Key derivation follows RFC 4253 §7.2. After the DH exchange hash H and K are available, the step derives six values:
  *
@@ -939,7 +938,14 @@ static inline void ssh_dh_wipe(uint8_t i)
     }
 }
 
-/** @brief Send DISCONNECT with the no-more-auth-methods reason, then drop. */
+/**
+ * @brief Wipe all that connection @p i has: its keys, its span, its session and its compression streams.
+ *
+ * The span holds each octet of its packets, of the messages that wait, and of its key exchange. The connection must
+ * have its storage. The end of each connection calls this before it gives the entry back.
+ */
+void ssh_conn_wipe(uint8_t i);
+
 /**
  * @brief Build an SSH_MSG_DISCONNECT payload (RFC 4253 sec 11.1).
  *

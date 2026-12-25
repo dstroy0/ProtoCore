@@ -16,6 +16,7 @@
 #include "network_drivers/presentation/ssh/client/client.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/network/network.h"
+#include "network_drivers/presentation/ssh/ssh.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #if PROTOCORE_ENABLE_SSH_ZLIB
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
@@ -355,7 +356,7 @@ static void test_a_refused_login_stops_the_client(void)
 }
 
 // RFC 4253 sec 11.1: after an SSH_MSG_DISCONNECT, an end must not accept data. The KEXDH_REPLY behind it arrives in the
-// same read, before the keys. The client must not handle it, because it holds no pin then.
+// same read, before the keys. The client must not handle it.
 static void test_a_message_behind_a_disconnect_is_not_handled(void)
 {
     // Each packet has 32 octets: packet_length, padding_length, the payload and the padding (sec 6)
@@ -373,7 +374,8 @@ static void test_a_message_behind_a_disconnect_is_not_handled(void)
     protocore_worker_set_self(PROTOCORE_GHOST_WORKER_SLOT);
     SshClient.poll(protocore_ssh_client_span());
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
-    TEST_ASSERT_EQUAL_INT(SSH_PHASE_DH_INIT, ssh_sess[CLIENT_SLOT].phase);
+    size_t id_len = 0u;
+    TEST_ASSERT_NULL(ssh_session_id(CLIENT_SLOT, &id_len));
 }
 
 // The client sends @p count login requests to the server in one write. Each one asks for a key with no signature
@@ -1202,6 +1204,37 @@ static void test_the_last_octets_go_before_the_end(void)
     TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
 }
 
+// No octet of the span, of the session and of the compression streams of @p slot stays after the end of its connection.
+static void nothing_stays_in(uint8_t slot)
+{
+    TEST_ASSERT_EACH_EQUAL_HEX8(0, Ssh.conn_slot(protocore_ssh_span(), slot), SSH_SLOT_BORROW);
+    TEST_ASSERT_EACH_EQUAL_HEX8(0, &ssh_sess[slot], sizeof(SshSession));
+    TEST_ASSERT_EQUAL_size_t(0, ssh_pkt[slot].rx_len);
+}
+
+// The span of a connection has the plaintext of its packets and each secret of its key exchange. The end of the
+// connection wipes it in both roles. The program ends the first client, and a message of the server ends the second
+// one.
+static void test_the_end_of_a_connection_leaves_no_octet_of_it(void)
+{
+    open_the_tunnel();
+    SshClient.end(protocore_ssh_client_span());
+    nothing_stays_in(CLIENT_SLOT);
+    host_peer_close(s_to_server);
+    server_pass();
+    server_pass();
+    nothing_stays_in(SERVER_SLOT);
+
+    tearDown();
+    setUp();
+    static const uint8_t GOODBYE[13] = {SSH_MSG_DISCONNECT, 0, 0, 0, 11};
+    open_the_tunnel();
+    server_sends(GOODBYE, sizeof(GOODBYE));
+    relay_pass();
+    TEST_ASSERT_EQUAL(PROTOCORE_SSH_CLIENT_FAILED, client_state());
+    nothing_stays_in(CLIENT_SLOT);
+}
+
 // At power-up each octet of the client state is zero, and 0 is a valid number of a connection and of an SSH entry. Here
 // another module holds both. The start of the client does not close that connection. It does not take the entry, and it
 // does not wipe the keys in it.
@@ -1661,6 +1694,7 @@ int main(void)
     RUN_TEST(test_a_failed_re_exchange_ends_the_client);
     RUN_TEST(test_the_last_octets_go_before_the_end);
     RUN_TEST(test_the_first_start_takes_nothing_from_another_module);
+    RUN_TEST(test_the_end_of_a_connection_leaves_no_octet_of_it);
     RUN_TEST(test_a_configuration_with_a_part_missing_does_not_start);
     RUN_TEST(test_a_forwarded_open_with_no_free_connection_is_refused);
     RUN_TEST(test_an_empty_exchange_value_ends_the_client);

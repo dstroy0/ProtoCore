@@ -272,14 +272,9 @@ static void net_close(uint8_t conn_slot)
         SshConnection.forward_reset(
             protocore_ssh_connection_span()); // close any forwarded TCP sockets this connection owned
 #endif
-        // Zero all key material and session state of this connection. The span holds every byte that
-        // the connection used. Thus one wipe of it covers all four regions in one pass.
-        ssh_keymat_wipe(j);
+        ssh_conn_wipe(j);
         SshAuthV.slot = j;
         SshAuth.reset(protocore_ssh_auth_span());
-        uint8_t *ssh_ptr = Ssh.conn_slot(protocore_ssh_span(), j);
-        mmgr_buf_zero(ssh_ptr, SSH_SLOT_BORROW);
-        mmgr_buf_zero(&ssh_sess[j], sizeof(SshSession));
         SshNetworkV.ssh_slot = j;
         SshNetwork.release(protocore_ssh_network_span());
     }
