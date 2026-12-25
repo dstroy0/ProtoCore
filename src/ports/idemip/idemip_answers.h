@@ -247,7 +247,8 @@ extern "C"
     protocore_pcb *protocore_net_listen(protocore_pcb *p, uint8_t backlog);
     protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip *a, uint16_t port,
                                             protocore_net_connect_fn fn);
-    protocore_net_err protocore_net_close(protocore_pcb *p);
+    // The octets of each earlier write go first. Where the stack has no room for the FIN, a later pass sends it.
+    void protocore_net_close(protocore_pcb *p);
     void protocore_net_abort(protocore_pcb *p);
     void protocore_net_arg(protocore_pcb *p, void *arg);
     void protocore_net_on_recv(protocore_pcb *p, protocore_net_recv_fn fn);

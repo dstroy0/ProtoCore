@@ -1817,8 +1817,9 @@ These are the indication points that a control center sends as MMS Reads, on `se
 ## idemIP
 
 The idemIP stack, under the transport. `src/ports/idemip`
-runs the units of idemIP over each interface. It holds each TCP connection with the timer of RFC 6298 and
-the fast retransmission of RFC 5681. It answers each `protocore_net_*` call of the transport: TCP listen,
+runs the units of idemIP over each interface. idemIP runs each TCP connection.
+A connection has the timer of RFC 6298, the loss recovery of RFC 6675 and the congestion control of RFC 9438. The port answers each `protocore_net_*` call of
+the transport: TCP listen,
 accept, connect, write and close, UDP bind, receive and send, and IGMP join and leave.
 
 The first call that needs the stack starts the task that runs it. The counts

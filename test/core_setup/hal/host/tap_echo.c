@@ -93,22 +93,10 @@ static void tap_echo_gap(void)
     protocore_platform_wait_ms(1u);
 }
 
-// Closes connection @p c, and frees its entry. A close that finds no room to queue its FIN reports ERR_MEM and changes
-// nothing. The next sent callback then tries again, when the peer acknowledged a segment
-// and its entry is free. Each other refusal aborts the connection.
+// Closes connection @p c, and frees its entry. The stack sends the FIN behind each octet of the service.
 static void tap_echo_close(TapEchoConn *c)
 {
-    const protocore_net_err closed = protocore_net_close(c->pcb);
-    if (closed == PROTOCORE_NET_ERR_MEM)
-    {
-        return;
-    }
-    if (closed != PROTOCORE_NET_OK)
-    {
-        protocore_net_arg(c->pcb, NULL);
-        protocore_net_abort(c->pcb);
-    }
-    // A close that took the FIN gave the block its callbacks back. Thus the entry is free.
+    protocore_net_close(c->pcb);
     c->pcb = NULL;
 }
 

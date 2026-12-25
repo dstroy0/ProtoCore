@@ -379,8 +379,8 @@ void test_the_source_is_in_a_prefix_of_the_next_hop(void)
 #define ND6_PATH_WRITE 1400u
 
 // One write of ND6_PATH_WRITE octets over IPv6, on a path of ND6_PATH_MTU octets. Each Packet Too Big adds
-// @p quote_shift to the sequence number that it quotes.
-static void write_on_a_narrow_path(uint32_t quote_shift)
+// @p quote_shift to the sequence number that it quotes. The peer then runs for @p run_ms.
+static void write_on_a_narrow_path(uint32_t quote_shift, uint32_t run_ms)
 {
     static const uint8_t text[ND6_PATH_WRITE];
     TEST_ASSERT_TRUE(host_peer_ipv6_up(NULL));
@@ -391,24 +391,25 @@ static void write_on_a_narrow_path(uint32_t quote_shift)
     (void)host_peer_tcp_text_max();
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(pcb, text, (uint16_t)ND6_PATH_WRITE, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(pcb));
-    host_peer_advance(5000u);
+    host_peer_advance(run_ms);
     TEST_ASSERT_TRUE(host_peer_too_bigs() >= 1u);
 }
 
 // RFC 8201 sec 4: a Packet Too Big lowers the path MTU, and TCP sends the dropped octets again in segments that fit.
 void test_a_packet_too_big_lowers_the_segment_size(void)
 {
-    write_on_a_narrow_path(0u);
+    write_on_a_narrow_path(0u, 5000u);
     host_peer_path_mtu(0u, 0u);
     TEST_ASSERT_EQUAL_UINT(ND6_PATH_WRITE, tcp_captured_len());
     TEST_ASSERT_TRUE(host_peer_tcp_text_max() <= ND6_PATH_MTU - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN);
 }
 
 // RFC 5927 sec 4.1: a message that quotes a sequence number out of the window has no effect. Thus no segment gets
-// shorter, and the write reaches the peer when the path has no limit.
+// shorter, and the write reaches the peer when the path has no limit. The path is narrow for less than one
+// retransmission time, because RFC 4821 sec 7.7 makes the segments shorter after more losses.
 void test_a_packet_too_big_that_quotes_no_sent_octet_is_ignored(void)
 {
-    write_on_a_narrow_path(0x40000000u);
+    write_on_a_narrow_path(0x40000000u, 500u);
     TEST_ASSERT_EQUAL_UINT(0u, tcp_captured_len());
     host_peer_path_mtu(0u, 0u);
     host_peer_advance(20000u);
@@ -426,6 +427,8 @@ void test_an_acknowledgment_has_the_traffic_class_of_its_connection(void)
     pcb->tos = 0xB8u;
     pcb->ttl = 33u;
     TEST_ASSERT_EQUAL_UINT(1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u));
+    // RFC 9293 sec 3.8.6.3 SHLD-18: the acknowledgment of one short segment has a delay.
+    host_peer_advance(IDEMIP_TCP_DELACK_MS);
     TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));
     const HostPeerMarks marks = host_peer_control_marks();
     TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);

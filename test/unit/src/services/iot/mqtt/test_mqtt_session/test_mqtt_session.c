@@ -1020,7 +1020,7 @@ void test_a_queue_with_no_room_for_a_ping_ends_the_session(void)
 void test_a_refused_send_stays_in_the_queue(void)
 {
     session_up();
-    TEST_ASSERT_TRUE(host_peer_segments(host_peer_stack_pcb(g_conn), 0u));
+    TEST_ASSERT_TRUE(host_peer_room(host_peer_stack_pcb(g_conn), 0u));
     tcp_capture_reset();
     TEST_ASSERT_TRUE(publish("t", "x", 1u, 0));
     Mqtt.loop(work());

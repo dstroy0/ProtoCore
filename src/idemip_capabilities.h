@@ -78,11 +78,10 @@
 #define IDEMIP_TCP_OOSEQ_SEGS 2u
 #endif
 
-// The port reads no deadline of a delayed acknowledgment. RFC 9293 sec 3.8.6.3 MUST-40 holds the delay below 0.5
-// seconds. Thus each data segment gets its acknowledgment in the pass that takes it, and one acknowledgment covers a
-// batch.
-#ifndef IDEMIP_TCP_DELACK_MS
-#define IDEMIP_TCP_DELACK_MS 0u
+// TcpOut builds each segment in one buffer: 60 octets for the longest header, and the 1460 octets of data that an
+// Ethernet frame takes. A smaller buffer makes each segment smaller.
+#ifndef IDEMIP_TCP_OUT_SEG_BYTES
+#define IDEMIP_TCP_OUT_SEG_BYTES (60u + 1460u)
 #endif
 
 // A UDP block of ProtoCore takes both IP versions. Each block thus holds one entry of idemIP for each version, and 8

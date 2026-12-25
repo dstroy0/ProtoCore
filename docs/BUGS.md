@@ -206,8 +206,26 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **What happens:** a peer sends one segment, and the application does not read it or answer it at once. No
   acknowledgment goes out. Thus the peer sends the segment again until the application does so.
 - **Root cause:** idemIP gives the time at which a delayed acknowledgment must go, and the adapter did not read it.
-- **Fix:** the adapter sets the delay to 0, and the acknowledgment goes in the pass that takes the segment. RFC 9293 sec
-  3.8.6.3 has a limit of 0.5 seconds. `test_a_segment_with_no_data_has_the_marks_of_its_connection` covers it.
+- **Fix:** idemIP runs the timer of each connection, and it sends the acknowledgment at its time. RFC 9293 sec 3.8.6.3
+  has a limit of 0.5 seconds. `test_an_acknowledgment_has_the_traffic_class_of_its_connection` covers it.
+
+## The receive window of a TCP connection opens by a few bytes at a time
+
+- **Status:** FIXED 2026-12-25. A read of the idemIP adapter against RFC 9293 sec 3.8.6.2.2 found it.
+- **What happens:** an application reads a few bytes from a full connection. The next segment tells the peer of that
+  small window. Thus the peer sends its data in small segments, and the transfer is slow.
+- **Root cause:** the adapter gave each byte back to the window at once. MUST-39 of RFC 9293 holds the window until it can
+  open by half of the buffer or by one full segment.
+- **Fix:** idemIP opens the window by that rule. `test_window_reopens_by_exactly_the_bytes_consumed` covers it.
+
+## Data that arrives after a close gets no answer
+
+- **Status:** FIXED 2026-12-25. A read of the idemIP adapter against RFC 9293 sec 3.6.1 found it.
+- **What happens:** the application closes a connection, and the peer still sends data. Nobody reads that data, and the
+  peer never learns of the loss.
+- **Root cause:** the adapter dropped the data with no RST segment.
+- **Fix:** the adapter ends the connection with an RST segment, as SHLD-3 of RFC 9293 asks.
+  `test_data_after_a_close_draws_a_reset` covers it.
 
 ## A TCP connection over IPv6 stops on a path with a small MTU
 

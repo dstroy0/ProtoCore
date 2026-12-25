@@ -163,7 +163,7 @@ void test_open_closes_the_slot_when_no_control_block_is_available(void)
     TEST_ASSERT_FALSE(TcpClientV.ok);
     for (size_t i = 0u; i < taken; i++)
     {
-        (void)protocore_net_close(held[i]);
+        protocore_net_close(held[i]);
     }
 }
 
@@ -352,13 +352,14 @@ void test_arrival_alone_reopens_no_window(void)
     TEST_ASSERT_EQUAL_UINT(64, TcpClientV.n);
 }
 
-// It reopens on the read, by exactly what the read took.
+// It reopens on the read, by exactly what the read took. RFC 9293 sec 3.8.6.2.2 MUST-39: the window stays where it is
+// until it can open by half of the buffer. Thus a small read alone opens nothing.
 void test_the_window_reopens_by_exactly_what_was_read(void)
 {
     int cid = open_to(0x0A000005u, 80, 1000);
     const int conn = peer_end(80);
     const uint32_t open_wnd = host_peer_window(conn);
-    TEST_ASSERT_EQUAL_UINT(200, host_peer_send(conn, g_payload, 200));
+    TEST_ASSERT_EQUAL_UINT(512, host_peer_send(conn, g_payload, 512));
 
     uint8_t got[70];
     TcpClientV.cid = cid;
@@ -366,11 +367,11 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
     TcpClientV.io.cap = sizeof(got);
     TcpClient.read(protocore_tcp_client_span());
     TEST_ASSERT_EQUAL_UINT(70, TcpClientV.n);
-    TEST_ASSERT_EQUAL_UINT32(open_wnd - 200u + 70u, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(open_wnd - 512u, host_peer_window(conn));
 
     TcpClientV.cid = cid;
     TcpClient.available(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_UINT(130, TcpClientV.n); // the rest still charged
+    TEST_ASSERT_EQUAL_UINT(442, TcpClientV.n); // the rest still charged
 
     size_t drained = 70;
     for (;;)
@@ -385,7 +386,7 @@ void test_the_window_reopens_by_exactly_what_was_read(void)
         }
         drained += TcpClientV.n;
     }
-    TEST_ASSERT_EQUAL_UINT(200, drained);
+    TEST_ASSERT_EQUAL_UINT(512, drained);
     TEST_ASSERT_EQUAL_UINT32(open_wnd, host_peer_window(conn)); // reopened == consumed, exactly
 }
 
@@ -545,19 +546,21 @@ void test_close_unwires_the_stack_callbacks(void)
     TEST_ASSERT_NULL(pcb->arg);
 }
 
-// A close that the stack cannot queue uses a reset, and does not leak the block.
-void test_close_falls_back_to_a_reset(void)
+// RFC 9293 sec 3.10.4 CLOSE: the FIN goes behind each octet that the client wrote, also where the send storage is full.
+void test_a_close_with_a_full_storage_sends_the_fin_later(void)
 {
     int cid = open_to(0x0A000005u, 80, 1000);
     protocore_pcb *pcb = wired_pcb(80);
     TEST_ASSERT_NOT_NULL(pcb);
-    // The connection takes each send segment of the stack, and the peer acknowledges none. The FIN of the close then
-    // finds none.
-    TEST_ASSERT_TRUE(host_peer_segments(pcb, 0u));
+    const int conn = peer_end(80);
+    TEST_ASSERT_TRUE(host_peer_room(pcb, 0u));
     int aborts_before = mock_abort_call_count();
     TcpClientV.cid = cid;
     TcpClient.close(protocore_tcp_client_span());
-    TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
+    host_peer_hold(conn, EMBED_FALSE);
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
+    TEST_ASSERT_EQUAL_INT(aborts_before, mock_abort_call_count());
 }
 
 // Two closes are safe, because the second call finds the connection already back in the pool.

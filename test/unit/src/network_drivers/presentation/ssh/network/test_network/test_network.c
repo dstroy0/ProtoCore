@@ -470,14 +470,6 @@ void test_a_packet_waits_for_the_send_window(void)
     a_full_socket_keeps_the_packet(conn);
 }
 
-// The window can have room while the stack has no segment left. The stack then refuses the write, and the packet waits.
-void test_a_packet_waits_for_a_segment_of_the_stack(void)
-{
-    const int conn = stream_open();
-    TEST_ASSERT_TRUE(host_peer_segments(stream_pcb(), 0u));
-    a_full_socket_keeps_the_packet(conn);
-}
-
 // The drain sends the part of a packet that the window takes, and the rest on a later pass.
 void test_the_drain_sends_a_packet_in_parts(void)
 {

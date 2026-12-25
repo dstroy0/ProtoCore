@@ -238,16 +238,31 @@ void test_the_rate_of_port_unreachable_has_a_limit(void)
     TEST_ASSERT_EQUAL_UINT(sent + 1u, host_peer_icmp4().count);
 }
 
+// A receive callback that takes the octets, and gives no window back for them.
+static protocore_net_err take_text(void *arg, protocore_pcb *pcb, protocore_pbuf *p, protocore_net_err err)
+{
+    (void)arg;
+    (void)pcb;
+    (void)err;
+    protocore_net_pbuf_free(p);
+    return PROTOCORE_NET_OK;
+}
+
 // RFC 9293 sec 3.9.1.9 MUST-48: the application names the TOS of the segments of a connection. The transport writes it
 // and the TTL into the block of the connection at any time. The acknowledgment, the window update and the reset have
 // them, as the segments with data do.
 void test_a_segment_with_no_data_has_the_marks_of_its_connection(void)
 {
+    // RFC 9293 sec 3.8.6.2.2: a window update needs half of the buffer. Thus the peer sends more octets than that.
+    static uint8_t text[600];
     protocore_pcb *const pcb = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(pcb);
+    protocore_net_on_recv(pcb, take_text);
     pcb->tos = 0xB8u;
     pcb->ttl = 33u;
-    TEST_ASSERT_EQUAL_UINT(1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u));
+    TEST_ASSERT_EQUAL_UINT(sizeof(text), host_peer_send(host_peer_conn_of(pcb), text, sizeof(text)));
+    // RFC 9293 sec 3.8.6.3 SHLD-18: the acknowledgment of one short segment has a delay.
+    host_peer_advance(IDEMIP_TCP_DELACK_MS);
     TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));
     HostPeerMarks marks = host_peer_control_marks();
     TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);
@@ -256,7 +271,7 @@ void test_a_segment_with_no_data_has_the_marks_of_its_connection(void)
     // A TTL of 0 names no value. Thus the segment has the default of the stack.
     pcb->tos = 0x28u;
     pcb->ttl = 0u;
-    protocore_net_recved(pcb, 1u);
+    protocore_net_recved(pcb, sizeof(text));
     marks = host_peer_control_marks();
     TEST_ASSERT_EQUAL_HEX8(0x28u, marks.tos);
     TEST_ASSERT_EQUAL_UINT8(IDEMIP_IP_DEFAULT_TTL, marks.ttl);

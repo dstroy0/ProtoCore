@@ -3180,32 +3180,6 @@ void test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one(void)
 #endif
 }
 
-// The stack can refuse a write while the store of the socket has room, because its segments are all in use. The octets
-// of the client wait, and they go out after the target acknowledges.
-void test_sec5_2_a_refused_write_to_a_target_loses_no_octet(void)
-{
-#if PROTOCORE_SSH_PORT_FORWARD
-    const int ch = rfwd_bridge_pending();
-    TEST_ASSERT_TRUE(ch >= 0);
-    TEST_ASSERT_EQUAL_INT(0, rfwd_answer(ch, EMBED_TRUE));
-    ssh_sess[0].authed = EMBED_TRUE;
-    ssh_sess[0].held_len = 0u;
-    TEST_ASSERT_TRUE(host_peer_segments(pool_entry_of(rfwd_conn)->pcb, 0u));
-    const uint32_t before = host_peer_rcv_nxt(rfwd_conn);
-    TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));
-    connection_poll();
-    TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(rfwd_conn));
-    host_peer_hold(rfwd_conn, EMBED_FALSE);
-    host_peer_pump();
-    connection_poll();
-    TEST_ASSERT_EQUAL_UINT32_MESSAGE(before + 3u, host_peer_rcv_nxt(rfwd_conn), "octets of the client are lost");
-    ssh_sess[0].authed = EMBED_FALSE;
-    rfwd_bridge_end();
-#else
-    TEST_IGNORE_MESSAGE("the build has no port forward");
-#endif
-}
-
 #if PROTOCORE_SSH_PORT_FORWARD
 // Take the whole temporary tier of the plaintext cellblock, but @p room octets of it. The caller gives it back.
 static void *arena_hog(size_t room)
@@ -3707,34 +3681,12 @@ void test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel(void)
 #endif
 }
 
-// The stack can refuse a write to a dialed target while its store has room. The octets then wait for a later pass. An
-// accepted socket that the peer reset has no room, and the octets go nowhere.
-void test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room(void)
+// An accepted socket that the peer reset takes no octet. The octets of the client go nowhere, and none waits.
+void test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere(void)
 {
 #if PROTOCORE_SSH_PORT_FORWARD
-    stream_claim();
-    SshForward.begin(NULL);
-    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));
-    host_peer_pump();
     ssh_sess[0].authed = EMBED_TRUE;
     ssh_sess[0].held_len = 0u;
-    const int target = host_peer_conn_to(8080u);
-    TEST_ASSERT_TRUE(host_peer_segments(host_peer_stack_pcb(target), 0u));
-    const uint32_t before = host_peer_rcv_nxt(target);
-    TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(0, 3u));
-    TEST_ASSERT_NOT_EQUAL_UINT16_MESSAGE(0u, ssh_sess[0].held_len, "the octets do not wait");
-
-    // A message that is larger than the room for the messages that wait ends the connection.
-    static uint8_t message[PROTOCORE_SSH_HELD_CAP];
-    ssh_sess[0].held_len = 0u;
-    message[0] = SSH_MSG_CHANNEL_DATA;
-    wr_u32(message + 1, 0u);
-    wr_u32(message + 5, 3u);
-    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)));
-    TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(target));
-    host_peer_hold(target, EMBED_FALSE);
-    rfwd_bridge_end();
-
     SshConnectionV.chan.slot = 0;
     SshConnection.channel_init(protocore_ssh_connection_span());
     const int ch = rfwd_bridge_pending();

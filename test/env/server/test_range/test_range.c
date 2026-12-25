@@ -338,8 +338,7 @@ void test_file_send_backpressure_resumes_across_polls()
 
 void test_file_send_write_fails_then_retries()
 {
-    // A body of more than one MSS. A short write joins the last unsent segment. Thus the head and the first part of the
-    // body share one segment, and the next part needs a segment of its own.
+    // A body of more octets than the room that the send storage has.
     static char large[3001];
     for (size_t i = 0; i < 3000u; i++)
     {
@@ -348,9 +347,8 @@ void test_file_send_write_fails_then_retries()
     large[3000] = '\0';
     TEST_ASSERT_TRUE(lfsm_write_text("/data.bin", large));
 
-    // RFC 9293 sec 3.10.2: a SEND that finds no queue space fails with "insufficient resources". The stack has one
-    // segment left. The head and the first part of the body take it, and the write of the next part finds none.
-    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 1u));
+    // The send storage has room for the head and for the first part of the body. The next part finds none.
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, RESP_HDR_BUF_SIZE + 100u));
     request(NULL);
     const char *r = tcp_captured();
     TEST_ASSERT_NOT_NULL(
