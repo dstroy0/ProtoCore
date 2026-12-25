@@ -153,14 +153,6 @@ void host_peer_stall(int conn, embed_bool stall);
  */
 embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room);
 
-/**
- * @brief Leave @p left segments free in the TCB of @p pcb. The call takes the others with one-octet writes, and the
- * peer holds its ACK of them back, until host_peer_hold() stops the hold. The capture does not take the writes.
- *
- * @return EMBED_TRUE where the TCB has @p left segments free now
- */
-embed_bool host_peer_segments(protocore_pcb *pcb, uint16_t left);
-
 /** @brief The octets of data and of SYN and FIN that the peer sent on connection @p conn and the stack did not ACK. */
 uint32_t host_peer_unacked(int conn);
 

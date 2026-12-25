@@ -7,8 +7,8 @@
  *
  * idemIP decides, and this file acts. Dispatch reads each received frame and reports what it decided. The stack
  * task calls the callback of the control block, and gives the descriptor back. The send path takes the octets of a
- * write into the send storage of the TCB and queues them on TcpPcb. TcpOut decides when a segment goes out and builds
- * it. Output of idemIP takes the segment, and it does each step from there to the frames in the ring.
+ * write into the send storage of the TCB. TcpOut runs the connection: it opens and closes it, runs its timers, and
+ * builds each segment. Output of idemIP takes the segment, and it does each step from there to the frames in the ring.
  *
  * Only the stack task touches a cell of idemIP. A call from another task goes through protocore_net_call_marshal.
  */
@@ -102,19 +102,10 @@ EMBED_BEGIN_DECLS
 /** @brief The octets of each buffer that protocore_net_pbuf_alloc gives out. idemip_net.h holds their count. */
 #define PROTOCORE_NET_PBUF_BYTES (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN - IDEMIP_UDP_HDR_LEN)
 
-/** @brief The MSS that a SYN of this end announces: the Ethernet payload less the IPv4 and TCP headers. */
-#define NET_MSS ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN - IDEMIP_TCP_HDR_LEN))
-
-/** @brief The MSS over IPv6: the Ethernet payload less the IPv6 and TCP headers (RFC 8200 sec 8.3). */
-#define NET_MSS6 ((uint16_t)(IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV6_HDR_LEN - IDEMIP_TCP_HDR_LEN))
-
 /** @brief The longest message that this file builds for Output: an Ethernet payload with no IPv4 header. */
 #define NET_MESSAGE_BYTES (IDEMIP_ETH_MAX_PAYLOAD - IDEMIP_IPV4_HDR_LEN)
 EMBED_STATIC_ASSERT(IDEMIP_OUTPUT_BYTES >= IDEMIP_ETH_MAX_PAYLOAD,
                     "a row of Output has the largest datagram of this file");
-
-/** @brief The MSS that RFC 9293 sec 3.7.1 assumes when the peer announces none. */
-#define NET_MSS_DEFAULT 536u
 
 /** @brief The octets of one DHCP message: the 576 octets of RFC 2131 sec 2, less the IPv4 and UDP headers. */
 #define NET_DHCP_MSG_BYTES (576u - IDEMIP_IPV4_HDR_LEN - IDEMIP_UDP_HDR_LEN)
@@ -168,18 +159,16 @@ enum
     NET_PCB_CLOSED,   ///< the transport closed it. The TCB finishes the close, and no callback runs.
 };
 
-/** @brief The send storage of one TCB. The segments of its queue name octets in it. */
+/** @brief The send storage of one TCB. TcpOut copies no octets, and its queue names the octets here. */
 typedef struct
 {
     uint8_t octets[PROTOCORE_NET_SND_BYTES];
-    uint16_t used;         ///< the octets written since the storage went empty
-    uint16_t acked;        ///< the octets of those that the peer acknowledged
-    uint32_t write_seq;    ///< the sequence number of the next octet a write queues
-    uint32_t rtt_start_ms; ///< the time that the timed segment went out (RFC 6298 sec 2)
-    embed_bool rtt_timing; ///< the TCB times a segment for a round-trip sample, at TcpPcbCtl::rtseq
-    embed_bool nodelay;    ///< the Nagle algorithm is off (RFC 9293 sec 3.7.4 MUST-17)
-    embed_bool fin_wait;   ///< CLOSE came in ESTABLISHED or SYN-RECEIVED: FIN-WAIT-1 of RFC 9293 sec 3.10.4
-    uint16_t resend_mss;   ///< the MSS of the part that went again for a Datagram Too Big, 0 for none
+    uint32_t first_seq;     ///< the sequence number of the first octet
+    uint16_t used;          ///< the octets written since the storage went empty
+    uint16_t given;         ///< the octets of those that the queue of TcpOut has
+    uint16_t acked;         ///< the octets of those that the peer acknowledged
+    embed_bool nodelay;     ///< the Nagle algorithm is off (RFC 9293 sec 3.7.4 MUST-17)
+    embed_bool close_waits; ///< the user closed the connection, and TcpOut does not have the CLOSE yet
 } NetSend;
 
 /** @brief One buffer that protocore_net_pbuf_alloc gave out. */
@@ -606,6 +595,7 @@ static embed_bool net_bind_shared(const NetUnits *u)
     TickIo *const ti = IDEMIP_TICK_IO(u->tick);
     ti->bind_args.dispatch = u->dispatch;
     ti->bind_args.output = u->output;
+    ti->bind_args.tcp_out = u->tcp_out;
     ti->bind_args.timeouts = u->timeouts;
     ti->bind_args.stats = u->stats;
     ti->bind_args.arp = u->arp;
@@ -823,129 +813,10 @@ static embed_bool net_tcb_load(struct IdemipNetStorage *n, uint16_t tcb)
     return tp->status == IDEMIP_OK;
 }
 
-// Stores the operand block of TcpPcb back to TCB @p tcb.
-static void net_tcb_store(struct IdemipNetStorage *n, uint16_t tcb)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    tp->pcb_args.index = tcb;
-    TcpPcb.store(n->u.tcp_pcb);
-}
-
-// Copies the variables, the control state and the state of the loaded TCB into the operand block of TcpOut.
-static void net_out_load(struct IdemipNetStorage *n)
-{
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    to->vars = tp->vars;
-    to->ctl = tp->ctl;
-    to->state = tp->state;
-}
-
-// Copies what TcpOut changed back into the operand block of TcpPcb, for a store.
-static void net_out_keep(struct IdemipNetStorage *n)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    const TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    tp->vars = to->vars;
-    tp->ctl = to->ctl;
-}
-
-// The MSS that the segments of the loaded TCB carry: what the peer announced, or the RFC 9293 default.
-static uint16_t net_mss(struct IdemipNetStorage *n)
-{
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    const uint16_t mss = tp->ctl.mss;
-    // RFC 9293 sec 3.7.1: the effective MSS takes the path MTU, less the IP and TCP headers. Output gives the MTU of
-    // the interface, or the lower estimate of RFC 1191 or RFC 8201.
-    const embed_bool v6 = (embed_bool)(tp->info.ip_version == 6u);
-    uint16_t own = v6 ? NET_MSS6 : NET_MSS;
-    OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
-    oi->now_ms = n->now_ms;
-    if (v6)
-    {
-        oi->path6_args =
-            (OutputPath6Args){.dst = tp->info.remote_ip, .src = tp->info.local_ip, .netif = IDEMIP_OUTPUT_NETIF_ANY};
-        Output.path6(n->u.output);
-    }
-    else
-    {
-        oi->path4_args = (OutputPath4Args){.dst = net_ip4_word(tp->info.remote_ip),
-                                           .src = net_ip4_word(tp->info.local_ip),
-                                           .netif = IDEMIP_OUTPUT_NETIF_ANY};
-        Output.path4(n->u.output);
-    }
-    // Explicit cast narrows the sum, which is 60 at most
-    const uint16_t headers = (uint16_t)((v6 ? IDEMIP_IPV6_HDR_LEN : IDEMIP_IPV4_HDR_LEN) + IDEMIP_TCP_HDR_LEN);
-    if (oi->status == IDEMIP_OK && oi->mtu > headers && (uint16_t)(oi->mtu - headers) < own)
-    {
-        // Explicit cast narrows the difference, which the test above holds below the MSS of the link
-        own = (uint16_t)(oi->mtu - headers);
-    }
-    const uint16_t announced = mss != 0u ? mss : (uint16_t)NET_MSS_DEFAULT;
-    return announced < own ? announced : own;
-}
-
-// Gives the segment that TcpOut built in the message buffer to Output. RFC 1191 sec 3: TCP runs Path MTU Discovery.
-// Thus its IPv4 datagrams have DF set. The Hop Limit of IPv6 is CurHopLimit (RFC 4861 sec 6.3.2), and the TTL of a
-// block names IPv4 alone.
-static embed_bool net_tcp_segment(struct IdemipNetStorage *n, uint8_t tos, uint8_t ttl)
-{
-    const TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    const TcpOutBuildArgs *const b = &to->build_args;
-    if (b->ip_version == 6u)
-    {
-        return net6_send(n, (OutputSend6Args){.dst = b->remote_ip,
-                                              .src = b->local_ip,
-                                              .payload_len = to->res.built,
-                                              .proto = IDEMIP_IP6_NH_TCP,
-                                              .traffic_class = tos});
-    }
-    return net_ip4_send(n, (OutputSend4Args){.dst = net_ip4_word(b->remote_ip),
-                                             .src = net_ip4_word(b->local_ip),
-                                             .payload_len = to->res.built,
-                                             .proto = IDEMIP_IP4_PROTO_TCP,
-                                             .tos = tos,
-                                             .ttl = ttl,
-                                             .df = EMBED_TRUE});
-}
-
-// Builds one segment of the loaded TCB, and sends it. False where it did not go.
-static embed_bool net_tcp_send(struct IdemipNetStorage *n, uint32_t seq, uint32_t ack, uint8_t flags,
-                               const uint8_t *data, uint16_t len, uint8_t tos, uint8_t ttl)
-{
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    TcpOutBuildArgs *const b = &to->build_args;
-    const embed_bool v6 = (embed_bool)(tp->info.ip_version == 6u);
-    *b = (TcpOutBuildArgs){0};
-    b->buf = n->message;
-    b->cap = NET_MESSAGE_BYTES;
-    b->data = data;
-    b->len = len;
-    b->local_ip = tp->info.local_ip;
-    b->remote_ip = tp->info.remote_ip;
-    b->local_port = tp->info.local_port;
-    b->remote_port = tp->info.remote_port;
-    b->seq = seq;
-    b->ack = ack;
-    b->wnd = tp->vars.rcv_wnd;
-    b->flags = flags;
-    b->ip_version = v6 ? 6u : 4u;
-    if ((flags & IDEMIP_TCP_SYN) != 0u)
-    {
-        b->opts = IDEMIP_TCP_OUT_OPT_MSS;
-        b->mss = v6 ? NET_MSS6 : NET_MSS;
-    }
-    to->vars = tp->vars;
-    to->ctl = tp->ctl;
-    to->state = tp->state;
-    TcpOut.build(n->u.tcp_out);
-    return (embed_bool)(to->status == IDEMIP_OK && net_tcp_segment(n, tos, ttl));
-}
-
-// The TOS and the TTL of block @p p go into its TCB, for each segment that TcpOut.reply sends (RFC 9293 sec 3.9.1.9
-// MUST-48). The transport writes the two members of the block at any time. The TTL of a block names IPv4 alone, and a
-// zero takes CurHopLimit for IPv6. TcpPcb.opt writes each option of the TCB. Thus the others get the values of an open.
+// The TOS, the TTL and the Nagle setting of block @p p go into its TCB, for each segment that TcpOut sends (RFC 9293
+// sec 3.9.1.9 MUST-48). The transport writes the first two members of the block at any time. The TTL of a block names
+// IPv4 alone, and a zero takes CurHopLimit for IPv6. TcpPcb.opt writes each option of the TCB. Thus the others get the
+// values of an open.
 static void net_tcb_marks(struct IdemipNetStorage *n, const protocore_pcb *p)
 {
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
@@ -955,23 +826,27 @@ static void net_tcb_marks(struct IdemipNetStorage *n, const protocore_pcb *p)
     }
     const uint8_t ttl4 = p->ttl != 0u ? p->ttl : IDEMIP_IP_DEFAULT_TTL;
     const uint8_t ttl = tp->info.ip_version == 6u ? 0u : ttl4;
-    if (tp->info.tos == p->tos && tp->info.ttl == ttl)
+    const embed_bool nodelay = n->send[p->index].nodelay;
+    if (tp->info.tos == p->tos && tp->info.ttl == ttl &&
+        (embed_bool)((tp->ctl.tx & IDEMIP_TCP_TX_NODELAY) != 0u) == nodelay)
     {
         return;
     }
-    tp->opt_args = (TcpPcbOptArgs){
-        .index = p->index, .tos = p->tos, .ttl = ttl, .r2 = IDEMIP_TCP_MAXRTX, .r2_syn = IDEMIP_TCP_SYNMAXRTX};
+    tp->opt_args = (TcpPcbOptArgs){.index = p->index,
+                                   .tos = p->tos,
+                                   .ttl = ttl,
+                                   .r2 = IDEMIP_TCP_MAXRTX,
+                                   .r2_syn = IDEMIP_TCP_SYNMAXRTX,
+                                   .nodelay = nodelay};
     TcpPcb.opt(n->u.tcp_pcb);
 }
 
-// Sends one segment with no data on the TCB of block @p p, with the options and the window of the connection.
-static void net_tcp_control(struct IdemipNetStorage *n, const protocore_pcb *p, uint32_t seq, uint32_t ack,
-                            uint8_t flags)
+// The operands of the TcpOut entries that run TCB @p tcb: the time of the pass, and zeros.
+static TcpOutRunArgs *net_run_args(struct IdemipNetStorage *n, uint16_t tcb)
 {
-    net_tcb_marks(n, p);
-    IDEMIP_TCP_OUT_IO(n->u.tcp_out)->reply_args =
-        (TcpOutReplyArgs){.seq = seq, .ack = ack, .now_ms = n->now_ms, .pcb = p->index, .flags = flags};
-    TcpOut.reply(n->u.tcp_out);
+    TcpOutRunArgs *const args = &IDEMIP_TCP_OUT_IO(n->u.tcp_out)->run_args;
+    *args = (TcpOutRunArgs){.now_ms = n->now_ms, .pcb = tcb};
+    return args;
 }
 
 // Frees control block @p p. Where @p release is EMBED_TRUE, the TCB of the block closes too.
@@ -1032,274 +907,81 @@ static protocore_pcb *net_listener_block(struct IdemipNetStorage *n, uint16_t li
     return NULL;
 }
 
-// RFC 9293 sec 3.10.7.4 fifth: the segments that SND.UNA now covers leave the retransmission queue, and the
-// octets of each go back to the send storage.
+// The octets that the peer acknowledged since the last call. The storage starts again at its first octet when the peer
+// has each octet of it.
 static uint16_t net_tcp_acked(struct IdemipNetStorage *n, uint16_t tcb)
 {
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    if (!net_tcb_load(n, tcb))
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    NetSend *const s = &n->send[tcb];
+    if (s->given == 0u || !net_tcb_load(n, tcb))
     {
         return 0u;
     }
-    const uint32_t una = tp->vars.snd_una;
-    uint16_t freed = 0u;
-    uint16_t seg = tp->info.unacked;
-    embed_bool covered = EMBED_TRUE;
-    while (seg != IDEMIP_TCP_PCB_NONE && covered)
+    // The difference has a sign because the sequence space wraps. The SYN has the number in front of the octets, and
+    // the FIN has the number behind them.
+    const int32_t past = (int32_t)(tp->vars.snd_una - s->first_seq);
+    const int32_t covered = past < (int32_t)s->given ? past : (int32_t)s->given;
+    if (covered <= (int32_t)s->acked)
     {
-        tp->seg_args.index = seg;
-        TcpPcb.seg_load(n->u.tcp_pcb);
-        const TcpPcbSegInfo info = tp->seg;
-        const uint32_t end = info.seq + info.len + ((info.flags & (IDEMIP_TCP_SYN | IDEMIP_TCP_FIN)) != 0u ? 1u : 0u);
-        // A segment that does not load stays, and so does a segment that SND.UNA does not cover. The difference has a
-        // sign because the sequence space wraps.
-        covered = (embed_bool)(tp->status == IDEMIP_OK && (int32_t)(una - end) >= 0);
-        if (covered)
-        {
-            tp->seg_args.index = seg;
-            tp->seg_args.pcb = tcb;
-            TcpPcb.seg_free(n->u.tcp_pcb);
-            // Explicit cast narrows the length, which PROTOCORE_NET_SND_BYTES holds below 65536
-            freed = (uint16_t)(freed + info.len);
-            seg = info.next;
-        }
+        return 0u;
     }
-    NetSend *const s = &n->send[tcb];
-    // Explicit cast narrows the sum, which the static_assert on PROTOCORE_NET_SND_BYTES holds below 65536
-    s->acked = (uint16_t)(s->acked + freed);
-    if (s->acked >= s->used)
+    // Explicit casts narrow the counts, which s->given holds below 65536
+    const uint16_t fresh = (uint16_t)(covered - (int32_t)s->acked);
+    s->acked = (uint16_t)covered;
+    if (s->acked == s->used)
     {
         s->acked = 0u;
+        s->given = 0u;
         s->used = 0u;
     }
-    // The transport waits on snd_queuelen for the queue to drain. Thus it reads 0 only when no segment waits.
-    protocore_pcb *const p = net_pcb_of(n, tcb);
-    if (p != NULL && net_tcb_load(n, tcb))
-    {
-        p->snd_queuelen = (tp->info.unacked != IDEMIP_TCP_PCB_NONE || tp->info.unsent != IDEMIP_TCP_PCB_NONE) ? 1u : 0u;
-    }
-    return freed;
+    n->pcb[tcb].snd_queuelen = s->used != 0u ? 1u : 0u;
+    return fresh;
 }
 
-// Sends the oldest segment that the peer did not acknowledge on TCB @p tcb again. Karn's algorithm (RFC 6298 sec 3)
-// takes no sample across a retransmission. Thus the sample that runs ends.
-//
-// RFC 1191 sec 6.4: a lower path MTU can leave a queued segment too long for the path. The retransmission then sends
-// the part of it that starts at SND.UNA and fits the MSS. The SYN goes with the first part, and the FIN with the last.
-static void net_tcp_resend(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
+// Gives TcpOut the octets of TCB @p tcb that it does not have yet, as one entry of its queue. The CLOSE of the user
+// goes behind them (RFC 9293 sec 3.10.2 and sec 3.10.4). Where the queue has no free entry, the two stay, and each
+// later pass gives them again. Thus a run of short writes takes one entry.
+static void net_tcp_give(struct IdemipNetStorage *n, uint16_t tcb)
 {
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    n->send[tcb].rtt_timing = EMBED_FALSE;
-    if (!net_tcb_load(n, tcb) || tp->info.unacked == IDEMIP_TCP_PCB_NONE)
-    {
-        return;
-    }
-    const uint16_t mss = net_mss(n);
-    tp->seg_args.index = tp->info.unacked;
-    TcpPcb.seg_load(n->u.tcp_pcb);
-    if (tp->status != IDEMIP_OK)
-    {
-        return;
-    }
-    const TcpPcbSegInfo info = tp->seg;
-    // The sequence space wraps, and the unsigned difference follows it. A SYN takes the first number of its segment.
-    const uint32_t done = tp->vars.snd_una - info.seq;
-    // Explicit cast narrows the offset, which the test holds below the 16-bit length of the segment
-    const uint16_t start = ((info.flags & IDEMIP_TCP_SYN) == 0u && done < info.len) ? (uint16_t)done : 0u;
-    // Explicit cast narrows the difference of two 16-bit values, and start is at most info.len
-    const uint16_t left = (uint16_t)(info.len - start);
-    const uint16_t part = left < mss ? left : mss;
-    // Explicit casts keep the eight control bits of the segment
-    uint8_t flags = (uint8_t)(info.flags | IDEMIP_TCP_ACK);
-    if (start != 0u)
-    {
-        flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_SYN);
-    }
-    if (part < left)
-    {
-        flags = (uint8_t)(flags & (uint8_t)~IDEMIP_TCP_FIN);
-    }
-    const uint8_t *const data = info.data != NULL ? info.data + start : NULL;
-    (void)net_tcp_send(n, info.seq + start, tp->vars.rcv_nxt, flags, data, part, p->tos, p->ttl);
-}
-
-// RFC 1191 sec 6.4: a lower estimate can leave the oldest segment of TCB @p tcb too long for the path. Each ACK of new
-// data then sends the next part of it. Thus one part is in flight at a time. The resend stops at the first
-// segment that fits the MSS, and the retransmission timer covers the rest.
-static void net_tcp_pmtu_resend(struct IdemipNetStorage *n, const protocore_pcb *p, uint16_t tcb)
-{
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    const TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
     NetSend *const s = &n->send[tcb];
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    if (s->resend_mss == 0u || !net_tcb_load(n, tcb) || tp->info.unacked == IDEMIP_TCP_PCB_NONE)
-    {
-        s->resend_mss = 0u;
-        return;
-    }
-    const uint16_t mss = net_mss(n);
-    tp->seg_args.index = tp->info.unacked;
-    TcpPcb.seg_load(n->u.tcp_pcb);
-    if (tp->status != IDEMIP_OK || tp->seg.len <= mss)
-    {
-        s->resend_mss = 0u;
-        return;
-    }
-    s->resend_mss = mss;
-    net_tcp_resend(n, p, tcb);
-}
-
-// RFC 1191 sec 3 and RFC 8201 sec 4: a Too Big message about a TCP segment of this end. Dispatch gives the TCB that
-// sent the segment, and Output has the estimate. The TCB sends the part of the dropped octets that fits at once, and
-// each later ACK sends the next part. A message that does not lower the MSS sends nothing, as RFC 1191 sec 6.4 forbids
-// a retransmission for each message.
-static void net_pmtu_act(struct IdemipNetStorage *n)
-{
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if (di->tcp_icmp != IDEMIP_TCP_ICMP_TOO_BIG)
+    if (s->given == s->used && !s->close_waits)
     {
         return;
     }
-    const uint16_t tcb = di->pcb;
-    NetSend *const s = &n->send[tcb];
-    if (net_tcb_load(n, tcb) && (s->resend_mss == 0u || net_mss(n) < s->resend_mss))
+    net_tcb_marks(n, &n->pcb[tcb]);
+    if (s->given != s->used)
     {
-        s->resend_mss = UINT16_MAX;
-        net_tcp_pmtu_resend(n, net_pcb_of(n, tcb), tcb);
+        if (s->given == 0u && net_tcb_load(n, tcb))
+        {
+            // The peer has each octet of an earlier write. Thus the first octet takes SND.NXT.
+            s->first_seq = tp->vars.snd_nxt;
+        }
+        TcpOutRunArgs *const args = net_run_args(n, tcb);
+        args->data = s->octets + s->given;
+        // Explicit cast narrows the difference of two 16-bit counts, and given is at most used
+        args->len = (uint16_t)(s->used - s->given);
+        TcpOut.write(n->u.tcp_out);
+        if (to->status != IDEMIP_OK)
+        {
+            return;
+        }
+        s->given = s->used;
+    }
+    if (s->close_waits)
+    {
+        (void)net_run_args(n, tcb);
+        TcpOut.close(n->u.tcp_out);
+        s->close_waits = EMBED_FALSE;
     }
 }
 
-// Sends what the unsent queue of TCB @p tcb holds, as far as the windows and the sender's algorithm let it go.
-static void net_tcp_output(struct IdemipNetStorage *n, uint16_t tcb)
+// The user has @p len octets of TCB @p tcb. TcpOut opens the window for them (RFC 9293 sec 3.8.6.2.2).
+static void net_tcp_taken(struct IdemipNetStorage *n, uint16_t tcb, uint16_t len)
 {
-    protocore_pcb *const p = net_pcb_of(n, tcb);
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-    for (uint16_t guard = 0u; guard < IDEMIP_TCP_SEGS && p != NULL; guard++)
-    {
-        if (!net_tcb_load(n, tcb) || tp->info.unsent == IDEMIP_TCP_PCB_NONE)
-        {
-            return;
-        }
-        const IdemIpTcpState state = tp->state;
-        if (state != IDEMIP_TCP_STATE_ESTABLISHED && state != IDEMIP_TCP_STATE_CLOSE_WAIT &&
-            state != IDEMIP_TCP_STATE_FIN_WAIT_1 && state != IDEMIP_TCP_STATE_LAST_ACK)
-        {
-            return;
-        }
-        const uint16_t seg = tp->info.unsent;
-        tp->seg_args.index = seg;
-        TcpPcb.seg_load(n->u.tcp_pcb);
-        if (tp->status != IDEMIP_OK)
-        {
-            return;
-        }
-        const TcpPcbSegInfo info = tp->seg;
-        net_out_load(n);
-        to->send_args.queued = n->send[tcb].write_seq - tp->vars.snd_nxt;
-        to->send_args.eff_snd_mss = net_mss(n);
-        to->send_args.now_ms = n->now_ms;
-        to->send_args.push = EMBED_TRUE;
-        to->send_args.nodelay = n->send[tcb].nodelay;
-        to->send_args.force = EMBED_FALSE;
-        TcpOut.send(n->u.tcp_out);
-        const embed_bool control_only = info.len == 0u;
-        if (!control_only && (to->status != IDEMIP_OK || !to->res.send_now || to->res.usable < info.len))
-        {
-            return;
-        }
-        if (!net_tcp_send(n, info.seq, tp->vars.rcv_nxt, (uint8_t)(info.flags | IDEMIP_TCP_ACK), info.data, info.len,
-                          p->tos, p->ttl))
-        {
-            return;
-        }
-        tp->seg_args.index = seg;
-        tp->seg_args.pcb = tcb;
-        TcpPcb.seg_sent(n->u.tcp_pcb);
-        p->snd_queuelen = 1u;
-        if (!net_tcb_load(n, tcb))
-        {
-            return;
-        }
-        const uint32_t end = info.seq + info.len + ((info.flags & IDEMIP_TCP_FIN) != 0u ? 1u : 0u);
-        if ((int32_t)(end - tp->vars.snd_nxt) > 0)
-        {
-            tp->vars.snd_nxt = end;
-        }
-        // RFC 9293 sec 3.10.4 CLOSE: the FIN went out. ESTABLISHED enters FIN-WAIT-1, and CLOSE-WAIT enters LAST-ACK.
-        // SND.NXT now covers the FIN. Thus an ACK of SND.NXT acknowledges it.
-        //
-        // A CLOSE-WAIT with NetSend::fin_wait is a FIN-WAIT-1 that got the FIN of the peer before its own FIN went
-        // out. Sec 3.10.7.4 eighth: FIN-WAIT-1 with our FIN not acknowledged enters CLOSING, and the ACK of our FIN
-        // then enters TIME-WAIT.
-        if ((info.flags & IDEMIP_TCP_FIN) != 0u)
-        {
-            if (tp->state == IDEMIP_TCP_STATE_ESTABLISHED)
-            {
-                tp->state = IDEMIP_TCP_STATE_FIN_WAIT_1;
-            }
-            else if (tp->state == IDEMIP_TCP_STATE_CLOSE_WAIT)
-            {
-                tp->state = n->send[tcb].fin_wait ? IDEMIP_TCP_STATE_CLOSING : IDEMIP_TCP_STATE_LAST_ACK;
-            }
-        }
-        tp->ctl.last_send_ms = n->now_ms;
-        // RFC 6298 sec 2: one sample at a time, on a segment that goes out for the first time. The ACK that covers
-        // its last octet ends the sample.
-        if (!n->send[tcb].rtt_timing && info.len != 0u)
-        {
-            tp->ctl.rtseq = end;
-            n->send[tcb].rtt_start_ms = n->now_ms;
-            n->send[tcb].rtt_timing = EMBED_TRUE;
-        }
-        net_out_load(n);
-        to->timer_args.now_ms = n->now_ms;
-        TcpOut.rtx_arm(n->u.tcp_out);
-        net_out_keep(n);
-        net_tcb_store(n, tcb);
-    }
-}
-
-// Queues a FIN behind the octets that wait on TCB @p tcb (RFC 9293 sec 3.10.4). False where no segment is free.
-static embed_bool net_tcp_fin(struct IdemipNetStorage *n, uint16_t tcb)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    NetSend *const s = &n->send[tcb];
-    tp->seg_args = (TcpPcbSegArgs){0};
-    tp->seg_args.pcb = tcb;
-    tp->seg_args.seq = s->write_seq;
-    tp->seg_args.flags = IDEMIP_TCP_FIN;
-    TcpPcb.seg_alloc(n->u.tcp_pcb);
-    if (tp->status != IDEMIP_OK)
-    {
-        return EMBED_FALSE;
-    }
-    s->write_seq++;
-    return EMBED_TRUE;
-}
-
-// The SYN,ACK of a passive OPEN, the one reply that Dispatch leaves to its caller. The TCB of a passive OPEN has no
-// block yet, because the accept comes with the ACK of the peer. The TCB of a simultaneous open has one.
-static void net_tcp_syn_ack(struct IdemipNetStorage *n)
-{
-    const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
-    if ((di->tcp_act & IDEMIP_TCP_IN_ACT_ACK) == 0u || di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP ||
-        !net_tcb_load(n, di->pcb))
-    {
-        return;
-    }
-    const protocore_pcb *const p = net_pcb_of(n, di->pcb);
-    const embed_bool open = (embed_bool)(p != NULL && p->kind != NET_PCB_FREE);
-    // Explicit cast keeps the eight control bits of the reply
-    (void)net_tcp_send(n, di->reply.seq, di->reply.ack, (uint8_t)di->reply.flags, NULL, 0u, open ? p->tos : 0u,
-                       (open && p->ttl != 0u) ? p->ttl : IDEMIP_IP_DEFAULT_TTL);
-    if (net_tcb_load(n, di->pcb))
-    {
-        // The SYN,ACK is on the wire. RFC 6298 (5.1) starts the timer, which resends it until the ACK arrives.
-        net_out_load(n);
-        IDEMIP_TCP_OUT_IO(n->u.tcp_out)->timer_args.now_ms = n->now_ms;
-        TcpOut.rtx_arm(n->u.tcp_out);
-        net_out_keep(n);
-        net_tcb_store(n, di->pcb);
-    }
+    net_run_args(n, tcb)->len = len;
+    TcpOut.taken(n->u.tcp_out);
 }
 
 // Signals the user of control block @p p that its connection went away, and frees the block.
@@ -1314,11 +996,28 @@ static void net_tcp_gone(struct IdemipNetStorage *n, protocore_pcb *p, protocore
     }
 }
 
-// Gives @p len octets at @p text to the user of control block @p p, as one run.
+// Gives @p len octets at @p text to the user of control block @p p, as one run. A block with no receive callback takes
+// the octets and drops them, and the window opens for them.
 static void net_tcp_deliver(struct IdemipNetStorage *n, protocore_pcb *p, const uint8_t *text, uint16_t len)
 {
-    if (p->kind != NET_PCB_CONN || p->on_recv == NULL || len == 0u)
+    if (len == 0u)
     {
+        return;
+    }
+    if (p->kind == NET_PCB_CLOSED)
+    {
+        // The user closed both directions, and nobody reads this data. RFC 9293 sec 3.6.1 SHLD-3 has a reset tell the
+        // peer of the loss.
+        protocore_net_abort(p);
+        return;
+    }
+    if (p->kind != NET_PCB_CONN)
+    {
+        return;
+    }
+    if (p->on_recv == NULL)
+    {
+        net_tcp_taken(n, p->index, len);
         return;
     }
     n->rx = (protocore_pbuf){.next = NULL, .payload = (void *)(uintptr_t)text, .tot_len = len, .len = len};
@@ -1366,7 +1065,47 @@ static void net_tcp_reopened(struct IdemipNetStorage *n)
     net_tcp_gone(n, net_pcb_of(n, old), PROTOCORE_NET_ERR_CLSD, EMBED_FALSE);
 }
 
-// Acts on the TCP decision of the last Dispatch.input, over the frame at @p frame.
+// The connection of TCB @p tcb is open. The user of a listener gets it in its accept callback, and the user of a
+// connect gets it in its connect callback. False where the connection ended here.
+static embed_bool net_tcp_opened(struct IdemipNetStorage *n, protocore_pcb *p, uint16_t tcb)
+{
+    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
+    if (p->kind == NET_PCB_CONN)
+    {
+        const protocore_net_connect_fn fn = p->on_connect;
+        p->on_connect = NULL;
+        if (fn != NULL)
+        {
+            (void)fn(p->arg, p, PROTOCORE_NET_OK);
+        }
+        return EMBED_TRUE;
+    }
+    if (p->kind != NET_PCB_FREE || !net_tcb_load(n, tcb))
+    {
+        return EMBED_TRUE;
+    }
+    const uint16_t listener = tp->info.listener;
+    net_pcb_fill(n, p, tcb);
+    const protocore_pcb *const lp = net_listener_block(n, listener);
+    protocore_net_err e = PROTOCORE_NET_ERR_VAL;
+    if (lp != NULL)
+    {
+        p->tos = lp->tos;
+        p->ttl = lp->ttl;
+        p->so_options = lp->so_options;
+        e = lp->on_accept != NULL ? lp->on_accept(lp->arg, p, PROTOCORE_NET_OK) : PROTOCORE_NET_ERR_VAL;
+    }
+    if (e != PROTOCORE_NET_OK && p->kind == NET_PCB_CONN)
+    {
+        // With no listener, no user takes the connection. RFC 9293 sec 3.10.5: the peer gets a reset.
+        protocore_net_abort(p);
+        return EMBED_FALSE;
+    }
+    return EMBED_TRUE;
+}
+
+// Acts on the TCP decision of the last Dispatch.input, over the frame at @p frame. TcpOut sent each segment that the
+// decision asks for.
 static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
 {
     const DispatchIo *const di = IDEMIP_DISPATCH_IO(n->u.dispatch);
@@ -1374,7 +1113,6 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     {
         return;
     }
-    net_tcp_syn_ack(n);
     // RFC 9293 sec 3.9.2.2 SHLD-26: a hard ICMP error ends the connection that it quotes, as a reset does.
     if (di->pcb_kind != IDEMIP_DISPATCH_PCB_TCP && di->tcp_icmp != IDEMIP_TCP_ICMP_ABORT)
     {
@@ -1384,115 +1122,22 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
     const uint16_t tcb = di->pcb;
     const uint16_t text_off = di->text_off;
     const uint16_t text_len = di->text_len;
-    const uint32_t acked = di->acked;
     const embed_bool deliver = (di->act & IDEMIP_DISPATCH_ACT_DELIVER) != 0u;
     protocore_pcb *const p = net_pcb_of(n, tcb);
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     if (p == NULL)
     {
         return;
     }
-    if ((act & IDEMIP_TCP_IN_ACT_ESTABLISHED) != 0u && net_tcb_load(n, tcb))
+    if ((act & IDEMIP_TCP_IN_ACT_ESTABLISHED) != 0u && !net_tcp_opened(n, p, tcb))
     {
-        // RFC 5681 sec 3.1: the initial window IW and ssthresh, from SMSS, before the first segment of data.
-        net_out_load(n);
-        TcpOutIo *const co = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-        co->timer_args.now_ms = n->now_ms;
-        co->timer_args.smss = net_mss(n);
-        TcpOut.cc_init(n->u.tcp_out);
-        net_out_keep(n);
-        net_tcb_store(n, tcb);
-        (void)net_tcb_load(n, tcb);
-        // A write in SYN-SENT queued its octets after the SYN already, and the next write follows them.
-        if (n->send[tcb].used == 0u)
-        {
-            n->send[tcb].write_seq = tp->vars.snd_nxt;
-        }
-        protocore_pcb *const lp =
-            tp->info.listener != IDEMIP_TCP_PCB_NONE ? net_listener_block(n, tp->info.listener) : NULL;
-        if (p->kind == NET_PCB_FREE && lp != NULL)
-        {
-            net_pcb_fill(n, p, tcb);
-            p->tos = lp->tos;
-            p->ttl = lp->ttl;
-            p->so_options = lp->so_options;
-            const protocore_net_err e =
-                lp->on_accept != NULL ? lp->on_accept(lp->arg, p, PROTOCORE_NET_OK) : PROTOCORE_NET_ERR_VAL;
-            if (e != PROTOCORE_NET_OK && p->kind == NET_PCB_CONN)
-            {
-                protocore_net_abort(p);
-                return;
-            }
-        }
-        else if (p->kind == NET_PCB_CONN && p->on_connect != NULL)
-        {
-            const protocore_net_connect_fn fn = p->on_connect;
-            p->on_connect = NULL;
-            (void)fn(p->arg, p, PROTOCORE_NET_OK);
-        }
+        return;
     }
-    if ((act & IDEMIP_TCP_IN_ACT_ACKED) != 0u && acked != 0u)
+    if ((act & IDEMIP_TCP_IN_ACT_ACKED) != 0u)
     {
-        NetSend *const s = &n->send[tcb];
         const uint16_t freed = net_tcp_acked(n, tcb);
-        if (net_tcb_load(n, tcb))
-        {
-            net_out_load(n);
-            TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-            to->timer_args.now_ms = n->now_ms;
-            to->timer_args.acked = acked;
-            to->timer_args.smss = net_mss(n);
-            // RFC 9438 sec 4.2: an ACK is application limited where FlightSize before it, plus one SMSS, does not
-            // fill cwnd. SND.UNA moved past the acked octets, and FlightSize before the ACK holds them too.
-            to->timer_args.flight = (to->vars.snd_nxt - to->vars.snd_una) + acked;
-            // RFC 6298 sec 2: the ACK that covers the timed segment ends the sample. RFC 9406 sec 4.2 reads the sample
-            // of this ACK in slow start, and 0 is no sample.
-            const embed_bool sampled = (embed_bool)(s->rtt_timing && (int32_t)(to->vars.snd_una - to->ctl.rtseq) >= 0);
-            to->timer_args.sample_ms = sampled ? n->now_ms - s->rtt_start_ms : 0u;
-            // RFC 5681 sec 3.2 step 6: an ACK of new data ends fast recovery. RFC 5681 sec 3.1: the window then
-            // grows by the octets that the ACK covers.
-            TcpOut.cc_recover(n->u.tcp_out);
-            TcpOut.cc_ack(n->u.tcp_out);
-            // The sample goes to the RTO before the timer restart, which clears the backoff that Karn's algorithm
-            // reads.
-            if (sampled)
-            {
-                TcpOut.rtt(n->u.tcp_out);
-                s->rtt_timing = EMBED_FALSE;
-            }
-            if (tp->info.unacked == IDEMIP_TCP_PCB_NONE)
-            {
-                TcpOut.rtx_stop(n->u.tcp_out);
-            }
-            else
-            {
-                TcpOut.rtx_restart(n->u.tcp_out);
-            }
-            net_out_keep(n);
-            net_tcb_store(n, tcb);
-        }
-        net_tcp_pmtu_resend(n, p, tcb);
         if (p->kind == NET_PCB_CONN && p->on_sent != NULL && freed != 0u)
         {
             (void)p->on_sent(p->arg, p, freed);
-        }
-    }
-    // RFC 5681 sec 2: an ACK with no data that moves nothing forward, while sent data waits for its ACK, is a
-    // duplicate. The third one sends the segment at SND.UNA again (RFC 5681 sec 3.2 step 2).
-    if ((act & IDEMIP_TCP_IN_ACT_DUPACK) != 0u && text_len == 0u && net_tcb_load(n, tcb) &&
-        tp->info.unacked != IDEMIP_TCP_PCB_NONE)
-    {
-        net_out_load(n);
-        TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
-        to->timer_args.smss = net_mss(n);
-        to->timer_args.flight = to->vars.snd_nxt - to->vars.snd_una;
-        TcpOut.cc_dupack(n->u.tcp_out);
-        const embed_bool fast = (embed_bool)(to->ctl.dupacks == (uint8_t)IDEMIP_TCP_DUPACK_THRESH);
-        net_out_keep(n);
-        net_tcb_store(n, tcb);
-        if (fast)
-        {
-            net_tcp_resend(n, p, tcb);
         }
     }
     if (deliver && (act & IDEMIP_TCP_IN_ACT_TEXT) != 0u)
@@ -1523,10 +1168,7 @@ static void net_tcp_act(struct IdemipNetStorage *n, const uint8_t *frame)
         net_tcp_gone(n, p, PROTOCORE_NET_ERR_RST, EMBED_TRUE);
         return;
     }
-    if (p->kind == NET_PCB_CONN || p->kind == NET_PCB_CLOSED)
-    {
-        net_tcp_output(n, tcb);
-    }
+    net_tcp_give(n, tcb);
 }
 
 // With no TCB free, a new SYN finds none to open, the listener refuses each connection, and the new call finds none.
@@ -1558,11 +1200,36 @@ static embed_bool net_tcb_reclaim(struct IdemipNetStorage *n)
     return EMBED_TRUE;
 }
 
-// The deadlines of each TCB: the RFC 6298 retransmission timer and the TIME-WAIT timeout of RFC 9293 sec 3.10.8.
-static void net_tcp_timers(struct IdemipNetStorage *n)
+// What a timer of TcpOut found on TCB @p tcb: the end of the connection, or no event. IDEMIP_TCP_OUT_EV_R1 is advice
+// (RFC 9293 sec 3.8.3 SHLD-9), and the transport has its own timeouts.
+static void net_tcp_event(struct IdemipNetStorage *n, uint16_t tcb, uint8_t events)
 {
-    const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    TcpOutIo *const to = IDEMIP_TCP_OUT_IO(n->u.tcp_out);
+    if ((events & (IDEMIP_TCP_OUT_EV_TIMEOUT | IDEMIP_TCP_OUT_EV_CLOSED)) == 0u)
+    {
+        return;
+    }
+    const embed_bool timeout = (embed_bool)((events & IDEMIP_TCP_OUT_EV_TIMEOUT) != 0u);
+    net_tcp_gone(n, &n->pcb[tcb], timeout ? PROTOCORE_NET_ERR_ABRT : PROTOCORE_NET_ERR_CLSD, EMBED_TRUE);
+}
+
+// Gives each TCB the marks of its connection. The pass runs this before it takes a frame, because an acknowledgment can
+// go out as the frame comes in.
+static void net_tcp_marks(struct IdemipNetStorage *n)
+{
+    for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
+    {
+        const protocore_pcb *const p = &n->pcb[tcb];
+        if (p->kind == NET_PCB_CONN || p->kind == NET_PCB_CLOSED)
+        {
+            net_tcb_marks(n, p);
+        }
+    }
+}
+
+// Gives TcpOut the octets and the CLOSE of each connection that it does not have yet. With no TCB free, the oldest
+// TIME-WAIT goes.
+static void net_tcp_pass(struct IdemipNetStorage *n)
+{
     uint16_t free_tcbs = 0u;
     for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
     {
@@ -1571,55 +1238,7 @@ static void net_tcp_timers(struct IdemipNetStorage *n)
             free_tcbs++;
             continue;
         }
-        protocore_pcb *const p = &n->pcb[tcb];
-        if (tp->state == IDEMIP_TCP_STATE_TIME_WAIT)
-        {
-            if ((int32_t)(n->now_ms - tp->ctl.time_wait_deadline) >= 0)
-            {
-                net_pcb_free(n, p, EMBED_TRUE);
-                free_tcbs++;
-            }
-            continue;
-        }
-        if (tp->ctl.rtx_deadline == 0u || (int32_t)(n->now_ms - tp->ctl.rtx_deadline) < 0)
-        {
-            net_tcp_output(n, tcb);
-            continue;
-        }
-        net_out_load(n);
-        to->timer_args.now_ms = n->now_ms;
-        // RFC 5681 sec 3.1 equation (4) and RFC 9438 sec 4.6: the RTO cuts ssthresh from FlightSize and SMSS of this
-        // connection. The operand block holds the values of the last call, which can be of another connection.
-        to->timer_args.smss = net_mss(n);
-        to->timer_args.flight = to->vars.snd_nxt - to->vars.snd_una;
-        TcpOut.rtx_expire(n->u.tcp_out);
-        if (to->res.r2)
-        {
-            // RFC 9293 sec 3.8.3 clause (c): the threshold R2 closes the connection.
-            net_tcp_gone(n, p, PROTOCORE_NET_ERR_ABRT, EMBED_TRUE);
-            continue;
-        }
-        net_out_keep(n);
-        net_tcb_store(n, tcb);
-        if (!net_tcb_load(n, tcb))
-        {
-            continue;
-        }
-        const IdemIpTcpState state = tp->state;
-        if (state == IDEMIP_TCP_STATE_SYN_SENT)
-        {
-            (void)net_tcp_send(n, tp->vars.iss, 0u, IDEMIP_TCP_SYN, NULL, 0u, p->tos, p->ttl);
-        }
-        else if (state == IDEMIP_TCP_STATE_SYN_RECEIVED)
-        {
-            (void)net_tcp_send(n, tp->vars.iss, tp->vars.rcv_nxt, IDEMIP_TCP_SYN | IDEMIP_TCP_ACK, NULL, 0u, p->tos,
-                               p->ttl);
-        }
-        else
-        {
-            // RFC 6298 (5.4): retransmit the earliest segment that the peer did not acknowledge.
-            net_tcp_resend(n, p, tcb);
-        }
+        net_tcp_give(n, tcb);
     }
     if (free_tcbs == 0u)
     {
@@ -3412,7 +3031,6 @@ static void net_frame_in(struct IdemipNetStorage *n, const uint8_t *request, siz
     net6_nd_act(n, frame);
     net_tcp_reopened(n);
     net_tcp_act(n, frame);
-    net_pmtu_act(n);
     net_udp_act(n, frame);
     net_acd_arp(n, request, request_len);
 }
@@ -3519,6 +3137,7 @@ void protocore_net_pass(void)
     // The pass claims the frames that the ring holds now. A frame that the link driver fills later waits for the next
     // pass, whose notify the driver already gave.
     n->driver->rx_open();
+    net_tcp_marks(n);
     net_drain(n);
     net_loop_drain(n);
     // The drain took each frame of the pass. Thus the first drain step of the scheduler takes no frame, and moves the
@@ -3528,8 +3147,9 @@ void protocore_net_pass(void)
     {
         Tick.drain(n->u.tick);
     }
+    net_tcp_pass(n);
     // The scheduler itself sends each ARP REQUEST, each Neighbor Solicitation of the reachability machine, and each
-    // IGMP and MLD message.
+    // IGMP and MLD message. It runs each timer of TCP too.
     Tick.service(n->u.tick);
     while (ti->status == IDEMIP_OK)
     {
@@ -3539,25 +3159,20 @@ void protocore_net_pass(void)
         {
             net6_rs_send(n);
         }
+        if (ti->unit == IDEMIP_TICK_UNIT_TCP)
+        {
+            net_tcp_event(n, ti->tcp_pcb, ti->tcp_events);
+        }
         Tick.service(n->u.tick);
     }
     // The scheduler sends the aggregate acknowledgment of each connection that owes one (RFC 9293 MUST-58), and each
     // Time Exceeded.
-    for (uint16_t tcb = 0u; tcb < IDEMIP_TCP_PCBS; tcb++)
-    {
-        const protocore_pcb *const p = &n->pcb[tcb];
-        if (p->kind == NET_PCB_CONN || p->kind == NET_PCB_CLOSED)
-        {
-            net_tcb_marks(n, p);
-        }
-    }
     Tick.flush(n->u.tick);
     while (ti->status == IDEMIP_OK)
     {
         Tick.flush(n->u.tick);
     }
     net6_pass(n);
-    net_tcp_timers(n);
     net_acd_pass(n);
     net_dhcp_pass(n);
     net_dhcp6_pass(n);
@@ -4230,97 +3845,42 @@ protocore_net_err protocore_net_connect(protocore_pcb *p, const protocore_net_ip
     {
         return PROTOCORE_NET_ERR_ARG;
     }
-    const embed_bool v6 = protocore_net_ip_is_v6(a);
-    uint8_t local[IDEMIP_TCP_PCB_ADDR_BYTES] = {0};
-    if (v6)
-    {
-        // RFC 6724 sec 5: the source of the scope of the destination. The connect refuses where none is.
-        if (!net6_source(n, a->bytes, local))
-        {
-            return PROTOCORE_NET_ERR_CONN;
-        }
-    }
-    else
-    {
-        const NetifIo *const ni = net_netif(n);
-        if (ni == NULL || ni->addr == 0u)
-        {
-            return PROTOCORE_NET_ERR_CONN;
-        }
-        net_ip4_octets(ni->addr, local);
-        // RFC 1122 sec 3.2.1.3 case (g): a connection to 127/8 stays on the loopback interface. Thus its source is the
-        // address of that interface, and the replies to it also stay in the host.
-        if (idemip_ip4_addr_type(net_ip4_word(a->bytes)) == IDEMIP_IP4_TYPE_LOOPBACK)
-        {
-            net_ip4_octets(NET_LOOP_ADDR4, local);
-        }
-    }
     TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     // The new call took the TCB of the block. A refused connect leaves the block and its TCB, and the close of the
     // block gives the TCB back.
     const uint16_t tcb = p->index;
-    if (v6 && !net_tcb_reopen6(n, tcb))
+    if (protocore_net_ip_is_v6(a) && !net_tcb_reopen6(n, tcb))
     {
         return PROTOCORE_NET_ERR_MEM;
     }
-    tp->bind_args = (TcpPcbAddrArgs){
-        .ip = local, .rand = protocore_platform_rand_u32(), .index = tcb, .port = IDEMIP_TCP_PCB_PORT_ANY};
-    TcpPcb.bind(n->u.tcp_pcb);
-    const uint16_t local_port = tp->port;
     tp->connect_args = (TcpPcbAddrArgs){.ip = a->bytes, .index = tcb, .port = port};
     TcpPcb.connect(n->u.tcp_pcb);
     if (tp->status != IDEMIP_OK)
     {
         return PROTOCORE_NET_ERR_CONN;
     }
-    TcpIsnIo *const isn = IDEMIP_TCP_ISN_IO(n->u.tcp_isn);
-    isn->gen_args.local_ip = local;
-    isn->gen_args.remote_ip = a->bytes;
-    isn->gen_args.local_port = local_port;
-    isn->gen_args.remote_port = port;
-    isn->gen_args.ip_version = v6 ? 6u : 4u;
-    isn->gen_args.now_ms = n->now_ms;
-    TcpIsn.generate(n->u.tcp_isn);
-    if (!net_tcb_load(n, tcb))
-    {
-        return PROTOCORE_NET_ERR_CONN;
-    }
-    // RFC 9293 sec 3.10.1 OPEN in CLOSED, active: "Issue a SYN segment ... Set SND.UNA to ISS, SND.NXT to ISS+1,
-    // enter SYN-SENT state".
-    tp->vars.iss = isn->isn;
-    tp->vars.snd_una = isn->isn;
-    tp->vars.snd_nxt = isn->isn + 1u;
-    tp->vars.rcv_wnd = PROTOCORE_NET_RCV_WND;
-    tp->state = IDEMIP_TCP_STATE_SYN_SENT;
-    net_tcb_store(n, tcb);
-    if (!net_tcb_load(n, tcb))
+    n->send[tcb] = (NetSend){0};
+    net_tcb_marks(n, p);
+    // RFC 9293 sec 3.10.1 OPEN in CLOSED, active. TcpOut takes the local address of the path (MUST-44) and a free port,
+    // and sends the SYN. It refuses where the path has no address.
+    net_run_args(n, tcb)->rcv_wnd = PROTOCORE_NET_RCV_WND;
+    TcpOut.connect(n->u.tcp_out);
+    if (IDEMIP_TCP_OUT_IO(n->u.tcp_out)->status != IDEMIP_OK || !net_tcb_load(n, tcb))
     {
         return PROTOCORE_NET_ERR_CONN;
     }
     // The block is at the place of its TCB already, and the caller keeps it.
     net_pcb_fill(n, p, tcb);
     p->on_connect = fn;
-    // RFC 9293 sec 3.10.2 SEND in SYN-SENT: the data waits in the queue until the connection opens. Its first octet
-    // is the octet after the SYN.
-    n->send[tcb] = (NetSend){.write_seq = isn->isn + 1u};
-    (void)net_tcp_send(n, isn->isn, 0u, IDEMIP_TCP_SYN, NULL, 0u, p->tos, p->ttl);
-    if (net_tcb_load(n, tcb))
-    {
-        net_out_load(n);
-        IDEMIP_TCP_OUT_IO(n->u.tcp_out)->timer_args.now_ms = n->now_ms;
-        TcpOut.rtx_arm(n->u.tcp_out);
-        net_out_keep(n);
-        net_tcb_store(n, tcb);
-    }
     return PROTOCORE_NET_OK;
 }
 
-protocore_net_err protocore_net_close(protocore_pcb *p)
+void protocore_net_close(protocore_pcb *p)
 {
     struct IdemipNetStorage *const n = s_net;
     if (n == NULL || p == NULL)
     {
-        return PROTOCORE_NET_ERR_ARG;
+        return;
     }
     if (p->kind == NET_PCB_LISTEN)
     {
@@ -4336,52 +3896,45 @@ protocore_net_err protocore_net_close(protocore_pcb *p)
             TcpPcb.unlisten(n->u.tcp_pcb);
         }
         *p = (protocore_pcb){0};
-        return PROTOCORE_NET_OK;
+        return;
     }
     if (p->kind == NET_PCB_NEW)
     {
         // A new block holds a TCB that names no connection yet, and the close gives it back.
         net_pcb_free(n, p, EMBED_TRUE);
-        return PROTOCORE_NET_OK;
+        return;
     }
     if (p->kind != NET_PCB_CONN)
     {
         *p = (protocore_pcb){0};
-        return PROTOCORE_NET_OK;
+        return;
     }
     const uint16_t tcb = p->index;
     const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
     if (!net_tcb_load(n, tcb))
     {
         net_pcb_free(n, p, EMBED_FALSE);
-        return PROTOCORE_NET_OK;
+        return;
     }
     // RFC 9293 sec 3.10.4 CLOSE: ESTABLISHED, SYN-RECEIVED and CLOSE-WAIT queue the request behind each earlier SEND,
-    // and then send a FIN. Thus the close queues the FIN behind the data. Each other state has no FIN to send, and the
-    // TCB goes.
-    //
-    // In ESTABLISHED and SYN-RECEIVED the CLOSE enters FIN-WAIT-1. idemIP reads FIN-WAIT-1 as a FIN on the wire, and
-    // tests its ACK against SND.NXT. Thus the TCB enters FIN-WAIT-1 when the FIN goes out (net_tcp_output), and
-    // NetSend::fin_wait records the CLOSE until then.
+    // and then send a FIN. Each other state has no FIN to send, and the TCB goes. In SYN-SENT the queued SENDs go with
+    // it.
     const IdemIpTcpState state = tp->state;
     if (state != IDEMIP_TCP_STATE_ESTABLISHED && state != IDEMIP_TCP_STATE_SYN_RECEIVED &&
         state != IDEMIP_TCP_STATE_CLOSE_WAIT)
     {
+        (void)net_run_args(n, tcb);
+        TcpOut.close(n->u.tcp_out);
         net_pcb_free(n, p, EMBED_TRUE);
-        return PROTOCORE_NET_OK;
+        return;
     }
-    if (!net_tcp_fin(n, tcb))
-    {
-        return PROTOCORE_NET_ERR_MEM;
-    }
-    n->send[tcb].fin_wait = (embed_bool)(state != IDEMIP_TCP_STATE_CLOSE_WAIT);
+    n->send[tcb].close_waits = EMBED_TRUE;
     p->kind = NET_PCB_CLOSED;
     p->on_recv = NULL;
     p->on_sent = NULL;
     p->on_err = NULL;
     p->arg = NULL;
-    net_tcp_output(n, tcb);
-    return PROTOCORE_NET_OK;
+    net_tcp_give(n, tcb);
 }
 
 void protocore_net_abort(protocore_pcb *p)
@@ -4393,18 +3946,16 @@ void protocore_net_abort(protocore_pcb *p)
     }
     if (p->kind == NET_PCB_CONN || p->kind == NET_PCB_CLOSED)
     {
-        const uint16_t tcb = p->index;
-        const TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-        // RFC 9293 sec 3.10.5 ABORT: "Send a reset segment: <SEQ=SND.NXT><CTL=RST>".
-        if (net_tcb_load(n, tcb) && tp->state != IDEMIP_TCP_STATE_SYN_SENT)
-        {
-            net_tcp_control(n, p, tp->vars.snd_nxt, 0u, IDEMIP_TCP_RST);
-        }
+        net_tcb_marks(n, p);
+        // RFC 9293 sec 3.10.5 ABORT: TcpOut sends the reset. Where the send path has no place for it, the TCB goes with
+        // no reset, and the next segment of the peer draws one (sec 3.10.7.1).
+        (void)net_run_args(n, p->index);
+        TcpOut.abort(n->u.tcp_out);
         // The error callback of an aborted block gets ERR_ABRT, and the transport frees its entry there.
         net_tcp_gone(n, p, PROTOCORE_NET_ERR_ABRT, EMBED_TRUE);
         return;
     }
-    (void)protocore_net_close(p);
+    protocore_net_close(p);
 }
 
 void protocore_net_arg(protocore_pcb *p, void *arg)
@@ -4447,65 +3998,6 @@ void protocore_net_on_err(protocore_pcb *p, protocore_net_err_fn fn)
     }
 }
 
-// The last segment of the unsent queue of the loaded TCB, or IDEMIP_TCP_PCB_NONE. @p last takes its fields.
-static uint16_t net_unsent_tail(struct IdemipNetStorage *n, TcpPcbSegInfo *last)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    uint16_t tail = IDEMIP_TCP_PCB_NONE;
-    uint16_t seg = tp->info.unsent;
-    embed_bool loaded = EMBED_TRUE;
-    uint16_t guard = 0u;
-    while (guard < IDEMIP_TCP_SEGS && seg != IDEMIP_TCP_PCB_NONE && loaded)
-    {
-        guard++;
-        tp->seg_args.index = seg;
-        TcpPcb.seg_load(n->u.tcp_pcb);
-        loaded = tp->status == IDEMIP_OK;
-        if (loaded)
-        {
-            *last = tp->seg;
-            tail = seg;
-            seg = tp->seg.next;
-        }
-    }
-    return tail;
-}
-
-// Gives back each unsent segment of TCB @p tcb from sequence number @p from on: the segments of one write.
-static void net_unsent_drop(struct IdemipNetStorage *n, uint16_t tcb, uint32_t from)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    for (uint16_t guard = 0u; guard < IDEMIP_TCP_SEGS && net_tcb_load(n, tcb); guard++)
-    {
-        TcpPcbSegInfo last = {0};
-        const uint16_t tail = net_unsent_tail(n, &last);
-        // The difference has a sign because the sequence space wraps.
-        if (tail == IDEMIP_TCP_PCB_NONE || (int32_t)(last.seq - from) < 0)
-        {
-            return;
-        }
-        tp->seg_args = (TcpPcbSegArgs){0};
-        tp->seg_args.index = tail;
-        tp->seg_args.pcb = tcb;
-        TcpPcb.seg_free(n->u.tcp_pcb);
-    }
-}
-
-// Queues one segment of @p len octets at @p data, from sequence number @p seq, behind the queue of TCB @p tcb.
-static embed_bool net_seg_queue(struct IdemipNetStorage *n, uint16_t tcb, const uint8_t *data, uint32_t seq,
-                                uint16_t len)
-{
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    tp->seg_args = (TcpPcbSegArgs){0};
-    tp->seg_args.pcb = tcb;
-    tp->seg_args.data = data;
-    tp->seg_args.seq = seq;
-    tp->seg_args.len = len;
-    tp->seg_args.flags = IDEMIP_TCP_PSH;
-    TcpPcb.seg_alloc(n->u.tcp_pcb);
-    return (embed_bool)(tp->status == IDEMIP_OK);
-}
-
 protocore_net_err protocore_net_write(const protocore_pcb *p, const void *data, uint16_t len, uint8_t flags)
 {
     (void)flags;
@@ -4514,73 +4006,17 @@ protocore_net_err protocore_net_write(const protocore_pcb *p, const void *data, 
     {
         return PROTOCORE_NET_ERR_ARG;
     }
-    const uint16_t tcb = p->index;
-    NetSend *const s = &n->send[tcb];
+    // The write takes all of its octets or none of them. A caller that writes again then sends each octet once.
+    NetSend *const s = &n->send[p->index];
     if ((uint32_t)s->used + len > PROTOCORE_NET_SND_BYTES)
     {
         return PROTOCORE_NET_ERR_MEM;
     }
-    if (!net_tcb_load(n, tcb))
-    {
-        return PROTOCORE_NET_ERR_CONN;
-    }
-    const uint16_t mss = net_mss(n);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s->octets + s->used, .src = data, .bytes = len);
-    const uint32_t start_seq = s->write_seq;
-    uint16_t at = 0u;
-    // A short write joins the last unsent segment while that segment is below the MSS. The send
-    // segments are one pool for each TCB. Thus a run of short writes takes one segment and not one each. The new octets
-    // follow the octets of the segment in the storage.
-    TcpPcbSegInfo last = {0};
-    const uint16_t tail = net_unsent_tail(n, &last);
-    const embed_bool joins = (embed_bool)(tail != IDEMIP_TCP_PCB_NONE && last.flags == IDEMIP_TCP_PSH &&
-                                          last.len < mss && last.data + last.len == s->octets + s->used);
-    if (joins)
-    {
-        // Explicit cast narrows the room, which mss holds below 65536
-        const uint16_t room = (uint16_t)(mss - last.len);
-        const uint16_t take = len < room ? len : room;
-        TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-        tp->seg_args = (TcpPcbSegArgs){0};
-        tp->seg_args.index = tail;
-        tp->seg_args.pcb = tcb;
-        TcpPcb.seg_free(n->u.tcp_pcb);
-        // The free gave one segment back. Thus this queue takes one.
-        (void)net_seg_queue(n, tcb, last.data, last.seq, (uint16_t)(last.len + take));
-        s->write_seq += take;
-        at = take;
-    }
-    embed_bool queued = EMBED_TRUE;
-    while (queued && at < len)
-    {
-        const uint16_t chunk = (uint16_t)((len - at) < mss ? (len - at) : mss);
-        queued = net_seg_queue(n, tcb, s->octets + s->used + at, s->write_seq, chunk);
-        if (queued)
-        {
-            s->write_seq += chunk;
-            // Explicit cast narrows the offset, which len holds below 65536
-            at = (uint16_t)(at + chunk);
-        }
-    }
-    if (!queued)
-    {
-        // The write queues all of its octets or none of them. A caller that writes again then sends each octet once.
-        net_unsent_drop(n, tcb, start_seq);
-        if (joins && net_tcb_load(n, tcb))
-        {
-            TcpPcbSegInfo joined = {0};
-            TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-            tp->seg_args = (TcpPcbSegArgs){0};
-            tp->seg_args.index = net_unsent_tail(n, &joined);
-            tp->seg_args.pcb = tcb;
-            TcpPcb.seg_free(n->u.tcp_pcb);
-            (void)net_seg_queue(n, tcb, last.data, last.seq, last.len);
-        }
-        s->write_seq = start_seq;
-        return PROTOCORE_NET_ERR_MEM;
-    }
     // Explicit cast narrows the sum, which the test above holds at PROTOCORE_NET_SND_BYTES
     s->used = (uint16_t)(s->used + len);
+    // The transport reads snd_queuelen for the queue to drain. Thus it is 0 only when the peer has each octet.
+    n->pcb[p->index].snd_queuelen = s->used != 0u ? 1u : 0u;
     return PROTOCORE_NET_OK;
 }
 
@@ -4591,26 +4027,17 @@ protocore_net_err protocore_net_output(const protocore_pcb *p)
     {
         return PROTOCORE_NET_ERR_ARG;
     }
-    net_tcp_output(n, p->index);
+    net_tcp_give(n, p->index);
     return PROTOCORE_NET_OK;
 }
 
 void protocore_net_recved(const protocore_pcb *p, uint16_t len)
 {
     struct IdemipNetStorage *const n = s_net;
-    if (n == NULL || p == NULL || p->kind != NET_PCB_CONN || !net_tcb_load(n, p->index))
+    if (n != NULL && p != NULL && p->kind == NET_PCB_CONN)
     {
-        return;
-    }
-    TcpPcbIo *const tp = IDEMIP_TCP_PCB_IO(n->u.tcp_pcb);
-    const uint32_t before = tp->vars.rcv_wnd;
-    const uint32_t after = before + len > PROTOCORE_NET_RCV_WND ? PROTOCORE_NET_RCV_WND : before + len;
-    tp->vars.rcv_wnd = after;
-    net_tcb_store(n, p->index);
-    // RFC 9293 sec 3.8.6.2.2: the receiver tells the peer of a window that opened by one MSS or more, or from zero.
-    if (before == 0u || (after - before) >= net_mss(n) || after == PROTOCORE_NET_RCV_WND)
-    {
-        net_tcp_control(n, p, tp->vars.snd_nxt, tp->vars.rcv_nxt, IDEMIP_TCP_ACK);
+        net_tcb_marks(n, p);
+        net_tcp_taken(n, p->index, len);
     }
 }
 

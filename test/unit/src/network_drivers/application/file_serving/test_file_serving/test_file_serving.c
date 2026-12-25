@@ -1174,11 +1174,30 @@ static embed_bool no_seek(int handle, uint64_t off)
     return EMBED_FALSE;
 }
 
+// The read of the store that mount_with mounts.
+static int (*s_read)(int handle, void *buf, size_t n) = mock_mnt_read;
+
+// The peer resets connection 0 while the store works. Each later write on the connection then fails.
+static embed_bool stat_and_reset(const char *path, protocore_mnt_stat *out)
+{
+    const embed_bool found = mock_mnt_stat(path, out);
+    host_peer_reset(host_peer_conn_of(conn_pool[0].pcb));
+    return found;
+}
+
+static int read_and_reset(int handle, void *buf, size_t n)
+{
+    const int count = mock_mnt_read(handle, buf, n);
+    host_peer_reset(host_peer_conn_of(conn_pool[0].pcb));
+    return count;
+}
+
 // Mount the store of the fixture with another stat and another seek.
 static void mount_with(embed_bool (*stat)(const char *, protocore_mnt_stat *), embed_bool (*seek)(int, uint64_t))
 {
     static protocore_mnt_backend backend;
     backend = g_mock_mnt_backend;
+    backend.read = s_read;
     backend.stat = stat;
     backend.seek = seek;
     MntV.args.backend = &backend;
@@ -1203,12 +1222,12 @@ void test_a_store_with_no_stat_or_no_seek(void)
     TEST_ASSERT_TRUE(answer_has("0123456789"));
 
     rearm(0);
-    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 1u));
+    s_read = read_and_reset;
+    mount_with(mock_mnt_stat, no_seek);
     feed_and_handle(0, "GET /large.bin HTTP/1.1\r\n\r\n");
-    TEST_ASSERT_TRUE(answer_has("Content-Length: 3000\r\n"));
+    s_read = mock_mnt_read;
     TEST_ASSERT_FALSE(transfer_goes_on());
     TEST_ASSERT_FALSE(connection_is_active());
-    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
 }
 
 // The stack takes no octet of the head. The body does not go out without it, and the connection closes.
@@ -1217,12 +1236,11 @@ void test_a_head_that_the_stack_refuses_ends_the_connection(void)
     mock_mnt_add_text("/www/part.bin", "0123456789", 0u);
     static_www();
     rearm(0);
-    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 0u));
+    mount_with(stat_and_reset, mock_mnt_seek);
     feed_and_handle(0, "GET /part.bin HTTP/1.1\r\n\r\n");
     TEST_ASSERT_FALSE(answer_has("0123456789"));
     TEST_ASSERT_FALSE(transfer_goes_on());
     TEST_ASSERT_FALSE(connection_is_active());
-    host_peer_hold(host_peer_conn_of(conn_pool[0].pcb), EMBED_FALSE);
     // A pump with no transfer sends nothing
     tcp_capture_reset();
     FileServingV.file_send_pump_args.slot_id = 0u;

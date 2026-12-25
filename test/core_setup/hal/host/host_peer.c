@@ -352,7 +352,13 @@ static void peer_tcp_seg(const uint8_t *seg, size_t seg_len, uint32_t dst4, cons
 {
     const size_t hdr = idemip_tcp_hdr_len(seg);
     const uint8_t flags = idemip_tcp_flags(seg);
-    PeerConn *const c = peer_find(idemip_tcp_dst_port(seg), idemip_tcp_src_port(seg));
+    PeerConn *c = peer_find(idemip_tcp_dst_port(seg), idemip_tcp_src_port(seg));
+    if (c != NULL && flags == IDEMIP_TCP_SYN && peer_record_free(c))
+    {
+        // Both sides closed the connection of the record. The SYN opens a new one on the same ports.
+        c->used = EMBED_FALSE;
+        c = NULL;
+    }
     if ((flags & IDEMIP_TCP_RST) != 0u)
     {
         s_peer.resets++;
@@ -1775,42 +1781,9 @@ void host_peer_stall(int conn, embed_bool stall)
 // The octets that fill the send storage of the stack.
 static const uint8_t s_peer_filler[1024] = {0};
 
-// Opens the congestion window of the stack past its send storage, as on a connection that carried data already. The
-// stack writes three storages of octets, and the peer acknowledges each segment. RFC 5681 sec 3.1: each ACK in slow
-// start opens the window by up to one SMSS. The capture does not take the octets.
-static void peer_warm(protocore_pcb *pcb)
+// Writes to @p pcb until its send storage has @p room octets free. False where a write fails.
+static embed_bool peer_fill(protocore_pcb *pcb, uint16_t room)
 {
-    const embed_bool capture = s_peer.capture_on;
-    s_peer.capture_on = EMBED_FALSE;
-    const uint32_t storage = protocore_net_sndbuf(pcb);
-    uint32_t sent = 0u;
-    embed_bool written = EMBED_TRUE;
-    while (written && sent < 3u * storage)
-    {
-        written = (embed_bool)(protocore_net_write(pcb, s_peer_filler, (uint16_t)sizeof(s_peer_filler), 0u) ==
-                               PROTOCORE_NET_OK);
-        sent += written ? (uint32_t)sizeof(s_peer_filler) : 0u;
-        (void)protocore_net_output(pcb);
-        host_peer_pump();
-    }
-    s_peer.capture_on = capture;
-}
-
-embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room)
-{
-    const int conn = host_peer_conn_of(pcb);
-    if (conn < 0)
-    {
-        return EMBED_FALSE;
-    }
-    peer_warm(pcb);
-    // The filler goes out, and the peer holds its ACK of it back. Thus the octets stay in the storage of the stack, and
-    // each later write still reaches the wire. The capture does not take the filler. With the Nagle algorithm on, the
-    // last short segment stays until the next write, and the capture takes it.
-    protocore_net_nagle_disable(pcb);
-    const embed_bool capture = s_peer.capture_on;
-    host_peer_hold(conn, EMBED_TRUE);
-    s_peer.capture_on = EMBED_FALSE;
     uint16_t now = protocore_net_sndbuf(pcb);
     embed_bool written = EMBED_TRUE;
     while (written && now > room)
@@ -1822,45 +1795,52 @@ embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room)
     }
     (void)protocore_net_output(pcb);
     host_peer_pump();
-    s_peer.capture_on = capture;
-    return (embed_bool)(written && now == room);
+    return written;
 }
 
-embed_bool host_peer_segments(protocore_pcb *pcb, uint16_t left)
+// Opens the congestion window of the stack past its send storage, as on a connection that carried data already. RFC
+// 5681 sec 3.1: each ACK in slow start opens the window by up to one SMSS. The window opens only while the stack fills
+// it. Thus each round fills the storage, and the peer acknowledges one segment at a time.
+static void peer_warm(protocore_pcb *pcb, int conn)
+{
+    const embed_bool capture = s_peer.capture_on;
+    s_peer.capture_on = EMBED_FALSE;
+    // The stack reads a clock of 0 as an idle connection, and an idle connection starts its window again.
+    if (protocore_platform_millis() == 0u)
+    {
+        host_peer_advance(1u);
+    }
+    for (unsigned round = 0u; round < 3u; round++)
+    {
+        host_peer_hold(conn, EMBED_TRUE);
+        (void)peer_fill(pcb, 0u);
+        while (host_peer_held(conn) != 0u)
+        {
+            host_peer_ack(conn, 1460u);
+        }
+        host_peer_hold(conn, EMBED_FALSE);
+    }
+    s_peer.capture_on = capture;
+}
+
+embed_bool host_peer_room(protocore_pcb *pcb, uint16_t room)
 {
     const int conn = host_peer_conn_of(pcb);
     if (conn < 0)
     {
         return EMBED_FALSE;
     }
-    peer_warm(pcb);
-    // With the Nagle algorithm off, each one-octet write goes out at once. A segment that went out takes no later
-    // write. Thus each write takes one segment of the pool that every TCB shares. The first run counts the free
-    // segments, and the ACK of the peer gives each one back. The second run takes all of them but @p left, and the peer
-    // holds its ACK of them back. The capture takes neither run.
+    peer_warm(pcb, conn);
+    // The filler goes out, and the peer holds its ACK of it back. Thus the octets stay in the storage of the stack, and
+    // each later write still reaches the wire. The capture does not take the filler. With the Nagle algorithm on, the
+    // last short segment stays until the next write, and the capture takes it.
     protocore_net_nagle_disable(pcb);
     const embed_bool capture = s_peer.capture_on;
+    host_peer_hold(conn, EMBED_TRUE);
     s_peer.capture_on = EMBED_FALSE;
-    host_peer_hold(conn, EMBED_TRUE);
-    uint16_t count = 0u;
-    embed_bool took = EMBED_TRUE;
-    while (took && count < 4096u)
-    {
-        took = (embed_bool)(protocore_net_write(pcb, "x", 1u, 0u) == PROTOCORE_NET_OK);
-        count = (uint16_t)(count + (took ? 1u : 0u));
-        (void)protocore_net_output(pcb);
-    }
-    host_peer_hold(conn, EMBED_FALSE);
-    host_peer_hold(conn, EMBED_TRUE);
-    embed_bool written = (embed_bool)(count >= left);
-    for (uint16_t i = 0u; written && i < (uint16_t)(count - left); i++)
-    {
-        written = (embed_bool)(protocore_net_write(pcb, "x", 1u, 0u) == PROTOCORE_NET_OK);
-        (void)protocore_net_output(pcb);
-    }
-    host_peer_pump();
+    const embed_bool written = peer_fill(pcb, room);
     s_peer.capture_on = capture;
-    return written;
+    return (embed_bool)(written && protocore_net_sndbuf(pcb) == room);
 }
 
 uint32_t host_peer_unacked(int conn)
@@ -2087,7 +2067,7 @@ static void peer_start(embed_bool wipe)
     if (s_peer.listener == NULL)
     {
         // A refused bind or listen leaves the block with its TCB, and the close gives the TCB back.
-        (void)protocore_net_close(listen);
+        protocore_net_close(listen);
         return;
     }
     protocore_net_on_accept(s_peer.listener, peer_accept);

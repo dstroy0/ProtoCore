@@ -8092,7 +8092,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (127 tests)</b></summary>
+<summary><b>test_connection (126 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -9244,18 +9244,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_sec5_2_a_refused_write_to_a_target_loses_no_octet</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ch >= 0)`
-      * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
-      * `Assert true (host_peer_segments(pool_entry_of(rfwd_conn)->pcb, 0u))`
-      * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));`
-      * `TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(rfwd_conn));`
-      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(before + 3u, host_peer_rcv_nxt(rfwd_conn), "octets of the client are lost");`
-  </details>
-
-  <details style="margin-left: 20px;">
     <summary><b>test_s7_2_a_forwarded_connection_with_no_room_is_closed</b></summary>
 
     * **Assertions**:
@@ -9405,16 +9393,9 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room</b> &mdash; <i>A message that is larger than the room for the messages that wait ends the connection.</i></summary>
+    <summary><b>test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere</b></summary>
 
-    * **Objective**: A message that is larger than the room for the messages that wait ends the connection.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, open_direct_tcpip("10.0.0.5", 8080));`
-      * `Assert true (host_peer_segments(host_peer_stack_pcb(target), 0u))`
-      * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(0, 3u));`
-      * `TEST_ASSERT_NOT_EQUAL_UINT16_MESSAGE(0u, ssh_sess[0].held_len, "the octets do not wait");`
-      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)))`
-      * `TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(target));`
       * `Assert true (ch >= 0)`
       * `Assert equal int (0, rfwd_answer(ch, EMBED_TRUE))`
       * `TEST_ASSERT_EQUAL_UINT32(3u, client_uploads(ch, 3u));`
@@ -20222,8 +20203,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert true (answer_has("404 Not Found"))`
       * `Assert true (answer_has("200 OK"))`
       * `Assert true (answer_has("0123456789"))`
-      * `Assert true (host_peer_segments(conn_pool[0].pcb, 1u))`
-      * `Assert true (answer_has("Content-Length: 3000\r\n"))`
       * `Assert false (transfer_goes_on())`
       * `Assert false (connection_is_active())`
   </details>
@@ -20233,7 +20212,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Objective**: A pump with no transfer sends nothing
     * **Assertions**:
-      * `Assert true (host_peer_segments(conn_pool[0].pcb, 0u))`
       * `Assert false (answer_has("0123456789"))`
       * `Assert false (transfer_goes_on())`
       * `Assert false (connection_is_active())`
@@ -30075,12 +30053,12 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_segment_with_no_data_has_the_marks_of_its_connection</b> &mdash; <i>A TTL of 0 names no value.</i></summary>
+    <summary><b>test_a_segment_with_no_data_has_the_marks_of_its_connection</b> &mdash; <i>RFC 9293 sec 3.8.6.2.2: a window update needs half of the buffer.</i></summary>
 
-    * **Objective**: A TTL of 0 names no value.
+    * **Objective**: RFC 9293 sec 3.8.6.2.2: a window update needs half of the buffer.
     * **Assertions**:
       * `Assert not null (pcb)`
-      * `Assert equal uint (1u, host_peer_send(host_peer_conn_of(pcb), "x", 1u))`
+      * `Assert equal uint (sizeof(text), host_peer_send(host_peer_conn_of(pcb), text, sizeof(text)))`
       * `TEST_ASSERT_EQUAL_UINT32(0u, host_peer_unacked(host_peer_conn_of(pcb)));`
       * `TEST_ASSERT_EQUAL_HEX8(0xB8u, marks.tos);`
       * `TEST_ASSERT_EQUAL_UINT8(33u, marks.ttl);`
@@ -30246,8 +30224,9 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_an_acknowledgment_has_the_traffic_class_of_its_connection</b></summary>
+    <summary><b>test_an_acknowledgment_has_the_traffic_class_of_its_connection</b> &mdash; <i>RFC 9293 sec 3.8.6.3 SHLD-18: the acknowledgment of one short segment has a delay.</i></summary>
 
+    * **Objective**: RFC 9293 sec 3.8.6.3 SHLD-18: the acknowledgment of one short segment has a delay.
     * **Assertions**:
       * `Assert true (host_peer_ipv6_up(NULL))`
       * `Assert not null (pcb)`
@@ -30307,6 +30286,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert not null (pcb)`
+      * `Assert not null (later)`
       * `Assert equal uint (PMTU4_WRITE, tcp_captured_len())`
       * `Assert equal uint (PMTU4_WRITE, host_peer_tcp_text_max())`
   </details>
@@ -30366,7 +30346,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_idemip_net_refusals (17 tests)</b></summary>
+<summary><b>test_idemip_net_refusals (21 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_each_call_refuses_before_the_stack_starts</b></summary>
@@ -30379,7 +30359,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_bind(&block, &host, REFUSAL_PORT))`
       * `Assert null (protocore_net_listen(&block, 1u))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(&block, &host, REFUSAL_PORT, NULL))`
-      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_close(&block))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_write(&block, "x", 1u, 0u))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_output(&block))`
       * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(&block));`
@@ -30403,7 +30382,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_bind(NULL, &host, REFUSAL_PORT))`
       * `Assert null (protocore_net_listen(NULL, 1u))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(NULL, &host, REFUSAL_PORT, NULL))`
-      * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_close(NULL))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_write(NULL, "x", 1u, 0u))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_output(NULL))`
       * `TEST_ASSERT_EQUAL_UINT16(0u, protocore_net_sndbuf(NULL));`
@@ -30419,7 +30397,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_bind(block, NULL, REFUSAL_PORT + 1u))`
       * `Assert null (protocore_net_listen(block, 1u))`
       * `Assert equal int (PROTOCORE_NET_ERR_ARG, protocore_net_connect(block, &host, REFUSAL_PORT, NULL))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(block))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -30442,8 +30419,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &six, REFUSAL_PORT))`
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(held, &first, 0u))`
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(block, &first, 0u))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(held))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(block))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -30457,8 +30432,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(second, &addresses[i], REFUSAL_PORT))`
       * `Assert null (protocore_net_listen(second, 1u))`
       * `TEST_ASSERT_EQUAL_UINT16(REFUSAL_PORT, second->local_port);`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(second))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(first))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -30467,7 +30440,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_GREATER_THAN_size_t(0u, taken);`
       * `TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(blocks[i]))`
       * `TEST_ASSERT_GREATER_THAN_size_t(0u, taken);`
       * `TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);`
   </details>
@@ -30604,7 +30576,53 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert not null (block)`
       * `Assert equal int (PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &six, REFUSAL_PORT, NULL))`
       * `Assert equal int (PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &four, REFUSAL_PORT, NULL))`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(block))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_that_no_user_takes_draws_a_reset</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (listener)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_bind(listener, PROTOCORE_NET_ADDR_ANY, REFUSAL_PORT))`
+      * `Assert not null (listener)`
+      * `Assert equal int (resets + 1, mock_abort_call_count())`
+      * `Assert true (conn < 0 || host_peer_stack_pcb(conn) == NULL)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_data_after_a_close_draws_a_reset</b> &mdash; <i>The window of the peer is zero.</i></summary>
+
+    * **Objective**: The window of the peer is zero.
+    * **Assertions**:
+      * `Assert not null (block)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(block, "x", 1u, 0u))`
+      * `Assert equal int (resets + 1, mock_abort_call_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_write_and_a_close_with_no_queue_entry_go_out_later</b> &mdash; <i>The FIN has a sequence number too</i></summary>
+
+    * **Objective**: The FIN has a sequence number too
+    * **Assertions**:
+      * `Assert not null (first)`
+      * `Assert not null (second)`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(first, "f", 1u, 0u))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_output(first))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_write(second, "second", 6u, 0u))`
+      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_output(second))`
+      * `TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(second_conn));`
+      * `Assert false (host_peer_fin_seen(second_conn))`
+      * `Assert true (host_peer_fin_seen(second_conn))`
+      * `TEST_ASSERT_EQUAL_UINT32(before + 7u, host_peer_rcv_nxt(second_conn));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_block_with_no_receive_callback_keeps_its_window_open</b></summary>
+
+    * **Assertions**:
+      * `Assert not null (block)`
+      * `Assert equal uint (sizeof(text), host_peer_send(conn, text, sizeof(text)))`
+      * `Assert true (host_peer_window(conn) != 0u)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -41442,7 +41460,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     <summary><b>test_a_refused_send_stays_in_the_queue</b></summary>
 
     * **Assertions**:
-      * `Assert true (host_peer_segments(host_peer_stack_pcb(g_conn), 0u))`
+      * `Assert true (host_peer_room(host_peer_stack_pcb(g_conn), 0u))`
       * `Assert true (publish("t", "x", 1u, 0))`
       * `Assert true (connected())`
   </details>
@@ -43392,7 +43410,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_network (26 tests)</b></summary>
+<summary><b>test_network (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_free_slots_are_handed_out_lowest_first</b></summary>
@@ -43578,13 +43596,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert true (host_peer_room(stream_pcb(), 4u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_packet_waits_for_a_segment_of_the_stack</b></summary>
-
-    * **Assertions**:
-      * `Assert true (host_peer_segments(stream_pcb(), 0u))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -56140,12 +56151,12 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_file_send_write_fails_then_retries</b> &mdash; <i>A body of more than one MSS.</i></summary>
+    <summary><b>test_file_send_write_fails_then_retries</b> &mdash; <i>A body of more octets than the room that the send storage has.</i></summary>
 
-    * **Objective**: A body of more than one MSS.
+    * **Objective**: A body of more octets than the room that the send storage has.
     * **Assertions**:
       * `Assert true (lfsm_write_text("/data.bin", large))`
-      * `Assert true (host_peer_segments(conn_pool[0].pcb, 1u))`
+      * `Assert true (host_peer_room(conn_pool[0].pcb, RESP_HDR_BUF_SIZE + 100u))`
       * `TEST_ASSERT_NOT_NULL(`
       * `TEST_ASSERT_NOT_NULL(`
       * `Assert true (body_len() > 0u)`
@@ -69532,7 +69543,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert not null (pcb)`
       * `TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(pcb))`
       * `Assert equal uint (sizeof(text) - 1u, tcp_captured_len())`
       * `Assert true message (host_peer_fin_seen(conn), "the FIN behind the data did not go out")`
   </details>
@@ -69543,7 +69553,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert not null (pcb)`
       * `TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(pcb))`
       * `Assert false message (host_peer_fin_seen(conn), "the FIN went out before the data that it waits behind")`
       * `Assert equal uint (sizeof(text) - 1u, tcp_captured_len())`
       * `Assert true message (host_peer_fin_seen(conn), "the FIN behind the data did not go out")`
@@ -69739,8 +69748,8 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     <summary><b>test_ack_consumed_reopens_the_window</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (16, host_peer_send(conn, payload, sizeof(payload)))`
-      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - 16, host_peer_window(conn));`
+      * `Assert equal uint (sizeof(payload), host_peer_send(conn, payload, sizeof(payload)))`
+      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));`
       * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));`
   </details>
 
@@ -69755,7 +69764,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(peer6, conn_pool[0].pcb->remote_ip.bytes, 16);`
       * `Assert equal uint (sizeof(payload), host_peer_send(conn, payload, sizeof(payload)))`
       * `Assert equal memory (payload, got, sizeof(payload))`
-      * `TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -69764,7 +69772,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     * **Objective**: The peer gives the record of the first connection to the second, as its FIN went out.
     * **Assertions**:
       * `Assert true (ConnPoolV.ok)`
-      * `Assert equal int (PROTOCORE_NET_OK, protocore_net_close(first_pcb))`
       * `Assert equal uint (sizeof(request) - 1u, host_peer_send(second, request, sizeof(request) - 1u))`
       * `Assert equal uint (sizeof(request) - 1u, ConnPoolV.n)`
       * `Assert equal memory (request, got, sizeof(request) - 1u)`
@@ -70052,11 +70059,11 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     <summary><b>test_the_window_reopens_by_exactly_what_was_read</b></summary>
 
     * **Assertions**:
-      * `Assert equal uint (200, host_peer_send(conn, g_payload, 200))`
+      * `Assert equal uint (512, host_peer_send(conn, g_payload, 512))`
       * `Assert equal uint (70, TcpClientV.n)`
-      * `TEST_ASSERT_EQUAL_UINT32(open_wnd - 200u + 70u, host_peer_window(conn));`
-      * `Assert equal uint (130, TcpClientV.n)`
-      * `Assert equal uint (200, drained)`
+      * `TEST_ASSERT_EQUAL_UINT32(open_wnd - 512u, host_peer_window(conn));`
+      * `Assert equal uint (442, TcpClientV.n)`
+      * `Assert equal uint (512, drained)`
       * `TEST_ASSERT_EQUAL_UINT32(open_wnd, host_peer_window(conn)); // reopened == consumed, exactly`
   </details>
 
@@ -70132,13 +70139,13 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_close_falls_back_to_a_reset</b> &mdash; <i>The connection takes each send segment of the stack, and the peer acknowledges none.</i></summary>
+    <summary><b>test_a_close_with_a_full_storage_sends_the_fin_later</b></summary>
 
-    * **Objective**: The connection takes each send segment of the stack, and the peer acknowledges none.
     * **Assertions**:
       * `Assert not null (pcb)`
-      * `Assert true (host_peer_segments(pcb, 0u))`
-      * `Assert equal int (aborts_before + 1, mock_abort_call_count())`
+      * `Assert true (host_peer_room(pcb, 0u))`
+      * `Assert true (host_peer_fin_seen(conn))`
+      * `Assert equal int (aborts_before, mock_abort_call_count())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70162,7 +70169,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp_conn (67 tests)</b></summary>
+<summary><b>test_tcp_conn (66 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_recv_does_not_reopen_the_window_on_copy</b></summary>
@@ -70177,18 +70184,18 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Objective**: Bytes still unread stay charged against the window.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200, host_peer_window(conn));`
-      * `Assert equal uint (80, ConnPoolV.n)`
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200 + 80, host_peer_window(conn));`
-      * `Assert equal uint (120, ConnPoolV.n)`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 700, host_peer_window(conn));`
+      * `Assert equal uint (TAKE[row], ConnPoolV.n)`
+      * `TEST_ASSERT_EQUAL_UINT32(WINDOW[row], host_peer_window(conn));`
+      * `Assert equal uint (100, ConnPoolV.n)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_ack_with_nothing_consumed_issues_no_window_update</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));`
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600 + 550, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600 + 550, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70196,7 +70203,8 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Objective**: The window that opened again is the window now, less what the unread octets left of it.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(consumed_total, host_peer_window(conn) + delivered_total - RING_USABLE);`
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(consumed_total, opened);`
+      * `TEST_ASSERT_LESS_THAN_UINT32(RING_USABLE / 2, consumed_total - opened);`
       * `Assert true (ConnPoolV.n <= RING_USABLE)`
   </details>
 
@@ -70216,11 +70224,11 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 
     * **Objective**: Push the cursors close to the wrap point and drain.
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));`
-      * `Assert equal uint (64, ConnPoolV.n)`
-      * `Assert equal uint (64, ConnPoolV.n)`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));`
+      * `Assert equal uint (600, ConnPoolV.n)`
+      * `Assert equal uint (600, ConnPoolV.n)`
       * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn));`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 64);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 600);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70253,15 +70261,15 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
     <summary><b>test_ack_consumed_is_inert_off_the_active_state</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));`
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_ack_consumed_rejects_an_out_of_range_slot</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 32, host_peer_window(conn));`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70581,12 +70589,12 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_close_falls_back_to_a_reset_when_the_fin_cannot_be_queued</b> &mdash; <i>The connection takes each send segment of the stack, and the peer acknowledges none.</i></summary>
+    <summary><b>test_a_close_with_a_full_storage_sends_the_fin_later</b></summary>
 
-    * **Objective**: The connection takes each send segment of the stack, and the peer acknowledges none.
     * **Assertions**:
-      * `Assert true (host_peer_segments(conn_pool[0].pcb, 0u))`
-      * `Assert equal int (aborts_before + 1, mock_abort_call_count())`
+      * `Assert true (host_peer_room(conn_pool[0].pcb, 0u))`
+      * `Assert true (host_peer_fin_seen(conn))`
+      * `Assert equal int (aborts_before, mock_abort_call_count())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -70617,27 +70625,11 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_callback_that_resets_its_block_reports_the_abort</b> &mdash; <i>The FIN of the peer.</i></summary>
+    <summary><b>test_the_fin_of_the_peer_closes_a_detached_block</b></summary>
 
-    * **Objective**: The FIN of the peer.
     * **Assertions**:
-      * `Assert true (host_peer_segments(conn_pool[0].pcb, 0u))`
-      * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK))`
+      * `Assert true (host_peer_fin_seen(conn))`
       * `Assert equal int (0, mock_abort_call_count())`
-      * `Assert equal int (1, mock_abort_call_count())`
-      * `Assert not equal int (-1, host_peer_connect(80u))`
-      * `Assert true (host_peer_segments(detached, 0u))`
-      * `Assert equal int (PROTOCORE_NET_ERR_ABRT, lowlevel_recv_cb(NULL, detached, NULL, PROTOCORE_NET_OK))`
-      * `Assert equal int (2, mock_abort_call_count())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_sent_callback_that_resets_its_block_reports_the_abort</b></summary>
-
-    * **Assertions**:
-      * `Assert true (host_peer_segments(pcb, 0u))`
-      * `Assert equal int (PROTOCORE_NET_ERR_ABRT, lowlevel_sent_cb(&conn_pool[0], pcb, 1u))`
-      * `Assert equal int (1, mock_abort_call_count())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75685,7 +75677,7 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_transport (85 tests)</b></summary>
+<summary><b>test_transport (84 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_pool_capacity_default_is_eight</b></summary>
@@ -76216,23 +76208,22 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_close_falls_back_to_abort_on_tcp_close_failure</b></summary>
+    <summary><b>test_a_close_with_a_full_storage_sends_the_fin_later</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (before + 1, mock_abort_call_count())`
+      * `Assert true (host_peer_room(pcb, 0u))`
       * `Assert equal (CONN_FREE, (ConnState)`
+      * `Assert true (host_peer_fin_seen(conn))`
       * `Assert equal int (before, mock_abort_call_count())`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_begin_close_finalizes_immediately_with_and_without_a_pcb</b> &mdash; <i>The send segments are one pool for each TCB.</i></summary>
+    <summary><b>test_begin_close_finalizes_immediately_with_and_without_a_pcb</b></summary>
 
-    * **Objective**: The send segments are one pool for each TCB.
     * **Assertions**:
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert equal int (before, mock_abort_call_count())`
-      * `Assert equal int (before + 1, mock_abort_call_count())`
   </details>
 
   <details style="margin-left: 20px;">
@@ -76301,20 +76292,6 @@ A full directory of all **7270 test cases**, in **399** test suite directories. 
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[0].pcb)`
       * `Assert equal int (before + 1, mock_abort_call_count())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure</b> &mdash; <i>The FIN ended the connection.</i></summary>
-
-    * **Objective**: The FIN ended the connection.
-    * **Assertions**:
-      * `Assert equal int (PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK))`
-      * `Assert equal int (before, mock_abort_call_count())`
-      * `TEST_ASSERT_NOT_EQUAL(0u,`
-      * `Assert equal ptr (pcb, conn_pool[0].pcb)`
-      * `Assert equal int (before + 1, mock_abort_call_count())`
-      * `Assert equal (CONN_FREE, (ConnState)`
-      * `Assert null (conn_pool[0].pcb)`
   </details>
 
   <details style="margin-left: 20px;">

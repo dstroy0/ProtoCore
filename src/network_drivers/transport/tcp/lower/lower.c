@@ -152,10 +152,7 @@ static void tcp_do(protocore_tcp_call *k)
             protocore_tcp_secure_layer->conn_end(k->slot); // close_notify + free the TLS context
         }
 #endif
-        if (protocore_net_close(k->pcb) != PROTOCORE_NET_OK)
-        {
-            protocore_net_abort(k->pcb);
-        }
+        protocore_net_close(k->pcb);
         break;
     case PROTOCORE_OP_ABORT:
         protocore_net_abort(k->pcb);
@@ -164,7 +161,7 @@ static void tcp_do(protocore_tcp_call *k)
         protocore_net_arg(k->pcb, NULL);
         break;
     case PROTOCORE_OP_CLOSE_CHECK:
-        (void)protocore_conn_pool_closing_check_at(k->slot, k->pcb); // safe pcb access: the stack task
+        protocore_conn_pool_closing_check_at(k->slot, k->pcb); // safe pcb access: the stack task
         break;
     case PROTOCORE_OP_RECVED:
         // The same O(1) live guard as SEND/OUTPUT. The worker captured the pcb when it acknowledged consumed RX bytes.

@@ -146,7 +146,7 @@ void test_a_close_behind_waiting_data_sends_the_data_and_the_fin(void)
     static const char text[] = "pc-close-behind-data";
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
                           protocore_net_write(pcb, text, (uint16_t)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(pcb));
+    protocore_net_close(pcb);
     (void)host_peer_window(conn);
     host_peer_stall(conn, EMBED_FALSE);
     host_peer_pump();
@@ -171,7 +171,7 @@ void test_a_close_before_the_fin_of_the_peer_ends_in_time_wait(void)
     static const char text[] = "pc-close-first";
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK,
                           protocore_net_write(pcb, text, (uint16_t)(sizeof(text) - 1u), PROTOCORE_NET_WRITE_COPY));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(pcb));
+    protocore_net_close(pcb);
     TEST_ASSERT_FALSE_MESSAGE(host_peer_fin_seen(conn), "the FIN went out before the data that it waits behind");
     host_peer_close(conn);
     (void)host_peer_window(conn);
@@ -463,15 +463,16 @@ void test_check_timeouts_reaps_a_stale_slot(void)
                                                        .word = &conn_pool[0].state));
 }
 
+// RFC 9293 sec 3.8.6.2.2 MUST-39: the window opens again when it can open by half of the buffer.
 void test_ack_consumed_reopens_the_window(void)
 {
     const int conn = arm_slot(0);
-    uint8_t payload[16];
+    uint8_t payload[RX_BUF_SIZE / 2];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xAB), .bytes = (sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT(16, host_peer_send(conn, payload, sizeof(payload)));
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - 16, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT(sizeof(payload), host_peer_send(conn, payload, sizeof(payload)));
+    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1 - sizeof(payload), host_peer_window(conn));
 
-    uint8_t got[16];
+    uint8_t got[sizeof(payload)];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = got;
     ConnPoolV.io.cap = sizeof(got);
@@ -502,10 +503,6 @@ void test_a_connection_over_ipv6_is_accepted_and_carries_text(void)
     ConnPoolV.io.cap = sizeof(got);
     Tcp.conn->read(g_conn);
     TEST_ASSERT_EQUAL_MEMORY(payload, got, sizeof(payload));
-
-    ConnPoolV.slot = 0;
-    Tcp.conn->ack_consumed(g_conn);
-    TEST_ASSERT_EQUAL_UINT32(RX_BUF_SIZE - 1, host_peer_window(conn));
 }
 
 // A connection in LAST-ACK that still retransmits its data must not disturb a connection on the next TCB. The first
@@ -525,7 +522,7 @@ void test_a_second_connection_runs_while_the_first_retransmits_in_last_ack(void)
     TcpLowerV.pcb = first_pcb;
     TcpLowerV.slot = 0;
     TcpLower.detach(g_lower);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(first_pcb));
+    protocore_net_close(first_pcb);
     ConnPoolV.slot = 0;
     ConnPoolV.st = CONN_FREE;
     Tcp.conn->set_state(g_conn);

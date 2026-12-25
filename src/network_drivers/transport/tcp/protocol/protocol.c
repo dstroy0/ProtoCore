@@ -581,11 +581,9 @@ void protocore_conn_pool_abort_slot(const uint8_t *work)
 // ---------------------------------------------------------------------------
 // These run in the stack's context. So they touch the control block directly.
 
-// Remove the connection, and free its entry. The answer is EMBED_TRUE where the block found no memory for its FIN, and
-// a reset ended it. A callback of the stack then reports PROTOCORE_NET_ERR_ABRT, because its block is no more.
-static embed_bool conn_remove_at(uint8_t slot, protocore_pcb *pcb)
+// Remove the connection, and free its entry.
+static void conn_remove_at(uint8_t slot, protocore_pcb *pcb)
 {
-    embed_bool aborted = EMBED_FALSE;
     TcpConn *c = &conn_pool[slot];
 #if PROTOCORE_ENABLE_TLS
     if (c->tls && protocore_tcp_secure_layer != NULL)
@@ -597,29 +595,23 @@ static embed_bool conn_remove_at(uint8_t slot, protocore_pcb *pcb)
     if (pcb != NULL)
     {
         protocore_net_arg(pcb, NULL);
-        if (protocore_net_close(pcb) != PROTOCORE_NET_OK)
-        {
-            protocore_net_abort(pcb);
-            aborted = EMBED_TRUE;
-        }
+        protocore_net_close(pcb);
     }
     conn_free_unless_ended(slot);
-    return aborted;
 }
 
-embed_bool protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
+void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
 {
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state) != CONN_CLOSING)
     {
-        return EMBED_FALSE;
+        return;
     }
     if (pcb != NULL && pcb->snd_queuelen != 0)
     {
-        return EMBED_FALSE;
+        return;
     }
-    const embed_bool aborted = conn_remove_at(slot, pcb);
+    conn_remove_at(slot, pcb);
     PROTOCORE_OBS_TRANSITION(slot, CONN_CLOSING, CONN_FREE, PROTOCORE_CONN_R_DRAINED);
-    return aborted;
 }
 
 void protocore_conn_pool_begin_close(const uint8_t *work)
@@ -993,11 +985,7 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
         // in CLOSE-WAIT with no owner to close it, and the TCB stays taken.
         if (p == NULL)
         {
-            if (protocore_net_close(tpcb) != PROTOCORE_NET_OK)
-            {
-                protocore_net_abort(tpcb);
-                return PROTOCORE_NET_ERR_ABRT;
-            }
+            protocore_net_close(tpcb);
             return PROTOCORE_NET_OK;
         }
         protocore_net_recved(tpcb, p->tot_len);
@@ -1105,7 +1093,8 @@ protocore_net_err lowlevel_sent_cb(void *arg, protocore_pcb *tpcb, embed_u16 len
         if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state) == CONN_CLOSING)
         {
             // Where the transmit queue drained, this removes the connection and frees its entry.
-            return protocore_conn_pool_closing_check_at(slot->id, tpcb) ? PROTOCORE_NET_ERR_ABRT : PROTOCORE_NET_OK;
+            protocore_conn_pool_closing_check_at(slot->id, tpcb);
+            return PROTOCORE_NET_OK;
         }
         // The send window has space now. Wake the worker that owns the connection. Thus a paced response continues now,
         // and not on the next idle sweep.

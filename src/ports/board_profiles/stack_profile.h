@@ -89,8 +89,8 @@
 /**
  * @brief RFC 8985 RACK-TLP loss detection of idemIP: off.
  *
- * RFC 8985 sec 4 needs SACK on the connection, and the adapter negotiates no SACK. The segment table of RACK-TLP
- * doubles the entry of each TCB, thus it takes static RAM that no connection reads.
+ * The segment table of RACK-TLP doubles the entry of each TCB in static RAM. With it off, a connection with SACK finds
+ * its losses by RFC 6675, and a connection with no SACK finds them by RFC 5681 and RFC 6582.
  */
 #ifndef IDEMIP_ENABLE_TCP_RACK
 #define IDEMIP_ENABLE_TCP_RACK 0

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.1 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for a connection that a SYN opens from TIME-WAIT, in the idemIP adapter (src/ports/idemip/idemip_net.c).
@@ -78,13 +78,13 @@ void setUp(void)
 
 void tearDown(void)
 {
-    (void)protocore_net_close(s_listener);
+    protocore_net_close(s_listener);
 }
 
 // The stack closes its connection first, and the peer closes after it. The TCB is then in TIME-WAIT.
 static void close_from_stack(void)
 {
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(s_accepted));
+    protocore_net_close(s_accepted);
     s_accepted = NULL;
     host_peer_pump();
 }

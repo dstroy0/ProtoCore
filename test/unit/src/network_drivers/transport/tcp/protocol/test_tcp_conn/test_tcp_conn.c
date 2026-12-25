@@ -196,27 +196,33 @@ void test_recv_does_not_reopen_the_window_on_copy(void)
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));
 }
 
-// The window reopens by exactly what the reader took, and by nothing else.
+// The window reopens by exactly what the reader took, and by nothing else. RFC 9293 sec 3.8.6.2.2 MUST-39: it stays
+// where it is until it can open by half of the buffer. Thus a small read alone opens nothing.
 void test_window_reopens_by_exactly_the_bytes_consumed(void)
 {
     const int conn = arm_slot(0);
-    send_from_peer(conn, 0, 200);
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200, host_peer_window(conn));
+    send_from_peer(conn, 0, 700);
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 700, host_peer_window(conn));
 
-    uint8_t buf[80];
-    ConnPoolV.slot = 0;
-    ConnPoolV.io.buf = buf;
-    ConnPoolV.io.cap = sizeof(buf);
-    ConnPool.read(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(80, ConnPoolV.n);
-    ConnPoolV.slot = 0;
-    ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 200 + 80, host_peer_window(conn));
+    static const size_t TAKE[2] = {80u, 520u};
+    static const uint32_t WINDOW[2] = {RING_USABLE - 700, RING_USABLE - 700 + 600};
+    uint8_t buf[520];
+    for (size_t row = 0u; row < 2u; row++)
+    {
+        ConnPoolV.slot = 0;
+        ConnPoolV.io.buf = buf;
+        ConnPoolV.io.cap = TAKE[row];
+        ConnPool.read(protocore_conn_pool_span());
+        TEST_ASSERT_EQUAL_UINT(TAKE[row], ConnPoolV.n);
+        ConnPoolV.slot = 0;
+        ConnPool.ack_consumed(protocore_conn_pool_span());
+        TEST_ASSERT_EQUAL_UINT32(WINDOW[row], host_peer_window(conn));
+    }
 
     // Bytes still unread stay charged against the window.
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(120, ConnPoolV.n);
+    TEST_ASSERT_EQUAL_UINT(100, ConnPoolV.n);
 }
 
 // A second ack with no bytes used between the two opens no more window. The right window edge does
@@ -224,27 +230,28 @@ void test_window_reopens_by_exactly_the_bytes_consumed(void)
 void test_ack_with_nothing_consumed_issues_no_window_update(void)
 {
     const int conn = arm_slot(0);
-    send_from_peer(conn, 0, 64);
+    send_from_peer(conn, 0, 600);
 
-    uint8_t buf[32];
+    uint8_t buf[550];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
     ConnPool.read(protocore_conn_pool_span());
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600 + 550, host_peer_window(conn));
 
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64 + 32, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600 + 550, host_peer_window(conn));
 }
 
 // The invariant behind ack-on-consume. Across each sequence of arrivals and partial drains, the
-// total window that opens again equals the total bytes that the reader took, and never more. More
-// advertises buffer space that unread bytes still use.
+// total window that opens again is never more than the total bytes that the reader took. More
+// advertises buffer space that unread bytes still use. The part that did not open yet is below half of the
+// buffer (RFC 9293 sec 3.8.6.2.2 MUST-39).
 void test_reopened_window_never_exceeds_bytes_consumed(void)
 {
     const int conn = arm_slot(0);
@@ -256,7 +263,7 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
 
     for (size_t r = 0; r < sizeof(arrive) / sizeof(arrive[0]); r++)
     {
-        if (arrive[r] <= rx_vacant(&conn_pool[0]))
+        if (arrive[r] <= host_peer_window(conn))
         {
             send_from_peer(conn, r * 32, arrive[r]);
             delivered_total += arrive[r];
@@ -270,7 +277,9 @@ void test_reopened_window_never_exceeds_bytes_consumed(void)
         ConnPool.ack_consumed(protocore_conn_pool_span());
 
         // The window that opened again is the window now, less what the unread octets left of it.
-        TEST_ASSERT_EQUAL_UINT32(consumed_total, host_peer_window(conn) + delivered_total - RING_USABLE);
+        const uint32_t opened = host_peer_window(conn) + delivered_total - RING_USABLE;
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(consumed_total, opened);
+        TEST_ASSERT_LESS_THAN_UINT32(RING_USABLE / 2, consumed_total - opened);
         // Unread bytes plus the space handed back never exceeds the buffer.
         ConnPoolV.slot = 0;
         ConnPool.available(protocore_conn_pool_span());
@@ -319,22 +328,22 @@ void test_ack_is_correct_across_the_ring_wrap(void)
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
 
-    send_from_peer(conn, 0, 64); // 16 bytes to the end of the buffer, 48 after the wrap
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));
+    send_from_peer(conn, 0, 600); // 16 bytes to the end of the buffer, 584 after the wrap
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
     ConnPoolV.slot = 0;
     ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(64, ConnPoolV.n);
+    TEST_ASSERT_EQUAL_UINT(600, ConnPoolV.n);
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
     ConnPool.read(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(64, ConnPoolV.n);
+    TEST_ASSERT_EQUAL_UINT(600, ConnPoolV.n);
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
     TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn));
 
     // The bytes survived the wrap in order.
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 64);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(g_payload, buf, 600);
 }
 
 // Lossless backpressure: the layer refuses a whole segment that does not fit. The stack keeps it, and
@@ -388,8 +397,8 @@ void test_accepted_segment_refreshes_the_idle_timer(void)
 void test_ack_consumed_is_inert_off_the_active_state(void)
 {
     const int conn = arm_slot(0);
-    send_from_peer(conn, 0, 64);
-    uint8_t buf[64];
+    send_from_peer(conn, 0, 600);
+    uint8_t buf[600];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
@@ -400,7 +409,7 @@ void test_ack_consumed_is_inert_off_the_active_state(void)
     ConnPool.set_state(protocore_conn_pool_span());
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
 
     ConnPoolV.slot = 0;
     ConnPoolV.st = CONN_ACTIVE;
@@ -408,15 +417,15 @@ void test_ack_consumed_is_inert_off_the_active_state(void)
     conn_pool[0].pcb = NULL;
     ConnPoolV.slot = 0;
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 64, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
 }
 
 // An ack of an entry past the pool opens no window, also while a live connection owes one.
 void test_ack_consumed_rejects_an_out_of_range_slot(void)
 {
     const int conn = arm_slot(0);
-    send_from_peer(conn, 0, 32);
-    uint8_t buf[32];
+    send_from_peer(conn, 0, 600);
+    uint8_t buf[600];
     ConnPoolV.slot = 0;
     ConnPoolV.io.buf = buf;
     ConnPoolV.io.cap = sizeof(buf);
@@ -425,7 +434,7 @@ void test_ack_consumed_rejects_an_out_of_range_slot(void)
     ConnPool.ack_consumed(protocore_conn_pool_span());
     ConnPoolV.slot = (uint8_t)(MAX_CONNS + 40);
     ConnPool.ack_consumed(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 32, host_peer_window(conn));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE - 600, host_peer_window(conn));
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,17 +1092,19 @@ void test_close_frees_the_slot_before_handing_the_pcb_to_the_stack(void)
     TEST_ASSERT_NULL(conn_pool[0].pcb);
 }
 
-// When the stack cannot queue the FIN, the close uses a reset, and does not leak the control block.
-void test_close_falls_back_to_a_reset_when_the_fin_cannot_be_queued(void)
+// RFC 9293 sec 3.10.4 CLOSE: the FIN goes behind each octet that the connection wrote, also where the send storage is
+// full.
+void test_a_close_with_a_full_storage_sends_the_fin_later(void)
 {
-    (void)arm_slot(0);
-    // The connection takes each send segment of the stack, and the peer acknowledges none. The FIN of the close then
-    // finds none.
-    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 0u));
+    const int conn = arm_slot(0);
+    TEST_ASSERT_TRUE(host_peer_room(conn_pool[0].pcb, 0u));
     int aborts_before = mock_abort_call_count();
     ConnPoolV.slot = 0;
     ConnPool.close(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count());
+    host_peer_hold(conn, EMBED_FALSE);
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
+    TEST_ASSERT_EQUAL_INT(aborts_before, mock_abort_call_count());
 }
 
 // Post events for entry 0 until the queue of the listener refuses one.
@@ -1206,40 +1217,15 @@ void test_a_hang_up_ends_the_connection_one_time(void)
     TEST_ASSERT_EQUAL_INT(0, drain_events(evt, 4));
 }
 
-// A callback of the stack that resets its own block must report PROTOCORE_NET_ERR_ABRT, because the block is no more.
-// Each close here finds no send segment for its FIN, and thus becomes a reset.
-void test_a_callback_that_resets_its_block_reports_the_abort(void)
+// The FIN of the peer on a block that the pool detached. No worker closes that block. Thus the callback closes it, and
+// the FIN of the stack goes out.
+void test_the_fin_of_the_peer_closes_a_detached_block(void)
 {
-    // The FIN of the peer. The block stays until the worker takes the end, and that close resets it.
-    (void)arm_slot(0);
-    TEST_ASSERT_TRUE(host_peer_segments(conn_pool[0].pcb, 0u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK));
+    const int conn = arm_slot(0);
+    protocore_net_arg(conn_pool[0].pcb, NULL);
+    host_peer_close(conn);
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
     TEST_ASSERT_EQUAL_INT(0, mock_abort_call_count());
-    take_the_end(0, EVT_DISCONNECT);
-    TEST_ASSERT_EQUAL_INT(1, mock_abort_call_count());
-
-    // The FIN of the peer, on a block that the pool detached
-    TEST_ASSERT_NOT_EQUAL_INT(-1, host_peer_connect(80u));
-    protocore_pcb *const detached = conn_pool[0].pcb;
-    TEST_ASSERT_TRUE(host_peer_segments(detached, 0u));
-    protocore_net_arg(detached, NULL);
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, lowlevel_recv_cb(NULL, detached, NULL, PROTOCORE_NET_OK));
-    TEST_ASSERT_EQUAL_INT(2, mock_abort_call_count());
-}
-
-// The transmit queue of a connection in the dwell drained, and the stack has no segment for the FIN. A TCB that holds
-// each segment and reports an empty queue stands in for a stack whose segment pool another connection took.
-void test_a_sent_callback_that_resets_its_block_reports_the_abort(void)
-{
-    (void)arm_slot(0);
-    protocore_pcb *const pcb = conn_pool[0].pcb;
-    TEST_ASSERT_TRUE(host_peer_segments(pcb, 0u));
-    ConnPoolV.slot = 0;
-    ConnPool.begin_close(protocore_conn_pool_span());
-    pcb->snd_queuelen = 0u;
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ABRT, lowlevel_sent_cb(&conn_pool[0], pcb, 1u));
-    entry_is_free();
-    TEST_ASSERT_EQUAL_INT(1, mock_abort_call_count());
 }
 
 // The pool detached the block, and the peer still sends. The callback takes the data, and no entry gets it.

@@ -259,10 +259,7 @@ static protocore_net_err cc_do_close(protocore_net_call *cd)
         protocore_net_arg(c->pcb, NULL);
         protocore_net_on_recv(c->pcb, NULL);
         protocore_net_on_err(c->pcb, NULL);
-        if (protocore_net_close(c->pcb) != PROTOCORE_NET_OK)
-        {
-            protocore_net_abort(c->pcb);
-        }
+        protocore_net_close(c->pcb);
         c->pcb = NULL;
     }
     return PROTOCORE_NET_OK;

@@ -1354,6 +1354,7 @@
     "SETSTAT",
     "settlecount",
     "shapeaudit",
+    "SHLD",
     "Shoup",
     "side-channel-aware",
     "side-channels",

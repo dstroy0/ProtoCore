@@ -64,7 +64,7 @@ void test_each_call_refuses_before_the_stack_starts(void)
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(&block, &host, REFUSAL_PORT));
     TEST_ASSERT_NULL(protocore_net_listen(&block, 1u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(&block, &host, REFUSAL_PORT, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_close(&block));
+    protocore_net_close(&block);
     protocore_net_abort(&block);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_write(&block, "x", 1u, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_output(&block));
@@ -93,7 +93,7 @@ void test_each_tcp_call_refuses_a_missing_block_and_a_block_of_another_kind(void
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_bind(NULL, &host, REFUSAL_PORT));
     TEST_ASSERT_NULL(protocore_net_listen(NULL, 1u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_connect(NULL, &host, REFUSAL_PORT, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_ARG, protocore_net_close(NULL));
+    protocore_net_close(NULL);
     protocore_net_abort(NULL);
     protocore_net_arg(NULL, NULL);
     protocore_net_on_recv(NULL, NULL);
@@ -129,7 +129,7 @@ void test_each_tcp_call_refuses_a_missing_block_and_a_block_of_another_kind(void
     protocore_net_abort(block); // the abort of a listener is its close
 
     // A block that is free already closes with no work
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(block));
+    protocore_net_close(block);
 }
 
 // RFC 9293 sec 3.9.1.1: an OPEN on a port that a local socket holds is an error. Two addresses that no segment can
@@ -164,8 +164,8 @@ void test_a_bind_refuses_only_an_address_that_overlaps(void)
     // Port 0 asks for no port, and thus holds none
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(held, &first, 0u));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(block, &first, 0u));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(held));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(block));
+    protocore_net_close(held);
+    protocore_net_close(block);
 }
 
 // A listener on an address of one version takes a listener of that version alone. The adapter refuses a second listener
@@ -187,8 +187,8 @@ void test_a_listener_of_one_version_and_a_second_listener(void)
         TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(second, &addresses[i], REFUSAL_PORT));
         TEST_ASSERT_NULL(protocore_net_listen(second, 1u));
         TEST_ASSERT_EQUAL_UINT16(REFUSAL_PORT, second->local_port);
-        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(second));
-        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(first));
+        protocore_net_close(second);
+        protocore_net_close(first);
     }
 }
 
@@ -209,7 +209,7 @@ void test_a_full_table_refuses_and_a_close_gives_the_entry_back(void)
         TEST_ASSERT_LESS_THAN_size_t(REFUSAL_BLOCKS, taken);
         for (size_t i = 0u; i < taken; i++)
         {
-            TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(blocks[i]));
+            protocore_net_close(blocks[i]);
         }
         taken = 0u;
         while (taken < REFUSAL_BLOCKS && (bindings[taken] = protocore_net_udp_new()) != NULL)
@@ -396,7 +396,99 @@ void test_a_connect_with_no_source_address_is_refused(void)
     TEST_ASSERT_NOT_NULL(block);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &six, REFUSAL_PORT, NULL));
     TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_ERR_CONN, protocore_net_connect(block, &four, REFUSAL_PORT, NULL));
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_close(block));
+    protocore_net_close(block);
+}
+
+static protocore_net_err refuse_connection(void *arg, protocore_pcb *pcb, protocore_net_err err)
+{
+    (void)arg;
+    (void)pcb;
+    (void)err;
+    return PROTOCORE_NET_ERR_MEM;
+}
+
+// RFC 9293 sec 3.10.5: a listener with no accept callback takes no connection, and a callback can refuse one. The peer
+// then gets a reset, and the control block is free again.
+void test_a_connection_that_no_user_takes_draws_a_reset(void)
+{
+    protocore_pcb *listener = protocore_net_new(PROTOCORE_NET_TYPE_V4);
+    TEST_ASSERT_NOT_NULL(listener);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_bind(listener, PROTOCORE_NET_ADDR_ANY, REFUSAL_PORT));
+    listener = protocore_net_listen(listener, 2u);
+    TEST_ASSERT_NOT_NULL(listener);
+    for (unsigned round = 0u; round < 2u; round++)
+    {
+        const int resets = mock_abort_call_count();
+        const int conn = host_peer_connect(REFUSAL_PORT);
+        host_peer_pump();
+        TEST_ASSERT_EQUAL_INT(resets + 1, mock_abort_call_count());
+        TEST_ASSERT_TRUE(conn < 0 || host_peer_stack_pcb(conn) == NULL);
+        protocore_net_on_accept(listener, refuse_connection);
+    }
+    protocore_net_close(listener);
+}
+
+// RFC 9293 sec 3.6.1 SHLD-3: the user closed both directions, and nobody reads the data that comes after. A reset tells
+// the peer of the loss.
+void test_data_after_a_close_draws_a_reset(void)
+{
+    protocore_pcb *const block = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(block);
+    const int conn = host_peer_conn_of(block);
+    // The window of the peer is zero. Thus the FIN stays behind the octet, and the peer does not close its side.
+    host_peer_stall(conn, EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(block, "x", 1u, 0u));
+    protocore_net_close(block);
+    const int resets = mock_abort_call_count();
+    (void)host_peer_send(conn, "late", 4u);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_INT(resets + 1, mock_abort_call_count());
+}
+
+// RFC 9293 sec 3.10.2 and sec 3.10.4: the stack has one queue for the writes of each connection. Where another
+// connection has each entry of it, a write and a close still succeed. The octets and the FIN go out when an entry is
+// free.
+void test_a_write_and_a_close_with_no_queue_entry_go_out_later(void)
+{
+    protocore_pcb *const first = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(first);
+    const int first_conn = host_peer_conn_of(first);
+    protocore_pcb *const second = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(second);
+    const int second_conn = host_peer_conn_of(second);
+    host_peer_hold(first_conn, EMBED_TRUE);
+    for (unsigned entry = 0u; entry < IDEMIP_TCP_SEGS; entry++)
+    {
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(first, "f", 1u, 0u));
+        TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(first));
+    }
+    const uint32_t before = host_peer_rcv_nxt(second_conn);
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_write(second, "second", 6u, 0u));
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, protocore_net_output(second));
+    protocore_net_close(second);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL_UINT32(before, host_peer_rcv_nxt(second_conn));
+    TEST_ASSERT_FALSE(host_peer_fin_seen(second_conn));
+
+    host_peer_hold(first_conn, EMBED_FALSE);
+    host_peer_advance(IDEMIP_TCP_DELACK_MS);
+    TEST_ASSERT_TRUE(host_peer_fin_seen(second_conn));
+    // The FIN has a sequence number too
+    TEST_ASSERT_EQUAL_UINT32(before + 7u, host_peer_rcv_nxt(second_conn));
+}
+
+// A connection with no receive callback takes the octets and drops them, and its window opens for them.
+void test_a_block_with_no_receive_callback_keeps_its_window_open(void)
+{
+    static const uint8_t text[1000] = {0};
+    protocore_pcb *const block = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(block);
+    const int conn = host_peer_conn_of(block);
+    for (unsigned part = 0u; part < 8u; part++)
+    {
+        TEST_ASSERT_EQUAL_UINT(sizeof(text), host_peer_send(conn, text, sizeof(text)));
+    }
+    TEST_ASSERT_TRUE(host_peer_window(conn) != 0u);
 }
 
 void test_the_address_text_refuses_a_missing_argument(void)

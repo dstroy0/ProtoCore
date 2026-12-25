@@ -342,11 +342,8 @@ int32_t protocore_conn_pool_free_slot(void);
 void protocore_conn_pool_set_state_at(uint8_t slot, ConnState st);
 /**
  * @brief Finalize entry @p slot, below MAX_CONNS, now if it is in the dwell and the transmit queue of @p pcb drained.
- *
- * @return EMBED_TRUE where a reset ended @p pcb, because no memory was free for its FIN. A callback of the stack for
- *         @p pcb must then report PROTOCORE_NET_ERR_ABRT.
  */
-embed_bool protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb);
+void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb);
 /** @} */
 void protocore_conn_pool_stop(const uint8_t *work);
 void protocore_conn_pool_active_count(const uint8_t *work);

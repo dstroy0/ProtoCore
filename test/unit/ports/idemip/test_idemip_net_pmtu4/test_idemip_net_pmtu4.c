@@ -163,7 +163,8 @@ void test_a_too_big_that_quotes_no_sent_octet_is_ignored(void)
 }
 
 // RFC 1191 sec 6.3: an estimate that no Datagram Too Big lowered for about ten minutes goes back to the MTU of the
-// first hop. Thus a later write goes out in segments of the size of the link again.
+// first hop. Thus the segments of a later connection have the size of the link again. The first connection has its own
+// search, and it goes up in steps (RFC 4821 sec 7.3).
 void test_the_estimate_returns_to_the_link_after_the_timeout(void)
 {
     protocore_pcb *const pcb = host_peer_test_open();
@@ -173,9 +174,11 @@ void test_the_estimate_returns_to_the_link_after_the_timeout(void)
     host_peer_advance(5000u);
     host_peer_path_mtu(0u, 0u);
     host_peer_advance(IDEMIP_IP4_ROUTE_PMTU_TIMEOUT_MS + IDEMIP_IP4_ROUTE_PMTU_SWEEP_MS);
+    protocore_pcb *const later = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(later);
     (void)host_peer_tcp_text_max();
     tcp_capture_reset();
-    write_text(pcb);
+    write_text(later);
     host_peer_advance(1000u);
     TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, tcp_captured_len());
     TEST_ASSERT_EQUAL_UINT(PMTU4_WRITE, host_peer_tcp_text_max());

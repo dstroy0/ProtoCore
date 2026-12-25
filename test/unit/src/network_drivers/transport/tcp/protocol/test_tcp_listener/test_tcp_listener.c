@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for src/network_drivers/transport/tcp/server/server.h - bound ports, their event
@@ -814,14 +814,14 @@ static protocore_pcb *hold_port(uint16_t port)
     const protocore_net_err bound = protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, port);
     if (bound != PROTOCORE_NET_OK)
     {
-        (void)protocore_net_close(pcb);
+        protocore_net_close(pcb);
         return NULL;
     }
     protocore_pcb *const listener = protocore_net_listen(pcb, 1u);
     if (listener == NULL)
     {
         // A refused listen leaves the block with its TCB, and the close gives the TCB back.
-        (void)protocore_net_close(pcb);
+        protocore_net_close(pcb);
     }
     return listener;
 }
@@ -842,7 +842,7 @@ void test_add_unwinds_and_releases_its_queue_when_the_bind_fails(void)
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     TEST_ASSERT_FALSE(listener_pool[1].active);
     TEST_ASSERT_NULL(listener_pool[1].queue);
-    (void)protocore_net_close(holder);
+    protocore_net_close(holder);
 }
 
 // The test takes each TCB of the stack. Thus the new call of the add finds none.
@@ -870,7 +870,7 @@ void test_add_unwinds_when_the_control_block_pool_is_spent(void)
     TEST_ASSERT_NULL(listener_pool[1].queue);
     for (size_t i = 0u; i < count; i++)
     {
-        (void)protocore_net_close(taken[i]);
+        protocore_net_close(taken[i]);
     }
 }
 
@@ -899,7 +899,7 @@ void test_add_unwinds_when_the_listen_call_fails(void)
     TEST_ASSERT_FALSE(listener_pool[1].active);
     for (size_t i = 0u; i < count; i++)
     {
-        (void)protocore_net_close(held[i]);
+        protocore_net_close(held[i]);
     }
 }
 

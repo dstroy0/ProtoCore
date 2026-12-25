@@ -2235,9 +2235,8 @@ static void rbridge_pump_to_client(const SshRFwdBridge *br)
 // Inbound channel bytes. direct-tcpip (ssh -L): client -> outbound target socket.
 // forwarded-tcpip (ssh -R): client -> the accepted socket we bridged back to it.
 //
-// The window of the channel keeps the bytes within the room of the socket. A write can fail with that room free, while
-// the segments of the stack are all in use. The bytes then wait, and the next poll writes them. A socket that takes no
-// more bytes has no room, and the bytes go nowhere.
+// The window of the channel keeps the bytes within the room of the socket. Thus a write fails only where the socket has
+// no connection, and the bytes go nowhere.
 static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *data, size_t len)
 {
     const SshRFwdBridge *const br = rbridge_by_channel(ssh_slot, channel);
@@ -2253,12 +2252,6 @@ static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *d
             if (ConnPoolV.ok)
             {
                 ConnPool.flush(protocore_conn_pool_span());
-                return;
-            }
-            ConnPool.sndbuf(protocore_conn_pool_span());
-            if (ConnPoolV.u16 >= len)
-            {
-                SshConnectionV.chan.taken = 0u;
             }
         }
         return;
@@ -2269,14 +2262,6 @@ static void on_forward_data(uint8_t ssh_slot, uint32_t channel, const uint8_t *d
     SshNetworkV.msg.payload = data;
     SshNetworkV.msg.len = len;
     SshNetwork.chan_write(protocore_ssh_network_span());
-    if (SshNetworkV.i32 < 0)
-    {
-        SshNetwork.chan_room(protocore_ssh_network_span());
-        if (SshNetworkV.n >= len)
-        {
-            SshConnectionV.chan.taken = 0u;
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------

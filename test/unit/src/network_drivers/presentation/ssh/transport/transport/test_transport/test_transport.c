@@ -35,14 +35,14 @@ static protocore_pcb *hold_port(uint16_t port)
     const protocore_net_err bound = protocore_net_bind(pcb, PROTOCORE_NET_ADDR_ANY, port);
     if (bound != PROTOCORE_NET_OK)
     {
-        (void)protocore_net_close(pcb);
+        protocore_net_close(pcb);
         return NULL;
     }
     protocore_pcb *const listener = protocore_net_listen(pcb, 1u);
     if (listener == NULL)
     {
         // A refused listen leaves the block with its TCB, and the close gives the TCB back.
-        (void)protocore_net_close(pcb);
+        protocore_net_close(pcb);
     }
     return listener;
 }
@@ -77,13 +77,6 @@ static protocore_pcb *open_block(void)
     protocore_pcb *const pcb = host_peer_test_open();
     TEST_ASSERT_NOT_NULL(pcb);
     return pcb;
-}
-
-// Takes each send segment of the stack on the connection of @p pcb, and the peer holds its ACK of them back. The FIN
-// of a close then finds none, and the stack refuses the close.
-static void fill_segments(protocore_pcb *pcb)
-{
-    TEST_ASSERT_TRUE(host_peer_segments(pcb, 0u));
 }
 
 void test_pool_capacity_default_is_eight()
@@ -324,7 +317,7 @@ void test_listener_add_bounds_and_stack_failure_paths()
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     for (size_t i = 0u; i < count; i++)
     {
-        (void)protocore_net_close(taken[i]);
+        protocore_net_close(taken[i]);
     }
 
     // A listener of the stack holds port 81. Thus the bind of the add refuses it.
@@ -337,7 +330,7 @@ void test_listener_add_bounds_and_stack_failure_paths()
     TcpListener.add(protocore_tcp_listener_span());
 
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
-    (void)protocore_net_close(holder);
+    protocore_net_close(holder);
 
     // The test takes each listen entry of the stack. Thus the listen of the add refuses. The add gives its block back,
     // and so its TCB is free for a new block after the refusal.
@@ -361,10 +354,10 @@ void test_listener_add_bounds_and_stack_failure_paths()
     TEST_ASSERT_EQUAL_INT32(-1, TcpListenerV.i32);
     protocore_pcb *const returned = protocore_net_new(PROTOCORE_NET_TYPE_V4);
     TEST_ASSERT_NOT_NULL(returned);
-    (void)protocore_net_close(returned);
+    protocore_net_close(returned);
     for (size_t i = 0u; i < listeners; i++)
     {
-        (void)protocore_net_close(held[i]);
+        protocore_net_close(held[i]);
     }
 
     mock_queue_create_fail_once();
@@ -1308,9 +1301,12 @@ void test_raw_send_null_success_and_failure()
     conn_pool[0].pcb = NULL;
 }
 
-void test_close_falls_back_to_abort_on_tcp_close_failure()
+// RFC 9293 sec 3.10.4 CLOSE: the FIN goes behind each octet that the connection wrote, also where the send storage is
+// full.
+void test_a_close_with_a_full_storage_sends_the_fin_later()
 {
     protocore_pcb *const pcb = open_block();
+    const int conn = host_peer_conn_of(pcb);
     conn_pool[0].id = 0;
     conn_pool[0].pcb = pcb;
     ConnPoolV.slot = 0;
@@ -1318,20 +1314,14 @@ void test_close_falls_back_to_abort_on_tcp_close_failure()
     ConnPool.set_state(protocore_conn_pool_span());
 
     int before = mock_abort_call_count();
-    fill_segments(pcb);
+    TEST_ASSERT_TRUE(host_peer_room(pcb, 0u));
     ConnPoolV.slot = 0;
     ConnPool.close(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_INT(before + 1, mock_abort_call_count());
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[0].state));
-
-    conn_pool[0].pcb = pcb;
-    ConnPoolV.slot = 0;
-    ConnPoolV.st = CONN_ACTIVE;
-    ConnPool.set_state(protocore_conn_pool_span());
-    before = mock_abort_call_count();
-    ConnPoolV.slot = 0;
-    ConnPool.close(protocore_conn_pool_span());
+    host_peer_hold(conn, EMBED_FALSE);
+    host_peer_pump();
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
     TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
 }
 
@@ -1360,20 +1350,6 @@ void test_begin_close_finalizes_immediately_with_and_without_a_pcb()
     TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                                        .word = &conn_pool[2].state));
     TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
-
-    protocore_pcb *const pcb2 = open_block();
-    conn_pool[3].id = 3;
-    conn_pool[3].pcb = pcb2;
-    ConnPoolV.slot = 3;
-    ConnPoolV.st = CONN_ACTIVE;
-    ConnPool.set_state(protocore_conn_pool_span());
-    // The send segments are one pool for each TCB. Another connection takes all of them. Thus the queue of this block
-    // is empty, the begin_close closes at once, and its FIN finds no segment.
-    fill_segments(open_block());
-    before = mock_abort_call_count();
-    ConnPoolV.slot = 3;
-    ConnPool.begin_close(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_INT(before + 1, mock_abort_call_count());
 }
 
 void test_remote_addr_accessors_host_stub()
@@ -1548,33 +1524,6 @@ void test_recv_cb_closing_reset()
                                                        .word = &conn_pool[0].state));
     TEST_ASSERT_NULL(conn_pool[0].pcb);
     TEST_ASSERT_EQUAL_INT(before + 1, mock_abort_call_count());
-}
-
-void test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure()
-{
-    protocore_pcb *const pcb = open_block();
-    conn_pool[0].id = 0;
-    conn_pool[0].pcb = pcb;
-    conn_pool[0].listener_id = 0;
-    ConnPoolV.slot = 0;
-    ConnPoolV.st = CONN_ACTIVE;
-    ConnPool.set_state(protocore_conn_pool_span());
-
-    fill_segments(pcb);
-    int before = mock_abort_call_count();
-    TEST_ASSERT_EQUAL_INT(PROTOCORE_NET_OK, lowlevel_recv_cb(&conn_pool[0], pcb, NULL, PROTOCORE_NET_OK));
-    // The FIN ended the connection. The entry and its block wait for the worker.
-    TEST_ASSERT_EQUAL_INT(before, mock_abort_call_count());
-    TEST_ASSERT_NOT_EQUAL(0u,
-                          EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].end));
-    TEST_ASSERT_EQUAL_PTR(pcb, conn_pool[0].pcb);
-    // The worker takes the end and closes the block. The close finds no room for the FIN, and aborts.
-    ConnPoolV.slot = 0;
-    ConnPool.end(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_INT(before + 1, mock_abort_call_count());
-    TEST_ASSERT_EQUAL(CONN_FREE, (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
-                                                       .word = &conn_pool[0].state));
-    TEST_ASSERT_NULL(conn_pool[0].pcb);
 }
 
 void test_recv_cb_fin_close_ordinary_path_does_not_abort()
@@ -1936,7 +1885,7 @@ int main()
     RUN_TEST(test_ack_consumed_bounds_inactive_and_real_advance);
     RUN_TEST(test_send_flush_success_and_write_failure);
     RUN_TEST(test_raw_send_null_success_and_failure);
-    RUN_TEST(test_close_falls_back_to_abort_on_tcp_close_failure);
+    RUN_TEST(test_a_close_with_a_full_storage_sends_the_fin_later);
     RUN_TEST(test_begin_close_finalizes_immediately_with_and_without_a_pcb);
     RUN_TEST(test_remote_addr_accessors_host_stub);
     RUN_TEST(test_stop_aborts_live_slots_and_skips_the_rest);
@@ -1945,7 +1894,6 @@ int main()
     RUN_TEST(test_touch_active_bounds_and_state_guard);
     RUN_TEST(test_recv_cb_fin_on_an_unowned_block_closes_it);
     RUN_TEST(test_recv_cb_closing_reset);
-    RUN_TEST(test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure);
     RUN_TEST(test_recv_cb_fin_close_ordinary_path_does_not_abort);
     RUN_TEST(test_recv_cb_rejects_non_active_slot);
     RUN_TEST(test_recv_cb_refuses_a_segment_that_does_not_fit);
