@@ -2833,8 +2833,8 @@
 /**
  * @brief Maximum simultaneously bound UDP ports (transport-layer UDP service).
  *
- * Sets the size of the fixed pool in udp.cpp. One entry for each bound port, e.g. SNMP (:161) and the captive-portal
- * DNS responder (:53). Costs only a few pointers of BSS each.
+ * Sets the size of the fixed pool of the UDP server. One entry for each bound port, e.g. SNMP (:161) and the
+ * captive-portal DNS responder (:53). Costs only a few pointers of BSS each.
  */
 #ifndef PROTOCORE_MAX_UDP_LISTENERS
 #define PROTOCORE_MAX_UDP_LISTENERS 2
@@ -2957,21 +2957,50 @@
 #endif
 
 /**
- * @brief The room for the channel messages that wait for the end of a key exchange, in bytes, for each connection.
+ * @brief The session channels that one connection can have at a time. An open past them gets a failure.
  *
- * A peer can send channel messages until it reads the KEXINIT of this end, and this end must be ready for them (RFC
- * 4253 sec 7.1). Their answers can go out only after the NEWKEYS of this end. Thus the messages wait here. Each one
- * takes its length and two more bytes. A peer that sends more than this room in one exchange loses the connection.
- *
- * The rest of a channel message that a service cannot answer yet also waits here. Thus the room holds one message of
- * the largest size.
- *
- * An exchange starts after PROTOCORE_SSH_REKEY_QUIET_MS with no data. Thus few messages are on the way at that time.
- * The room is a multiple of 16, and the regions after it keep their alignment.
+ * Each one adds its window to PROTOCORE_SSH_HELD_CAP. The other channels of the connection are for tunnels.
  */
-#ifndef PROTOCORE_SSH_HELD_CAP
-#define PROTOCORE_SSH_HELD_CAP ((SSH_PKT_BUF_SIZE + 15u) & ~15u)
+#ifndef PROTOCORE_SSH_MAX_SESSIONS
+#define PROTOCORE_SSH_MAX_SESSIONS (PROTOCORE_SSH_MAX_CHANNELS > 1 ? 2u : 1u)
 #endif
+
+/**
+ * @brief The receive window of a session channel, in bytes (RFC 4254 sec 5.2).
+ *
+ * The peer can have this much data on the way when a key exchange starts. The data then waits for the end of the
+ * exchange. Thus a larger window makes PROTOCORE_SSH_HELD_CAP larger. The data of a tunnel goes to its socket in the
+ * exchange, and SSH_CHAN_WINDOW is the bound of its window.
+ */
+#ifndef PROTOCORE_SSH_SESSION_WINDOW
+#define PROTOCORE_SSH_SESSION_WINDOW (2u * SSH_PKT_BUF_SIZE)
+#endif
+
+/**
+ * @brief The room for the requests and the channel opens that wait for the end of a key exchange, in bytes.
+ *
+ * A request that finds no room gets a failure after the exchange.
+ */
+#ifndef PROTOCORE_SSH_HELD_REQUESTS
+#define PROTOCORE_SSH_HELD_REQUESTS 1024u
+#endif
+
+/**
+ * @brief The room for the messages that wait for the end of a key exchange, in bytes, for each connection.
+ *
+ * A peer can send messages until it reads the KEXINIT of this end. This end must be ready for an arbitrary number of
+ * them (RFC 4253 sec 7.1). Their answers can go out only after the NEWKEYS of this end. Thus these messages wait
+ * here.
+ *
+ * The room has the window of each session, with the head of 11 bytes of each data message that it fills. It also has
+ * the requests, and an EOF and a CLOSE of 7 bytes each for every channel. The rest of a message that a service cannot
+ * take yet also waits here. The room is a multiple of 16, and the regions after it keep their alignment.
+ */
+#define PROTOCORE_SSH_HELD_DATA                                                                                        \
+    (PROTOCORE_SSH_MAX_SESSIONS *                                                                                      \
+     (PROTOCORE_SSH_SESSION_WINDOW + ((PROTOCORE_SSH_SESSION_WINDOW / SSH_CHAN_MAX_PACKET) + 2u) * 11u))
+#define PROTOCORE_SSH_HELD_CAP                                                                                         \
+    ((PROTOCORE_SSH_HELD_DATA + PROTOCORE_SSH_HELD_REQUESTS + (PROTOCORE_SSH_MAX_CHANNELS * 14u) + 15u) & ~15u)
 
 /**
  * @brief The whole span of one connection: the wire, the session, the exchange, the packet and the rx regions, end to
@@ -2980,22 +3009,27 @@
  * This file states it as a number. The offsets that give the sum are in network_drivers/presentation/ssh/common.h, and
  * this file cannot see them. common.h includes both. Thus common.h proves this against the real SSH_SLOT_BORROW.
  * PROTOCORE_SSH_CPUB_MAX has the same arrangement with the PQC key sizes. The PQC span holds the ML-KEM-768 C_INIT of
- * the client in place of the 256 octets of a dh-group14 'e'. The C_INIT of sntrup761 is 26 octets shorter, and a build
- * with only that hybrid takes the same span.
+ * the client in place of the 256 octets of a dh-group14 'e'. A build with sntrup761 also has a second digest of the
+ * exchange, because its hash is SHA-512.
  *
- * With SSH compression, the largest packet is the bound of the compressor. That bound makes the wire region and the
- * reassembly region larger by 864 octets.
+ * A packet that is larger than the receive region passes in parts. With SSH compression, the region holds the packet
+ * of 35000 octets of RFC 4253 sec 6.1. The largest packet of this end is then the bound of the compressor. Those two
+ * make the span larger by 33424 octets.
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
-#if (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761) && PROTOCORE_ENABLE_SSH_ZLIB
-#define PROTOCORE_SSH_SLOT_BYTES (21920u + PROTOCORE_SSH_HELD_CAP)
-#elif PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_SSH_SNTRUP761
-#define PROTOCORE_SSH_SLOT_BYTES (21056u + PROTOCORE_SSH_HELD_CAP)
-#elif PROTOCORE_ENABLE_SSH_ZLIB
-#define PROTOCORE_SSH_SLOT_BYTES (20960u + PROTOCORE_SSH_HELD_CAP)
+#if PROTOCORE_ENABLE_SSH_SNTRUP761
+#define PROTOCORE_SSH_SLOT_KEX 20704u
+#elif PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_SSH_SLOT_KEX 20240u
 #else
-#define PROTOCORE_SSH_SLOT_BYTES (20096u + PROTOCORE_SSH_HELD_CAP)
+#define PROTOCORE_SSH_SLOT_KEX 19280u
 #endif
+#if PROTOCORE_ENABLE_SSH_ZLIB
+#define PROTOCORE_SSH_SLOT_ZLIB 33424u
+#else
+#define PROTOCORE_SSH_SLOT_ZLIB 0u
+#endif
+#define PROTOCORE_SSH_SLOT_BYTES (PROTOCORE_SSH_SLOT_KEX + PROTOCORE_SSH_SLOT_ZLIB + PROTOCORE_SSH_HELD_CAP)
 #endif
 
 /**
@@ -3083,10 +3117,10 @@
 #endif
 
 /**
- * @brief Packet assembly buffer per SSH connection (bytes).
+ * @brief The largest payload that this end sends in one SSH packet (bytes), and the channel data that it asks for.
  *
- * RFC 4253 sec 6.1: every implementation MUST process an uncompressed payload of 32768 bytes and a total packet
- * of 35000. A smaller value rejects the legal packet of a correct peer.
+ * It does not bound the packets of the peer. RFC 4253 sec 6.1: every implementation MUST process an uncompressed
+ * payload of 32768 bytes and a total packet of 35000. The reassembly region of each connection holds that packet.
  */
 #ifndef SSH_PKT_BUF_SIZE
 #define SSH_PKT_BUF_SIZE 2048
@@ -3180,15 +3214,13 @@
 /**
  * @brief Size in bytes of the shared per-dispatch scratch arena.
  *
- * Codec and protocol handlers borrow transient work memory from this single BSS arena (see mmgr/plaintext.h). No
+ * Codec and protocol handlers borrow transient work memory from this single BSS arena (see worker.h). No
  * feature owns a dedicated buffer. The session layer empties it before every event dispatch. Thus it holds only the
  * *peak concurrent* scratch of one dispatch, and not the sum of all features. Tune from the mmgr_owner_high_water()
  * reading on a real workload; an over-budget borrow fails closed (temporary_buf_alloc returns NULL).
  */
-// The deepest nest is the SSH receive path with compression on. ssh_recv_ctr_emac keeps SSH_PKT_BUF_SIZE + 64 across
-// ssh_dispatch_payload. That function keeps SSH_PKT_BUF_SIZE across protocore_ssh_server_dispatch. That function keeps
-// a SSH_PKT_BUF_SIZE reply across the switch. Under it, protocore_ssh_auth_handle_pubkey keeps 2,552 - 8,760 bytes live
-// at the same time. The transient end: what a request, a response body and a codec work out of while a call runs.
+// The transient end: what a request, a response body and a codec work out of while a call runs. The deepest nest is an
+// SSH public key login. A static_assert in ssh/common/common.h proves that nest against this size.
 #ifndef PROTOCORE_PLAINTEXT_SCRATCH
 #define PROTOCORE_PLAINTEXT_SCRATCH 10240
 #endif
@@ -3340,7 +3372,7 @@
  * PROTOCORE_SSH_SLOT_BYTES.
  */
 #ifndef PROTOCORE_SSH_COMP_SLOT_BYTES
-#define PROTOCORE_SSH_COMP_SLOT_BYTES 81000u
+#define PROTOCORE_SSH_COMP_SLOT_BYTES 113768u
 #endif
 
 /** @brief Every connection's compressor together: the bytes comp.c takes from the plaintext pool. */
@@ -3865,7 +3897,7 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 
 // -- SSH (network_drivers/presentation/ssh; the codec compiles when the build has the SSH
 //    sources. Thus its knobs always have a definition) --
-/** @brief Initial receive window the SSH server advertises (RFC 4254 §5.1). */
+/** @brief The largest receive window of a tunnel channel (RFC 4254 §5.1). The room of its socket is the other bound. */
 #ifndef SSH_CHAN_WINDOW
 #define SSH_CHAN_WINDOW 32768u
 #endif
@@ -3949,18 +3981,6 @@ EMBED_ENUM_BYTE(protocore_if_kind,
 #ifndef SSH_AUTH_ALGO_MAX
 #define SSH_AUTH_ALGO_MAX 20
 #endif
-/**
- * @brief Max stored size of the CLIENT KEXINIT payload (I_C, for the exchange hash).
- *
- * A modern OpenSSH client's KEXINIT (post-quantum KEX names + cert host-key algs + EtM
- * MACs + ext-info-c) runs well past 1 KB. Thus this must be large enough to hold it - a
- * smaller bound silently rejects real clients at key exchange. The packet layer already
- * caps any single packet at SSH_PKT_BUF_SIZE.
- */
-#ifndef SSH_KEXINIT_MAX
-#define SSH_KEXINIT_MAX 2048
-#endif
-
 #if PROTOCORE_ENABLE_AUDIT_LOG
 // -- Audit log (server/security/audit_log) --
 #ifndef PROTOCORE_AUDIT_LOG_ENTRIES

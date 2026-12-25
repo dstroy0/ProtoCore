@@ -31,6 +31,7 @@ typedef struct
     uint8_t d_len[30];                      ///< their bit lengths.
     SshInflate inf;                         ///< streaming decompressor (bound to inf_window below).
     uint8_t inf_window[SSH_INFLATE_WINDOW]; ///< 32 KB context-takeover window for c2s inflate.
+    uint8_t inf_text[SSH_RFC_MAX_PAYLOAD];  ///< the last inbound payload after its decompression.
     SshCompAlg s2c_alg;                     ///< negotiated server-to-client algorithm.
     embed_bool s2c_active;                  ///< true once the s2c (deflate) stream started.
     SshCompAlg c2s_alg;                     ///< negotiated client-to-server algorithm.
@@ -225,8 +226,7 @@ embed_bool protocore_comp_c2s_active(uint8_t *work, uint8_t i)
     return i < MAX_SSH_CONNS && COMP_CTX(work)->comp[i].c2s_active;
 }
 
-int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_cap,
-                       size_t *out_len)
+int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_len, uint8_t **text, size_t *text_len)
 {
     if (i >= MAX_SSH_CONNS || !COMP_CTX(work)->comp[i].c2s_active)
     {
@@ -235,9 +235,10 @@ int protocore_comp_c2s(uint8_t *work, uint8_t i, const uint8_t *src, size_t src_
     SshInflaterV.packet_args.z = &COMP_CTX(work)->comp[i].inf;
     SshInflaterV.packet_args.src = src;
     SshInflaterV.packet_args.src_len = src_len;
-    SshInflaterV.packet_args.dst = dst;
-    SshInflaterV.packet_args.dst_cap = dst_cap;
-    SshInflaterV.packet_args.out_len = out_len;
+    *text = COMP_CTX(work)->comp[i].inf_text;
+    SshInflaterV.packet_args.dst = *text;
+    SshInflaterV.packet_args.dst_cap = SSH_RFC_MAX_PAYLOAD;
+    SshInflaterV.packet_args.out_len = text_len;
     SshInflater.packet(work);
     return SshInflaterV.n;
 }

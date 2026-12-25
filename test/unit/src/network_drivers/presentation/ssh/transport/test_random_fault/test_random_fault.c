@@ -41,8 +41,8 @@ void protocore_rng_reseed(uint8_t *work)
     (void)work;
 }
 
-static uint8_t s_message[SSH_KEXINIT_MAX];
-static uint8_t s_reply[SSH_KEXINIT_MAX];
+static uint8_t s_message[2048];
+static uint8_t s_reply[2048];
 
 void setUp(void)
 {

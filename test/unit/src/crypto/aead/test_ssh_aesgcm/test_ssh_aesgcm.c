@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for AES-256-GCM (crypto/aead/aesgcm.h), the AEAD behind aes256-gcm@openssh.com.
@@ -360,4 +360,52 @@ void test_seal_in_place(void)
 
     TEST_ASSERT_TRUE(gcm_open(key, iv, aad, aadn, inplace, ptn, inplace_tag, inplace));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, inplace, ptn);
+}
+
+// A record in parts of whole blocks gives the plaintext and the outcome of the record in one call. One bit of the
+// ciphertext, of the tag or of the additional data that changes gives no ok.
+void test_a_record_in_parts_opens_as_the_whole_one(void)
+{
+    static uint8_t s_plain[200];
+    static uint8_t s_cipher[200];
+    static uint8_t s_part[200];
+    static const uint8_t KEY[32] = {1u, 2u, 3u};
+    static const uint8_t NONCE[12] = {9u, 8u, 7u};
+    static const uint8_t AAD[4] = {0u, 0u, 0u, 200u};
+    uint8_t tag[16];
+    for (size_t n = 0u; n < sizeof(s_plain); n++)
+    {
+        s_plain[n] = (uint8_t)(n * 13u);
+    }
+    gcm_seal(KEY, NONCE, AAD, sizeof(AAD), s_plain, sizeof(s_plain), s_cipher, tag);
+    for (size_t bad = 0u; bad < 3u; bad++)
+    {
+        for (size_t step = 16u; step <= 208u; step += 16u)
+        {
+            uint8_t *const work = keyed(KEY);
+            uint8_t seen_tag[16];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part, .src = s_cipher, .bytes = sizeof(s_part));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seen_tag, .src = tag, .bytes = sizeof(seen_tag));
+            s_part[199] ^= (uint8_t)(bad == 1u);
+            seen_tag[15] ^= (uint8_t)(bad == 2u);
+            AesGcmV.part_args.nonce = NONCE;
+            AesGcmV.part_args.aad = AAD;
+            AesGcmV.part_args.aad_len = sizeof(AAD);
+            AesGcm.open_begin(work);
+            for (size_t at = 0u; at < sizeof(s_part); at += step)
+            {
+                AesGcmV.part_args.data = s_part + at;
+                AesGcmV.part_args.len = sizeof(s_part) - at < step ? sizeof(s_part) - at : step;
+                AesGcm.open_part(work);
+            }
+            AesGcmV.part_args.len = sizeof(s_part);
+            AesGcmV.part_args.tag = seen_tag;
+            AesGcm.open_end(work);
+            TEST_ASSERT_EQUAL(bad == 0u, AesGcmV.ok);
+            if (bad == 0u)
+            {
+                TEST_ASSERT_EQUAL_MEMORY(s_plain, s_part, sizeof(s_plain));
+            }
+        }
+    }
 }

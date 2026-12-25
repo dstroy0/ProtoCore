@@ -51,6 +51,30 @@ EMBED_ENUM_BYTE(SshHostkeyAlg,
                 SSH_HOSTKEY_ECDSA_NISTP256 = 3 ///< ecdsa-sha2-nistp256 (RFC 5656)
 );
 
+/** @brief The longest name of an algorithm (RFC 4251 sec 6). */
+#define PROTOCORE_SSH_NAME_MAX 64u
+/** @brief The name-lists of a KEXINIT that this end negotiates: all but the two lists of languages. */
+#define PROTOCORE_SSH_KEXINIT_PICKS 8u
+
+/**
+ * @brief The KEXINIT of the peer (RFC 4253 sec 7.1), read as its parts arrive. No part of the message stays.
+ */
+typedef struct
+{
+    uint32_t left;         ///< Octets of the field that did not come yet.
+    uint8_t field;         ///< 0 is the number and the cookie, 1 to 10 are the name-lists, 11 is the rest.
+    uint8_t length_octets; ///< Octets of the length of the list that came.
+    uint8_t name_len;      ///< Octets in name. PROTOCORE_SSH_NAME_MAX + 1 is a name that is too long.
+    uint8_t name[PROTOCORE_SSH_NAME_MAX];      ///< The name that arrives.
+    uint8_t pick[PROTOCORE_SSH_KEXINIT_PICKS]; ///< For each list, the preference of the selected algorithm.
+    uint8_t tag[PROTOCORE_SSH_KEXINIT_PICKS];  ///< For each list, the selected algorithm.
+    embed_bool first;                          ///< The next name is the first one of its list.
+    embed_bool ext_info;                       ///< The peer takes an SSH_MSG_EXT_INFO.
+    embed_bool strict;                         ///< The peer offers the strict key exchange.
+    embed_bool other_guess; ///< The first method or host key algorithm is not the first one of this end.
+    embed_bool follows;     ///< first_kex_packet_follows.
+} SshKexinitRead;
+
 /**
  * @brief SSH transport/session state for one connection (BSS pool).
  *
@@ -84,10 +108,11 @@ typedef struct
     uint8_t *ident_buf; ///< SSH_VERSION_MAX: accumulator for the inbound identification string.
     uint16_t ident_len; ///< Bytes buffered in ident_buf.
 
-    uint8_t *i_c;     ///< PROTOCORE_SSH_I_C_MAX: client KEXINIT payload (for H).
-    uint16_t i_c_len; ///< Length of i_c.
-    uint8_t *i_s;     ///< PROTOCORE_SSH_I_S_MAX: server KEXINIT payload (for H).
-    uint16_t i_s_len; ///< Length of i_s.
+    uint8_t *own_kexinit;     ///< PROTOCORE_SSH_KEXINIT_S_MAX: the KEXINIT payload of this end (for H).
+    uint16_t own_kexinit_len; ///< Length of own_kexinit.
+    embed_bool own_ready;     ///< own_kexinit is complete, and it did not go out yet.
+    uint8_t *kex_hash; ///< PROTOCORE_SSH_KEX_HASH_LEN: the digest of H, which runs from the KEXINIT of the peer on.
+    SshKexinitRead kexinit; ///< The KEXINIT of the peer, as the parts of it that came.
 
     uint8_t *cpub;     ///< PROTOCORE_SSH_CPUB_MAX: exchange value the client sent - e, Q_C or C_INIT (for H).
     uint16_t cpub_len; ///< Length of cpub.
@@ -118,7 +143,8 @@ typedef struct
     embed_bool ext_info_sent;        ///< EXT_INFO already went out; RFC 8308 sec 2.4 allows it once.
     embed_bool authed;               ///< True after successful user authentication.
     embed_bool rekey_waits;          ///< A re-key is due, and waits for a pause in the inbound data.
-    uint16_t held_len;          ///< Bytes of the messages at PROTOCORE_SSH_OFF_HELD that wait for the end of a KEX.
+    uint32_t held_len;          ///< Bytes of the messages at PROTOCORE_SSH_OFF_HELD that wait for the end of a KEX.
+    uint32_t failures_due;      ///< Global requests that found no room there. Each one gets a REQUEST_FAILURE.
     uint32_t last_data_ms;      ///< protocore_millis() when the last inbound channel data came.
     uint32_t last_kex_ms;       ///< protocore_millis() when the last KEX completed.
     uint32_t last_kex_seq_send; ///< The send sequence number when the last KEX completed.
@@ -208,7 +234,6 @@ typedef struct
     const uint8_t *ks;                 ///< the host key blob
     size_t ks_len;                     ///< its length
     embed_bool k_is_string;            ///< that secret is a string, not an mpint
-    embed_bool is512;                  ///< the method hashes with SHA-512
     uint8_t hash[SSH_KEXHASH_MAX_LEN]; ///< where the exchange hash H lands
     size_t hash_len;                   ///< its length: 32 for the SHA-256 methods, 64 for the SHA-512 one
 } SshKexHashArgs;
@@ -362,6 +387,21 @@ void protocore_ssh_hostkey_ecdsa_set(const uint8_t *priv);
 /** @brief If this end has an installed ecdsa-sha2-nistp256 host key. */
 embed_bool protocore_ssh_hostkey_ecdsa_available(void);
 
+/**
+ * @brief Write a short message that has the outcome of a long one.
+ *
+ * This end acts on no message that is longer than SSH_PKT_BUF_SIZE. Its answer to such a request is a refusal, and that
+ * answer needs only the head of the request. The short message draws the same answer.
+ *
+ * @param out     Receives the message, 32 octets or fewer. It can be @p msg.
+ * @param msg     The head of the long message, from its message number.
+ * @param have    The octets of the head.
+ * @param out_len Receives the length.
+ * @return EMBED_FALSE for a message with no refusal: data past the window, or a part of a key exchange. The connection
+ *         must then end.
+ */
+embed_bool protocore_ssh_short_form(uint8_t *out, const uint8_t *msg, size_t have, size_t *out_len);
+
 /** @brief Reader shorthand: SSH_TRANSPORT->kexinit_parse(...). */
 #define SSH_TRANSPORT (&SshTransport)
 
@@ -409,6 +449,25 @@ typedef struct
 // Packet state per connection
 // ---------------------------------------------------------------------------
 
+#if PROTOCORE_SSH_LONG_PACKETS
+/**
+ * @brief One packet that is larger than the receive region (RFC 4253 sec 6.1), and passes in parts.
+ *
+ * Each part decrypts in place, and its ciphertext goes into the MAC. The first PROTOCORE_SSH_LONG_HEAD octets of the
+ * plaintext stay at the start of rx_buf. The message acts only after the MAC of the whole packet matched.
+ */
+typedef struct
+{
+    embed_bool on;    ///< A packet passes now.
+    uint8_t type;     ///< The message number.
+    uint32_t pkt_len; ///< The packet_length field.
+    uint32_t left;    ///< Octets of the encrypted part that did not pass yet.
+    uint32_t at;      ///< Octets of the plaintext after the length field that passed.
+    uint32_t payload; ///< The length of the payload.
+    size_t head;      ///< Octets of the plaintext at the start of rx_buf.
+} SshLongPacket;
+#endif
+
 /**
  * @brief Per-connection SSH binary packet state.
  *
@@ -432,6 +491,9 @@ typedef struct
     // data packet region of the span of the connection, at its own named offset.
     uint8_t *rx_buf; ///< SSH_RX_ASM_CAP bytes at SSH_OFF_RX_ASM. Null until claimed.
     size_t rx_len;   ///< Bytes currently in rx_buf.
+#if PROTOCORE_SSH_LONG_PACKETS
+    SshLongPacket lp; ///< The packet that passes in parts.
+#endif
 
     // One finished packet, which waits for a worker to put it on the wire. The codec frames into tx_wire and raises
     // tx_ready; the worker sends from tx_off and lowers the flag when the last byte is out. The codec never reaches the
@@ -448,12 +510,13 @@ typedef struct
 
     // The packet MAC and the key exchange work out of these, and they come from the same one borrow as tx_wire. They
     // stay for the life of the connection. Thus neither costs a borrow or a wipe on the packet path.
-    uint8_t *mac_work; ///< PROTOCORE_HMAC_SHA256_BORROW bytes. Null until the first packet.
+    uint8_t *mac_work; ///< PROTOCORE_HMAC_SHA512_BORROW bytes. Null until the first packet.
     // SSH_CIPHER_WORK_LEN bytes for the negotiated record cipher, in its own region. Thus a MAC and a cipher on the
     // same packet never touch the bytes of each other.
     uint8_t *cipher_work;
     // PROTOCORE_CRYPTO_BORROW_MAX bytes for the handshake's crypto: the exchange hash, the RFC 4253 sec 7.2 KDF,
-    // the host-key signature and the userauth one. Those run in sequence, never at once. Thus they share.
+    // the host-key signature and the userauth one. Those run in sequence, never at once. Thus they share. A packet that
+    // passes in parts has its MAC here, and no exchange starts before its end.
     uint8_t *crypto_work;
 } SshPacketState;
 
@@ -464,7 +527,7 @@ extern SshPacketState ssh_pkt[MAX_SSH_CONNS];
  * @brief Initialize the packet state of SSH connection @p i.
  *
  * Zeroes the sequence numbers and the transmit state, and keeps the storage pointers of the connection. The session
- * owns the protocol flags (ssh_transport.h), and ssh_transport_init() resets them.
+ * owns the protocol flags (transport.h), and ssh_transport_init() resets them.
  *
  * @param i  SSH connection index.
  */

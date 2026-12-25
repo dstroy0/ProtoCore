@@ -252,7 +252,8 @@ static void test_inactive_direction_refuses_rather_than_transforming(void)
     TEST_ASSERT_EQUAL_INT(-1, comp_n);
     comp_ok = Comp.c2s_active(protocore_ssh_comp_span(), 0);
     TEST_ASSERT_FALSE(comp_ok);
-    comp_n = Comp.c2s(protocore_ssh_comp_span(), 0, msg, len, out, sizeof(out), &n);
+    uint8_t *text = NULL;
+    comp_n = Comp.c2s(protocore_ssh_comp_span(), 0, msg, len, &text, &n);
     TEST_ASSERT_EQUAL_INT(-1, comp_n);
 }
 

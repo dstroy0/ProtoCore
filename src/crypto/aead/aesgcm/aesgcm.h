@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -28,7 +28,7 @@
 #ifndef PROTOCORE_AESGCM_H
 #define PROTOCORE_AESGCM_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_AESGCM
 
@@ -76,6 +76,17 @@ typedef struct
     uint8_t *out;         ///< ct_len plaintext bytes; may alias @c ct
 } AesGcmOpenArgs;
 
+/** @brief One record that arrives in parts, and the part that a call takes. */
+typedef struct
+{
+    const uint8_t *nonce; ///< the begin: PROTOCORE_AESGCM_IV_LEN bytes
+    const uint8_t *aad;   ///< the begin: the additional authenticated data
+    size_t aad_len;       ///< the begin and the end: its length
+    uint8_t *data;        ///< a part: its ciphertext, decrypted in place
+    size_t len; ///< a part: its length, a multiple of 16 for each part but the last; the end: all parts together
+    const uint8_t *tag; ///< the end: PROTOCORE_AESGCM_TAG_LEN bytes
+} AesGcmPartArgs;
+
 /** @brief The nonce an invocation counter is advanced in. */
 typedef struct
 {
@@ -110,6 +121,8 @@ typedef struct
  *                               one record sealed under the bound key
  * @var AesGcmVars::open_args
  *                               one record opened under the bound key
+ * @var AesGcmVars::part_args
+ *                               one record that arrives in parts
  * @var AesGcmVars::iv_args
  *                               the nonce an invocation counter is advanced in
  * @var AesGcmVars::ok
@@ -122,12 +135,22 @@ typedef struct
  *                             encrypt one record and write its detached tag
  * @var AesGcmNs::open
  *                             verify the tag over aad || ct in constant time, then decrypt
+ * @var AesGcmNs::open_begin
+ *                             start a record that is longer than the memory of the caller
+ * @var AesGcmNs::open_part
+ *                             decrypt the next part in place, before the check of the tag
+ * @var AesGcmNs::open_end
+ *                             check the tag over all parts
  * @var AesGcmNs::iv_increment
  *                             advance the RFC 5647 invocation counter, the nonce's low 8 bytes as a
  *                             big-endian integer; the 4-byte fixed field never changes
  *
  * @ref AesGcmNs::open produces no plaintext on a tag mismatch: it authenticates the received ciphertext
  * first and leaves @c out untouched when @ref AesGcmVars::ok comes back false.
+ *
+ * The plaintext of @ref AesGcmNs::open_part is not authentic until @ref AesGcmNs::open_end gives ok. The caller must
+ * not act on it before that, and must drop it after a tag that does not match. The context holds the state from the
+ * begin to the end. Thus no other record can use it in that time.
  *
  * @c work is PROTOCORE_AESGCM_BORROW secure bytes the CALLER took, at an address it knows. It is not held past the
  * call. Thus nothing here aliases it. The caller releases it, and the pool wipes on release; this module neither takes
@@ -143,6 +166,7 @@ typedef struct
     AesGcmKeyArgs key_args;
     AesGcmSealArgs seal_args;
     AesGcmOpenArgs open_args;
+    AesGcmPartArgs part_args;
     AesGcmIvArgs iv_args;
     embed_bool ok;
 } AesGcmVars;
@@ -157,6 +181,9 @@ typedef struct
     void (*const key_wipe)(uint8_t *work);
     void (*const seal)(uint8_t *work);
     void (*const open)(uint8_t *work);
+    void (*const open_begin)(uint8_t *work);
+    void (*const open_part)(uint8_t *work);
+    void (*const open_end)(uint8_t *work);
     void (*const iv_increment)(const uint8_t *work);
 } AesGcmNs;
 
@@ -166,6 +193,9 @@ void protocore_aes_gcm_key_init(uint8_t *work);
 void protocore_aes_gcm_key_wipe(uint8_t *work);
 void protocore_aes_gcm_seal(uint8_t *work);
 void protocore_aes_gcm_open(uint8_t *work);
+void protocore_aes_gcm_open_begin(uint8_t *work);
+void protocore_aes_gcm_open_part(uint8_t *work);
+void protocore_aes_gcm_open_end(uint8_t *work);
 void protocore_aes_gcm_iv_increment(const uint8_t *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -177,6 +207,9 @@ static const AesGcmNs AesGcm __attribute__((unused)) = {
     .key_wipe = protocore_aes_gcm_key_wipe,
     .seal = protocore_aes_gcm_seal,
     .open = protocore_aes_gcm_open,
+    .open_begin = protocore_aes_gcm_open_begin,
+    .open_part = protocore_aes_gcm_open_part,
+    .open_end = protocore_aes_gcm_open_end,
     .iv_increment = protocore_aes_gcm_iv_increment,
 };
 

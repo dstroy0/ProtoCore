@@ -23,7 +23,7 @@
 /** @brief The octets in front of the public value of an SSH_MSG_KEXDH_INIT: the message number and a uint32. */
 #define KEXDH_INIT_HEAD 5u
 
-static uint8_t s_message[SSH_KEXINIT_MAX];
+static uint8_t s_message[2048];
 static uint8_t s_reply[2048];
 static unsigned s_handled;
 
@@ -116,6 +116,30 @@ void test_a_kexinit_that_ends_early_is_refused_at_each_length(void)
     }
     end_begins(SERVER_SLOT);
     SshTransportV.pkt.len = whole;
+    TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT));
+}
+
+// Sec 6.1: a KEXINIT can have the payload of 32768 octets. Its first name-list has the names of this end, and one name
+// more that fills the message.
+void test_a_kexinit_of_32768_octets_is_accepted(void)
+{
+    static uint8_t s_long[SSH_RFC_MAX_PAYLOAD];
+    SshTransportV.out_args.out = s_message;
+    SshTransportV.out_args.cap = sizeof(s_message);
+    TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT));
+    const size_t whole = SshTransportV.out_args.out_len;
+    const size_t names = ((size_t)s_message[19] << 8) | s_message[20];
+    const size_t more = sizeof(s_long) - whole;
+    const size_t head = 21u + names;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long, .src = s_message, .bytes = head);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long + head, .val = 'x', .bytes = more);
+    s_long[head] = ',';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long + head + more, .src = s_message + head, .bytes = whole - head);
+    // Explicit casts take the two low octets of the length
+    s_long[19] = (uint8_t)((names + more) >> 8);
+    s_long[20] = (uint8_t)(names + more);
+    SshTransportV.pkt.payload = s_long;
+    SshTransportV.pkt.len = sizeof(s_long);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT));
 }
 
@@ -380,7 +404,7 @@ void test_a_client_refuses_a_list_with_no_common_name(void)
     for (unsigned list = 0u; list < 8u; list++)
     {
         const size_t len = ((size_t)s_message[at + 2u] << 8) | s_message[at + 3u];
-        static uint8_t s_kept[SSH_KEXINIT_MAX];
+        static uint8_t s_kept[PROTOCORE_SSH_KEXINIT_S_MAX];
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kept, .src = s_message + at + 4u, .bytes = len);
         EMBED_CALL(memor.set, MemoriaCfg, .dst = s_message + at + 4u, .val = 'x', .bytes = len);
         end_begins(CLIENT_SLOT);
@@ -402,7 +426,6 @@ void test_a_zero_mpint_hashes_as_an_empty_string(void)
                                          0x33u, 0xB3u, 0x90u, 0x2Au, 0x59u, 0x1Du, 0x0Du, 0x5Fu, 0x29u, 0x25u};
     SshTransportV.kexhash.pub_is_string = EMBED_FALSE;
     SshTransportV.kexhash.k_is_string = EMBED_FALSE;
-    SshTransportV.kexhash.is512 = EMBED_FALSE;
     SshTransportV.kexhash.cpub = zeros;
     SshTransportV.kexhash.cpub_len = sizeof(zeros);
     SshTransportV.kexhash.spub = zeros;
@@ -411,6 +434,13 @@ void test_a_zero_mpint_hashes_as_an_empty_string(void)
     SshTransportV.kexhash.k_len = sizeof(zeros);
     SshTransportV.kexhash.ks = zeros;
     SshTransportV.kexhash.ks_len = 0u;
+    // The digest starts with the KEXINIT of the peer. Here it starts with V_C, V_S and I_C of no octets
+    uint8_t *const digest = ssh_sess[SERVER_SLOT].kex_hash;
+    SshKexHashV.init_args.is512 = EMBED_FALSE;
+    SshKexHash.init(digest);
+    SshKexHashV.update_args.data = zeros;
+    SshKexHashV.update_args.len = 12u;
+    SshKexHash.update(digest);
     TEST_ASSERT_EQUAL_INT(0, entry_gives(SshTransport.exchange_hash, SERVER_SLOT));
     TEST_ASSERT_EQUAL_size_t(sizeof(expected), SshTransportV.kexhash.hash_len);
     TEST_ASSERT_EQUAL_MEMORY(expected, SshTransportV.kexhash.hash, sizeof(expected));
@@ -658,7 +688,7 @@ static int server_reads(const uint8_t *payload, size_t len)
 }
 
 // RFC 4253 sec 6.2 and RFC 1950: the payload is one part of a zlib stream. A part with no message is not an error. A
-// bad block, and a pool with no cell for the message, each end the connection.
+// bad block ends the connection. A pool with no room does not, because the state of the connection has the room.
 void test_a_bad_compressed_payload_ends_the_connection(void)
 {
     // A stored block with SSH_MSG_IGNORE and an empty string, then an empty stored block (RFC 1951 sec 3.2.4)
@@ -680,9 +710,44 @@ void test_a_bad_compressed_payload_ends_the_connection(void)
     Comp.set_c2s(protocore_ssh_comp_span(), SERVER_SLOT, SSH_COMP_ZLIB);
     Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
     const size_t held = pool_fill();
-    const int refused = server_reads(good, sizeof(good));
+    const int taken = server_reads(good, sizeof(good));
     pool_empty(held);
-    TEST_ASSERT_EQUAL_INT(-1, refused);
+    TEST_ASSERT_EQUAL_INT(0, taken);
+    TEST_ASSERT_EQUAL_UINT(1u, s_handled);
+}
+
+// The server reads one plaintext packet with a zlib stream that decompresses to @p len octets. The stream has one
+// stored block, and an empty one after it (RFC 1951 sec 3.2.4).
+static int server_reads_stored(size_t len)
+{
+    static uint8_t s_packet[SSH_RFC_MAX_PACKET];
+    const SshDir plain = {EMBED_FALSE, 0};
+    const size_t payload = 7u + len + 5u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_packet, .val = 0, .bytes = sizeof(s_packet));
+    write_u32_be(s_packet, (uint32_t)(1u + payload + 8u));
+    s_packet[4] = 8u;
+    s_packet[5] = 0x78u;
+    s_packet[6] = 0x9Cu;
+    // Explicit casts take the two octets of the length and of its complement, low octet first
+    s_packet[8] = (uint8_t)len;
+    s_packet[9] = (uint8_t)(len >> 8);
+    s_packet[10] = (uint8_t)~len;
+    s_packet[11] = (uint8_t)(~len >> 8);
+    s_packet[12] = SSH_MSG_IGNORE;
+    s_packet[12u + len + 3u] = 0xFFu;
+    s_packet[12u + len + 4u] = 0xFFu;
+    Comp.newkeys_received(protocore_ssh_comp_span(), SERVER_SLOT);
+    s_handled = 0u;
+    return ssh_pkt_recv(SERVER_SLOT, s_packet, 5u + payload + 8u, count_message, &plain);
+}
+
+// RFC 4253 sec 6.1: the bound of 32768 octets is on the uncompressed payload.
+void test_a_compressed_payload_of_32768_octets_arrives(void)
+{
+    Comp.set_c2s(protocore_ssh_comp_span(), SERVER_SLOT, SSH_COMP_ZLIB);
+    TEST_ASSERT_EQUAL_INT(0, server_reads_stored(SSH_RFC_MAX_PAYLOAD));
+    TEST_ASSERT_EQUAL_UINT(1u, s_handled);
+    TEST_ASSERT_EQUAL_INT(-1, server_reads_stored(SSH_RFC_MAX_PAYLOAD + 1u));
     TEST_ASSERT_EQUAL_UINT(0u, s_handled);
 }
 
@@ -805,4 +870,89 @@ void test_a_p256_exchange_with_no_private_key_fails(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ssh_sess[SERVER_SLOT].ecdh_sk, .val = 0,
                .bytes = PROTOCORE_ECDSA_P256_PRIV_LEN);
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
+}
+
+// One long message by the head that this end keeps, and the short message that must draw the same answer.
+typedef struct
+{
+    const uint8_t *head;
+    size_t head_len;
+    const uint8_t *want; // NULL where the connection must end
+    size_t want_len;
+} ShortForm;
+
+#define SHORT_FORM(head_, want_) {(head_), sizeof(head_), (want_), sizeof(want_)}
+#define NO_SHORT_FORM(head_) {(head_), sizeof(head_), NULL, 0u}
+
+// A long message keeps the fields that its answer needs: the channel, the want_reply flag, the window. Each name in it
+// becomes empty, and no request has an empty name.
+void test_a_long_message_has_a_short_form(void)
+{
+    static const uint8_t GLOBAL[] = {80u, 0u, 0u, 0u, 2u, 'a', 'b', 1u, 9u, 9u};
+    static const uint8_t GLOBAL_WANT[] = {80u, 0u, 0u, 0u, 0u, 1u};
+    static const uint8_t GLOBAL_NAME[] = {80u, 0u, 0u, 0u, 65u, 'a', 'b', 1u};
+    static const uint8_t GLOBAL_CUT[] = {80u, 0u, 0u, 0u};
+    static const uint8_t GLOBAL_NO_FLAG[] = {80u, 0u, 0u, 0u, 2u, 'a', 'b'};
+    static const uint8_t REQUEST[] = {98u, 0u, 0u, 0u, 7u, 0u, 0u, 0u, 3u, 'e', 'n', 'v', 0u, 1u, 2u};
+    static const uint8_t REQUEST_WANT[] = {98u, 0u, 0u, 0u, 7u, 0u, 0u, 0u, 0u, 0u};
+    static const uint8_t REQUEST_CUT[] = {98u, 0u, 0u, 0u, 7u, 0u, 0u, 0u};
+    static const uint8_t OPEN[] = {90u, 0u, 0u, 0u, 1u, 'x', 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 0u};
+    static const uint8_t OPEN_WANT[] = {90u, 0u, 0u, 0u, 0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u};
+    static const uint8_t OPEN_CUT[] = {90u, 0u, 0u, 0u, 1u, 'x', 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u};
+    static const uint8_t OPEN_NAME[] = {90u, 0u, 0u, 1u, 0u, 'x'};
+    static const uint8_t OPEN_NO_TYPE[] = {90u, 0u, 0u};
+    static const uint8_t CONFIRM[] = {91u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u, 99u};
+    static const uint8_t CONFIRM_WANT[] = {91u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u};
+    static const uint8_t CONFIRM_CUT[] = {91u, 1u, 2u, 3u};
+    static const uint8_t FAILURE[] = {92u, 0u, 0u, 0u, 3u, 0u, 0u, 0u, 2u, 0u, 0u, 99u, 0u, 'n', 'o'};
+    static const uint8_t FAILURE_WANT[] = {92u, 0u, 0u, 0u, 3u, 0u, 0u, 0u, 2u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    static const uint8_t FAILURE_CUT[] = {92u, 0u, 0u, 0u, 3u};
+    static const uint8_t LOGIN[] = {50u, 0u, 0u, 0u, 1u, 'u'};
+    static const uint8_t LOGIN_WANT[] = {50u, 0u,  0u,  0u,  0u,  0u,  0u,  0u, 14u, 's', 's', 'h', '-', 'c', 'o', 'n',
+                                         'n', 'e', 'c', 't', 'i', 'o', 'n', 0u, 0u,  0u,  4u,  'n', 'o', 'n', 'e'};
+    static const uint8_t SERVICE[] = {5u, 0u, 0u, 1u, 0u, 's'};
+    static const uint8_t SERVICE_WANT[] = {5u, 0u, 0u, 0u, 0u};
+    static const uint8_t RESPONSE[] = {61u, 0u, 0u, 0u, 1u, 0u, 0u, 1u, 0u};
+    static const uint8_t RESPONSE_WANT[] = {61u, 0u, 0u, 0u, 0u};
+    static const uint8_t DEBUGGING[] = {4u, 0u, 0u, 0u, 1u};
+    static const uint8_t DEBUGGING_WANT[] = {4u};
+    static const uint8_t UNKNOWN[] = {200u, 1u, 2u};
+    static const uint8_t UNKNOWN_WANT[] = {200u};
+    static const uint8_t DATA[] = {94u, 0u, 0u, 0u, 1u, 0u, 0u, 127u, 0u};
+    static const uint8_t KEXDH[] = {30u, 0u, 0u, 127u, 0u};
+    static const ShortForm FORMS[] = {
+        SHORT_FORM(GLOBAL, GLOBAL_WANT),
+        NO_SHORT_FORM(GLOBAL_NAME),
+        NO_SHORT_FORM(GLOBAL_CUT),
+        NO_SHORT_FORM(GLOBAL_NO_FLAG),
+        SHORT_FORM(REQUEST, REQUEST_WANT),
+        NO_SHORT_FORM(REQUEST_CUT),
+        SHORT_FORM(OPEN, OPEN_WANT),
+        NO_SHORT_FORM(OPEN_CUT),
+        NO_SHORT_FORM(OPEN_NAME),
+        NO_SHORT_FORM(OPEN_NO_TYPE),
+        SHORT_FORM(CONFIRM, CONFIRM_WANT),
+        NO_SHORT_FORM(CONFIRM_CUT),
+        SHORT_FORM(FAILURE, FAILURE_WANT),
+        NO_SHORT_FORM(FAILURE_CUT),
+        SHORT_FORM(LOGIN, LOGIN_WANT),
+        SHORT_FORM(SERVICE, SERVICE_WANT),
+        SHORT_FORM(RESPONSE, RESPONSE_WANT),
+        SHORT_FORM(DEBUGGING, DEBUGGING_WANT),
+        SHORT_FORM(UNKNOWN, UNKNOWN_WANT),
+        NO_SHORT_FORM(DATA),
+        NO_SHORT_FORM(KEXDH),
+    };
+    for (size_t f = 0u; f < sizeof(FORMS) / sizeof(FORMS[0]); f++)
+    {
+        size_t len = 0u;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_message, .src = FORMS[f].head, .bytes = FORMS[f].head_len);
+        const embed_bool has = protocore_ssh_short_form(s_message, s_message, FORMS[f].head_len, &len);
+        TEST_ASSERT_EQUAL_MESSAGE(FORMS[f].want != NULL, has, "a message has the wrong outcome");
+        if (has)
+        {
+            TEST_ASSERT_EQUAL_size_t(FORMS[f].want_len, len);
+            TEST_ASSERT_EQUAL_MEMORY(FORMS[f].want, s_message, len);
+        }
+    }
 }

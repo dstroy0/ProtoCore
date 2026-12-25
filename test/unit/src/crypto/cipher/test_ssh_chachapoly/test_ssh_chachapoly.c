@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for chacha20-poly1305@openssh.com (crypto/aead/chachapoly.h).
@@ -303,5 +303,56 @@ void test_length_is_readable_before_the_body(void)
         cp_encrypt(key, 5, ct, pt, 0);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (enc_len), .src = (ct), .bytes = (4));
         TEST_ASSERT_EQUAL_UINT32(LENGTHS[i], cp_get_length(key, 5, enc_len));
+    }
+}
+
+// A packet in parts of whole keystream blocks gives the plaintext and the outcome of the packet in one call. One bit
+// of the ciphertext, of the tag or of the length field that changes gives no ok.
+void test_a_packet_in_parts_opens_as_the_whole_one(void)
+{
+    static uint8_t s_work[PROTOCORE_CHACHAPOLY_BORROW] __attribute__((aligned(8)));
+    static uint8_t s_key[PROTOCORE_CHACHAPOLY_KEY_LEN];
+    static uint8_t s_plain[4u + 300u];
+    static uint8_t s_cipher[4u + 300u + PROTOCORE_CHACHAPOLY_TAG_LEN];
+    static uint8_t s_part[4u + 300u + PROTOCORE_CHACHAPOLY_TAG_LEN];
+    for (size_t n = 0u; n < sizeof(s_key); n++)
+    {
+        s_key[n] = (uint8_t)(n * 3u + 1u);
+    }
+    for (size_t n = 0u; n < sizeof(s_plain); n++)
+    {
+        s_plain[n] = (uint8_t)(n * 13u);
+    }
+    ChachaPolyV.encrypt_args.key = s_key;
+    ChachaPolyV.encrypt_args.src = s_plain;
+    ChachaPolyV.encrypt_args.dest = s_cipher;
+    ChachaPolyV.encrypt_args.seqnr = 77u;
+    ChachaPolyV.encrypt_args.payload_len = 300u;
+    ChachaPoly.encrypt(s_work);
+    static const size_t CHANGED[] = {0u, 3u, 4u + 299u, 4u + 300u + 15u};
+    for (size_t bad = 0u; bad < 4u; bad++)
+    {
+        for (uint32_t step = 64u; step <= 320u; step += 64u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_part, .src = s_cipher, .bytes = sizeof(s_part));
+            s_part[CHANGED[bad]] ^= (uint8_t)(bad != 0u);
+            ChachaPolyV.part_args.key = s_key;
+            ChachaPolyV.part_args.seqnr = 77u;
+            ChachaPolyV.part_args.data = s_part;
+            ChachaPoly.open_begin(s_work);
+            for (uint32_t at = 0u; at < 300u; at += step)
+            {
+                ChachaPolyV.part_args.data = s_part + 4u + at;
+                ChachaPolyV.part_args.len = 300u - at < step ? 300u - at : step;
+                ChachaPoly.open_part(s_work);
+            }
+            ChachaPolyV.part_args.tag = s_part + 4u + 300u;
+            ChachaPoly.open_end(s_work);
+            TEST_ASSERT_EQUAL(bad == 0u, ChachaPolyV.ok);
+            if (bad == 0u)
+            {
+                TEST_ASSERT_EQUAL_MEMORY(s_plain + 4, s_part + 4, 300u);
+            }
+        }
     }
 }

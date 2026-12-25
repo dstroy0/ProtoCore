@@ -1664,15 +1664,17 @@ static void test_sec8_a_password_past_its_bound_fails(void)
     TEST_ASSERT_EQUAL_HEX8(0u, req.password[0]);
 }
 
-// An index past the pool changes nothing. A request that is longer than a packet is not valid.
-static void test_an_index_or_a_length_past_its_bound_fails(void)
+// An index past the pool changes nothing. A request can have octets after its fields, up to the payload of 32768 octets
+// of RFC 4253 sec 6.1.
+static void test_an_index_past_the_pool_fails_and_a_long_request_does_not(void)
 {
-    static uint8_t p[SSH_PKT_BUF_SIZE + 1u];
+    static uint8_t p[SSH_RFC_MAX_PAYLOAD];
     uint8_t out[128];
     size_t out_len = 0;
     const size_t n = none_request(p);
     TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(MAX_SSH_CONNS, p, n, out, &out_len, sizeof(out)));
-    TEST_ASSERT_EQUAL_INT(-1, auth_handle_request(0, p, sizeof(p), out, &out_len, sizeof(out)));
+    TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, p, sizeof(p), out, &out_len, sizeof(out)));
+    TEST_ASSERT_EQUAL_HEX8(SSH_MSG_USERAUTH_FAILURE, out[0]);
     TEST_ASSERT_EQUAL_INT(0, auth_handle_request(0, p, n, out, &out_len, sizeof(out)));
     SshAuthV.slot = MAX_SSH_CONNS;
     SshAuthV.ok = EMBED_TRUE;
@@ -1876,7 +1878,7 @@ int main(void)
     RUN_TEST(test_sec7_a_cut_publickey_request_fails);
     RUN_TEST(test_sec7_a_probe_with_an_unknown_algorithm_or_a_damaged_key_fails);
     RUN_TEST(test_sec8_a_password_past_its_bound_fails);
-    RUN_TEST(test_an_index_or_a_length_past_its_bound_fails);
+    RUN_TEST(test_an_index_past_the_pool_fails_and_a_long_request_does_not);
     RUN_TEST(test_dispatch_needs_memory_and_a_change_has_no_reply_yet);
     RUN_TEST(test_sec5_a_service_that_the_server_does_not_offer_fails);
     RUN_TEST(test_dispatch_sec4_too_many_failures_end_the_connection);

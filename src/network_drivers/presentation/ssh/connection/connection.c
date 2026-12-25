@@ -281,12 +281,21 @@ static uint32_t tunnel_room(uint8_t i, const SshChannel *c)
 }
 #endif
 
-// True while a due re-key waits for a pause in the inbound data (RFC 4253 sec 9). No channel gets new window then.
-static embed_bool rekey_waits(uint8_t i)
+// True from the KEXINIT of this end to its NEWKEYS, when no answer of a channel can go out (RFC 4253 sec 7.1).
+static embed_bool kex_window_open(uint8_t i)
+{
+    PhaseMachineV.window_open_args.i = i;
+    PhaseMachine.window_open(protocore_ssh_connection_span());
+    return PhaseMachineV.ok;
+}
+
+// True while no channel gets new window. That is in a key exchange, and while a due re-key waits for a pause in the
+// inbound data (RFC 4253 sec 9).
+static embed_bool windows_wait(uint8_t i)
 {
     PhaseMachineV.rekey_waits_args.i = i;
     PhaseMachine.rekey_waits(protocore_ssh_connection_span());
-    return PhaseMachineV.ok;
+    return (embed_bool)(PhaseMachineV.ok || kex_window_open(i));
 }
 
 // The bytes to add to the receive window of the channel @p c now, or 0. The refill of a tunnel waits until its target
@@ -1014,6 +1023,17 @@ static int tunnel_open_answer(uint8_t i, SshChannel *c, int opened, uint8_t *out
     return build_open_confirm(c, out, cap, out_len);
 }
 
+// The session channels of connection @p i.
+static uint32_t session_count(uint8_t i)
+{
+    uint32_t count = 0u;
+    for (uint32_t ch = 0u; ch < PROTOCORE_SSH_MAX_CHANNELS; ch++)
+    {
+        count += (uint32_t)(ssh_chan[i][ch].open && ssh_chan[i][ch].type == SSH_CHAN_SESSION);
+    }
+    return count;
+}
+
 void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
 {
     uint8_t i = SshConnectionV.chan.slot;
@@ -1113,12 +1133,18 @@ void protocore_ssh_connection_channel_handle_open(const uint8_t *work)
         return; // pool full
     }
 
+    if (is_session && session_count(i) >= PROTOCORE_SSH_MAX_SESSIONS)
+    {
+        SshConnectionV.i32 = build_open_failure(out, cap, sender, SSH_OPEN_RESOURCE_SHORTAGE, out_len);
+        return; // the room of a key exchange has the windows of that many
+    }
+
     SshChannel *c = chan_take(i, slot);
     c->open = EMBED_TRUE;
     c->type = is_dtcpip ? SSH_CHAN_DIRECT_TCPIP : (is_fwd_tcpip ? SSH_CHAN_FORWARDED_TCPIP : SSH_CHAN_SESSION);
     c->peer_id = sender;
     SshConnectionV.flow.f = &c->flow;
-    SshConnectionV.flow.local_window = SSH_CHAN_WINDOW;
+    SshConnectionV.flow.local_window = is_session ? PROTOCORE_SSH_SESSION_WINDOW : SSH_CHAN_WINDOW;
     SshConnectionV.flow.peer_window = init_window;
     SshConnectionV.flow.peer_max_pkt = max_pkt;
     protocore_ssh_connection_flow_init(work);
@@ -1596,7 +1622,7 @@ void protocore_ssh_connection_channel_handle_data(const uint8_t *work)
     *out_len = 0;
     // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
     const uint32_t add = window_refill(work, i, c);
-    if (add != 0u && !rekey_waits(i) && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
+    if (add != 0u && !windows_wait(i) && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
         SshConnectionV.flow.add = add;
@@ -1660,7 +1686,7 @@ void protocore_ssh_connection_channel_handle_extended_data(const uint8_t *work)
 
     // Replenish the window once it drops below half. While a re-key waits, the channel gets its window after it.
     const uint32_t add = window_refill(work, i, c);
-    if (add != 0u && !rekey_waits(i) && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
+    if (add != 0u && !windows_wait(i) && protocore_ssh_sig_build_window_adjust(c->peer_id, add, out, cap, out_len) == 0)
     {
         SshConnectionV.flow.f = &c->flow;
         SshConnectionV.flow.add = add;
@@ -2972,68 +2998,252 @@ void protocore_ssh_connection_rfwd_bridge_poll(const uint8_t *work)
 // RFC 4254 - message numbers 80 to 127, reached once authentication passed
 // ---------------------------------------------------------------------------
 
-// The header of a message that waits: its length, in two bytes.
+// The head of a message that waits: its length, in two bytes.
 #define SSH_HELD_HEAD 2u
+// The fields of a CHANNEL_DATA before its data: the message number, the recipient channel and the length.
+#define SSH_DATA_HEAD 9u
+// The place of a message that is not there.
+#define SSH_HELD_NONE SIZE_MAX
+// The short form of a channel open: the number, an empty type, the channel, the window and the packet size.
+#define SSH_SHORT_OPEN 17u
 
-// True from the KEXINIT of this end to its NEWKEYS, when no answer of a channel can go out (RFC 4253 sec 7.1).
-static embed_bool kex_window_open(uint8_t i)
+static uint32_t rd32(const uint8_t *at)
 {
-    PhaseMachineV.window_open_args.i = i;
-    PhaseMachine.window_open(protocore_ssh_connection_span());
-    return PhaseMachineV.ok;
+    return (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_32);
 }
 
-// True when a message of connection @p i must wait. This end cannot answer between its KEXINIT and its NEWKEYS (RFC
-// 4253 sec 7.1). A message behind one that waits also waits, and the order of the messages does not change.
-// WINDOW_ADJUST draws no answer, and it only adds. Thus it never waits.
-static embed_bool must_hold(uint8_t i, uint8_t msg_type)
+static void wr32(uint8_t *at, uint32_t value)
 {
-    return (embed_bool)(ssh_sess[i].authed && msg_type != SSH_MSG_CHANNEL_WINDOW_ADJUST &&
-                        (kex_window_open(i) || ssh_sess[i].held_len != 0u));
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = value, .width = MMGR_ENDIAN_32);
 }
 
-// Keep a message of connection @p i for the end of the exchange. False when the room is full.
-static embed_bool hold(uint8_t i, const uint8_t *payload, size_t len)
+// The messages of connection @p i that wait, each one behind its head.
+static uint8_t *held_base(uint8_t i)
+{
+    return Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD;
+}
+
+// The length of the message whose head is at @p at.
+static size_t held_size(const uint8_t *at)
+{
+    return EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = at, .width = MMGR_ENDIAN_16);
+}
+
+static void held_size_set(uint8_t *at, size_t len)
+{
+    // Explicit cast narrows the length of one message, which SSH_PKT_BUF_SIZE bounds
+    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = (uint32_t)len, .width = MMGR_ENDIAN_16);
+}
+
+// Write the heads of a CHANNEL_DATA of @p len bytes for @p channel at @p at. The bytes go behind them.
+static void data_head(uint8_t *at, uint32_t channel, uint32_t len)
+{
+    held_size_set(at, SSH_DATA_HEAD + (size_t)len);
+    at[SSH_HELD_HEAD] = SSH_MSG_CHANNEL_DATA;
+    wr32(at + SSH_HELD_HEAD + 1u, channel);
+    wr32(at + SSH_HELD_HEAD + 5u, len);
+}
+
+// The place of the last message of channel @p channel that waits, or SSH_HELD_NONE.
+static size_t held_last(uint8_t i, uint32_t channel)
+{
+    const uint8_t *const held = held_base(i);
+    size_t last = SSH_HELD_NONE;
+    for (size_t at = 0u; at < ssh_sess[i].held_len; at += SSH_HELD_HEAD + held_size(held + at))
+    {
+        const uint8_t *const message = held + at + SSH_HELD_HEAD;
+        if (message[0] >= SSH_MSG_CHANNEL_DATA && rd32(message + 1) == channel)
+        {
+            last = at;
+        }
+    }
+    return last;
+}
+
+// The room that the requests and the opens take now. Each one also counts the head of a data message, because the data
+// on its two sides is in two messages.
+static size_t held_requests(uint8_t i)
+{
+    const uint8_t *const held = held_base(i);
+    size_t taken = 0u;
+    for (size_t at = 0u; at < ssh_sess[i].held_len; at += SSH_HELD_HEAD + held_size(held + at))
+    {
+        const uint8_t type = held[at + SSH_HELD_HEAD];
+        if (type != SSH_MSG_CHANNEL_DATA && type != SSH_MSG_CHANNEL_EOF && type != SSH_MSG_CHANNEL_CLOSE)
+        {
+            taken += (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD + held_size(held + at);
+        }
+    }
+    return taken;
+}
+
+// Put the message @p payload behind the others that wait. False when the room is full.
+static embed_bool hold_message(uint8_t i, const uint8_t *payload, size_t len)
 {
     SshSession *const s = &ssh_sess[i];
-    if (len > PROTOCORE_SSH_HELD_CAP - SSH_HELD_HEAD ||
-        (size_t)s->held_len + SSH_HELD_HEAD + len > PROTOCORE_SSH_HELD_CAP)
+    if (SSH_HELD_HEAD + len > PROTOCORE_SSH_HELD_CAP - s->held_len)
     {
         return EMBED_FALSE;
     }
-    uint8_t *const at = Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD + s->held_len;
-    // Explicit cast widens the length, which the test above holds below PROTOCORE_SSH_HELD_CAP
-    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = (uint32_t)len, .width = MMGR_ENDIAN_16);
+    uint8_t *const at = held_base(i) + s->held_len;
+    held_size_set(at, len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + SSH_HELD_HEAD, .src = payload, .bytes = len);
-    // Explicit cast narrows the sum, which PROTOCORE_SSH_HELD_CAP holds within 16 bits
-    s->held_len = (uint16_t)(s->held_len + SSH_HELD_HEAD + len);
+    s->held_len += (uint32_t)(SSH_HELD_HEAD + len); // Explicit cast narrows a sum that the room bounds
     return EMBED_TRUE;
 }
 
-// The fields of a CHANNEL_DATA before its data: the message number, the recipient channel and the length.
-#define SSH_DATA_HEAD 9u
-
-// Keep the last @p left bytes of the CHANNEL_DATA @p payload of @p len bytes as a message of its own at @p at. The two
-// can overlap, where @p at is before the bytes that stay.
-static void keep_rest(uint8_t *at, const uint8_t *payload, size_t len, uint32_t left)
+// Put @p len bytes of data for @p channel behind the messages of that channel. The bytes fill the last data message of
+// the channel first. Thus a peer that sends its window in small messages takes the room of few heads. False when the
+// room is full.
+static embed_bool hold_data(uint8_t i, uint32_t channel, const uint8_t *data, uint32_t len)
 {
-    // Explicit casts narrow the two fields to the width that they have in the message
-    const uint32_t channel =
-        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 1, .width = MMGR_ENDIAN_32);
-    const uint32_t dlen =
-        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 5, .width = MMGR_ENDIAN_32);
-    const uint8_t *const rest = payload + SSH_DATA_HEAD + (dlen - left);
-    const size_t bytes = len - SSH_DATA_HEAD - (dlen - left);
-    // Explicit cast narrows the length, which PROTOCORE_SSH_HELD_CAP holds within 16 bits
-    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = at, .val = (uint32_t)(SSH_DATA_HEAD + bytes),
-                     .width = MMGR_ENDIAN_16);
-    uint8_t *const head = at + SSH_HELD_HEAD;
-    head[0] = SSH_MSG_CHANNEL_DATA;
-    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = head + 1, .val = channel, .width = MMGR_ENDIAN_32);
-    (void)EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = head + 5, .val = left, .width = MMGR_ENDIAN_32);
-    if (head + SSH_DATA_HEAD != rest)
+    SshSession *const s = &ssh_sess[i];
+    uint8_t *const held = held_base(i);
+    const size_t last = held_last(i, channel);
+    uint32_t fill = 0u;
+    if (last != SSH_HELD_NONE && held[last + SSH_HELD_HEAD] == SSH_MSG_CHANNEL_DATA)
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head + SSH_DATA_HEAD, .src = rest, .bytes = bytes);
+        const uint32_t there = rd32(held + last + SSH_HELD_HEAD + 5u);
+        const uint32_t space = there < SSH_CHAN_MAX_PACKET ? SSH_CHAN_MAX_PACKET - there : 0u;
+        fill = len < space ? len : space;
+        if (fill > PROTOCORE_SSH_HELD_CAP - s->held_len)
+        {
+            return EMBED_FALSE;
+        }
+        const size_t end = last + SSH_HELD_HEAD + SSH_DATA_HEAD + there;
+        EMBED_CALL(memor.move_up, MemoriaCfg, .dst = held + end + fill, .src = held + end, .bytes = s->held_len - end);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = held + end, .src = data, .bytes = fill);
+        wr32(held + last + SSH_HELD_HEAD + 5u, there + fill);
+        held_size_set(held + last, SSH_DATA_HEAD + there + fill);
+        s->held_len += fill;
+    }
+    const uint32_t rest = len - fill;
+    if (rest == 0u)
+    {
+        return EMBED_TRUE;
+    }
+    if (SSH_HELD_HEAD + SSH_DATA_HEAD + (size_t)rest > PROTOCORE_SSH_HELD_CAP - s->held_len)
+    {
+        return EMBED_FALSE;
+    }
+    uint8_t *const at = held + s->held_len;
+    data_head(at, channel, rest);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = at + SSH_HELD_HEAD + SSH_DATA_HEAD, .src = data + fill, .bytes = rest);
+    s->held_len += SSH_HELD_HEAD + SSH_DATA_HEAD + rest;
+    return EMBED_TRUE;
+}
+
+// Keep the request @p payload, whose name starts at @p name_at. A request that finds no room gets a failure after the
+// exchange, where it asks for an answer, and @p due counts it. Each request after that one also counts, and the answers
+// keep their order. False for a request with no name or no flag.
+static embed_bool hold_request(uint8_t i, const uint8_t *payload, size_t len, size_t name_at, uint32_t *due)
+{
+    size_t off = name_at;
+    const uint8_t *name;
+    uint32_t name_len;
+    if (!protocore_ssh_read_string_at(payload, len, &off, &name, &name_len) || off >= len)
+    {
+        return EMBED_FALSE;
+    }
+    const size_t takes = (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD + len;
+    if (*due == 0u && held_requests(i) + takes <= PROTOCORE_SSH_HELD_REQUESTS)
+    {
+        return hold_message(i, payload, len);
+    }
+    *due += (uint32_t)(payload[off] != 0u);
+    return EMBED_TRUE;
+}
+
+// Keep a channel open. One that finds no room waits in its short form, which gets a failure. False when that finds no
+// room.
+static embed_bool hold_open(uint8_t i, const uint8_t *payload, size_t len)
+{
+    const size_t taken = held_requests(i) + (2u * SSH_HELD_HEAD) + SSH_DATA_HEAD;
+    if (taken + len <= PROTOCORE_SSH_HELD_REQUESTS)
+    {
+        return hold_message(i, payload, len);
+    }
+    // The short form of an open has SSH_SHORT_OPEN bytes. The requests have their room apart from the data.
+    uint8_t *const at = held_base(i) + ssh_sess[i].held_len;
+    size_t small = 0u;
+    if (taken + SSH_SHORT_OPEN > PROTOCORE_SSH_HELD_REQUESTS ||
+        SSH_HELD_HEAD + SSH_SHORT_OPEN > PROTOCORE_SSH_HELD_CAP - ssh_sess[i].held_len ||
+        !protocore_ssh_short_form(at + SSH_HELD_HEAD, payload, len, &small))
+    {
+        return EMBED_FALSE;
+    }
+    held_size_set(at, small);
+    ssh_sess[i].held_len += (uint32_t)(SSH_HELD_HEAD + small); // Explicit cast narrows a sum that the room bounds
+    return EMBED_TRUE;
+}
+
+// The open channel that the message @p payload names, or NULL.
+static SshChannel *channel_of(uint8_t i, const uint8_t *payload, size_t len)
+{
+    const uint32_t id = len >= 5u ? rd32(payload + 1) : UINT32_MAX;
+    return (id < PROTOCORE_SSH_MAX_CHANNELS && ssh_chan[i][id].open) ? &ssh_chan[i][id] : NULL;
+}
+
+// True when a request of connection @p i waits for its failure.
+static embed_bool failures_wait(uint8_t i)
+{
+    uint32_t due = ssh_sess[i].failures_due;
+    for (uint32_t ch = 0u; ch < PROTOCORE_SSH_MAX_CHANNELS; ch++)
+    {
+        due |= ssh_chan[i][ch].failures_due;
+    }
+    return (embed_bool)(due != 0u);
+}
+
+// True when the message @p payload of connection @p i must wait. This end cannot answer between its KEXINIT and its
+// NEWKEYS (RFC 4253 sec 7.1). A message that needs an answer, and the data of a session, wait. They also wait behind a
+// message that waits. The data of a tunnel goes to its socket at once, behind the data of the same tunnel. Each other
+// message draws no answer, or an UNIMPLEMENTED, which can go out in an exchange.
+static embed_bool must_hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len)
+{
+    if (!ssh_sess[i].authed || (ssh_sess[i].held_len == 0u && !failures_wait(i) && !kex_window_open(i)))
+    {
+        return EMBED_FALSE;
+    }
+    switch (msg_type)
+    {
+    case SSH_MSG_GLOBAL_REQUEST:
+    case SSH_MSG_CHANNEL_OPEN:
+    case SSH_MSG_CHANNEL_REQUEST:
+    case SSH_MSG_CHANNEL_EOF:
+    case SSH_MSG_CHANNEL_CLOSE:
+        return EMBED_TRUE;
+    case SSH_MSG_CHANNEL_DATA: {
+        const SshChannel *const c = channel_of(i, payload, len);
+        return (embed_bool)(c != NULL && (c->type == SSH_CHAN_SESSION || held_last(i, c->local_id) != SSH_HELD_NONE));
+    }
+    default:
+        return EMBED_FALSE;
+    }
+}
+
+// Keep a message of connection @p i for the end of the exchange. False for one that is malformed, and for one that a
+// peer inside its windows does not send.
+static embed_bool hold(uint8_t i, uint8_t msg_type, const uint8_t *payload, size_t len)
+{
+    SshChannel *const c = channel_of(i, payload, len);
+    switch (msg_type)
+    {
+    case SSH_MSG_GLOBAL_REQUEST:
+        return hold_request(i, payload, len, 1u, &ssh_sess[i].failures_due);
+    case SSH_MSG_CHANNEL_OPEN:
+        return hold_open(i, payload, len);
+    case SSH_MSG_CHANNEL_REQUEST:
+        return (embed_bool)(c != NULL && hold_request(i, payload, len, 5u, &c->failures_due));
+    case SSH_MSG_CHANNEL_DATA: {
+        size_t off = 5u;
+        const uint8_t *data;
+        uint32_t dlen;
+        return (embed_bool)(protocore_ssh_read_string_at(payload, len, &off, &data, &dlen) &&
+                            hold_data(i, c->local_id, data, dlen));
+    }
+    default: // EOF and CLOSE: the number and the channel. One for a channel that is not open has no effect.
+        return (embed_bool)(c == NULL || hold_message(i, payload, 5u));
     }
 }
 
@@ -3064,6 +3274,40 @@ static void windows_refill(const uint8_t *work, uint8_t i)
     }
 }
 
+// Send the @p len bytes that wire_takes gave room for on connection @p i.
+static void wire_send(uint8_t i, size_t len)
+{
+    SshNetworkV.ssh_slot = i;
+    SshNetworkV.msg.plen = len;
+    SshNetwork.write_msg_at(protocore_ssh_network_span());
+}
+
+// Send the failures of connection @p i that are due, while the wire takes them.
+static void failures_send(uint8_t i)
+{
+    while (ssh_sess[i].failures_due != 0u && wire_takes(i))
+    {
+        SshNetworkV.region[0] = SSH_MSG_REQUEST_FAILURE;
+        wire_send(i, 1u);
+        ssh_sess[i].failures_due--;
+    }
+    for (uint32_t ch = 0u; ch < PROTOCORE_SSH_MAX_CHANNELS; ch++)
+    {
+        SshChannel *const c = &ssh_chan[i][ch];
+        if (!c->open || c->close_sent)
+        {
+            c->failures_due = 0u; // no message goes out on a channel after its CLOSE (RFC 4254 sec 5.3)
+        }
+        while (c->failures_due != 0u && wire_takes(i))
+        {
+            SshNetworkV.region[0] = SSH_MSG_CHANNEL_FAILURE;
+            wr32(SshNetworkV.region + 1, c->peer_id);
+            wire_send(i, 5u);
+            c->failures_due--;
+        }
+    }
+}
+
 void protocore_ssh_connection_resume(const uint8_t *work)
 {
     const uint8_t i = SshConnectionV.chan.slot;
@@ -3073,11 +3317,11 @@ void protocore_ssh_connection_resume(const uint8_t *work)
         return;
     }
     SshSession *const s = &ssh_sess[i];
-    uint8_t *const held = Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD;
+    uint8_t *const held = held_base(i);
     size_t at = 0u;
     while (at < s->held_len && wire_takes(i))
     {
-        const size_t len = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = held + at, .width = MMGR_ENDIAN_16);
+        const size_t len = held_size(held + at);
         at += SSH_HELD_HEAD;
         SshConnectionV.chan.slot = i;
         SshConnectionV.msg_type = held[at];
@@ -3094,11 +3338,9 @@ void protocore_ssh_connection_resume(const uint8_t *work)
         if (left != 0u)
         {
             // The service waits for the wire. The bytes that it did not take stay at their place, behind a new head.
-            const uint8_t *const payload = held + at - len;
-            const size_t took =
-                EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 5, .width = MMGR_ENDIAN_32) - left;
-            at = at - len + took - SSH_HELD_HEAD;
-            keep_rest(held + at, payload, len, left);
+            const uint32_t channel = rd32(held + at - len + 1u);
+            at -= left + SSH_DATA_HEAD + SSH_HELD_HEAD;
+            data_head(held + at, channel, left);
             break;
         }
     }
@@ -3108,10 +3350,13 @@ void protocore_ssh_connection_resume(const uint8_t *work)
         const size_t left = s->held_len - at;
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = held, .src = held + at, .bytes = left);
         mmgr_buf_zero(held + left, at);
-        // Explicit cast narrows the rest, which is below held_len
-        s->held_len = (uint16_t)left;
+        s->held_len = (uint32_t)left; // Explicit cast narrows the rest, which is below held_len
     }
-    if (!rekey_waits(i))
+    if (s->held_len == 0u)
+    {
+        failures_send(i);
+    }
+    if (!windows_wait(i))
     {
         windows_refill(work, i);
     }
@@ -3121,13 +3366,13 @@ void protocore_ssh_connection_resume(const uint8_t *work)
 void protocore_ssh_connection_dispatch(const uint8_t *work)
 {
     const uint8_t i = SshConnectionV.chan.slot;
-    if (i < MAX_SSH_CONNS && must_hold(i, SshConnectionV.msg_type))
-    {
-        SshConnectionV.i32 = hold(i, SshConnectionV.chan.payload, SshConnectionV.chan.len) ? 0 : -1;
-        return;
-    }
     const uint8_t *const payload = SshConnectionV.chan.payload;
     const size_t len = SshConnectionV.chan.len;
+    if (i < MAX_SSH_CONNS && must_hold(i, SshConnectionV.msg_type, payload, len))
+    {
+        SshConnectionV.i32 = hold(i, SshConnectionV.msg_type, payload, len) ? 0 : -1;
+        return;
+    }
     SshConnectionV.chan.left = 0u;
     route(work);
     const uint32_t left = SshConnectionV.chan.left;
@@ -3135,18 +3380,12 @@ void protocore_ssh_connection_dispatch(const uint8_t *work)
     {
         return;
     }
-    // The service waits for the wire, and no other message waits here. Keep the bytes that it did not take.
-    const uint32_t dlen =
-        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = payload + 5, .width = MMGR_ENDIAN_32);
-    const size_t rest = SSH_HELD_HEAD + len - (dlen - left);
-    if (rest > PROTOCORE_SSH_HELD_CAP)
+    // The service waits for the wire, or the socket is full. Keep the bytes that it did not take.
+    const uint32_t dlen = rd32(payload + 5);
+    if (!hold_data(i, rd32(payload + 1), payload + SSH_DATA_HEAD + (dlen - left), left))
     {
         SshConnectionV.i32 = -1;
-        return;
     }
-    keep_rest(Ssh.conn_slot(protocore_ssh_span(), i) + PROTOCORE_SSH_OFF_HELD, payload, len, left);
-    // Explicit cast narrows the length, which PROTOCORE_SSH_HELD_CAP holds within 16 bits
-    ssh_sess[i].held_len = (uint16_t)rest;
 }
 
 // Give one message of the connection protocol to its handler, and send the answer.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the key checks of the SSH transport. The checks read the public key blobs of RFC 4253 sec 6.6, RFC
@@ -552,9 +552,8 @@ static const char *const CLIENT_LISTS[KEXINIT_LISTS] = {
     "curve25519-sha256", "ssh-ed25519", "aes256-ctr", "aes256-ctr", "hmac-sha2-256",
     "hmac-sha2-256",     "none",        "none",       "",           ""};
 
-// A KEXINIT, and the offset of the length of each of its name-lists. The room past SSH_KEXINIT_MAX holds the other
-// fields of a KEXINIT with a list of SSH_KEXINIT_MAX - 1 octets.
-static uint8_t s_kexinit[SSH_KEXINIT_MAX + 256u];
+// A KEXINIT, and the offset of the length of each of its name-lists.
+static uint8_t s_kexinit[512];
 static size_t s_list_at[KEXINIT_LISTS];
 
 // Build a KEXINIT in s_kexinit from @p lists, and give its length. The fields are byte SSH_MSG_KEXINIT, byte[16]
@@ -568,7 +567,7 @@ static size_t kexinit_of(const char *const lists[KEXINIT_LISTS])
     n += 16u;
     for (size_t k = 0u; k < KEXINIT_LISTS; k++)
     {
-        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lists[k], .cap = SSH_KEXINIT_MAX);
+        const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = lists[k], .cap = 64u);
         s_list_at[k] = n;
         put_u32(s_kexinit + n, (uint32_t)len);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kexinit + n + 4u, .src = lists[k], .bytes = len);
@@ -644,27 +643,15 @@ void test_s7_1_a_list_with_no_common_name_fails(void)
 }
 
 // Sec 7.1 and sec 9: a KEXINIT that arrives while an exchange runs fails, and so does a message that is not a KEXINIT.
-// A KEXINIT longer than the server can keep for the exchange hash fails too, and so does a connection past the pool.
-void test_s7_1_a_kexinit_out_of_place_or_too_long_fails(void)
+// A connection past the pool fails too.
+void test_s7_1_a_kexinit_out_of_place_fails(void)
 {
-    size_t len = kexinit_of(CLIENT_LISTS);
+    const size_t len = kexinit_of(CLIENT_LISTS);
     TEST_ASSERT_EQUAL_INT(0, server_parses(len));
     SshTransport.kexinit_parse(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
 
     s_kexinit[0] = SSH_MSG_NEWKEYS;
-    TEST_ASSERT_EQUAL_INT(-1, server_parses(len));
-
-    static char s_long[SSH_KEXINIT_MAX];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u);
-    const char *lists[KEXINIT_LISTS];
-    for (size_t m = 0u; m < KEXINIT_LISTS; m++)
-    {
-        lists[m] = CLIENT_LISTS[m];
-    }
-    lists[KEXINIT_LISTS - 1u] = s_long;
-    len = kexinit_of(lists);
-    TEST_ASSERT_TRUE(len > SSH_KEXINIT_MAX);
     TEST_ASSERT_EQUAL_INT(-1, server_parses(len));
 
     SshTransportV.slot = MAX_SSH_CONNS;

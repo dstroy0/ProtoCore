@@ -3108,7 +3108,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_PER_IP_THROTTLE_SLOTS` | `16` | Number of source IPv4 addresses tracked by the per-IP throttle (BSS bucket table). |
 | `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS` | `10000` | Per-IP throttle window length in milliseconds (see PROTOCORE_ENABLE_PER_IP_THROTTLE). |
 | `PROTOCORE_PHY_MAX_IFACES` | `4` | Interfaces layer 1 can carry: wifi station and softAP, ethernet, a bridged bus, a radio. |
-| `PROTOCORE_PLAINTEXT_SCRATCH` | `10240` | The deepest nest is the SSH receive path with compression on. |
+| `PROTOCORE_PLAINTEXT_SCRATCH` | `10240` | The transient end: what a request, a response body and a codec work out of while a call runs. |
 | `PROTOCORE_PN532_MAX_DATA` | `254` | Reject a PN532 normal frame whose declared length exceeds this (framing sanity). |
 | `PROTOCORE_POWER_BUSY_PCT` | `40` | Load percentage at/above which the governor uses the ceiling clock. |
 | `PROTOCORE_POWER_MGMT_BORROW` | `8u` | The power manager's current mode and the two flags around it. |
@@ -3169,11 +3169,12 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_SPARKPLUG_BORROW` | `512u` | The one Sparkplug metric in the encode or the decode. |
 | `PROTOCORE_SPB_METRIC_MAX` | `256` | Max serialized size of one Sparkplug B metric submessage (stack temp, bytes). |
 | `PROTOCORE_SSH_ALLOW_PASSWORD` | `1` | Allow SSH password authentication (default on). |
-| `PROTOCORE_SSH_COMP_SLOT_BYTES` | `81000u` | One SSH connection's zlib@openssh.com compressor: both streams and their windows. |
+| `PROTOCORE_SSH_COMP_SLOT_BYTES` | `113768u` | One SSH connection's zlib@openssh.com compressor: both streams and their windows. |
 | `PROTOCORE_SSH_FWD_CHUNK` | `1024` | Max bytes moved per forward channel per poll, target -> client (<= SSH_PKT_BUF_SIZE). |
 | `PROTOCORE_SSH_FWD_CONNECT_MS` | `3000` | The time (ms) that the name of a forward target has to resolve, and then the time that its connect has. |
 | `PROTOCORE_SSH_FWD_HOST_MAX` | `64` | Maximum forward target hostname length, with the null terminator. |
 | `PROTOCORE_SSH_FWD_MAX` | `2` | Maximum concurrent forwarded TCP connections (must be <= PROTOCORE_CLIENT_CONNS). |
+| `PROTOCORE_SSH_HELD_REQUESTS` | `1024u` | The room for the requests and the channel opens that wait for the end of a key exchange, in bytes. |
 | `PROTOCORE_SSH_IDLE_MS` | `600000u` | Idle limit (ms) of each connection that an SSH port accepts, and of each port that an ssh -R forward opens. |
 | `PROTOCORE_SSH_PORT_FORWARD` | `PROTOCORE_ENABLE_SSH_CLIENT` | SSH TCP port forwarding (`direct-tcpip`, i.e. |
 | `PROTOCORE_SSH_PTY_TERM_MAX` | `24` | Max stored TERM value from a pty-req (RFC 4254 sec 6.2). |
@@ -3253,12 +3254,11 @@ The full list of the `#define` constants that you can set, and their default val
 | `SSH_AUTH_PASS_MAX` | `64` | Max stored password length. |
 | `SSH_AUTH_TIMEOUT_MS` | `600000u` | How long a connection can stay unauthenticated, before the server disconnects it, in milliseconds. |
 | `SSH_AUTH_USER_MAX` | `32` | Max stored user name (RFC 4252 imposes no limit; we cap for BSS). |
-| `SSH_CHAN_WINDOW` | `32768u` | Initial receive window the SSH server advertises (RFC 4254 §5.1). |
-| `SSH_KEXINIT_MAX` | `2048` | Max stored size of the CLIENT KEXINIT payload (I_C, for the exchange hash). |
+| `SSH_CHAN_WINDOW` | `32768u` | The largest receive window of a tunnel channel (RFC 4254 §5.1). |
 | `SSH_MAX_AUTH_ATTEMPTS` | `6` | Maximum failed SSH authentication attempts per connection. |
 | `SSH_MAX_PASSWORD_LEN` | `64` | Maximum SSH password length, with the null terminator. |
 | `SSH_MAX_USERNAME_LEN` | `32` | Maximum SSH username length, with the null terminator. |
-| `SSH_PKT_BUF_SIZE` | `2048` | Packet assembly buffer per SSH connection (bytes). |
+| `SSH_PKT_BUF_SIZE` | `2048` | The largest payload that this end sends in one SSH packet (bytes), and the channel data that it asks for. |
 | `SSH_REKEY_TIME_MS` | `3600000u` | Elapsed-time re-key trigger in milliseconds (RFC 4253 §9: "after each hour"). |
 | `TELNET_BUF_SIZE` | `256` | Stack buffer for one Telnet I/O chunk. |
 | `TERM_TX_BUF_SIZE` | `256` | Stack scratch for the line build of protocore_web_terminal_println(). |

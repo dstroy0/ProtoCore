@@ -31,6 +31,7 @@ typedef struct
     uint8_t poly_key[32]; ///< Poly1305 key = K_main block 0
     uint8_t tag[16];      ///< the tag computed over the ciphertext
     uint8_t len[4];       ///< the decrypted length word
+    uint32_t block;       ///< the next keystream block of a packet that comes in parts
 } ChachaPolyCtx;
 
 // The caller's borrow, split: the per-packet working set, then the regions the nested ChaCha20 and
@@ -148,6 +149,33 @@ void protocore_chacha_poly_decrypt(uint8_t *work)
     cp_chacha(work, key + 32, ctx->iv, 0, src, dest, 4);
     cp_chacha(work, key, ctx->iv, 1, src + 4, dest + 4, payload_len);
     ChachaPolyV.ok = EMBED_TRUE;
+}
+
+void protocore_chacha_poly_open_begin(uint8_t *work)
+{
+    ChachaPolyCtx *const ctx = CHACHAPOLY_CTX(work);
+    seq_nonce(ChachaPolyV.part_args.seqnr, ctx->iv);
+    cp_chacha(work, ChachaPolyV.part_args.key, ctx->iv, 0, NULL, ctx->poly_key, 32);
+    Poly1305.begin(CHACHAPOLY_POLY(work), ctx->poly_key);
+    Poly1305.take(CHACHAPOLY_POLY(work), ChachaPolyV.part_args.data, PROTOCORE_CHACHAPOLY_AAD_LEN);
+    ctx->block = 1u;
+}
+
+void protocore_chacha_poly_open_part(uint8_t *work)
+{
+    ChachaPolyCtx *const ctx = CHACHAPOLY_CTX(work);
+    uint8_t *const data = ChachaPolyV.part_args.data;
+    const uint32_t len = ChachaPolyV.part_args.len;
+    Poly1305.take(CHACHAPOLY_POLY(work), data, len);
+    cp_chacha(work, ChachaPolyV.part_args.key, ctx->iv, ctx->block, data, data, len);
+    ctx->block += len / PROTOCORE_CHACHA20_BLOCK_LEN;
+}
+
+void protocore_chacha_poly_open_end(uint8_t *work)
+{
+    ChachaPolyCtx *const ctx = CHACHAPOLY_CTX(work);
+    Poly1305.finish(CHACHAPOLY_POLY(work), ctx->poly_key, ctx->tag);
+    ChachaPolyV.ok = protocore_ct_eq(ctx->tag, ChachaPolyV.part_args.tag, PROTOCORE_CHACHAPOLY_TAG_LEN);
 }
 
 /** @brief The operands and the outcome. */

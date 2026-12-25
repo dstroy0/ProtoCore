@@ -480,10 +480,10 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_ssh_kex_hybrid_only` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_SSH_KEX_HYBRID_ONLY=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). |
 | `native_ssh_keys` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_keys` | The key checks of the SSH transport (RFC 4253 sec 6.6 and 8, RFC 4252 sec 7, RFC 5656, RFC 8709, RFC 8332). |
 | `native_ssh_network` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/network/test_network` | The byte stream of an SSH connection and the socket of a channel (RFC 4253 sec 4), in a build with the TCP client. |
-| `native_ssh_packet` | `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_TCP=1` | - | The RFC 4253 sec 6 binary packet protocol (ssh/transport/transport.c): packet_length, the 4..255 padding and its block-size rule, the 16-byte minimum, the sec 6.4 sequence counter, and the SshDir the ... |
 | `native_ssh_pqc` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_PQC_KEX=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid` | mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the full SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. |
 | `native_ssh_random_fault` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_random_fault` | The SSH transport with a random source that fails. |
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
+| `native_ssh_recv_zlib` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol in each cipher and MAC mode (RFC 4253 sec 6, sec 6.4). |
 | `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/server/test_server` | The SSH server that listens, with the port forward: the handlers, and the listeners of a binding (RFC 4254 sec 7.1). |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7322 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7344 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -4091,7 +4091,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_bignum_group14 (10 tests)</b></summary>
+<summary><b>test_bignum_group14 (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_group14_prime_and_generator_match_rfc3526</b></summary>
@@ -4162,6 +4162,16 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert true message (BignumV.ok, v->comment)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, BN_BYTES, v->comment);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_expmod_group14_of_the_inverse_of_r</b></summary>
+
+    * **Assertions**:
+      * `Assert true (BignumV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);`
+      * `Assert true (BignumV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -8091,7 +8101,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_connection (139 tests)</b></summary>
+<summary><b>test_connection (146 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sec5_2_send_is_bounded_by_the_peer_window</b></summary>
@@ -8787,7 +8797,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
     <summary><b>test_sec5_2_extended_data_past_the_window_or_malformed_is_refused</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_INT(-1, extended_data(local, PROTOCORE_SSH_SESSION_WINDOW + 1u,`
       * `Assert equal int (-1, extended_data(local, 4u, 8u, out, sizeof(out), &olen))`
       * `Assert equal int (-1, extended_data(local, 4u, 15u, out, sizeof(out), &olen))`
       * `Assert equal int (-1, extended_data(local + 1u, 4u, 17u, out, sizeof(out), &olen))`
@@ -8965,6 +8975,11 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert equal int (0, channel_open(0, "session", 99u, out, sizeof(out)))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
       * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_RESOURCE_SHORTAGE, rd_u32(out + 5));`
+      * `Assert equal int (0, channel_open(0, "direct-tcpip", 99u, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);`
+      * `Assert equal int (0, channel_open(0, "direct-tcpip", 99u, out, sizeof(out)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);`
+      * `TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_RESOURCE_SHORTAGE, rd_u32(out + 5));`
   </details>
 
   <details style="margin-left: 20px;">
@@ -8993,7 +9008,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert equal int (-1, channel_data(0, local, 4u, 4u, out, sizeof(out), &olen))`
       * `Assert equal int (-1, channel_data(0, local, 4u, 12u, out, sizeof(out), &olen))`
       * `Assert equal int (-1, channel_data(0, local + 1u, 4u, 13u, out, sizeof(out), &olen))`
-      * `TEST_ASSERT_EQUAL_INT(`
+      * `TEST_ASSERT_EQUAL_INT(-1, channel_data(0, local, PROTOCORE_SSH_SESSION_WINDOW + 1u,`
       * `Assert equal int (-1, SshConnectionV.i32)`
       * `Assert equal int (0, channel_data(0, local, 0u, 9u, out, sizeof(out), &olen))`
       * `TEST_ASSERT_EQUAL_size_t(0u, s_data_octets);`
@@ -9320,16 +9335,101 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_room_for_waiting_messages_has_a_bound</b></summary>
+    <summary><b>test_the_whole_window_of_each_session_waits_for_the_end_of_an_exchange</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, PROTOCORE_SSH_HELD_CAP - 1u))`
-      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, 10u))`
-      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, PROTOCORE_SSH_HELD_CAP - 2u))`
-      * `TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);`
-      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, 10u))`
+      * `Assert equal int (0, data_in_order(channel[s], at, left < SIZES[k] ? left : SIZES[k]))`
+      * `Assert equal int (0, data_in_order(channel[0], 0u, 0u))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_in_order[channel[0]]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_SESSION_WINDOW, s_in_order[channel[s]]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_data_past_the_room_of_an_exchange_ends_the_connection</b> &mdash; <i>The room is full.</i></summary>
+
+    * **Objective**: The room is full.
+    * **Assertions**:
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_SSH_HELD_CAP, taken);`
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_SSH_HELD_CAP, ssh_sess[0].held_len);`
+      * `Assert equal int (-1, outcome)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_request_of_an_exchange_gets_its_answer</b> &mdash; <i>With no message left, a request gets its answer at once</i></summary>
+
+    * **Objective**: With no message left, a request gets its answer at once
+    * **Assertions**:
+      * `Assert equal int (0, dispatch(SSH_MSG_GLOBAL_REQUEST, s_global, sizeof(s_global)))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_REQUEST, s_request, sizeof(s_request)))`
+      * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_SSH_HELD_REQUESTS, ssh_sess[0].held_len);`
+      * `Assert equal int (0, data_in_order(local, 0u, 9u))`
+      * `TEST_ASSERT_EQUAL_UINT32(want != 0u ? 2u * COUNT : 0u, polls_send());`
+      * `TEST_ASSERT_EQUAL_UINT32(9u, s_in_order[local]);`
+      * `Assert equal int (0, dispatch(SSH_MSG_GLOBAL_REQUEST, s_global, sizeof(s_global)))`
+      * `TEST_ASSERT_EQUAL_UINT32(want, ssh_pkt[0].seq_no_send - before);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_closed_channel_gets_no_failure_that_was_due</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(0u, polls_send());`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, ssh_chan[0][local].failures_due);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_open_of_an_exchange_gets_its_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_GREATER_THAN_UINT32(PROTOCORE_SSH_HELD_REQUESTS / sizeof(s_open), opens);`
+      * `TEST_ASSERT_LESS_THAN_UINT32(PROTOCORE_SSH_HELD_REQUESTS, opens);`
+      * `TEST_ASSERT_EQUAL_UINT32(opens, polls_send());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_other_messages_of_an_exchange_do_not_wait</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_OPEN, s_bad_open, sizeof(s_bad_open)))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_GLOBAL_REQUEST, NO_FLAG, sizeof(NO_FLAG)))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_GLOBAL_REQUEST, NO_NAME, sizeof(NO_NAME)))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_REQUEST, NO_CHANNEL, sizeof(NO_CHANNEL)))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_EOF, EOF_ELSEWHERE, sizeof(EOF_ELSEWHERE)))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_EOF, EOF_CUT, sizeof(EOF_CUT)))`
+      * `Assert equal int (0, dispatch(200u, UNKNOWN, sizeof(UNKNOWN)))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_WINDOW_ADJUST, adjust, sizeof(adjust)))`
+      * `TEST_ASSERT_EQUAL_UINT32(32768u + 5u, ssh_chan[0][local].flow.peer_window);`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, data, sizeof(data)))`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_data_of_a_tunnel_does_not_wait_for_the_end_of_an_exchange</b> &mdash; <i>A room with no place for the rest ends the connection</i></summary>
+
+    * **Objective**: A room with no place for the rest ends the connection
+    * **Assertions**:
+      * `Assert equal int (0, channel_open(0, "direct-tcpip", 99u, reply, sizeof(reply)))`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, reply[0]);`
+      * `Assert equal int (0, data_in_order(tunnel, 0u, 50u))`
+      * `TEST_ASSERT_EQUAL_UINT32(50u, s_in_order[tunnel]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);`
+      * `Assert equal int (0, data_in_order(tunnel, 50u, 50u))`
+      * `TEST_ASSERT_EQUAL_UINT32(70u, s_in_order[tunnel]);`
+      * `Assert equal int (0, data_in_order(tunnel, 100u, 25u))`
+      * `TEST_ASSERT_EQUAL_UINT32(70u, s_in_order[tunnel]);`
+      * `TEST_ASSERT_EQUAL_UINT32(125u, s_in_order[tunnel]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);`
+      * `Assert equal int (-1, data_in_order(tunnel, 125u, 50u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_refill_goes_out_while_a_rekey_waits</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, data_in_order(local, 0u, 1u))`
       * `TEST_ASSERT_EQUAL_UINT32(9u, flow->local_window);`
-      * `TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_SESSION_WINDOW, flow->local_window);`
       * `Assert equal int (-1, outcome)`
       * `Assert equal int (0, SshConnectionV.i32)`
   </details>
@@ -9411,7 +9511,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert equal int (-1, send_on(SshConnection.channel_send_data, local))`
       * `Assert equal int (-1, send_open_forwarded())`
       * `TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);`
-      * `TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);`
+      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_SESSION_WINDOW, flow->local_window);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -9423,10 +9523,11 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT16(one, ssh_sess[0].held_len);`
       * `TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);`
       * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)))`
-      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(2u * one, ssh_sess[0].held_len, "a message went ahead of one that waits");`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(one + 1u, ssh_sess[0].held_len, "a message went ahead of one that waits");`
       * `TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);`
       * `TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);`
-      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_DATA, message, 3u))`
+      * `Assert equal int (-1, dispatch(SSH_MSG_CHANNEL_DATA, message, 3u))`
+      * `Assert equal int (0, dispatch(SSH_MSG_CHANNEL_OPEN, OPEN_CUT, sizeof(OPEN_CUT)))`
       * `Assert equal int (-1, SshConnectionV.i32)`
   </details>
 
@@ -10349,7 +10450,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_crypto_kat (18 tests)</b></summary>
+<summary><b>test_crypto_kat (19 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_hmac_sha256</b></summary>
@@ -10448,6 +10549,14 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert true (ok)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, sizeof(want));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_poly1305_in_parts_gives_the_tag_of_the_whole</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Poly1305.mac(s_poly, key, s_msg, len, whole))`
+      * `Assert equal memory (whole, parts, sizeof(whole))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -36385,13 +36494,11 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_s7_1_a_kexinit_out_of_place_or_too_long_fails</b></summary>
+    <summary><b>test_s7_1_a_kexinit_out_of_place_fails</b></summary>
 
     * **Assertions**:
       * `Assert equal int (0, server_parses(len))`
       * `Assert equal int (-1, SshTransportV.i32)`
-      * `Assert equal int (-1, server_parses(len))`
-      * `Assert true (len > SSH_KEXINIT_MAX)`
       * `Assert equal int (-1, server_parses(len))`
       * `Assert equal int (-1, SshTransportV.i32)`
   </details>
@@ -57100,7 +57207,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_recv (17 tests)</b></summary>
+<summary><b>test_recv (25 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_s6_each_mode_carries_the_payload</b> &mdash; <i>The frame holds no plaintext: the payload is not at its offset of an unencrypted packet (sec 6).</i></summary>
@@ -57206,6 +57313,14 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_no_mode_writes_over_the_messages_that_wait</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (0, client_reads(s_wire, frame_ignore()), MODES[k].name)`
+      * `Assert equal memory message (s_expected, waits, sizeof(s_expected), MODES[k].name)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_s6_each_payload_length_arrives_in_both_directions</b></summary>
 
     * **Assertions**:
@@ -57248,12 +57363,83 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_full_pool_ends_an_aes256_gcm_connection</b></summary>
+    <summary><b>test_a_full_pool_refuses_no_packet</b></summary>
 
     * **Assertions**:
-      * `Assert equal int (-1, refused)`
+      * `Assert equal int message (0, taken, MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_1_a_payload_of_32768_octets_arrives_in_each_mode</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (0, client_reads_long(len, STEPS[s]), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(long_seen(1u), s_seen_len, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);`
+      * `Assert equal int message (0, client_reads(s_wire, frame_ignore()), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_behind_a_long_one_arrives_with_it</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (0, client_reads(s_two, first + second), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(IGNORE), s_seen_len, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_4_a_changed_long_packet_gives_no_message</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int message (-1, client_reads_long(len, 1460u), MODES[k].name)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s11_4_a_long_message_of_an_unknown_number_arrives</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, client_reads_long(len, 1460u))`
+      * `TEST_ASSERT_EQUAL_UINT8(200u, s_seen_type);`
+      * `TEST_ASSERT_EQUAL_size_t(long_seen(1u), s_seen_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_packet_at_the_close_limit_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (-1, client_reads_long(len, 1460u))`
       * `TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);`
-      * `TEST_ASSERT_EQUAL_size_t(0u, ssh_pkt[CLIENT].rx_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s6_1_a_packet_of_35000_octets_arrives</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (good ? 0 : -1, ssh_pkt_recv(CLIENT, s_frame, sizeof(s_frame), on_message, &plain))`
+      * `TEST_ASSERT_EQUAL_UINT32(good ? 1u : 0u, s_seen_count);`
+      * `TEST_ASSERT_EQUAL_size_t(PROTOCORE_SSH_LONG_PACKETS ? 1u : sizeof(s_frame) - 5u - PADDING[p], s_seen_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_s7_1_a_long_kexinit_passes_in_parts</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, ssh_pkt_send(CLIENT, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &client))`
+      * `Assert equal int message (0, ssh_pkt_recv(SERVER, s_frame + at, part, on_message, &server)`
+      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);`
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_KEXINIT, s_seen_type, MODES[k].name);`
+      * `Assert equal memory message (whole, parts, sizeof(whole), MODES[k].name)`
+      * `Assert equal int (expected.kex_alg, ssh_sess[SERVER].kex_alg)`
+      * `Assert equal int (expected.hostkey_alg, ssh_sess[SERVER].hostkey_alg)`
+      * `TEST_ASSERT_EQUAL_UINT8(expected.cipher_alg_c2s, ssh_sess[SERVER].cipher_alg_c2s);`
+      * `TEST_ASSERT_EQUAL_UINT8(expected.cipher_alg_s2c, ssh_sess[SERVER].cipher_alg_s2c);`
+      * `Assert equal (expected.ext_info_enabled, ssh_sess[SERVER].ext_info_enabled)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -68165,8 +68351,8 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert true (SSH_OFF_V_C < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_V_S < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_IDENT < SSH_SLOT_BORROW)`
-      * `Assert true (SSH_OFF_I_C < SSH_SLOT_BORROW)`
-      * `Assert true (SSH_OFF_I_S < SSH_SLOT_BORROW)`
+      * `Assert true (PROTOCORE_SSH_OFF_OWN_KEXINIT < SSH_SLOT_BORROW)`
+      * `Assert true (PROTOCORE_SSH_OFF_KEX_HASH < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_KEXINIT < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_CPUB < SSH_SLOT_BORROW)`
       * `Assert true (SSH_OFF_SESSION_ID < SSH_SLOT_BORROW)`
@@ -68192,9 +68378,9 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert true (SSH_OFF_SESSION_ID < SSH_OFF_EPOCH_0)`
       * `Assert true (SSH_OFF_EPOCH_0 < SSH_OFF_EPOCH_1)`
       * `Assert true (SSH_OFF_EPOCH_1 < SSH_OFF_IDENT)`
-      * `Assert true (SSH_OFF_IDENT < SSH_OFF_I_C)`
-      * `Assert true (SSH_OFF_I_C < SSH_OFF_I_S)`
-      * `Assert true (SSH_OFF_I_S < SSH_OFF_KEXINIT)`
+      * `Assert true (SSH_OFF_IDENT < PROTOCORE_SSH_OFF_OWN_KEXINIT)`
+      * `Assert true (PROTOCORE_SSH_OFF_OWN_KEXINIT < PROTOCORE_SSH_OFF_KEX_HASH)`
+      * `Assert true (PROTOCORE_SSH_OFF_KEX_HASH < SSH_OFF_KEXINIT)`
       * `Assert true (SSH_OFF_KEXINIT < SSH_OFF_CPUB)`
       * `Assert true (SSH_OFF_CPUB < SSH_OFF_DH_Y)`
       * `Assert true (SSH_OFF_DH_Y < SSH_OFF_DH_F)`
@@ -68248,6 +68434,8 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
     <summary><b>test_reassembly_region_holds_the_largest_accepted_packet</b></summary>
 
     * **Assertions**:
+      * `Assert true (PROTOCORE_SSH_PACKET_LIMIT >= 35000u)`
+      * `Assert true (PROTOCORE_SSH_LONG_PACKETS || SSH_RX_ASM_CAP >= 35000u)`
       * `Assert true (SSH_RX_ASM_CAP >= SSH_PKT_WIRE_MAX)`
       * `Assert true (SSH_OFF_RX_ASM + SSH_RX_ASM_CAP <= SSH_SLOT_BORROW)`
   </details>
@@ -68263,7 +68451,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_aesgcm (11 tests)</b></summary>
+<summary><b>test_ssh_aesgcm (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_cavp_empty_plaintext_and_aad</b></summary>
@@ -68348,10 +68536,18 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, inplace, ptn);`
   </details>
 
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_in_parts_opens_as_the_whole_one</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (bad == 0u, AesGcmV.ok)`
+      * `Assert equal memory (s_plain, s_part, sizeof(s_plain))`
+  </details>
+
 </details>
 
 <details>
-<summary><b>test_ssh_chachapoly (8 tests)</b></summary>
+<summary><b>test_ssh_chachapoly (9 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rfc8439_keystream_is_applied_as_openssh_splits_it</b> &mdash; <i>The same keystream read back the other way: the length field decodes on its own.</i></summary>
@@ -68429,6 +68625,14 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32(LENGTHS[i], cp_get_length(key, 5, enc_len));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_packet_in_parts_opens_as_the_whole_one</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (bad == 0u, ChachaPolyV.ok)`
+      * `Assert equal memory (s_plain + 4, s_part + 4, 300u)`
   </details>
 
 </details>
@@ -77023,7 +77227,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_transport_refusals (34 tests)</b></summary>
+<summary><b>test_transport_refusals (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_each_entry_refuses_a_connection_past_the_pool</b></summary>
@@ -77050,6 +77254,15 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert equal int (0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT))`
       * `Assert true (whole > 17u && whole <= sizeof(s_message))`
       * `Assert equal int message (-1, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT), "a cut KEXINIT passed")`
+      * `Assert equal int (0, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_kexinit_of_32768_octets_is_accepted</b> &mdash; <i>Explicit casts take the two low octets of the length</i></summary>
+
+    * **Objective**: Explicit casts take the two low octets of the length
+    * **Assertions**:
+      * `Assert equal int (0, entry_gives(SshTransport.kexinit_build, CLIENT_SLOT))`
       * `Assert equal int (0, entry_gives(SshTransport.kexinit_parse, SERVER_SLOT))`
   </details>
 
@@ -77197,8 +77410,9 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_zero_mpint_hashes_as_an_empty_string</b></summary>
+    <summary><b>test_a_zero_mpint_hashes_as_an_empty_string</b> &mdash; <i>The digest starts with the KEXINIT of the peer.</i></summary>
 
+    * **Objective**: The digest starts with the KEXINIT of the peer.
     * **Assertions**:
       * `Assert equal int (0, entry_gives(SshTransport.exchange_hash, SERVER_SLOT))`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(expected), SshTransportV.kexhash.hash_len);`
@@ -77328,7 +77542,17 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert equal int (0, server_reads(good, sizeof(good)))`
       * `Assert equal uint (1u, s_handled)`
       * `Assert equal int (-1, server_reads(bad, sizeof(bad)))`
-      * `Assert equal int (-1, refused)`
+      * `Assert equal int (0, taken)`
+      * `Assert equal uint (1u, s_handled)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_compressed_payload_of_32768_octets_arrives</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, server_reads_stored(SSH_RFC_MAX_PAYLOAD))`
+      * `Assert equal uint (1u, s_handled)`
+      * `Assert equal int (-1, server_reads_stored(SSH_RFC_MAX_PAYLOAD + 1u))`
       * `Assert equal uint (0u, s_handled)`
   </details>
 
@@ -77387,6 +77611,15 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert true (Ecdsa.pubkey(ssh_pkt[SERVER_SLOT].crypto_work, one, point))`
       * `Assert equal int (0, kexdh_gives(SSH_KEX_ECDH_NISTP256, point, sizeof(point), sizeof(point), 0u))`
       * `Assert equal int (-1, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_long_message_has_a_short_form</b></summary>
+
+    * **Assertions**:
+      * `Assert equal message (FORMS[f].want != NULL, has, "a message has the wrong outcome")`
+      * `TEST_ASSERT_EQUAL_size_t(FORMS[f].want_len, len);`
+      * `Assert equal memory (FORMS[f].want, s_message, len)`
   </details>
 
 </details>

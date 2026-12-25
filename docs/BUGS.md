@@ -8,6 +8,53 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## SSH refuses a packet above about 2 KB
+
+- **Status:** FIXED 2026-12-25. A read of the receive path against RFC 4253 sec 6.1 found it.
+- **What happens:** a peer sends a packet with a payload of 32768 bytes, or a KEXINIT above 2048 bytes. RFC 4253 sec 6.1
+  permits both, and each implementation must process them. The device closes the connection.
+- **Root cause:** the receive region of a connection has the size of the largest packet that this end sends. The code
+  closed the connection for each packet that did not fit it.
+- **Fix:** a packet larger than the region passes in parts. This end acts on the
+  message only after the MAC of the whole packet matched. The KEXINIT goes into the digest of the exchange as it
+  arrives. Each other long message draws the answer of its short form. A build with SSH compression has the region for
+  the whole packet. The cases `test_s6_1_a_payload_of_32768_octets_arrives_in_each_mode`,
+  `test_s6_4_a_changed_long_packet_gives_no_message`, `test_s7_1_a_long_kexinit_passes_in_parts` and
+  `test_a_long_message_has_a_short_form` cover it.
+
+## SSH data on the way at a re-key ends the connection
+
+- **Status:** FIXED 2026-12-25. A read of the queue of a key exchange against RFC 4253 sec 7.1 found it.
+- **What happens:** the server starts a new key exchange while the client sends data. The client can send its whole
+  window before it reads the KEXINIT. The device closes the connection after 2048 bytes. RFC 4253 sec 7.1 says that each
+  party must be ready for an arbitrary number of messages at that time.
+- **Root cause:** the room for the messages that wait had the size of one packet, and the window had 32768 bytes.
+- **Fix:** the data of a tunnel goes to its socket at once. The room holds the whole window of each session channel, and
+  small data messages join there. A request that finds no room gets a failure after the exchange.
+- **Bounds:** the window of a session is `PROTOCORE_SSH_SESSION_WINDOW`, 4096 bytes. One connection has at most
+  `PROTOCORE_SSH_MAX_SESSIONS` sessions. About 30 channel opens fit in one exchange, and one more ends the connection.
+- **Tests:** the cases
+  `test_the_whole_window_of_each_session_waits_for_the_end_of_an_exchange`,
+  `test_each_request_of_an_exchange_gets_its_answer` and
+  `test_the_data_of_a_tunnel_does_not_wait_for_the_end_of_an_exchange` cover it.
+
+## The SHA-512 MAC of SSH writes past its region
+
+- **Status:** FIXED 2026-12-25. A read of the memory map of a connection found it.
+- **What happens:** a connection uses `hmac-sha2-512` or `hmac-sha2-512-etm@openssh.com`. Each packet writes
+  past the region of the MAC, over the region of the cipher. It also writes over the start of the messages that wait for
+  the end of a key exchange. A message that waits is then not the one that the peer sent.
+- **Root cause:** the region had the size of HMAC-SHA-256, and HMAC-SHA-512 also ran in it.
+- **Fix:** the region has the size of HMAC-SHA-512. The case `test_no_mode_writes_over_the_messages_that_wait` covers it.
+
+## A build with only sntrup761 misaligns the numbers of an SSH key exchange
+
+- **Status:** FIXED 2026-12-25. A count of the memory map for each set of flags found it.
+- **What happens:** the public value of sntrup761 has 1190 bytes. The big numbers of the exchange start behind it, at an
+  address that is not a multiple of 4. A processor that needs aligned words stops there.
+- **Root cause:** the memory map did not round the size of that region.
+- **Fix:** the region has a multiple of 16 bytes.
+
 ## An SSH port forward to a host name stops the worker
 
 - **Status:** FIXED 2026-12-25. A read of the code that calls the resolver found it on 2026-12-25.
@@ -368,18 +415,8 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   (`server KEXINIT payload (for H); OpenSSH's is ~1.1 KB`). No test run measured it.
 - **Why the suite does not catch it:** `test/integration/ssh/test_ssh_client` builds the KEXINIT of its remote server
   from the names that the test needs. That is well under 704.
-- **Fix:** `PROTOCORE_SSH_I_C_MAX` / `PROTOCORE_SSH_I_S_MAX` (`ssh_transport.h:61`) size each buffer
-  from the roles in the build. The role that receives into a buffer gets the peer bound
-  (`SSH_KEXINIT_MAX`). The role that writes it gets our own bound (`PROTOCORE_SSH_KEXINIT_S_MAX`). A
-  build with both roles gets the peer bound for both. `SSH_OFF_I_S` / `SSH_OFF_KEXINIT` and the
-  `kept_cap` / `peer_cap` in `ssh_kexinit_build` / `ssh_kexinit_parse` all read the two names. Thus
-  the span and the bounds checks cannot drift apart.
-- **Measured:** `nm -S` on `ssh_conn.o`. `native_ssh_client` (both roles) `s_sshc` is 0x4f0d = 20237,
-  1344 more than 18893: one `SSH_KEXINIT_MAX` less one `PROTOCORE_SSH_KEXINIT_S_MAX`, for the larger
-  I_S buffer. `native_ssh_conn` (server only) is 0x49cd = 18893. The branch for the server only
-  expands to the same two constants as before, and thus a server build does not change. 17 SSH
-  environments run 258 cases. `native_ssh`, `native_ssh_pqc` and `native_ssh_comp` still fail to build
-  on errors in their test files.
+- **Fix:** no buffer holds the KEXINIT of the peer. The digest of the exchange takes the message as it arrives, in both
+  roles. Thus the only bound is the payload of 32768 bytes of RFC 4253 sec 6.1.
 
 ## RFC 4253 sec 7.1: ssh_kexinit_parse negotiates as the server in both roles. Thus the client can never complete a key exchange
 
@@ -867,16 +904,10 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `PROTOCORE_PLAINTEXT_ARENA_SIZE` is a chosen number, and not a sum. Thus no proof covers concurrent borrows
 
-- **Status:** PARTIALLY FIXED 2026-08-09. The arena is now a sum:
-  `PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_PLAINTEXT_WORK_H2CONN + PROTOCORE_PLAINTEXT_WORK_H3CONN + 256`.
-  The twelve board profiles pin `PROTOCORE_PLAINTEXT_SCRATCH` and not the total. Thus a term for each
-  connection always adds on top of the value that a die tuned. The short-term half stays open:
-  the scratch figure is still a guess for each die, and not the maximum of the
-  `PROTOCORE_PLAINTEXT_WORK_*` short-term terms. No proof yet covers the 8,760 B borrow of compressed
-  SSH against the 8,192 B scratch of c2/s2.
-- **Status:** FIXED. `buffer_sizing.h` defines `PROTOCORE_PLAINTEXT_ARENA_SIZE` as the sum of each `PROTOCORE_PLAINTEXT_WORK_*` term. Before the fix: the resource audit of `src/` found it on 2026-08-08. It crosses areas: two area
-  reports have the gap in the derivation and the failure that it causes, and neither report connects
-  them.
+- **Status:** PARTIALLY FIXED 2026-12-25. The arena is `PROTOCORE_PLAINTEXT_SCRATCH` and 256 bytes, and it has no memory
+  of a connection. `PROTOCORE_PLAINTEXT_WORK_SSH` is the sum of the memory that one SSH dispatch takes at a time. A static assert
+  proves that the scratch holds it, and thus a board profile with too little scratch stops the build. OPEN: the
+  WebSocket, OIDC and dashboard code has a proof for each term alone, and none for the sum.
 - **Symptom:** `protocore_config.h:6477` sets `PROTOCORE_PLAINTEXT_ARENA_SIZE` to 8192. The plaintext
   work terms have a sum of **15,011 B**. Each module header asserts only that its own term fits the
   arena alone. Thus no proof shows that a borrow fits beside a second, concurrent borrow. The live consequence:
@@ -1878,7 +1909,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `PROTOCORE_PLAINTEXT_ARENA_SIZE` is guessed twelve times, and scaled by the wrong quantity
 
-- **Status:** FIXED. One definition in `buffer_sizing.h` is the sum of each `PROTOCORE_PLAINTEXT_WORK_*` term, and no board profile sets it. Before the fix: a comparison of `SWEEP_NOTES.md` against the tree found it on 2026-08-08.
+- **Status:** PARTIALLY FIXED 2026-12-25. The entry above on this arena has the state.
 - **Symptom:** the arena size is an `#ifndef` default in `protocore_config.h:6469` (8192). It is also a
   default in all eleven `src/ports/board_profiles/esp/*_defaults.h`. The RAM of the die scales it:
   c2/c61/h2/h21/s2 8192, c3/c5/c6/h4 10240, s3/s31 12288 and p4 16384.

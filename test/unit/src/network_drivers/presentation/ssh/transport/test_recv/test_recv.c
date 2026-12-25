@@ -1,4 +1,4 @@
-// ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The receive side of the binary packet protocol of RFC 4253 sec 6, for each cipher and MAC that the transport offers.
@@ -15,6 +15,8 @@
 #include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/ssh/ssh.h" // the span of a connection
+#include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/core/worker/worker.h" // protocore_plain_guard
 #include <unity.h>
@@ -33,16 +35,32 @@ static uint8_t s_work[PROTOCORE_SSH_KDF_BORROW];
 static uint8_t s_seen[64];
 static size_t s_seen_len;
 static uint32_t s_seen_count;
+static uint8_t s_seen_type;
+// The payload that the next message must have, or NULL.
+static const uint8_t *s_expect;
 
 // SSH_MSG_IGNORE with the string "abc" (RFC 4253 sec 11.2). A party can send it in each phase.
 static const uint8_t IGNORE[] = {SSH_MSG_IGNORE, 0x00, 0x00, 0x00, 0x03, 'a', 'b', 'c'};
 
+// Where the digest of the next KEXINIT goes, or NULL.
+static uint8_t *s_digest;
+static void server_takes_kexinit(const uint8_t *payload, uint8_t out[32]);
+
 static void on_message(uint8_t conn, uint8_t type, const uint8_t *payload, size_t len)
 {
     (void)conn;
-    (void)type;
     s_seen_count++;
     s_seen_len = len;
+    s_seen_type = type;
+    if (s_digest != NULL)
+    {
+        server_takes_kexinit(payload, s_digest);
+        return;
+    }
+    if (s_expect != NULL)
+    {
+        TEST_ASSERT_EQUAL_MEMORY(s_expect, payload, len);
+    }
     if (len <= sizeof(s_seen))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_seen, .src = payload, .bytes = len);
@@ -53,6 +71,7 @@ void setUp(void)
 {
     s_seen_count = 0u;
     s_seen_len = 0u;
+    s_digest = NULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_K, .val = 0x5A, .bytes = sizeof(s_K));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_H, .val = 0xA5, .bytes = sizeof(s_H));
 }
@@ -278,13 +297,13 @@ static size_t tag_of(const RecvMode *mode)
     return mode->cipher == SSH_CIPHER_AES256GCM ? PROTOCORE_AESGCM_TAG_LEN : PROTOCORE_CHACHAPOLY_TAG_LEN;
 }
 
-// Sec 6 and sec 6.1: a packet_length of zero, one off the cipher block and one past the receive region each end the
+// Sec 6 and sec 6.1: a packet_length of zero, one off the cipher block and one past the largest packet each end the
 // connection at once. The client does not wait for the rest. The two lengths near 2^32 are there because a sum with one
 // of them wraps in 32 bits. Each cipher here is a stream over the length, or has it in the clear. Thus a
 // changed octet of the frame changes the same octet of the length.
 void test_s6_a_bad_length_ends_the_connection_at_once(void)
 {
-    static const uint32_t BAD[] = {0u, 0xFFFFFFFCu, 0xFFFFFFFFu, SSH_RX_ASM_CAP};
+    static const uint32_t BAD[] = {0u, 0xFFFFFFFCu, 0xFFFFFFFFu, PROTOCORE_SSH_PACKET_LIMIT};
     for (size_t k = 0u; k < MODE_COUNT; k++)
     {
         for (size_t b = 0u; b < sizeof(BAD) / sizeof(BAD[0]); b++)
@@ -455,6 +474,29 @@ static void pool_empty(size_t held)
     }
 }
 
+// The MAC and the cipher of each mode stay in their regions. The messages that wait for the end of an exchange are
+// behind those regions, and no packet changes them.
+void test_no_mode_writes_over_the_messages_that_wait(void)
+{
+    static uint8_t s_expected[PROTOCORE_SSH_HELD_CAP];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_expected, .val = 0xC3, .bytes = sizeof(s_expected));
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        for (uint8_t slot = 0u; slot < 2u; slot++)
+        {
+            uint8_t *const waits = Ssh.conn_slot(protocore_ssh_span(), slot) + PROTOCORE_SSH_OFF_HELD;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = waits, .src = s_expected, .bytes = sizeof(s_expected));
+        }
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, frame_ignore()), MODES[k].name);
+        for (uint8_t slot = 0u; slot < 2u; slot++)
+        {
+            const uint8_t *const waits = Ssh.conn_slot(protocore_ssh_span(), slot) + PROTOCORE_SSH_OFF_HELD;
+            TEST_ASSERT_EQUAL_MEMORY_MESSAGE(s_expected, waits, sizeof(s_expected), MODES[k].name);
+        }
+    }
+}
+
 // Sec 6: the padding fills the last cipher block, and it is four octets or more. Forty payload lengths give each count
 // of padding, in each mode and in each direction.
 void test_s6_each_payload_length_arrives_in_both_directions(void)
@@ -535,17 +577,236 @@ void test_s6_a_length_off_the_cipher_block_ends_the_connection(void)
     }
 }
 
-// The plaintext of an aes256-gcm packet needs a cell. With no cell, the connection ends and its region is empty.
-void test_a_full_pool_ends_an_aes256_gcm_connection(void)
+// Each mode decrypts in the reassembly region. Thus a pool with no room refuses no packet.
+void test_a_full_pool_refuses_no_packet(void)
 {
-    keys_for(SSH_CIPHER_AES256GCM, SSH_MAC_HMAC_SHA256);
-    const size_t len = frame_ignore();
-    const size_t held = pool_fill();
-    const int refused = client_reads(s_wire, len);
-    pool_empty(held);
-    TEST_ASSERT_EQUAL_INT(-1, refused);
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        s_seen_count = 0u;
+        const size_t len = frame_ignore();
+        const size_t held = pool_fill();
+        const int taken = client_reads(s_wire, len);
+        pool_empty(held);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, taken, MODES[k].name);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
+    }
+}
+
+// A message of the largest payload, and its frame.
+static uint8_t s_long[SSH_RFC_MAX_PAYLOAD];
+static uint8_t s_frame[SSH_RFC_MAX_PACKET];
+
+// The octets that the handler gets of the message in s_long. A packet that passes in parts gives the short form of its
+// message.
+static size_t long_seen(size_t short_len)
+{
+    return PROTOCORE_SSH_LONG_PACKETS ? short_len : sizeof(s_long);
+}
+
+// The server frames s_long in s_frame with message number @p type, and gives the length of the frame.
+static size_t frame_long(const RecvMode *mode, uint8_t type)
+{
+    keys_for(mode->cipher, mode->mac);
+    for (size_t n = 0u; n < sizeof(s_long); n++)
+    {
+        s_long[n] = (uint8_t)(n * 7u);
+    }
+    s_long[0] = type;
+    const SshDir dir = server_out();
+    size_t len = 0u;
+    s_seen_count = 0u;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_send(SERVER, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &dir),
+                                  mode->name);
+    return len;
+}
+
+// The client reads the @p len octets of s_frame in parts of @p step octets. Returns the result of the last part.
+static int client_reads_long(size_t len, size_t step)
+{
+    int result = 0;
+    for (size_t at = 0u; at < len && result == 0; at += step)
+    {
+        TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);
+        result = client_reads(s_frame + at, len - at < step ? len - at : step);
+    }
+    return result;
+}
+
+// Sec 6.1: "All implementations MUST be able to process packets with an uncompressed payload length of 32768 bytes or
+// less". The packet arrives in parts of each size, in each mode, and the packet after it arrives too.
+void test_s6_1_a_payload_of_32768_octets_arrives_in_each_mode(void)
+{
+    static const size_t STEPS[] = {1u, 63u, 1460u, sizeof(s_frame)};
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        for (size_t s = 0u; s < sizeof(STEPS) / sizeof(STEPS[0]); s++)
+        {
+            const size_t len = frame_long(&MODES[k], SSH_MSG_IGNORE);
+            s_expect = s_long;
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads_long(len, STEPS[s]), MODES[k].name);
+            s_expect = NULL;
+            TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
+            TEST_ASSERT_EQUAL_size_t_MESSAGE(long_seen(1u), s_seen_len, MODES[k].name);
+            TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_wire, frame_ignore()), MODES[k].name);
+            TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);
+        }
+    }
+}
+
+// A long packet and the packet after it can arrive in one read.
+void test_a_packet_behind_a_long_one_arrives_with_it(void)
+{
+    static uint8_t s_two[sizeof(s_frame) + SSH_WIRE_CAP];
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        const size_t first = frame_long(&MODES[k], SSH_MSG_IGNORE);
+        const size_t second = frame_ignore();
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_two, .src = s_frame, .bytes = first);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_two + first, .src = s_wire, .bytes = second);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, client_reads(s_two, first + second), MODES[k].name);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(2u, s_seen_count, MODES[k].name);
+        TEST_ASSERT_EQUAL_size_t_MESSAGE(sizeof(IGNORE), s_seen_len, MODES[k].name);
+    }
+}
+
+// Sec 6.4: a changed bit of a long packet ends the connection, wherever the bit is, and no message goes to the handler.
+void test_s6_4_a_changed_long_packet_gives_no_message(void)
+{
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        const size_t whole = frame_long(&MODES[k], SSH_MSG_IGNORE);
+        const size_t tag = whole - tag_of(&MODES[k]);
+        const size_t places[] = {5u, 300u, tag / 2u, tag - 1u, tag, whole - 1u};
+        for (size_t p = 0u; p < sizeof(places) / sizeof(places[0]); p++)
+        {
+            const size_t len = frame_long(&MODES[k], SSH_MSG_IGNORE);
+            s_frame[places[p]] ^= 0x10u;
+            TEST_ASSERT_EQUAL_INT_MESSAGE(-1, client_reads_long(len, 1460u), MODES[k].name);
+            TEST_ASSERT_EQUAL_UINT32_MESSAGE(0u, s_seen_count, MODES[k].name);
+            TEST_ASSERT_EQUAL_size_t_MESSAGE(0u, ssh_pkt[CLIENT].rx_len, MODES[k].name);
+        }
+    }
+}
+
+// Sec 11.4: a long message of an unknown number goes to the handler, which answers it with an UNIMPLEMENTED.
+void test_s11_4_a_long_message_of_an_unknown_number_arrives(void)
+{
+    const size_t len = frame_long(&MODES[0], 200u);
+    TEST_ASSERT_EQUAL_INT(0, client_reads_long(len, 1460u));
+    TEST_ASSERT_EQUAL_UINT8(200u, s_seen_type);
+    TEST_ASSERT_EQUAL_size_t(long_seen(1u), s_seen_len);
+}
+
+// The sequence number that ends the connection does so for a long packet too (RFC 4251 sec 9.3.2).
+void test_a_long_packet_at_the_close_limit_ends_the_connection(void)
+{
+    const size_t len = frame_long(&MODES[1], SSH_MSG_IGNORE); // the nonce of GCM does not have the sequence number
+    ssh_pkt[CLIENT].seq_no_recv = SSH_SEQ_CLOSE_THRESHOLD;
+    TEST_ASSERT_EQUAL_INT(-1, client_reads_long(len, 1460u));
     TEST_ASSERT_EQUAL_UINT32(0u, s_seen_count);
-    TEST_ASSERT_EQUAL_size_t(0u, ssh_pkt[CLIENT].rx_len);
+}
+
+// Sec 6.1: a packet of 35000 octets, with its length field, passes. Before the first exchange it has no MAC. Sec 6: a
+// packet with less than four octets of padding ends the connection.
+void test_s6_1_a_packet_of_35000_octets_arrives(void)
+{
+    static const SshDir plain = {EMBED_FALSE, 0};
+    static const uint8_t PADDING[] = {255u, 4u, 3u};
+    for (size_t p = 0u; p < sizeof(PADDING); p++)
+    {
+        ssh_transport_init(CLIENT);
+        ssh_pkt_init(CLIENT);
+        s_seen_count = 0u;
+        put_u32(s_frame, (uint32_t)sizeof(s_frame) - 4u);
+        s_frame[4] = PADDING[p];
+        s_frame[5] = SSH_MSG_IGNORE;
+        const embed_bool good = (embed_bool)(PADDING[p] >= 4u);
+        TEST_ASSERT_EQUAL_INT(good ? 0 : -1, ssh_pkt_recv(CLIENT, s_frame, sizeof(s_frame), on_message, &plain));
+        TEST_ASSERT_EQUAL_UINT32(good ? 1u : 0u, s_seen_count);
+        if (good)
+        {
+            TEST_ASSERT_EQUAL_size_t(PROTOCORE_SSH_LONG_PACKETS ? 1u : sizeof(s_frame) - 5u - PADDING[p], s_seen_len);
+        }
+    }
+}
+
+// Put a KEXINIT of 32768 octets in s_long. Its first name-list has the names of a client, and one name more that fills
+// the message.
+static void kexinit_long(void)
+{
+    static uint8_t s_kexinit[PROTOCORE_SSH_KEXINIT_S_MAX];
+    SshTransportV.slot = CLIENT;
+    SshTransportV.out_args.out = s_kexinit;
+    SshTransportV.out_args.cap = sizeof(s_kexinit);
+    SshTransport.kexinit_build(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+    const size_t whole = SshTransportV.out_args.out_len;
+    const size_t names = ((size_t)s_kexinit[19] << 8) | s_kexinit[20];
+    const size_t more = sizeof(s_long) - whole;
+    const size_t head = 21u + names;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long, .src = s_kexinit, .bytes = head);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_long + head, .val = 'x', .bytes = more);
+    s_long[head] = ',';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_long + head + more, .src = s_kexinit + head, .bytes = whole - head);
+    // Explicit casts take the two low octets of the length
+    s_long[19] = (uint8_t)((names + more) >> 8);
+    s_long[20] = (uint8_t)(names + more);
+}
+
+// The server takes the KEXINIT that came. Its payload is @p payload, or NULL when the message passed in parts. The
+// digest of the exchange goes to @p out.
+static void server_takes_kexinit(const uint8_t *payload, uint8_t out[32])
+{
+    ssh_sess[SERVER].phase = SSH_PHASE_KEXINIT;
+    SshTransportV.slot = SERVER;
+    SshTransportV.pkt.payload = payload;
+    SshTransportV.pkt.len = sizeof(s_long);
+    SshTransport.kexinit_parse(protocore_ssh_transport_span());
+    TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+    SshKexHashV.final_args.out = out;
+    SshKexHash.final(ssh_sess[SERVER].kex_hash);
+}
+
+// Sec 7.1 and sec 8: a KEXINIT that passes in parts selects the algorithms, and gives the digest, of the same message
+// in one part.
+void test_s7_1_a_long_kexinit_passes_in_parts(void)
+{
+    static const uint8_t seed[32] = {5u};
+    uint8_t whole[32];
+    uint8_t parts[32];
+    protocore_ssh_hostkey_ed25519_set(seed);
+    for (size_t k = 0u; k < MODE_COUNT; k++)
+    {
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        kexinit_long();
+        server_takes_kexinit(s_long, whole);
+        const SshSession expected = ssh_sess[SERVER];
+
+        keys_for(MODES[k].cipher, MODES[k].mac);
+        const SshDir client = client_in();
+        const SshDir server = server_out();
+        size_t len = 0u;
+        s_seen_count = 0u;
+        s_digest = parts;
+        TEST_ASSERT_EQUAL_INT(0, ssh_pkt_send(CLIENT, s_long, sizeof(s_long), s_frame, &len, sizeof(s_frame), &client));
+        for (size_t at = 0u; at < len; at += 777u)
+        {
+            const size_t part = len - at < 777u ? len - at : 777u;
+            TEST_ASSERT_EQUAL_INT_MESSAGE(0, ssh_pkt_recv(SERVER, s_frame + at, part, on_message, &server),
+                                          MODES[k].name);
+        }
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1u, s_seen_count, MODES[k].name);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(SSH_MSG_KEXINIT, s_seen_type, MODES[k].name);
+        s_digest = NULL;
+        TEST_ASSERT_EQUAL_MEMORY_MESSAGE(whole, parts, sizeof(whole), MODES[k].name);
+        TEST_ASSERT_EQUAL_INT(expected.kex_alg, ssh_sess[SERVER].kex_alg);
+        TEST_ASSERT_EQUAL_INT(expected.hostkey_alg, ssh_sess[SERVER].hostkey_alg);
+        TEST_ASSERT_EQUAL_UINT8(expected.cipher_alg_c2s, ssh_sess[SERVER].cipher_alg_c2s);
+        TEST_ASSERT_EQUAL_UINT8(expected.cipher_alg_s2c, ssh_sess[SERVER].cipher_alg_s2c);
+        TEST_ASSERT_EQUAL(expected.ext_info_enabled, ssh_sess[SERVER].ext_info_enabled);
+    }
 }
 
 // A region that is full and holds no whole packet ends the connection. The next octet has no place to go.

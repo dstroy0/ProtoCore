@@ -218,19 +218,19 @@ static void gctr(GcmWork *w, const uint8_t *in, size_t len, uint8_t *out)
     }
 }
 
-// GHASH over aad || cipher, fold in the lengths, and produce the 16-byte tag (acc XOR E(K, J0)).
-static void gcm_tag(uint8_t *work, const uint8_t *aad, size_t aad_len, const uint8_t *cipher, size_t cipher_len,
-                    uint8_t tag_out[16])
+// Runs @p len octets at @p data through the GHASH accumulator. A last block that is not full gets zeros.
+static void gcm_hash(uint8_t *work, const uint8_t *data, size_t len)
+{
+    GhashV.update_args.acc = AESGCM_CTX(work)->acc;
+    GhashV.update_args.data = data;
+    GhashV.update_args.len = len;
+    Ghash.update(AESGCM_GHASH(work));
+}
+
+// Folds the two lengths into the accumulator, and gives the 16-byte tag (acc XOR E(K, J0)).
+static void gcm_tag_end(uint8_t *work, size_t aad_len, size_t cipher_len, uint8_t tag_out[16])
 {
     GcmWork *w = AESGCM_CTX(work);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = w->acc, .bytes = 16, .val = 0);
-    GhashV.update_args.acc = w->acc;
-    GhashV.update_args.data = aad;
-    GhashV.update_args.len = aad_len;
-    Ghash.update(AESGCM_GHASH(work));
-    GhashV.update_args.data = cipher;
-    GhashV.update_args.len = cipher_len;
-    Ghash.update(AESGCM_GHASH(work));
     put_be64(w->lb, (uint64_t)aad_len * 8);
     put_be64(w->lb + 8, (uint64_t)cipher_len * 8);
     xor16(w->acc, w->lb);
@@ -241,6 +241,16 @@ static void gcm_tag(uint8_t *work, const uint8_t *aad, size_t aad_len, const uin
     {
         tag_out[i] = w->acc[i] ^ w->ej0[i];
     }
+}
+
+// The tag over aad || cipher.
+static void gcm_tag(uint8_t *work, const uint8_t *aad, size_t aad_len, const uint8_t *cipher, size_t cipher_len,
+                    uint8_t tag_out[16])
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = AESGCM_CTX(work)->acc, .bytes = 16, .val = 0);
+    gcm_hash(work, aad, aad_len);
+    gcm_hash(work, cipher, cipher_len);
+    gcm_tag_end(work, aad_len, cipher_len, tag_out);
 }
 
 static embed_bool aesgcm_key_load(uint8_t *work, const uint8_t *key)
@@ -330,6 +340,31 @@ void protocore_aes_gcm_open(uint8_t *work)
     AesGcmV.ok = aesgcm_open_record(work, AesGcmV.open_args.nonce, AesGcmV.open_args.aad, AesGcmV.open_args.aad_len,
                                     AesGcmV.open_args.ct, AesGcmV.open_args.ct_len, AesGcmV.open_args.tag,
                                     AesGcmV.open_args.out);
+}
+
+void protocore_aes_gcm_open_begin(uint8_t *work)
+{
+    GcmWork *const w = AESGCM_CTX(work);
+    gcm_set_nonce(w, AesGcmV.part_args.nonce);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = w->ctr, .src = w->j0, .bytes = 16);
+    inc32(w->ctr);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = w->acc, .bytes = 16, .val = 0);
+    gcm_hash(work, AesGcmV.part_args.aad, AesGcmV.part_args.aad_len);
+}
+
+void protocore_aes_gcm_open_part(uint8_t *work)
+{
+    uint8_t *const data = AesGcmV.part_args.data;
+    const size_t len = AesGcmV.part_args.len;
+    gcm_hash(work, data, len);
+    gctr(AESGCM_CTX(work), data, len, data);
+}
+
+void protocore_aes_gcm_open_end(uint8_t *work)
+{
+    GcmWork *const w = AESGCM_CTX(work);
+    gcm_tag_end(work, AesGcmV.part_args.aad_len, AesGcmV.part_args.len, w->ks);
+    AesGcmV.ok = protocore_ct_eq(w->ks, AesGcmV.part_args.tag, PROTOCORE_AESGCM_TAG_LEN);
 }
 
 // Advance the RFC 5647 invocation counter: the low 8 bytes of the 12-byte nonce, big-endian; the 4-byte

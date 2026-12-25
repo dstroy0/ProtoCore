@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Data-driven external known-answer tests for the library's shared crypto primitives: HMAC-SHA256,
@@ -442,6 +442,37 @@ void test_poly1305_whole_blocks(void)
 }
 
 // A null key or a null tag is a refusal, and no MAC.
+void test_poly1305_in_parts_gives_the_tag_of_the_whole(void)
+{
+    static uint8_t s_msg[75];
+    static uint8_t s_poly[PROTOCORE_POLY1305_BORROW] __attribute__((aligned(8)));
+    uint8_t key[PROTOCORE_POLY1305_KEY_LEN];
+    uint8_t whole[PROTOCORE_POLY1305_TAG_LEN];
+    uint8_t parts[PROTOCORE_POLY1305_TAG_LEN];
+    for (size_t n = 0u; n < sizeof(s_msg); n++)
+    {
+        s_msg[n] = (uint8_t)(n * 37u + 5u);
+    }
+    for (size_t n = 0u; n < sizeof(key); n++)
+    {
+        key[n] = (uint8_t)(n * 11u + 1u);
+    }
+    for (size_t len = 0u; len <= sizeof(s_msg); len++)
+    {
+        TEST_ASSERT_TRUE(Poly1305.mac(s_poly, key, s_msg, len, whole));
+        for (size_t step = 1u; step <= 33u; step++)
+        {
+            Poly1305.begin(s_poly, key);
+            for (size_t at = 0u; at < len; at += step)
+            {
+                Poly1305.take(s_poly, s_msg + at, len - at < step ? len - at : step);
+            }
+            Poly1305.finish(s_poly, key, parts);
+            TEST_ASSERT_EQUAL_MEMORY(whole, parts, sizeof(whole));
+        }
+    }
+}
+
 void test_poly1305_refuses_a_null_key_or_tag(void)
 {
     static const uint8_t key[32] = {0};

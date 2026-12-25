@@ -10,6 +10,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ssh_forward/ssh_forward.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
+#include "network_drivers/presentation/ssh/ssh.h"                           // the span of a connection
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess: the authed flag of a dispatch
 #include <unity.h>
 #if PROTOCORE_SSH_PORT_FORWARD
@@ -1787,10 +1788,10 @@ void test_sec5_2_extended_data_takes_the_window_and_draws_a_refill(void)
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
     size_t olen = 99u;
-    const uint32_t first = SSH_CHAN_WINDOW / 4u;
+    const uint32_t first = PROTOCORE_SSH_SESSION_WINDOW / 4u;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, first, 13u + first, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
-    const uint32_t second = SSH_CHAN_WINDOW / 2u;
+    const uint32_t second = PROTOCORE_SSH_SESSION_WINDOW / 2u;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, second, 13u + second, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(9u, olen);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_WINDOW_ADJUST, out[0]);
@@ -1805,8 +1806,8 @@ void test_sec5_2_extended_data_past_the_window_or_malformed_is_refused(void)
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
     size_t olen = 0;
-    TEST_ASSERT_EQUAL_INT(
-        -1, extended_data(local, SSH_CHAN_WINDOW + 1u, 13u + SSH_CHAN_WINDOW + 1u, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_INT(-1, extended_data(local, PROTOCORE_SSH_SESSION_WINDOW + 1u,
+                                            13u + PROTOCORE_SSH_SESSION_WINDOW + 1u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, extended_data(local, 4u, 8u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, extended_data(local, 4u, 15u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, extended_data(local + 1u, 4u, 17u, out, sizeof(out), &olen));
@@ -2271,16 +2272,29 @@ void test_sec5_1_a_bad_channel_open_is_refused(void)
     open_hook_install(NULL);
 }
 
-// RFC 4254 sec 5.1: with no free channel, an open fails with reason 4, resource shortage.
+// RFC 4254 sec 5.1: past the number of sessions of a connection, or with no free channel, an open fails with reason 4,
+// resource shortage.
 void test_sec5_1_an_open_with_no_free_channel_fails(void)
 {
     uint8_t out[64];
-    for (int k = 0; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    for (unsigned k = 0u; k < PROTOCORE_SSH_MAX_SESSIONS; k++)
     {
         TEST_ASSERT_EQUAL_INT(0, channel_open(0, "session", 99u, out, sizeof(out)));
         TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);
     }
     TEST_ASSERT_EQUAL_INT(0, channel_open(0, "session", 99u, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
+    TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_RESOURCE_SHORTAGE, rd_u32(out + 5));
+
+    open_hook_install(open_hook);
+    s_open_answer = 0;
+    for (unsigned k = PROTOCORE_SSH_MAX_SESSIONS; k < PROTOCORE_SSH_MAX_CHANNELS; k++)
+    {
+        TEST_ASSERT_EQUAL_INT(0, channel_open(0, "direct-tcpip", 99u, out, sizeof(out)));
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, out[0]);
+    }
+    TEST_ASSERT_EQUAL_INT(0, channel_open(0, "direct-tcpip", 99u, out, sizeof(out)));
+    open_hook_install(NULL);
     TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_FAILURE, out[0]);
     TEST_ASSERT_EQUAL_UINT32(SSH_OPEN_RESOURCE_SHORTAGE, rd_u32(out + 5));
 }
@@ -2368,8 +2382,8 @@ void test_sec5_2_bad_channel_data_is_refused(void)
     TEST_ASSERT_EQUAL_INT(-1, channel_data(0, local, 4u, 4u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, channel_data(0, local, 4u, 12u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_INT(-1, channel_data(0, local + 1u, 4u, 13u, out, sizeof(out), &olen));
-    TEST_ASSERT_EQUAL_INT(
-        -1, channel_data(0, local, SSH_CHAN_WINDOW + 1u, 9u + SSH_CHAN_WINDOW + 1u, out, sizeof(out), &olen));
+    TEST_ASSERT_EQUAL_INT(-1, channel_data(0, local, PROTOCORE_SSH_SESSION_WINDOW + 1u,
+                                           9u + PROTOCORE_SSH_SESSION_WINDOW + 1u, out, sizeof(out), &olen));
     static const uint8_t WRONG[] = {SSH_MSG_CHANNEL_EOF, 0u, 0u, 0u, 0u};
     SshConnectionV.chan.slot = 0;
     SshConnectionV.chan.payload = WRONG;
@@ -2395,7 +2409,7 @@ void test_sec5_2_channel_data_reaches_its_owner_and_draws_a_refill(void)
     TEST_ASSERT_EQUAL_INT(0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen));
     TEST_ASSERT_EQUAL_size_t(4u, s_data_octets);
     TEST_ASSERT_EQUAL_size_t(0u, olen);
-    const uint32_t half = SSH_CHAN_WINDOW / 2u;
+    const uint32_t half = PROTOCORE_SSH_SESSION_WINDOW / 2u;
     TEST_ASSERT_EQUAL_INT(0, channel_data(0, local, half, 9u + half, out, 8u, &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
     TEST_ASSERT_EQUAL_INT(0, channel_data(0, local, 4u, 13u, out, sizeof(out), &olen));
@@ -2572,7 +2586,7 @@ void test_sec5_2_extended_data_with_no_room_for_a_refill_sends_none(void)
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
     size_t olen = 99u;
-    const uint32_t most = (SSH_CHAN_WINDOW / 4u) * 3u;
+    const uint32_t most = (PROTOCORE_SSH_SESSION_WINDOW / 4u) * 3u;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, most, 13u + most, out, 8u, &olen));
     TEST_ASSERT_EQUAL_size_t(0u, olen);
 }
@@ -3493,48 +3507,344 @@ void test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall(void)
 #endif
 }
 
-// RFC 4253 sec 7.1: the room for the messages of a key exchange is one packet of the largest size. A message past it
-// ends the connection. While a re-key waits, no channel gets a refill. With no memory left, a message ends the
-// connection.
-void test_the_room_for_waiting_messages_has_a_bound(void)
-{
 #if PROTOCORE_SSH_PORT_FORWARD
-    static uint8_t message[PROTOCORE_SSH_HELD_CAP + 16u];
+// The octets that each channel gave to its owner. Each octet is the count of the octets before it.
+static uint32_t s_in_order[PROTOCORE_SSH_MAX_CHANNELS];
+
+static void order_hook(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+{
+    (void)slot;
+    for (size_t k = 0u; k < len; k++)
+    {
+        TEST_ASSERT_EQUAL_UINT8((uint8_t)s_in_order[channel], data[k]);
+        s_in_order[channel]++;
+    }
+}
+
+// Connection 0 has a wire and a login, and no message waits.
+static void exchange_case_begin(void)
+{
     stream_claim();
-    const uint32_t local = open_session(7u, 32768u);
     ssh_sess[0].authed = EMBED_TRUE;
     ssh_sess[0].held_len = 0u;
-    message[0] = SSH_MSG_CHANNEL_DATA;
-    wr_u32(message + 1, local);
-    wr_u32(message + 5, 1u);
-    kex_window(EMBED_TRUE);
-    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, message, PROTOCORE_SSH_HELD_CAP - 1u));
-    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, 10u));
-    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, message, PROTOCORE_SSH_HELD_CAP - 2u));
-    kex_window(EMBED_FALSE);
-    connection_poll();
-    TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_in_order, .val = 0, .bytes = sizeof(s_in_order));
+    channel_set_data_cb(order_hook);
+}
 
-    ssh_sess[0].rekey_waits = EMBED_TRUE;
+static void exchange_case_end(void)
+{
+    channel_set_data_cb(NULL);
+    kex_window(EMBED_FALSE);
+    ssh_sess[0].held_len = 0u;
+    ssh_sess[0].authed = EMBED_FALSE;
+    SshNetworkV.ssh_slot = 0;
+    SshNetwork.release(protocore_ssh_network_span());
+}
+
+// Dispatch a CHANNEL_DATA of @p len octets on @p channel, whose first octet is number @p from of the channel.
+static int data_in_order(uint32_t channel, uint32_t from, uint32_t len)
+{
+    static uint8_t s_message[SSH_PKT_BUF_SIZE];
+    s_message[0] = SSH_MSG_CHANNEL_DATA;
+    wr_u32(s_message + 1, channel);
+    wr_u32(s_message + 5, len);
+    for (uint32_t k = 0u; k < len; k++)
+    {
+        s_message[9u + k] = (uint8_t)(from + k);
+    }
+    return dispatch(SSH_MSG_CHANNEL_DATA, s_message, 9u + len);
+}
+
+// The packets that connection 0 sends in its polls, until it sends no more.
+static uint32_t polls_send(void)
+{
+    const uint32_t before = ssh_pkt[0].seq_no_send;
+    for (unsigned pass = 0u; pass < 400u; pass++)
+    {
+        connection_poll();
+        host_peer_pump();
+        SshNetworkV.ssh_slot = 0;
+        SshNetwork.tx_drain(protocore_ssh_network_span());
+    }
+    return ssh_pkt[0].seq_no_send - before;
+}
+#endif
+
+// RFC 4253 sec 7.1: "each party MUST be prepared to process an arbitrary number of messages that may be in-flight". In
+// an exchange, the peer uses the whole window of each session, in messages of one octet on each session in turn. Each
+// octet arrives after the exchange, in its order. The next octet is past the window, and ends the connection.
+void test_the_whole_window_of_each_session_waits_for_the_end_of_an_exchange(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const uint32_t SIZES[] = {1u, 7u, 2000u, SSH_PKT_BUF_SIZE - 9u};
+    for (size_t k = 0u; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    {
+        SshConnectionV.chan.slot = 0;
+        SshConnection.channel_init(protocore_ssh_connection_span());
+        exchange_case_begin();
+        uint32_t channel[PROTOCORE_SSH_MAX_SESSIONS];
+        for (unsigned s = 0u; s < PROTOCORE_SSH_MAX_SESSIONS; s++)
+        {
+            channel[s] = open_session(s, 32768u);
+        }
+        kex_window(EMBED_TRUE);
+        for (uint32_t at = 0u; at < PROTOCORE_SSH_SESSION_WINDOW; at += SIZES[k])
+        {
+            const uint32_t left = PROTOCORE_SSH_SESSION_WINDOW - at;
+            for (unsigned s = 0u; s < PROTOCORE_SSH_MAX_SESSIONS; s++)
+            {
+                TEST_ASSERT_EQUAL_INT(0, data_in_order(channel[s], at, left < SIZES[k] ? left : SIZES[k]));
+            }
+        }
+        TEST_ASSERT_EQUAL_INT(0, data_in_order(channel[0], 0u, 0u));
+        TEST_ASSERT_EQUAL_UINT32(0u, s_in_order[channel[0]]);
+        kex_window(EMBED_FALSE);
+        (void)polls_send();
+        TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);
+        for (unsigned s = 0u; s < PROTOCORE_SSH_MAX_SESSIONS; s++)
+        {
+            TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_SESSION_WINDOW, s_in_order[channel[s]]);
+        }
+        exchange_case_end();
+    }
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// A peer that sends data past each window has no room for it, and the connection ends.
+void test_data_past_the_room_of_an_exchange_ends_the_connection(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const uint32_t SIZES[] = {1u, SSH_PKT_BUF_SIZE - 9u};
+    for (size_t k = 0u; k < sizeof(SIZES) / sizeof(SIZES[0]); k++)
+    {
+        SshConnectionV.chan.slot = 0;
+        SshConnection.channel_init(protocore_ssh_connection_span());
+        exchange_case_begin();
+        const uint32_t local = open_session(1u, 32768u);
+        kex_window(EMBED_TRUE);
+        uint32_t taken = 0u;
+        while (taken <= PROTOCORE_SSH_HELD_CAP && data_in_order(local, taken, SIZES[k]) == 0)
+        {
+            taken += SIZES[k];
+        }
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_SSH_HELD_CAP, taken);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_SSH_HELD_CAP, ssh_sess[0].held_len);
+        // The room is full. An EOF and a CLOSE do not fit either.
+        uint8_t end[5] = {SSH_MSG_CHANNEL_EOF};
+        wr_u32(end + 1, local);
+        int outcome = 0;
+        for (unsigned n = 0u; n < SSH_PKT_BUF_SIZE && outcome == 0; n++)
+        {
+            outcome = dispatch(SSH_MSG_CHANNEL_EOF, end, sizeof(end));
+        }
+        TEST_ASSERT_EQUAL_INT(-1, outcome);
+        exchange_case_end();
+    }
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 4 and sec 5.4: each request that asks for an answer gets one. In an exchange, a request that finds no
+// room gets a failure after it. One that asks for no answer gets none.
+void test_each_request_of_an_exchange_gets_its_answer(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static const uint32_t COUNT = 200u;
+    static uint8_t s_global[] = {SSH_MSG_GLOBAL_REQUEST, 0u, 0u, 0u, 4u, 'n', 'o', 'n', 'e', 1u};
+    static uint8_t s_request[] = {SSH_MSG_CHANNEL_REQUEST, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4u, 'n', 'o', 'n', 'e', 1u};
+    for (uint8_t want = 0u; want < 2u; want++)
+    {
+        SshConnectionV.chan.slot = 0;
+        SshConnection.channel_init(protocore_ssh_connection_span());
+        exchange_case_begin();
+        const uint32_t local = open_session(1u, 32768u);
+        wr_u32(s_request + 1, local);
+        s_global[sizeof(s_global) - 1u] = want;
+        s_request[sizeof(s_request) - 1u] = want;
+        kex_window(EMBED_TRUE);
+        for (uint32_t k = 0u; k < COUNT; k++)
+        {
+            TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_GLOBAL_REQUEST, s_global, sizeof(s_global)));
+            TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_REQUEST, s_request, sizeof(s_request)));
+        }
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(PROTOCORE_SSH_HELD_REQUESTS, ssh_sess[0].held_len);
+        TEST_ASSERT_EQUAL_INT(0, data_in_order(local, 0u, 9u)); // the data has its own room
+        kex_window(EMBED_FALSE);
+        TEST_ASSERT_EQUAL_UINT32(want != 0u ? 2u * COUNT : 0u, polls_send());
+        TEST_ASSERT_EQUAL_UINT32(9u, s_in_order[local]);
+        // With no message left, a request gets its answer at once
+        const uint32_t before = ssh_pkt[0].seq_no_send;
+        TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_GLOBAL_REQUEST, s_global, sizeof(s_global)));
+        TEST_ASSERT_EQUAL_UINT32(want, ssh_pkt[0].seq_no_send - before);
+        exchange_case_end();
+    }
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.3: no message goes out on a channel after its CLOSE. The failures that are due on it go away.
+void test_a_closed_channel_gets_no_failure_that_was_due(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    exchange_case_begin();
+    const uint32_t local = open_session(1u, 32768u);
+    ssh_chan[0][local].failures_due = 3u;
+    ssh_chan[0][local].close_sent = EMBED_TRUE;
+    TEST_ASSERT_EQUAL_UINT32(0u, polls_send());
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_chan[0][local].failures_due);
+    exchange_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// RFC 4254 sec 5.1: each open of an exchange gets an answer after it. One that finds no room waits in its short form. A
+// peer that opens more channels in one exchange than the room has loses the connection.
+void test_each_open_of_an_exchange_gets_its_answer(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static uint8_t s_open[300] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u, 0u, 1u, 'x'};
+    exchange_case_begin();
+    kex_window(EMBED_TRUE);
+    uint32_t opens = 0u;
+    while (opens < PROTOCORE_SSH_HELD_REQUESTS && dispatch(SSH_MSG_CHANNEL_OPEN, s_open, sizeof(s_open)) == 0)
+    {
+        opens++;
+    }
+    TEST_ASSERT_GREATER_THAN_UINT32(PROTOCORE_SSH_HELD_REQUESTS / sizeof(s_open), opens);
+    TEST_ASSERT_LESS_THAN_UINT32(PROTOCORE_SSH_HELD_REQUESTS, opens);
+    kex_window(EMBED_FALSE);
+    TEST_ASSERT_EQUAL_UINT32(opens, polls_send());
+    exchange_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// An open with no short form is malformed. A request with no name, with no flag, or for a channel that is not open is
+// malformed too. An EOF for such a channel has no effect. A WINDOW_ADJUST and a message of an unknown number do not
+// wait.
+void test_the_other_messages_of_an_exchange_do_not_wait(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    static uint8_t s_bad_open[1100] = {SSH_MSG_CHANNEL_OPEN, 0xFFu};
+    static const uint8_t NO_FLAG[] = {SSH_MSG_GLOBAL_REQUEST, 0u, 0u, 0u, 1u, 'x'};
+    static const uint8_t NO_NAME[] = {SSH_MSG_GLOBAL_REQUEST, 0u, 0u};
+    static const uint8_t NO_CHANNEL[] = {SSH_MSG_CHANNEL_REQUEST, 0u, 0u, 0u, 99u, 0u, 0u, 0u, 1u, 'x', 1u};
+    static const uint8_t EOF_ELSEWHERE[] = {SSH_MSG_CHANNEL_EOF, 0u, 0u, 0u, 99u};
+    static const uint8_t EOF_CUT[] = {SSH_MSG_CHANNEL_EOF, 0u};
+    static const uint8_t UNKNOWN[] = {200u, 0u};
+    exchange_case_begin();
+    const uint32_t local = open_session(1u, 32768u);
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_OPEN, s_bad_open, sizeof(s_bad_open)));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_GLOBAL_REQUEST, NO_FLAG, sizeof(NO_FLAG)));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_GLOBAL_REQUEST, NO_NAME, sizeof(NO_NAME)));
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_REQUEST, NO_CHANNEL, sizeof(NO_CHANNEL)));
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_EOF, EOF_ELSEWHERE, sizeof(EOF_ELSEWHERE)));
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_EOF, EOF_CUT, sizeof(EOF_CUT)));
+    TEST_ASSERT_EQUAL_INT(0, dispatch(200u, UNKNOWN, sizeof(UNKNOWN)));
+    uint8_t adjust[9] = {SSH_MSG_CHANNEL_WINDOW_ADJUST};
+    wr_u32(adjust + 1, local);
+    wr_u32(adjust + 5, 5u);
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_WINDOW_ADJUST, adjust, sizeof(adjust)));
+    TEST_ASSERT_EQUAL_UINT32(32768u + 5u, ssh_chan[0][local].flow.peer_window);
+    uint8_t data[] = {SSH_MSG_CHANNEL_DATA, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 9u, 1u};
+    wr_u32(data + 1, local);
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, data, sizeof(data)));
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);
+    exchange_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+#if PROTOCORE_SSH_PORT_FORWARD
+// The octets that the socket of the tunnel takes from one message.
+static size_t s_socket_takes;
+
+static void socket_hook(uint8_t slot, uint32_t channel, const uint8_t *data, size_t len)
+{
+    const size_t taken = len < s_socket_takes ? len : s_socket_takes;
+    order_hook(slot, channel, data, taken);
+    SshConnectionV.chan.taken = (uint32_t)taken; // Explicit cast narrows the length of one message
+}
+#endif
+
+// The data of a tunnel draws no answer. Thus it goes to its socket in an exchange. The octets that the socket refuses
+// wait, and the data behind them waits too.
+void test_the_data_of_a_tunnel_does_not_wait_for_the_end_of_an_exchange(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    uint8_t reply[64];
+    exchange_case_begin();
+    open_hook_install(open_hook);
+    s_open_answer = 0;
+    TEST_ASSERT_EQUAL_INT(0, channel_open(0, "direct-tcpip", 99u, reply, sizeof(reply)));
+    TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_OPEN_CONFIRMATION, reply[0]);
+    open_hook_install(NULL);
+    const uint32_t tunnel = rd_u32(reply + 5);
+    SshConnectionV.forward_data_cb = socket_hook;
+    SshConnection.set_forward_data_cb(protocore_ssh_connection_span());
+    s_socket_takes = SSH_PKT_BUF_SIZE;
+    kex_window(EMBED_TRUE);
+    TEST_ASSERT_EQUAL_INT(0, data_in_order(tunnel, 0u, 50u));
+    TEST_ASSERT_EQUAL_UINT32(50u, s_in_order[tunnel]);
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);
+
+    s_socket_takes = 20u;
+    TEST_ASSERT_EQUAL_INT(0, data_in_order(tunnel, 50u, 50u));
+    TEST_ASSERT_EQUAL_UINT32(70u, s_in_order[tunnel]);
+    TEST_ASSERT_EQUAL_INT(0, data_in_order(tunnel, 100u, 25u));
+    TEST_ASSERT_EQUAL_UINT32(70u, s_in_order[tunnel]);
+    kex_window(EMBED_FALSE);
+    (void)polls_send();
+    TEST_ASSERT_EQUAL_UINT32(125u, s_in_order[tunnel]);
+    TEST_ASSERT_EQUAL_UINT32(0u, ssh_sess[0].held_len);
+
+    // A room with no place for the rest ends the connection
+    ssh_sess[0].held_len = PROTOCORE_SSH_HELD_CAP - 13u;
+    uint8_t *const waits = Ssh.conn_slot(protocore_ssh_span(), 0) + PROTOCORE_SSH_OFF_HELD;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = waits, .val = 0, .bytes = ssh_sess[0].held_len);
+    waits[0] = (uint8_t)((ssh_sess[0].held_len - 2u) >> 8);
+    waits[1] = (uint8_t)(ssh_sess[0].held_len - 2u);
+    TEST_ASSERT_EQUAL_INT(-1, data_in_order(tunnel, 125u, 50u));
+    SshConnectionV.forward_data_cb = NULL;
+    SshConnection.set_forward_data_cb(protocore_ssh_connection_span());
+    exchange_case_end();
+#else
+    TEST_IGNORE_MESSAGE("the build has no port forward");
+#endif
+}
+
+// While a re-key waits, no channel gets a refill. With no memory left, a message ends the connection.
+void test_no_refill_goes_out_while_a_rekey_waits(void)
+{
+#if PROTOCORE_SSH_PORT_FORWARD
+    exchange_case_begin();
+    const uint32_t local = open_session(7u, 32768u);
     SshFlow *const flow = &ssh_chan[0][local].flow;
+    ssh_sess[0].rekey_waits = EMBED_TRUE;
     flow->local_window = 10u;
-    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, 10u));
+    TEST_ASSERT_EQUAL_INT(0, data_in_order(local, 0u, 1u));
     TEST_ASSERT_EQUAL_UINT32(9u, flow->local_window);
     ssh_sess[0].rekey_waits = EMBED_FALSE;
     connection_poll();
-    TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_SESSION_WINDOW, flow->local_window);
 
     void *const hog = arena_hog(0u);
-    const int outcome = dispatch(SSH_MSG_CHANNEL_DATA, message, 10u);
+    const int outcome = data_in_order(local, 1u, 1u);
     protocore_plain_guard()->buf_release(hog, protocore_plain_owner());
     TEST_ASSERT_EQUAL_INT(-1, outcome);
 
     SshConnectionV.chan.slot = MAX_SSH_CONNS;
     SshConnection.resume(protocore_ssh_connection_span());
     TEST_ASSERT_EQUAL_INT(0, SshConnectionV.i32);
-    ssh_sess[0].authed = EMBED_FALSE;
-    SshNetworkV.ssh_slot = 0;
-    SshNetwork.release(protocore_ssh_network_span());
+    exchange_case_end();
 #else
     TEST_IGNORE_MESSAGE("the build has no port forward");
 #endif
@@ -3777,7 +4087,7 @@ void test_a_send_with_no_sequence_number_left_fails(void)
     ssh_pkt[0].seq_no_send = 0u;
     SshConnectionV.chan.slot = 0;
     SshConnection.resume(protocore_ssh_connection_span());
-    TEST_ASSERT_EQUAL_UINT32(SSH_CHAN_WINDOW, flow->local_window);
+    TEST_ASSERT_EQUAL_UINT32(PROTOCORE_SSH_SESSION_WINDOW, flow->local_window);
     ssh_sess[0].authed = EMBED_FALSE;
     SshNetworkV.ssh_slot = 0;
     SshNetwork.release(protocore_ssh_network_span());
@@ -3813,7 +4123,7 @@ void test_the_messages_of_a_key_exchange_keep_their_order(void)
     TEST_ASSERT_EQUAL_UINT32(10u, flow->local_window);
     kex_window(EMBED_FALSE);
     TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, sizeof(message)));
-    TEST_ASSERT_EQUAL_UINT16_MESSAGE(2u * one, ssh_sess[0].held_len, "a message went ahead of one that waits");
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(one + 1u, ssh_sess[0].held_len, "a message went ahead of one that waits");
     connection_poll();
     TEST_ASSERT_EQUAL_UINT16(0u, ssh_sess[0].held_len);
 
@@ -3824,7 +4134,9 @@ void test_the_messages_of_a_key_exchange_keep_their_order(void)
     ssh_sess[0].rekey_waits = EMBED_FALSE;
 
     kex_window(EMBED_TRUE);
-    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_DATA, message, 3u));
+    static const uint8_t OPEN_CUT[] = {SSH_MSG_CHANNEL_OPEN, 0u, 0u};
+    TEST_ASSERT_EQUAL_INT(-1, dispatch(SSH_MSG_CHANNEL_DATA, message, 3u));
+    TEST_ASSERT_EQUAL_INT(0, dispatch(SSH_MSG_CHANNEL_OPEN, OPEN_CUT, sizeof(OPEN_CUT)));
     kex_window(EMBED_FALSE);
     SshConnectionV.chan.slot = 0;
     SshConnection.resume(protocore_ssh_connection_span());
@@ -3844,7 +4156,7 @@ void test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits(void)
     const uint32_t local = open_session(7u, 32768u);
     uint8_t out[16];
     size_t olen = 99u;
-    const uint32_t most = (SSH_CHAN_WINDOW / 4u) * 3u;
+    const uint32_t most = (PROTOCORE_SSH_SESSION_WINDOW / 4u) * 3u;
     ssh_sess[0].rekey_waits = EMBED_TRUE;
     TEST_ASSERT_EQUAL_INT(0, extended_data(local, most, 13u + most, out, sizeof(out), &olen));
     ssh_sess[0].rekey_waits = EMBED_FALSE;
