@@ -10,7 +10,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * ESP32-S3: each 256-bit multiply runs on the RSA accelerator.
- * protocore_fe25519.h uses the same engine for X25519 and Ed25519. MODMULT takes each odd modulus. Thus it serves the
+ * fe25519.h uses the same engine for X25519 and Ed25519. MODMULT takes each odd modulus. Thus it serves the
  * field (mod p) and the scalars (mod n), with the constants {M, m', R^2} of each. This is the production path
  * (PROTOCORE_ECDSA_MPI_HW).
  *

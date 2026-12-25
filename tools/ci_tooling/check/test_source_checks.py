@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for check_null_ctx, check_comments, check_examples and check_docs.
 
@@ -123,6 +123,34 @@ class TheCommentCheck(unittest.TestCase):
         self.assertEqual([(1, "/* open")], cc.comment_spans("/* open"))
         self.assertTrue(cc.is_file_header("/** @file x */", 1))
         self.assertFalse(cc.is_file_header("/** @file x */", 41))
+
+    def test_a_comment_names_a_file_of_the_tree(self):
+        root = tree(
+            "comment_files",
+            {
+                "src/a.c": (
+                    "/**\n * @file a.c\n * See gone.h.\n */\n"
+                    "// See net/b.h, x.py, windows.h and <stdio.h>. old/lost.cpp is not here.\n"
+                    "// Tls.h(x) and WsV.host are code.\n"
+                ),
+                "src/net/b.h": "// a.c\n",
+                "tools/x.py": "",
+                "tools/node_modules/gone.h": "",
+            },
+        )
+        with patched(cc, SRC=os.path.join(root, "src"), ROOT=root):
+            self.assertEqual(
+                [("no-such-file", "src/a.c", 3, "gone.h"), ("no-such-file", "src/a.c", 5, "lost.cpp")],
+                [(f[0], f[1], f[2], f[4]) for f in cc.findings()],
+            )
+            code, out, err = said(cc.main, ["--files"])
+            self.assertEqual(
+                (1, "check_comments: 2 comment(s) name a file that is not in the repository\n"), (code, out)
+            )
+            self.assertIn("  src/a.c:3: no file has the name gone.h\n", err)
+            with open(os.path.join(root, "src", "a.c"), "w", encoding="utf-8") as fh:
+                fh.write("// See b.h.\n")
+            self.assertEqual(0, said(cc.main, ["--files"])[0])
 
     def test_findings_and_the_baseline(self):
         lines = "".join("// measured %d\n" % i for i in range(41))

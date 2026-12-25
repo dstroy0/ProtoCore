@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The comment law, mechanically.
 
@@ -14,6 +14,11 @@ families of story comment that a regex can find.
 One is a benchmark number in a comment. The other is a sentence about code that is not there. A number is stale when
 the code or the compiler changes. A history clause tells of something that a reader
 cannot see. Neither tells what the code below it does.
+
+It also finds each file name in a comment that no file of the repository and of its submodules has. A
+file that a vendor ships is in VENDOR_FILES. File-header blocks are not exempt from this rule.
+
+The option --files reads only the file names, and it has no baseline.
 
 A checker cannot decide three things, and this checker does not try. These are whether
 a description is accurate, whether it is too long, and whether prose with none of these
@@ -86,6 +91,15 @@ EXEMPT_LINE = re.compile(
     r"@author\b|@date\b|PROTOCORE_ALLOW_[A-Z_]+|NOSONAR|@ref\b|@p\b",
 )
 
+# The trees that a comment of src/ can name a file of.
+NAMED_TREES = ("src", "include", "test", "examples", "tools", "cmake", "docs")
+
+# The files of a vendor that a comment of src/ names. No tree here has them.
+VENDOR_FILES = frozenset(("i2c_master.h", "sdkconfig.h", "windows.h"))
+
+# A file name in a comment. A name in angle brackets is a system header, and the pattern does not take it.
+FILE_NAME = re.compile(r"(?<![\w./<\-])(?:[\w\-]+/)*([A-Za-z_][\w\-]*\.(?:c|h|cpp|hpp|ino|py))\b(?![\w(])")
+
 
 def comment_spans(text):
     """(line number, comment text) for every comment, with strings masked out.
@@ -132,8 +146,19 @@ def is_file_header(text, start_line):
     return start_line <= 40 and "@file" in text
 
 
+def tree_files():
+    """The name of each file in NAMED_TREES, without its directory."""
+    names = set(VENDOR_FILES)
+    for top in NAMED_TREES:
+        for _, dirs, files in os.walk(os.path.join(ROOT, top)):
+            dirs[:] = [x for x in dirs if x not in (".git", ".pio", "node_modules")]
+            names.update(files)
+    return names
+
+
 def findings():
     out = []
+    files = tree_files()
     for d, dirs, fs in os.walk(SRC):
         dirs[:] = [x for x in dirs if x not in (".git", ".pio")]
         for f in sorted(fs):
@@ -144,6 +169,10 @@ def findings():
             with open(p, encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
             for line, body in comment_spans(text):
+                for at, raw in enumerate(body.split("\n")):
+                    for m in FILE_NAME.finditer(raw):
+                        if m.group(1) not in files:
+                            out.append(("no-such-file", rel, line + at, raw.strip()[:110], m.group(1)))
                 if is_file_header(body, line):
                     continue
                 for raw in body.split("\n"):
@@ -164,6 +193,12 @@ def key_of(f):
 
 def main(argv):
     found = findings()
+    if "--files" in argv:
+        dead = [f for f in found if f[0] == "no-such-file"]
+        for _, rel, line, _, hit in dead:
+            print(f"  {rel}:{line}: no file has the name {hit}", file=sys.stderr)
+        print(f"check_comments: {len(dead)} comment(s) name a file that is not in the repository")
+        return 1 if dead else 0
     path = baseline.path_for(__file__, "comments_baseline")
 
     if "--save" in argv:
@@ -180,7 +215,8 @@ def main(argv):
             print(f"  ... {len(new) - 40} more", file=sys.stderr)
         print(
             "\nA comment states what the code below it does. Not a measurement, not what the\n"
-            "code used to be, not why one shape was chosen over another. See docs/SRCBANNED.md.",
+            "code used to be, not why one shape was chosen over another. A file that it names is in\n"
+            "the repository. See docs/SRCBANNED.md.",
             file=sys.stderr,
         )
         return 1

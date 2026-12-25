@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file route.c
- * @brief The route table and its one owner. See route.h.
+ * @file http_route.c
+ * @brief The route table and its one owner. See http_route.h.
  *
  * The table is internal server state and holds no key material. Thus it takes the plaintext pool.
  * The borrow is aligned and padded like every other, and the pool zeroes it on hand-out. No
@@ -18,7 +18,7 @@
 
 #include "memoria_operor/memoria_operor.h" // memor.set: the hand-out wipe
 #include "network_drivers/presentation/http/route/http_route/http_route.h"
-#include "protocore.h"                 // completes HttpRoute; route.h names it only as an opaque tag
+#include "protocore.h"                 // completes HttpRoute; http_route.h names it only as an opaque tag
 #include "server/core/worker/worker.h" // the cellblock the table lives in
 
 // The table's layout, known only here. The storage behind it belongs to the plaintext pool.

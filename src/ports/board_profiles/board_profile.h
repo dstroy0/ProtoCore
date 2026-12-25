@@ -34,7 +34,7 @@
 // The chip / flash / PSRAM selection below keys off the ESP-IDF sdkconfig macros (CONFIG_IDF_TARGET_*,
 // CONFIG_ESPTOOLPY_FLASHSIZE_*, CONFIG_SPIRAM_SIZE). sdkconfig.h is NOT force-included in every translation
 // unit, and protocore_config.h pulls this header in before any esp/Arduino header - so a TU that includes
-// protocore_config.h first (e.g. tls.cpp) would see none of those macros and EVERY board would silently fall
+// protocore_config.h first (e.g. tls.c) would see none of those macros and EVERY board would silently fall
 // through to the classic floor (wrong sizing + HW-accel flags, and inconsistent with TUs that happen to pull
 // an Arduino header in first). Pull sdkconfig.h in here when it is on the include path (all ESP-IDF /
 // Arduino-ESP32 builds have it) so the detection is include-order-independent. It is absent on host/native

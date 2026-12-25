@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_h3_conn.c
- * @brief HTTP/3 application engine over QUIC streams (see protocore_h3_conn.h).
+ * @file h3_conn.c
+ * @brief HTTP/3 application engine over QUIC streams (see h3_conn.h).
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

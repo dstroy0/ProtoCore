@@ -453,7 +453,7 @@ src/services/machine_tool/atc/atc.h	7
 src/services/machine_tool/dnc/dnc/dnc.c	5
 src/services/machine_tool/dnc/dnc/dnc.h	24
 src/services/machine_tool/dnc/dnc_stream/dnc_stream.h	9
-src/services/machine_tool/fanuc_j519/fanuc_j519.c	7
+src/services/machine_tool/fanuc_j519/fanuc_j519.c	6
 src/services/machine_tool/fanuc_j519/fanuc_j519.h	22
 src/services/machine_tool/focas/focas.c	1
 src/services/machine_tool/focas/focas.h	10

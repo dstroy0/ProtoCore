@@ -1,12 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file http_delivery_routes.c
  * @brief Serves the service worker + its precache manifest (see http_delivery.h).
  *
- * Separated from the host-testable core (http_delivery.cpp) so the manifest serializer unit-tests
- * without pulling in the server, matching dashboard.cpp / dashboard_routes.cpp.
+ * Separated from the host-testable core (http_delivery.c) so the manifest serializer unit-tests
+ * without pulling in the server, matching dashboard.c / dashboard_routes.c.
  */
 
 #include "services/file_transfer/http_delivery/http_delivery.h"

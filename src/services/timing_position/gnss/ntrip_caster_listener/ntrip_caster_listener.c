@@ -1,9 +1,9 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_ntrip_caster_listener.c
- * @brief Server-side NTRIP caster listener (see protocore_ntrip_caster_listener.h). Answers PROTO_NTRIP_CASTER rover
+ * @file ntrip_caster_listener.c
+ * @brief Server-side NTRIP caster listener (see ntrip_caster_listener.h). Answers PROTO_NTRIP_CASTER rover
  *        requests via the pure protocore_ntrip_caster codec and fans RTCM corrections out to subscribed rovers.
  */
 

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -30,7 +30,7 @@ static size_t protocore_ftp_emit(char *buf, size_t cap, size_t n, const char *s,
                          // which the invariant above keeps <= cap
     }
     // The guard above proves n + slen <= cap. Thus this write stays inside buf[0, cap). S3519 can't link
-    // buf's size to the separate cap parameter and follows an infeasible path (same FP as mms.cpp).
+    // buf's size to the separate cap parameter and follows an infeasible path.
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = buf + n, .src = s,
                .bytes = slen); // NOSONAR - bound proven above; analyzer follows an infeasible path
     return n + slen;

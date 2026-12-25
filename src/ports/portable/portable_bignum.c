@@ -173,7 +173,7 @@ static void bn_monpro(protocore_bignum *out, const protocore_bignum *a, const pr
     // Result is in t[64..127], below 2p. The guard limb t[128] holds the bit at 2^2048. One masked subtract of p
     // makes it canonical, and the same work runs whether the subtract applies or not. base = R^-1 mod p puts the
     // first MonPro of bn_expmod_group14() at exactly p+1 with t[128] zero. That case is in
-    // test_bn_expmod_group14_hits_correction_sliver_without_overflow_limb (test_ssh_conn.cpp).
+    // test_expmod_group14_of_the_inverse_of_r (test_bignum_group14.c).
     uint32_t *res = t + PROTOCORE_BN_LIMBS;
     (void)bn_csub_ct(res, group14_p.d, t[128], PROTOCORE_BN_LIMBS);
 

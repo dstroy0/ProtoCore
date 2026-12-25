@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The 2048-bit big-integer layer (crypto/asymmetric/bignum.h): the RFC 3526 group-14 constants, the
@@ -272,6 +272,52 @@ void test_expmod_group14_matches_the_vectors(void)
         write_bn(got, &out);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, BN_BYTES, v->comment);
     }
+}
+
+// The base is R^-1 mod p, with R = 2^2048. The first Montgomery product of the portable backend is then p + 1, with a
+// zero guard limb. Only its last subtract gives the canonical value. pow() of Python gives each number.
+static const char INVERSE_OF_R[] = "F1D8005FF5B8C4112FFB39750E04F8F47B9F13A8B88BC0D138357328129D2C3F"
+                                   "4FB076749F1093DAFCF49F0DC56104D33E5D407469D9AA3C469DD452656C4B8C"
+                                   "561AC43E5C47F020451EAF1B6D6B588B8369D0482FD5E6C8281582FF0F06D4E4"
+                                   "3F217FC36C8D15AE7AD34029DCCFEDD510771B76E4CD91BB6394E97B82AD74C6"
+                                   "2D747F72C59261CD43E22FF42B9C2053713E5FB11C276327A72545B06B5B32CE"
+                                   "64EFADEF56A4345A22159875387974238F38AB5DD67C6E91116096A36DDD96A0"
+                                   "F2111F35F58B216B80289086B09148F6DC5436EDB441BC5BA41F0256A7F399DA"
+                                   "EAE00940B306A2B0ED48A96BBCBC056C804CB001A0DE6E7EF5A04400C911DBC3";
+static const char INVERSE_OF_R_CUBED[] = "BD550978D9414BD9D139C9AACE631D353768D7B15E1FAA3F84CC9D8AF4570B92"
+                                         "F2971DA4923831E87504CCAC4F0FF2D0A03112DFF3D201A8B991494671181C6E"
+                                         "64AA67C08E377C8FA1689DA828DA4A0130CE4102FD73076A46A3484F92422256"
+                                         "571EA6C6587D9FC0EC483640C39180F673AF7362AB762F36767794928A6B66EC"
+                                         "9BF09996ECC483C4E2C020782183A6DE231BCA64F8A7DB0FC722D7E77FDE3D7C"
+                                         "94FE0486AB6F1E526077A1A6990B2ACAEA3D9BB9772D0B1CF83273C329ED568A"
+                                         "C461CFEF014B25B2190FFF31867508E15926DBC2D19B4CB21808795259314006"
+                                         "CD4BA8EFE70E6A70BEB76D8FCA41740F2F518D0F284ABBAAB2091408312E30F2";
+
+void test_expmod_group14_of_the_inverse_of_r(void)
+{
+    protocore_bignum base;
+    protocore_bignum exp = {0};
+    protocore_bignum out;
+    uint8_t want[BN_BYTES];
+    uint8_t got[BN_BYTES];
+    read_bn(&base, INVERSE_OF_R);
+    BignumV.expmod_args.out = &out;
+    BignumV.expmod_args.base = &base;
+    BignumV.expmod_args.exp = &exp;
+
+    exp.d[0] = 1u;
+    Bignum.expmod_group14(g_work);
+    TEST_ASSERT_TRUE(BignumV.ok);
+    unhex(INVERSE_OF_R, want);
+    write_bn(got, &out);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);
+
+    exp.d[0] = 3u;
+    Bignum.expmod_group14(g_work);
+    TEST_ASSERT_TRUE(BignumV.ok);
+    unhex(INVERSE_OF_R_CUBED, want);
+    write_bn(got, &out);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);
 }
 
 // The last two rows are the two halves of one exchange. Thus their results must be the same secret.

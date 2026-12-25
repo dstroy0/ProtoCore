@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_quic_conn.c
- * @brief Stateful QUIC v1 server connection engine (see protocore_quic_conn.h).
+ * @file quic_conn.c
+ * @brief Stateful QUIC v1 server connection engine (see quic_conn.h).
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

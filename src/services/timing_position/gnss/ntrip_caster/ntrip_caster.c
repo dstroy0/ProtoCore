@@ -1,9 +1,9 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_ntrip_caster.c
- * @brief NTRIP caster protocol codec - request parse + response / source-table build. See protocore_ntrip_caster.h.
+ * @file ntrip_caster.c
+ * @brief NTRIP caster protocol codec - request parse + response / source-table build. See ntrip_caster.h.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

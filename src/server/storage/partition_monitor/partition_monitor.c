@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -7,7 +7,7 @@
  *
  * The classifier and serializer are pure (host-tested); the walk uses
  * esp_partition / esp_ota_ops on ESP32 and is a no-op on host builds. No server
- * dependency lives here - the route is in partition_monitor_routes.cpp.
+ * dependency lives here - the route is in partition_monitor_routes.c.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

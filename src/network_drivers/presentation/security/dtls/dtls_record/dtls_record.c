@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_dtls_record.c
- * @brief DTLS 1.3 record layer (RFC 9147 §4). See protocore_dtls_record.h.
+ * @file dtls_record.c
+ * @brief DTLS 1.3 record layer (RFC 9147 §4). See dtls_record.h.
  */
 
 #include "protocore_config.h" // the entry point: the widths

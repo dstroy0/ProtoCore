@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_h2_server.c
- * @brief HTTP/2 engine <-> request-pipeline bridge - implementation. See protocore_h2_server.h.
+ * @file h2_server.c
+ * @brief HTTP/2 engine <-> request-pipeline bridge - implementation. See h2_server.h.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

@@ -27,7 +27,7 @@
 #ifndef PROTOCORE_J1939_H
 #define PROTOCORE_J1939_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 #include "shared/can/can.h"   // CanFrame: the type a parameter points at
 
 #if PROTOCORE_ENABLE_J1939

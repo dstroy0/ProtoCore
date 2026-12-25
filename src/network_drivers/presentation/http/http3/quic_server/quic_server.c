@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_quic_server.c
- * @brief HTTP/3 server glue - implementation. See protocore_quic_server.h.
+ * @file quic_server.c
+ * @brief HTTP/3 server glue - implementation. See quic_server.h.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

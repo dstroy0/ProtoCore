@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_modbus_master.c
+ * @file modbus_master.c
  * @brief Modbus TCP master codec - build read requests, parse responses (pure).
  */
 

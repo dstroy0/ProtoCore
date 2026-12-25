@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@
  * This file parses a rover request (mountpoint, version, optional HTTP Basic credentials) and builds the
  * caster's responses - the stream-accept line, an error line, and the RTCM source table (one `STR;...`
  * record per mountpoint per the NTRIP source-table format, terminated by `ENDSOURCETABLE`). It touches no
- * sockets; the listener glue (protocore_ntrip_caster_listener.h) drives it and pumps bytes. Zero heap.
+ * sockets; the listener glue (ntrip_caster_listener.h) drives it and pumps bytes. Zero heap.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -27,7 +27,7 @@
 #ifndef PROTOCORE_NTRIP_CASTER_H
 #define PROTOCORE_NTRIP_CASTER_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 #if PROTOCORE_ENABLE_NTRIP_CASTER
 

@@ -39,7 +39,7 @@
 #ifndef PROTOCORE_H
 #define PROTOCORE_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for EMBED_BEGIN_DECLS, before anything uses it
+#include "protocore_config.h" // the entry point: embed_types.h for EMBED_BEGIN_DECLS, before anything uses it
 
 // The whole library is C, and every sketch that includes this header compiles as C++. Thus the declarations below get C
 // linkage from here, and not from each header. System and vendor headers state their own; an extern "C" already inside
@@ -1369,7 +1369,7 @@ embed_bool regex_match(const char *pattern, const char *path);
 // that runs each kind owns it. Thus no header declares a continuation struct. The poll asks each owner if it holds the
 // connection, and does not read its state.
 
-/** @brief True while a chunked response pages out on connection `slot` (owner: server/response.cpp). */
+/** @brief True while a chunked response pages out on connection `slot` (owner: server/response.c). */
 embed_bool protocore_resp_holds_slot(uint8_t slot);
 
 /** @brief Drop the per-run configuration of this file, and any in-flight chunked send. Callers use
@@ -1392,7 +1392,7 @@ void protocore_middleware_reset(void);
  */
 void protocore_server_reset(void);
 
-// The header blocks every response carries, owned by server/response.cpp.
+// The header blocks every response carries, owned by server/response.c.
 
 /** @brief True after a non-empty set_cors(). */
 embed_bool protocore_resp_cors_enabled(void);

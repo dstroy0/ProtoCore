@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_quic_tp.c
- * @brief QUIC transport parameters codec (see protocore_quic_tp.h).
+ * @file quic_tp.c
+ * @brief QUIC transport parameters codec (see quic_tp.h).
  */
 
 #include "protocore_config.h" // the entry point: the widths

@@ -1,11 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file gpio_map_routes.c
  * @brief GPIO pin-mapper routes (GET serves the JSON, POST drives an output).
  *
- * Separated from the host-testable core (gpio_map.cpp) so the serializer + control
+ * Separated from the host-testable core (gpio_map.c) so the serializer + control
  * parser unit-test without pulling in the server. The pin table is caller-owned.
  */
 

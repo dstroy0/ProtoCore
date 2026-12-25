@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_gnss_survey.c
- * @brief GNSS survey-in: WGS84 geodetic <-> ECEF + fixed-position averaging. See protocore_gnss_survey.h.
+ * @file gnss_survey.c
+ * @brief GNSS survey-in: WGS84 geodetic <-> ECEF + fixed-position averaging. See gnss_survey.h.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths

@@ -4,7 +4,7 @@
 #ifndef PROTOCORE_RCWL0516_H
 #define PROTOCORE_RCWL0516_H
 
-#include "protocore_config.h" // the entry point: protocore_types.h for the widths
+#include "protocore_config.h" // the entry point: embed_types.h for the widths
 
 EMBED_BEGIN_DECLS
 

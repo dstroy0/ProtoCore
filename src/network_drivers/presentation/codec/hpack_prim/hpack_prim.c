@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
- * @file protocore_hpack_prim.c
- * @brief Shared HPACK/QPACK field-coding primitives - implementation. See protocore_hpack_prim.h.
+ * @file hpack_prim.c
+ * @brief Shared HPACK/QPACK field-coding primitives - implementation. See hpack_prim.h.
  *
  * The Huffman code (Appendix B) and the canonical Huffman decode tables are generated verbatim
  * from RFC 7541. RFC 9204 (QPACK) references the same integer coding and Huffman table.

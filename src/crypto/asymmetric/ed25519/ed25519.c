@@ -14,7 +14,7 @@
  * The field elements and point arithmetic have two implementations: the portable radix-2^16
  * `protocore_gf` (from protocore_curve25519, the native / non-S3 path), and on the ESP32-S3 a canonical
  * `uint32[8]` layer that does each field multiply as one 256-bit modular multiply on the
- * RSA/MPI accelerator (protocore_fe25519.h, active as PROTOCORE_FE25519_MPI_HW) - the same engine that
+ * RSA/MPI accelerator (fe25519.h, active as PROTOCORE_FE25519_MPI_HW) - the same engine that
  * accelerates the X25519 KEX, here driving the Edwards point arithmetic so the host-key
  * signature runs several times faster. Only the point/field layer differs; the SHA-512 hashing
  * and the scalar arithmetic mod L are shared. Both paths are byte-identical by construction.

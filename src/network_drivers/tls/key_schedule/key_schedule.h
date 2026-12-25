@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,7 +41,7 @@
 EMBED_BEGIN_DECLS
 
 // The HTTP/3 (QUIC) handshake and the DTLS 1.3 handshake share this module. Both run the same TLS 1.3
-// key schedule. See protocore_tls13_msg.h for the matching guard on the message layer.
+// key schedule. See tls13_msg.h for the matching guard on the message layer.
 
 /** @brief Longest secret of the two schedule hashes (SHA-384). The term layout has this width. The
  *  length that a schedule derives is @ref Tls13KsVars::len. */

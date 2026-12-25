@@ -3,7 +3,7 @@
 
 /**
  * @file handshake.c
- * @brief TLS 1.3 handshake driver over the stream record layer. See handshake.h.
+ * @brief TLS 1.3 handshake driver over the stream record layer. See tls.h.
  */
 
 #include "locus_carcerum/locus_carcerum.h"
@@ -97,7 +97,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_TLS_CONN_MSG_CAP >= TLS_SERVER_HELLO_MAX,
 #define TLS_PEERKEY_P(w) ((w) + TLS_OFF_PEERKEY + 4)
 #define TLS_PEERKEY_MAX ((size_t)PROTOCORE_TLS_CONN_PEERKEY_CAP - 4u)
 
-// The profile in handshake.h: the portable arm authenticates by RFC 7250 raw public key. Thus the
+// The profile in tls.h: the portable arm authenticates by RFC 7250 raw public key. Thus the
 // Certificate message it builds is the RPK one.
 EMBED_STATIC_ASSERT(PROTOCORE_ENABLE_TLS_RPK,
                     "PROTOCORE_ENABLE_TLS authenticates by RFC 7250 raw public key: set PROTOCORE_ENABLE_TLS_RPK");

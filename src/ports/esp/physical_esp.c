@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -7,7 +7,7 @@
  *        interface 0 of idemIP.
  *
  * The vendor-specific half of the physical layer. The common API is in network_drivers/physical/physical.h, and the
- * PROTOCORE_VENDOR_* selector (protocore_platform.h) chooses the vendor. This file compiles to nothing on each other
+ * PROTOCORE_VENDOR_* selector (platform.h) chooses the vendor. This file compiles to nothing on each other
  * vendor, where the fallback stubs of physical.c stand in (PROTOCORE_PHYSICAL_HAS_BACKEND == 0).
  *
  * The station is the link of interface 0 (esp_wifi_link.c). The bring-up of the station is asynchronous: poll
