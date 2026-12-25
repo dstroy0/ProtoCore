@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-25 04:24:46
+**Generated:** 2026-12-25 09:01:11
 **Command:** `harness.py run` over 457 native envs
-**Result:** ✅ 9119 passed, 0 failed - 4768s
+**Result:** ✅ 9118 passed, 0 failed - 7892s
 
 ---
 
@@ -371,11 +371,11 @@
 | test_ssh                   | native_ssh                      |    13 |   ✅   |        - |
 | test_client                | native_ssh                      |     2 |   ✅   |        - |
 | test_server                | native_ssh                      |    17 |   ✅   |        - |
-| test_network               | native_ssh                      |    26 |   ✅   |        - |
+| test_network               | native_ssh                      |    25 |   ✅   |        - |
 | test_auth                  | native_ssh                      |    67 |   ✅   |        - |
-| test_connection            | native_ssh                      |   127 |   ✅   |        - |
+| test_connection            | native_ssh                      |   126 |   ✅   |        - |
 | test_keys                  | native_ssh_keys                 |    26 |   ✅   |        - |
-| test_network               | native_ssh_network              |    26 |   ✅   |        - |
+| test_network               | native_ssh_network              |    25 |   ✅   |        - |
 | test_server                | native_ssh_server               |    14 |   ✅   |        - |
 | test_recv                  | native_ssh_recv                 |    17 |   ✅   |        - |
 | test_ssh_aesgcm            | native_aesgcm_kat               |    11 |   ✅   |        - |
@@ -389,7 +389,7 @@
 | test_transport_refusals    | native_ssh_transport_refusals   |    34 |   ✅   |        - |
 | test_random_fault          | native_ssh_random_fault         |     4 |   ✅   |        - |
 | test_comp                  | native_ssh_comp                 |    17 |   ✅   |        - |
-| test_connection            | native_ssh_conn                 |   127 |   ✅   |        - |
+| test_connection            | native_ssh_conn                 |   126 |   ✅   |        - |
 | test_ssh_ecdsa             | native_ssh_ecdsa                |    17 |   ✅   |        - |
 | test_ecdsa_nonce           | native_ecdsa_nonce              |     3 |   ✅   |        - |
 | test_ssh_rsa               | native_ssh_rsa                  |    12 |   ✅   |        - |
@@ -401,9 +401,9 @@
 | test_rsa_kat               | native_rsa_kat_hw               |    15 |   ✅   |        - |
 | test_bignum_group14        | native_bignum_group14           |    10 |   ✅   |        - |
 | test_bignum_group14        | native_bignum_group14_hw        |    10 |   ✅   |        - |
-| test_connection            | native_ssh_flow                 |   127 |   ✅   |        - |
-| test_connection            | native_ssh_flow_sw              |   127 |   ✅   |        - |
-| test_connection            | native_ssh_forward              |   127 |   ✅   |        - |
+| test_connection            | native_ssh_flow                 |   126 |   ✅   |        - |
+| test_connection            | native_ssh_flow_sw              |   126 |   ✅   |        - |
+| test_connection            | native_ssh_forward              |   126 |   ✅   |        - |
 | test_publickey_only        | native_ssh_hardened             |     2 |   ✅   |        - |
 | test_inflate_golden        | native_ssh_inflate              |     2 |   ✅   |        - |
 | test_auth                  | native_ssh_kbdint               |    82 |   ✅   |        - |
@@ -419,7 +419,7 @@
 | test_syslog                | native_syslog                   |    15 |   ✅   |        - |
 | test_tcp_callbacks         | native_tcp                      |     5 |   ✅   |        - |
 | test_tcp_client            | native_tcp_client               |    25 |   ✅   |        - |
-| test_tcp_conn              | native_tcp_conn                 |    67 |   ✅   |        - |
+| test_tcp_conn              | native_tcp_conn                 |    66 |   ✅   |        - |
 | test_tcp_secure            | native_tcp_secure               |     8 |   ✅   |        - |
 | test_tcp_evt               | native_tcp_evt                  |    13 |   ✅   |        - |
 | test_tcp_listener          | native_tcp_listener             |    52 |   ✅   |        - |
@@ -447,7 +447,7 @@
 | test_totp                  | native_security_totp            |    18 |   ✅   |        - |
 | test_trace_capture         | native_trace_capture            |    11 |   ✅   |        - |
 | test_tpm                   | native_tpm                      |    21 |   ✅   |        - |
-| test_transport             | native_transport                |    85 |   ✅   |        - |
+| test_transport             | native_transport                |    84 |   ✅   |        - |
 | test_concurrency           | native_tsan                     |     2 |   ✅   |        - |
 | test_ubx                   | native_ubx_codec                |    21 |   ✅   |        - |
 | test_udp                   | native_udp                      |    25 |   ✅   |        - |
@@ -461,7 +461,7 @@
 | test_idemip_net_pmtu4      | native_idemip_net_pmtu4         |    10 |   ✅   |        - |
 | test_idemip_net_fragments  | native_idemip_net_fragments     |     8 |   ✅   |        - |
 | test_idemip_net_fragments  | native_idemip_net_frag_small    |     8 |   ✅   |        - |
-| test_idemip_net_refusals   | native_idemip_net_refusals      |    17 |   ✅   |        - |
+| test_idemip_net_refusals   | native_idemip_net_refusals      |    21 |   ✅   |        - |
 | test_idemip_net_tcp_icmp   | native_idemip_net_tcp_icmp      |     4 |   ✅   |        - |
 | test_idemip_net_time_wait  | native_idemip_net_time_wait     |     3 |   ✅   |        - |
 | test_idemip_net_congestion | native_idemip_net_congestion    |     2 |   ✅   |        - |
@@ -9042,7 +9042,7 @@
 |  12 | `test_range_suffix_zero_unsatisfiable`             |   ✅   |                                                                                         |
 |  13 | `test_rfc9110_s14_2_a_head_ignores_a_range`        |   ✅   |                                                                                         |
 |  14 | `test_file_send_backpressure_resumes_across_polls` |   ✅   | The peer holds its ACKs back, and the send storage takes only the head of the response. |
-|  15 | `test_file_send_write_fails_then_retries`          |   ✅   | A body of more than one MSS.                                                            |
+|  15 | `test_file_send_write_fails_then_retries`          |   ✅   | A body of more octets than the room that the send storage has.                          |
 |  16 | `test_file_send_short_read_stops`                  |   ✅   | The Content-Length told of 20 octets.                                                   |
 |  17 | `test_range_trailing_garbage_ignored`              |   ✅   |                                                                                         |
 |  18 | `test_range_start_after_end_unsatisfiable`         |   ✅   |                                                                                         |
@@ -11122,7 +11122,7 @@
 
 ---
 
-## test_network - native_ssh - ✅ 26 passed
+## test_network - native_ssh - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11151,10 +11151,9 @@
 |  20 | `test_a_channel_with_no_socket_reads_and_writes_nothing`            |   ⚠️   |                                                           |
 |  21 | `test_a_channel_takes_only_a_valid_socket`                          |   ⚠️   | PROTOCORE_CLIENT_CONNS is past each socket of the client. |
 |  22 | `test_a_packet_waits_for_the_send_window`                           |   ✅   |                                                           |
-|  23 | `test_a_packet_waits_for_a_segment_of_the_stack`                    |   ✅   |                                                           |
-|  24 | `test_the_drain_sends_a_packet_in_parts`                            |   ✅   |                                                           |
-|  25 | `test_a_message_past_the_wire_is_not_sent`                          |   ✅   |                                                           |
-|  26 | `test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first` |   ✅   |                                                           |
+|  23 | `test_the_drain_sends_a_packet_in_parts`                            |   ✅   |                                                           |
+|  24 | `test_a_message_past_the_wire_is_not_sent`                          |   ✅   |                                                           |
+|  25 | `test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first` |   ✅   |                                                           |
 
 </details>
 
@@ -11239,7 +11238,7 @@
 
 ---
 
-## test_connection - native_ssh - ✅ 127 passed
+## test_connection - native_ssh - ✅ 126 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11350,29 +11349,28 @@
 | 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
 | 103 | `test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target`             |   ⚠️   |                                                                                                                                                                          |
 | 104 | `test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one`                 |   ⚠️   |                                                                                                                                                                          |
-| 105 | `test_sec5_2_a_refused_write_to_a_target_loses_no_octet`                  |   ⚠️   |                                                                                                                                                                          |
-| 106 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
-| 107 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
-| 108 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
-| 109 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
-| 110 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
-| 111 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
-| 112 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
-| 113 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
-| 114 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
-| 115 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
-| 116 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
-| 117 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
-| 118 | `test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room`        |   ⚠️   | A message that is larger than the room for the messages that wait ends the connection.                                                                                   |
-| 119 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
-| 120 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
-| 121 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
-| 122 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
-| 123 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
-| 124 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
-| 125 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
-| 126 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 127 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 105 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
+| 106 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
+| 107 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
+| 108 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
+| 109 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
+| 110 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
+| 111 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
+| 112 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
+| 113 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
+| 114 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
+| 115 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
+| 116 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
+| 117 | `test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere`                 |   ⚠️   |                                                                                                                                                                          |
+| 118 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
+| 119 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
+| 120 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
+| 121 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
+| 122 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
+| 123 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
+| 124 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
+| 125 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 126 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -11416,7 +11414,7 @@
 
 ---
 
-## test_network - native_ssh_network - ✅ 26 passed
+## test_network - native_ssh_network - ✅ 25 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -11445,10 +11443,9 @@
 |  20 | `test_a_channel_with_no_socket_reads_and_writes_nothing`            |   ✅   |                                                           |
 |  21 | `test_a_channel_takes_only_a_valid_socket`                          |   ✅   | PROTOCORE_CLIENT_CONNS is past each socket of the client. |
 |  22 | `test_a_packet_waits_for_the_send_window`                           |   ✅   |                                                           |
-|  23 | `test_a_packet_waits_for_a_segment_of_the_stack`                    |   ✅   |                                                           |
-|  24 | `test_the_drain_sends_a_packet_in_parts`                            |   ✅   |                                                           |
-|  25 | `test_a_message_past_the_wire_is_not_sent`                          |   ✅   |                                                           |
-|  26 | `test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first` |   ✅   |                                                           |
+|  23 | `test_the_drain_sends_a_packet_in_parts`                            |   ✅   |                                                           |
+|  24 | `test_a_message_past_the_wire_is_not_sent`                          |   ✅   |                                                           |
+|  25 | `test_a_direct_write_sends_the_packet_that_waits_in_the_wire_first` |   ✅   |                                                           |
 
 </details>
 
@@ -11948,7 +11945,7 @@
 
 ---
 
-## test_connection - native_ssh_conn - ✅ 127 passed
+## test_connection - native_ssh_conn - ✅ 126 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12059,29 +12056,28 @@
 | 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
 | 103 | `test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target`             |   ⚠️   |                                                                                                                                                                          |
 | 104 | `test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one`                 |   ⚠️   |                                                                                                                                                                          |
-| 105 | `test_sec5_2_a_refused_write_to_a_target_loses_no_octet`                  |   ⚠️   |                                                                                                                                                                          |
-| 106 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
-| 107 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
-| 108 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
-| 109 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
-| 110 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
-| 111 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
-| 112 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
-| 113 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
-| 114 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
-| 115 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
-| 116 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
-| 117 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
-| 118 | `test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room`        |   ⚠️   | A message that is larger than the room for the messages that wait ends the connection.                                                                                   |
-| 119 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
-| 120 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
-| 121 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
-| 122 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
-| 123 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
-| 124 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
-| 125 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
-| 126 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 127 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 105 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
+| 106 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
+| 107 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
+| 108 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
+| 109 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
+| 110 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
+| 111 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
+| 112 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
+| 113 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
+| 114 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
+| 115 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
+| 116 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
+| 117 | `test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere`                 |   ⚠️   |                                                                                                                                                                          |
+| 118 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
+| 119 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
+| 120 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
+| 121 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
+| 122 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
+| 123 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
+| 124 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
+| 125 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 126 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
@@ -12355,7 +12351,7 @@
 
 ---
 
-## test_connection - native_ssh_flow - ✅ 127 passed
+## test_connection - native_ssh_flow - ✅ 126 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12466,35 +12462,34 @@
 | 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
 | 103 | `test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target`             |   ⚠️   |                                                                                                                                                                          |
 | 104 | `test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one`                 |   ⚠️   |                                                                                                                                                                          |
-| 105 | `test_sec5_2_a_refused_write_to_a_target_loses_no_octet`                  |   ⚠️   |                                                                                                                                                                          |
-| 106 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
-| 107 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
-| 108 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
-| 109 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
-| 110 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
-| 111 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
-| 112 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
-| 113 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
-| 114 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
-| 115 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
-| 116 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
-| 117 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
-| 118 | `test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room`        |   ⚠️   | A message that is larger than the room for the messages that wait ends the connection.                                                                                   |
-| 119 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
-| 120 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
-| 121 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
-| 122 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
-| 123 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
-| 124 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
-| 125 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
-| 126 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 127 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 105 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
+| 106 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
+| 107 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
+| 108 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
+| 109 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
+| 110 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
+| 111 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
+| 112 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
+| 113 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
+| 114 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
+| 115 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
+| 116 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
+| 117 | `test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere`                 |   ⚠️   |                                                                                                                                                                          |
+| 118 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
+| 119 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
+| 120 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
+| 121 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
+| 122 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
+| 123 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
+| 124 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
+| 125 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 126 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_flow_sw - ✅ 127 passed
+## test_connection - native_ssh_flow_sw - ✅ 126 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12605,35 +12600,34 @@
 | 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ⚠️   |                                                                                                                                                                          |
 | 103 | `test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target`             |   ⚠️   |                                                                                                                                                                          |
 | 104 | `test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one`                 |   ⚠️   |                                                                                                                                                                          |
-| 105 | `test_sec5_2_a_refused_write_to_a_target_loses_no_octet`                  |   ⚠️   |                                                                                                                                                                          |
-| 106 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
-| 107 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
-| 108 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
-| 109 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
-| 110 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
-| 111 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
-| 112 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
-| 113 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
-| 114 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
-| 115 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
-| 116 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
-| 117 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
-| 118 | `test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room`        |   ⚠️   | A message that is larger than the room for the messages that wait ends the connection.                                                                                   |
-| 119 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
-| 120 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
-| 121 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
-| 122 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
-| 123 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
-| 124 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
-| 125 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
-| 126 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
-| 127 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
+| 105 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ⚠️   |                                                                                                                                                                          |
+| 106 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ⚠️   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
+| 107 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ⚠️   |                                                                                                                                                                          |
+| 108 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ⚠️   |                                                                                                                                                                          |
+| 109 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ⚠️   |                                                                                                                                                                          |
+| 110 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ⚠️   |                                                                                                                                                                          |
+| 111 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ⚠️   |                                                                                                                                                                          |
+| 112 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ⚠️   |                                                                                                                                                                          |
+| 113 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ⚠️   |                                                                                                                                                                          |
+| 114 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ⚠️   |                                                                                                                                                                          |
+| 115 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ⚠️   |                                                                                                                                                                          |
+| 116 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ⚠️   |                                                                                                                                                                          |
+| 117 | `test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere`                 |   ⚠️   |                                                                                                                                                                          |
+| 118 | `test_a_send_with_no_sequence_number_left_fails`                          |   ⚠️   |                                                                                                                                                                          |
+| 119 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ⚠️   |                                                                                                                                                                          |
+| 120 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
+| 121 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ⚠️   |                                                                                                                                                                          |
+| 122 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ⚠️   |                                                                                                                                                                          |
+| 123 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ⚠️   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
+| 124 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ⚠️   |                                                                                                                                                                          |
+| 125 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ✅   |                                                                                                                                                                          |
+| 126 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ⚠️   |                                                                                                                                                                          |
 
 </details>
 
 ---
 
-## test_connection - native_ssh_forward - ✅ 127 passed
+## test_connection - native_ssh_forward - ✅ 126 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12744,29 +12738,28 @@
 | 102 | `test_a_forwarded_connection_waits_for_the_end_of_a_key_exchange`         |   ✅   |                                                                                                                                                                          |
 | 103 | `test_sec5_2_an_upload_through_a_tunnel_waits_for_the_target`             |   ✅   |                                                                                                                                                                          |
 | 104 | `test_sec5_3_a_new_tunnel_takes_no_socket_of_the_old_one`                 |   ✅   |                                                                                                                                                                          |
-| 105 | `test_sec5_2_a_refused_write_to_a_target_loses_no_octet`                  |   ✅   |                                                                                                                                                                          |
-| 106 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ✅   |                                                                                                                                                                          |
-| 107 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ✅   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
-| 108 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ✅   |                                                                                                                                                                          |
-| 109 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ✅   |                                                                                                                                                                          |
-| 110 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ✅   |                                                                                                                                                                          |
-| 111 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ✅   |                                                                                                                                                                          |
-| 112 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ✅   |                                                                                                                                                                          |
-| 113 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ✅   |                                                                                                                                                                          |
-| 114 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ✅   |                                                                                                                                                                          |
-| 115 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ✅   |                                                                                                                                                                          |
-| 116 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ✅   |                                                                                                                                                                          |
-| 117 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ✅   |                                                                                                                                                                          |
-| 118 | `test_sec5_2_a_refused_write_waits_only_where_the_socket_has_room`        |   ✅   | A message that is larger than the room for the messages that wait ends the connection.                                                                                   |
-| 119 | `test_a_send_with_no_sequence_number_left_fails`                          |   ✅   |                                                                                                                                                                          |
-| 120 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ✅   |                                                                                                                                                                          |
-| 121 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
-| 122 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ✅   |                                                                                                                                                                          |
-| 123 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ✅   |                                                                                                                                                                          |
-| 124 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ✅   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
-| 125 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ✅   |                                                                                                                                                                          |
-| 126 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
-| 127 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
+| 105 | `test_s7_2_a_forwarded_connection_with_no_room_is_closed`                 |   ✅   |                                                                                                                                                                          |
+| 106 | `test_a_second_begin_closes_the_listener_and_the_sockets_of_a_forward`    |   ✅   | A cast narrows the index, which is less than MAX_LISTENERS.                                                                                                              |
+| 107 | `test_s7_1_a_forward_needs_a_listener_and_takes_an_empty_address`         |   ✅   |                                                                                                                                                                          |
+| 108 | `test_s7_2_a_socket_that_closes_before_the_answer_ends_its_channel`       |   ✅   |                                                                                                                                                                          |
+| 109 | `test_s7_2_a_long_answer_of_a_target_reaches_the_client`                  |   ✅   |                                                                                                                                                                          |
+| 110 | `test_sec5_2_an_upload_to_a_target_that_is_gone_does_not_stall`           |   ✅   |                                                                                                                                                                          |
+| 111 | `test_the_room_for_waiting_messages_has_a_bound`                          |   ✅   |                                                                                                                                                                          |
+| 112 | `test_s7_2_a_bridge_with_no_socket_holds_no_client_back`                  |   ✅   |                                                                                                                                                                          |
+| 113 | `test_sec5_3_a_bridge_that_ends_repeats_no_eof_and_no_close`              |   ✅   |                                                                                                                                                                          |
+| 114 | `test_sec5_1_the_octets_of_a_forwarded_socket_wait_for_the_answer`        |   ✅   |                                                                                                                                                                          |
+| 115 | `test_s7_2_one_pass_moves_a_bounded_count_of_parts`                       |   ✅   |                                                                                                                                                                          |
+| 116 | `test_sec5_3_the_pump_drops_the_socket_of_a_closed_tunnel`                |   ✅   |                                                                                                                                                                          |
+| 117 | `test_sec5_2_octets_for_a_socket_that_is_gone_go_nowhere`                 |   ✅   |                                                                                                                                                                          |
+| 118 | `test_a_send_with_no_sequence_number_left_fails`                          |   ✅   |                                                                                                                                                                          |
+| 119 | `test_the_messages_of_a_key_exchange_keep_their_order`                    |   ✅   |                                                                                                                                                                          |
+| 120 | `test_sec5_2_extended_data_draws_no_refill_while_a_rekey_waits`           |   ✅   |                                                                                                                                                                          |
+| 121 | `test_s6_5_an_sftp_channel_ends_one_time`                                 |   ✅   |                                                                                                                                                                          |
+| 122 | `test_sec7_1_a_client_refuses_a_forward_request`                          |   ✅   |                                                                                                                                                                          |
+| 123 | `test_sec7_2_a_forwarded_open_with_a_large_window_or_no_peer_address`     |   ✅   | Explicit cast narrows the index, which is less than MAX_CONNS.                                                                                                           |
+| 124 | `test_sec7_1_a_forward_belongs_to_one_connection`                         |   ✅   |                                                                                                                                                                          |
+| 125 | `test_a_build_with_no_port_forward_refuses_each_forward_entry`            |   ⚠️   |                                                                                                                                                                          |
+| 126 | `test_dispatch_routes_each_answer_request_and_data_after_authentication`  |   ✅   |                                                                                                                                                                          |
 
 </details>
 
@@ -13207,39 +13200,39 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                                 | Status | Description                                                                          |
-| --: | :------------------------------------------------------------------- | :----: | :----------------------------------------------------------------------------------- |
-|   1 | `test_open_to_an_address_connects_in_the_opening_call`               |   ✅   |                                                                                      |
-|   2 | `test_open_rejects_a_zero_address`                                   |   ✅   |                                                                                      |
-|   3 | `test_open_reports_a_full_pool`                                      |   ✅   |                                                                                      |
-|   4 | `test_slots_are_distinct_and_returned_on_close`                      |   ✅   |                                                                                      |
-|   5 | `test_open_closes_the_slot_when_no_control_block_is_available`       |   ✅   | Each new block holds a TCB of its own, and so the open finds none left.              |
-|   6 | `test_a_refused_connect_closes_the_slot`                             |   ✅   |                                                                                      |
-|   7 | `test_the_open_timeout_bounds_a_connect_with_no_answer`              |   ✅   |                                                                                      |
-|   8 | `test_an_unknown_connection_id_is_inert`                             |   ✅   |                                                                                      |
-|   9 | `test_an_unopened_slot_reports_no_connection`                        |   ✅   |                                                                                      |
-|  10 | `test_send_reaches_the_wire`                                         |   ✅   |                                                                                      |
-|  11 | `test_send_is_refused_once_the_connection_is_gone`                   |   ✅   |                                                                                      |
-|  12 | `test_send_reports_a_full_send_buffer`                               |   ✅   | The peer holds its ACKs back, and the send storage of the stack has no room left.    |
-|  13 | `test_delivered_bytes_are_readable_in_order`                         |   ✅   |                                                                                      |
-|  14 | `test_arrival_alone_reopens_no_window`                               |   ✅   |                                                                                      |
-|  15 | `test_the_window_reopens_by_exactly_what_was_read`                   |   ✅   |                                                                                      |
-|  16 | `test_an_empty_read_reopens_no_window`                               |   ✅   |                                                                                      |
-|  17 | `test_a_segment_that_will_not_fit_is_refused_whole`                  |   ✅   | Fill the ring to one byte short of its usable capacity.                              |
-|  18 | `test_a_multi_buffer_segment_is_reassembled_in_order`                |   ✅   |                                                                                      |
-|  19 | `test_a_short_read_leaves_the_remainder_queued`                      |   ✅   |                                                                                      |
-|  20 | `test_a_peer_fin_closes_the_slot`                                    |   ✅   |                                                                                      |
-|  21 | `test_the_error_callback_drops_the_control_block_without_reusing_it` |   ✅   | Closing afterwards is safe: there is no control block left to act on.                |
-|  22 | `test_close_unwires_the_stack_callbacks`                             |   ✅   |                                                                                      |
-|  23 | `test_close_falls_back_to_a_reset`                                   |   ✅   | The connection takes each send segment of the stack, and the peer acknowledges none. |
-|  24 | `test_close_is_idempotent`                                           |   ✅   |                                                                                      |
-|  25 | `test_a_reopened_slot_starts_clean`                                  |   ✅   |                                                                                      |
+|   # | Test                                                                 | Status | Description                                                                       |
+| --: | :------------------------------------------------------------------- | :----: | :-------------------------------------------------------------------------------- |
+|   1 | `test_open_to_an_address_connects_in_the_opening_call`               |   ✅   |                                                                                   |
+|   2 | `test_open_rejects_a_zero_address`                                   |   ✅   |                                                                                   |
+|   3 | `test_open_reports_a_full_pool`                                      |   ✅   |                                                                                   |
+|   4 | `test_slots_are_distinct_and_returned_on_close`                      |   ✅   |                                                                                   |
+|   5 | `test_open_closes_the_slot_when_no_control_block_is_available`       |   ✅   | Each new block holds a TCB of its own, and so the open finds none left.           |
+|   6 | `test_a_refused_connect_closes_the_slot`                             |   ✅   |                                                                                   |
+|   7 | `test_the_open_timeout_bounds_a_connect_with_no_answer`              |   ✅   |                                                                                   |
+|   8 | `test_an_unknown_connection_id_is_inert`                             |   ✅   |                                                                                   |
+|   9 | `test_an_unopened_slot_reports_no_connection`                        |   ✅   |                                                                                   |
+|  10 | `test_send_reaches_the_wire`                                         |   ✅   |                                                                                   |
+|  11 | `test_send_is_refused_once_the_connection_is_gone`                   |   ✅   |                                                                                   |
+|  12 | `test_send_reports_a_full_send_buffer`                               |   ✅   | The peer holds its ACKs back, and the send storage of the stack has no room left. |
+|  13 | `test_delivered_bytes_are_readable_in_order`                         |   ✅   |                                                                                   |
+|  14 | `test_arrival_alone_reopens_no_window`                               |   ✅   |                                                                                   |
+|  15 | `test_the_window_reopens_by_exactly_what_was_read`                   |   ✅   |                                                                                   |
+|  16 | `test_an_empty_read_reopens_no_window`                               |   ✅   |                                                                                   |
+|  17 | `test_a_segment_that_will_not_fit_is_refused_whole`                  |   ✅   | Fill the ring to one byte short of its usable capacity.                           |
+|  18 | `test_a_multi_buffer_segment_is_reassembled_in_order`                |   ✅   |                                                                                   |
+|  19 | `test_a_short_read_leaves_the_remainder_queued`                      |   ✅   |                                                                                   |
+|  20 | `test_a_peer_fin_closes_the_slot`                                    |   ✅   |                                                                                   |
+|  21 | `test_the_error_callback_drops_the_control_block_without_reusing_it` |   ✅   | Closing afterwards is safe: there is no control block left to act on.             |
+|  22 | `test_close_unwires_the_stack_callbacks`                             |   ✅   |                                                                                   |
+|  23 | `test_a_close_with_a_full_storage_sends_the_fin_later`               |   ✅   |                                                                                   |
+|  24 | `test_close_is_idempotent`                                           |   ✅   |                                                                                   |
+|  25 | `test_a_reopened_slot_starts_clean`                                  |   ✅   |                                                                                   |
 
 </details>
 
 ---
 
-## test_tcp_conn - native_tcp_conn - ✅ 67 passed
+## test_tcp_conn - native_tcp_conn - ✅ 66 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -13295,24 +13288,23 @@
 |  47 | `test_raw_send_rejects_a_null_control_block`                        |   ✅   |                                                                                         |
 |  48 | `test_sndbuf_reports_zero_without_a_control_block`                  |   ✅   |                                                                                         |
 |  49 | `test_close_frees_the_slot_before_handing_the_pcb_to_the_stack`     |   ✅   |                                                                                         |
-|  50 | `test_close_falls_back_to_a_reset_when_the_fin_cannot_be_queued`    |   ✅   | The connection takes each send segment of the stack, and the peer acknowledges none.    |
+|  50 | `test_a_close_with_a_full_storage_sends_the_fin_later`              |   ✅   |                                                                                         |
 |  51 | `test_a_full_queue_does_not_lose_an_end`                            |   ✅   |                                                                                         |
 |  52 | `test_an_end_is_for_the_worker_of_the_connection`                   |   ✅   |                                                                                         |
 |  53 | `test_a_hang_up_ends_the_connection_one_time`                       |   ✅   |                                                                                         |
-|  54 | `test_a_callback_that_resets_its_block_reports_the_abort`           |   ✅   | The FIN of the peer.                                                                    |
-|  55 | `test_a_sent_callback_that_resets_its_block_reports_the_abort`      |   ✅   |                                                                                         |
-|  56 | `test_data_on_a_detached_block_goes_to_no_entry`                    |   ✅   |                                                                                         |
-|  57 | `test_an_ended_entry_can_have_no_block`                             |   ✅   |                                                                                         |
-|  58 | `test_close_and_abort_slot_ignore_out_of_range_and_empty_slots`     |   ✅   |                                                                                         |
-|  59 | `test_abort_slot_resets_the_connection_and_frees_the_slot`          |   ✅   |                                                                                         |
-|  60 | `test_remote_address_is_reported_only_for_a_live_connection`        |   ✅   |                                                                                         |
-|  61 | `test_remote_address_rejects_a_null_output_and_a_bad_slot`          |   ✅   |                                                                                         |
-|  62 | `test_peek_reads_without_consuming`                                 |   ✅   |                                                                                         |
-|  63 | `test_read_byte_reports_an_empty_ring`                              |   ✅   |                                                                                         |
-|  64 | `test_a_multi_buffer_segment_is_reassembled_in_order`               |   ✅   |                                                                                         |
-|  65 | `test_zero_length_segment_posts_no_event`                           |   ✅   |                                                                                         |
-|  66 | `test_accepted_data_posts_its_length`                               |   ✅   |                                                                                         |
-|  67 | `test_a_refused_segment_still_wakes_the_reader`                     |   ✅   |                                                                                         |
+|  54 | `test_the_fin_of_the_peer_closes_a_detached_block`                  |   ✅   |                                                                                         |
+|  55 | `test_data_on_a_detached_block_goes_to_no_entry`                    |   ✅   |                                                                                         |
+|  56 | `test_an_ended_entry_can_have_no_block`                             |   ✅   |                                                                                         |
+|  57 | `test_close_and_abort_slot_ignore_out_of_range_and_empty_slots`     |   ✅   |                                                                                         |
+|  58 | `test_abort_slot_resets_the_connection_and_frees_the_slot`          |   ✅   |                                                                                         |
+|  59 | `test_remote_address_is_reported_only_for_a_live_connection`        |   ✅   |                                                                                         |
+|  60 | `test_remote_address_rejects_a_null_output_and_a_bad_slot`          |   ✅   |                                                                                         |
+|  61 | `test_peek_reads_without_consuming`                                 |   ✅   |                                                                                         |
+|  62 | `test_read_byte_reports_an_empty_ring`                              |   ✅   |                                                                                         |
+|  63 | `test_a_multi_buffer_segment_is_reassembled_in_order`               |   ✅   |                                                                                         |
+|  64 | `test_zero_length_segment_posts_no_event`                           |   ✅   |                                                                                         |
+|  65 | `test_accepted_data_posts_its_length`                               |   ✅   |                                                                                         |
+|  66 | `test_a_refused_segment_still_wakes_the_reader`                     |   ✅   |                                                                                         |
 
 </details>
 
@@ -14141,98 +14133,97 @@
 
 ---
 
-## test_transport - native_transport - ✅ 85 passed
+## test_transport - native_transport - ✅ 84 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                              | Status | Description |
-| --: | :---------------------------------------------------------------- | :----: | :---------- |
-|   1 | `test_pool_capacity_default_is_eight`                             |   ✅   |             |
-|   2 | `test_rx_buffer_size_is_one_kb`                                   |   ✅   |             |
-|   3 | `test_timeout_constant_is_5000ms`                                 |   ✅   |             |
-|   4 | `test_all_slots_free_after_init`                                  |   ✅   |             |
-|   5 | `test_all_pcbs_null_after_init`                                   |   ✅   |             |
-|   6 | `test_all_ring_buffers_empty_after_init`                          |   ✅   |             |
-|   7 | `test_slot_ids_match_indices`                                     |   ✅   |             |
-|   8 | `test_freeslot_bitmask_alloc`                                     |   ✅   |             |
-|   9 | `test_ring_empty_when_head_equals_tail`                           |   ✅   |             |
-|  10 | `test_ring_wrap_at_boundary`                                      |   ✅   |             |
-|  11 | `test_ring_full_sentinel_one_slot_reserved`                       |   ✅   |             |
-|  12 | `test_ring_can_store_size_minus_one_bytes`                        |   ✅   |             |
-|  13 | `test_event_types_are_distinct`                                   |   ✅   |             |
-|  14 | `test_timeout_does_not_fire_on_free_slot`                         |   ✅   |             |
-|  15 | `test_timeout_does_not_fire_before_deadline`                      |   ✅   |             |
-|  16 | `test_timeout_fires_at_deadline`                                  |   ✅   |             |
-|  17 | `test_timeout_fires_only_on_stale_slots`                          |   ✅   |             |
-|  18 | `test_active_send_not_reaped`                                     |   ✅   |             |
-|  19 | `test_pool_init_applies_custom_config`                            |   ✅   |             |
-|  20 | `test_init_succeeds_on_native`                                    |   ✅   |             |
-|  21 | `test_listener_add_bounds_and_stack_failure_paths`                |   ✅   |             |
-|  22 | `test_listener_stop_rejects_out_of_range_idx`                     |   ✅   |             |
-|  23 | `test_listener_stop_and_stop_dynamic_tolerate_a_missing_queue`    |   ✅   |             |
-|  24 | `test_all_last_activity_ms_zero_after_init`                       |   ✅   |             |
-|  25 | `test_queue_not_null_after_init`                                  |   ✅   |             |
-|  26 | `stress_ring_buffer_fill_drain_integrity`                         |   ✅   |             |
-|  27 | `stress_ring_buffer_multi_cycle_no_corruption`                    |   ✅   |             |
-|  28 | `stress_all_slots_timeout_simultaneously`                         |   ✅   |             |
-|  29 | `stress_timeout_arm_recover_cycle`                                |   ✅   |             |
-|  30 | `stress_check_timeouts_high_call_rate`                            |   ✅   |             |
-|  31 | `stress_ring_buffer_byte_by_byte_fill_and_drain`                  |   ✅   |             |
-|  32 | `test_accept_throttle_blocks_over_budget`                         |   ✅   |             |
-|  33 | `test_accept_throttle_window_refills`                             |   ✅   |             |
-|  34 | `test_accept_throttle_handles_rollover`                           |   ✅   |             |
-|  35 | `test_per_ip_throttle_blocks_over_budget`                         |   ✅   |             |
-|  36 | `test_per_ip_throttle_isolates_addresses`                         |   ✅   |             |
-|  37 | `test_per_ip_throttle_window_refills`                             |   ✅   |             |
-|  38 | `test_per_ip_throttle_evicts_when_full`                           |   ✅   |             |
-|  39 | `test_per_ip_throttle_zero_ip_always_allowed`                     |   ✅   |             |
-|  40 | `test_per_ip_throttle_v6_distinct`                                |   ✅   |             |
-|  41 | `test_per_ip_throttle_handles_rollover`                           |   ✅   |             |
-|  42 | `test_per_ip_throttle_scans_expired_and_lru_across_a_full_table`  |   ✅   |             |
-|  43 | `test_ip_allowlist_empty_allows_all`                              |   ✅   |             |
-|  44 | `test_ip_allowlist_host_match`                                    |   ✅   |             |
-|  45 | `test_ip_allowlist_cidr_match`                                    |   ✅   |             |
-|  46 | `test_ip_allowlist_masks_host_bits`                               |   ✅   |             |
-|  47 | `test_ip_allowlist_multiple_rules`                                |   ✅   |             |
-|  48 | `test_ip_allowlist_zero_prefix_matches_all`                       |   ✅   |             |
-|  49 | `test_ip_allowlist_v6_cidr`                                       |   ✅   |             |
-|  50 | `test_ip_allowlist_rejects_bad_prefix`                            |   ✅   |             |
-|  51 | `test_ip_allowlist_table_full`                                    |   ✅   |             |
-|  52 | `test_ip_allowlist_rejects_null_args`                             |   ✅   |             |
-|  53 | `test_ip_allowlist_rejects_overlong_address_text`                 |   ✅   |             |
-|  54 | `test_ip_allowlist_rejects_non_digit_prefix`                      |   ✅   |             |
-|  55 | `test_enqueue_rejects_out_of_range_listener_id`                   |   ✅   |             |
-|  56 | `test_dynamic_listener_lifecycle`                                 |   ✅   |             |
-|  57 | `test_bounds_guards_reject_out_of_range_slots`                    |   ✅   |             |
-|  58 | `test_null_pcb_slots_are_safe_no_ops`                             |   ✅   |             |
-|  59 | `test_ack_consumed_bounds_inactive_and_real_advance`              |   ✅   |             |
-|  60 | `test_send_flush_success_and_write_failure`                       |   ✅   |             |
-|  61 | `test_raw_send_null_success_and_failure`                          |   ✅   |             |
-|  62 | `test_close_falls_back_to_abort_on_tcp_close_failure`             |   ✅   |             |
-|  63 | `test_begin_close_finalizes_immediately_with_and_without_a_pcb`   |   ✅   |             |
-|  64 | `test_remote_addr_accessors_host_stub`                            |   ✅   |             |
-|  65 | `test_stop_aborts_live_slots_and_skips_the_rest`                  |   ✅   |             |
-|  66 | `test_check_timeouts_reaps_stale_closing_slots`                   |   ✅   |             |
-|  67 | `test_check_timeouts_detaches_and_aborts_a_real_pcb`              |   ✅   |             |
-|  68 | `test_touch_active_bounds_and_state_guard`                        |   ✅   |             |
-|  69 | `test_recv_cb_fin_on_an_unowned_block_closes_it`                  |   ✅   |             |
-|  70 | `test_recv_cb_closing_reset`                                      |   ✅   |             |
-|  71 | `test_recv_cb_fin_close_falls_back_to_abort_on_tcp_close_failure` |   ✅   |             |
-|  72 | `test_recv_cb_fin_close_ordinary_path_does_not_abort`             |   ✅   |             |
-|  73 | `test_recv_cb_rejects_non_active_slot`                            |   ✅   |             |
-|  74 | `test_recv_cb_refuses_a_segment_that_does_not_fit`                |   ✅   |             |
-|  75 | `test_recv_cb_accepts_and_copies_a_two_pbuf_segment`              |   ✅   |             |
-|  76 | `test_recv_cb_zero_clock_and_zero_length_segment_edge_cases`      |   ✅   |             |
-|  77 | `test_sent_cb_null_active_and_closing`                            |   ✅   |             |
-|  78 | `test_err_cb_null_active_and_closing`                             |   ✅   |             |
-|  79 | `test_accept_cb_rejects_error_and_null_pcb`                       |   ✅   |             |
-|  80 | `test_accept_cb_rejects_out_of_range_listener_idx`                |   ✅   |             |
-|  81 | `test_accept_cb_rejects_when_pool_full`                           |   ✅   |             |
-|  82 | `test_accept_cb_claims_slot_and_wires_connection`                 |   ✅   |             |
-|  83 | `test_accept_cb_classifies_the_ap_interface`                      |   ✅   |             |
-|  84 | `test_accept_cb_second_accept_claims_a_different_slot`            |   ✅   |             |
-|  85 | `test_accept_cb_survives_a_failed_enqueue`                        |   ✅   |             |
+|   # | Test                                                             | Status | Description |
+| --: | :--------------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_pool_capacity_default_is_eight`                            |   ✅   |             |
+|   2 | `test_rx_buffer_size_is_one_kb`                                  |   ✅   |             |
+|   3 | `test_timeout_constant_is_5000ms`                                |   ✅   |             |
+|   4 | `test_all_slots_free_after_init`                                 |   ✅   |             |
+|   5 | `test_all_pcbs_null_after_init`                                  |   ✅   |             |
+|   6 | `test_all_ring_buffers_empty_after_init`                         |   ✅   |             |
+|   7 | `test_slot_ids_match_indices`                                    |   ✅   |             |
+|   8 | `test_freeslot_bitmask_alloc`                                    |   ✅   |             |
+|   9 | `test_ring_empty_when_head_equals_tail`                          |   ✅   |             |
+|  10 | `test_ring_wrap_at_boundary`                                     |   ✅   |             |
+|  11 | `test_ring_full_sentinel_one_slot_reserved`                      |   ✅   |             |
+|  12 | `test_ring_can_store_size_minus_one_bytes`                       |   ✅   |             |
+|  13 | `test_event_types_are_distinct`                                  |   ✅   |             |
+|  14 | `test_timeout_does_not_fire_on_free_slot`                        |   ✅   |             |
+|  15 | `test_timeout_does_not_fire_before_deadline`                     |   ✅   |             |
+|  16 | `test_timeout_fires_at_deadline`                                 |   ✅   |             |
+|  17 | `test_timeout_fires_only_on_stale_slots`                         |   ✅   |             |
+|  18 | `test_active_send_not_reaped`                                    |   ✅   |             |
+|  19 | `test_pool_init_applies_custom_config`                           |   ✅   |             |
+|  20 | `test_init_succeeds_on_native`                                   |   ✅   |             |
+|  21 | `test_listener_add_bounds_and_stack_failure_paths`               |   ✅   |             |
+|  22 | `test_listener_stop_rejects_out_of_range_idx`                    |   ✅   |             |
+|  23 | `test_listener_stop_and_stop_dynamic_tolerate_a_missing_queue`   |   ✅   |             |
+|  24 | `test_all_last_activity_ms_zero_after_init`                      |   ✅   |             |
+|  25 | `test_queue_not_null_after_init`                                 |   ✅   |             |
+|  26 | `stress_ring_buffer_fill_drain_integrity`                        |   ✅   |             |
+|  27 | `stress_ring_buffer_multi_cycle_no_corruption`                   |   ✅   |             |
+|  28 | `stress_all_slots_timeout_simultaneously`                        |   ✅   |             |
+|  29 | `stress_timeout_arm_recover_cycle`                               |   ✅   |             |
+|  30 | `stress_check_timeouts_high_call_rate`                           |   ✅   |             |
+|  31 | `stress_ring_buffer_byte_by_byte_fill_and_drain`                 |   ✅   |             |
+|  32 | `test_accept_throttle_blocks_over_budget`                        |   ✅   |             |
+|  33 | `test_accept_throttle_window_refills`                            |   ✅   |             |
+|  34 | `test_accept_throttle_handles_rollover`                          |   ✅   |             |
+|  35 | `test_per_ip_throttle_blocks_over_budget`                        |   ✅   |             |
+|  36 | `test_per_ip_throttle_isolates_addresses`                        |   ✅   |             |
+|  37 | `test_per_ip_throttle_window_refills`                            |   ✅   |             |
+|  38 | `test_per_ip_throttle_evicts_when_full`                          |   ✅   |             |
+|  39 | `test_per_ip_throttle_zero_ip_always_allowed`                    |   ✅   |             |
+|  40 | `test_per_ip_throttle_v6_distinct`                               |   ✅   |             |
+|  41 | `test_per_ip_throttle_handles_rollover`                          |   ✅   |             |
+|  42 | `test_per_ip_throttle_scans_expired_and_lru_across_a_full_table` |   ✅   |             |
+|  43 | `test_ip_allowlist_empty_allows_all`                             |   ✅   |             |
+|  44 | `test_ip_allowlist_host_match`                                   |   ✅   |             |
+|  45 | `test_ip_allowlist_cidr_match`                                   |   ✅   |             |
+|  46 | `test_ip_allowlist_masks_host_bits`                              |   ✅   |             |
+|  47 | `test_ip_allowlist_multiple_rules`                               |   ✅   |             |
+|  48 | `test_ip_allowlist_zero_prefix_matches_all`                      |   ✅   |             |
+|  49 | `test_ip_allowlist_v6_cidr`                                      |   ✅   |             |
+|  50 | `test_ip_allowlist_rejects_bad_prefix`                           |   ✅   |             |
+|  51 | `test_ip_allowlist_table_full`                                   |   ✅   |             |
+|  52 | `test_ip_allowlist_rejects_null_args`                            |   ✅   |             |
+|  53 | `test_ip_allowlist_rejects_overlong_address_text`                |   ✅   |             |
+|  54 | `test_ip_allowlist_rejects_non_digit_prefix`                     |   ✅   |             |
+|  55 | `test_enqueue_rejects_out_of_range_listener_id`                  |   ✅   |             |
+|  56 | `test_dynamic_listener_lifecycle`                                |   ✅   |             |
+|  57 | `test_bounds_guards_reject_out_of_range_slots`                   |   ✅   |             |
+|  58 | `test_null_pcb_slots_are_safe_no_ops`                            |   ✅   |             |
+|  59 | `test_ack_consumed_bounds_inactive_and_real_advance`             |   ✅   |             |
+|  60 | `test_send_flush_success_and_write_failure`                      |   ✅   |             |
+|  61 | `test_raw_send_null_success_and_failure`                         |   ✅   |             |
+|  62 | `test_a_close_with_a_full_storage_sends_the_fin_later`           |   ✅   |             |
+|  63 | `test_begin_close_finalizes_immediately_with_and_without_a_pcb`  |   ✅   |             |
+|  64 | `test_remote_addr_accessors_host_stub`                           |   ✅   |             |
+|  65 | `test_stop_aborts_live_slots_and_skips_the_rest`                 |   ✅   |             |
+|  66 | `test_check_timeouts_reaps_stale_closing_slots`                  |   ✅   |             |
+|  67 | `test_check_timeouts_detaches_and_aborts_a_real_pcb`             |   ✅   |             |
+|  68 | `test_touch_active_bounds_and_state_guard`                       |   ✅   |             |
+|  69 | `test_recv_cb_fin_on_an_unowned_block_closes_it`                 |   ✅   |             |
+|  70 | `test_recv_cb_closing_reset`                                     |   ✅   |             |
+|  71 | `test_recv_cb_fin_close_ordinary_path_does_not_abort`            |   ✅   |             |
+|  72 | `test_recv_cb_rejects_non_active_slot`                           |   ✅   |             |
+|  73 | `test_recv_cb_refuses_a_segment_that_does_not_fit`               |   ✅   |             |
+|  74 | `test_recv_cb_accepts_and_copies_a_two_pbuf_segment`             |   ✅   |             |
+|  75 | `test_recv_cb_zero_clock_and_zero_length_segment_edge_cases`     |   ✅   |             |
+|  76 | `test_sent_cb_null_active_and_closing`                           |   ✅   |             |
+|  77 | `test_err_cb_null_active_and_closing`                            |   ✅   |             |
+|  78 | `test_accept_cb_rejects_error_and_null_pcb`                      |   ✅   |             |
+|  79 | `test_accept_cb_rejects_out_of_range_listener_idx`               |   ✅   |             |
+|  80 | `test_accept_cb_rejects_when_pool_full`                          |   ✅   |             |
+|  81 | `test_accept_cb_claims_slot_and_wires_connection`                |   ✅   |             |
+|  82 | `test_accept_cb_classifies_the_ap_interface`                     |   ✅   |             |
+|  83 | `test_accept_cb_second_accept_claims_a_different_slot`           |   ✅   |             |
+|  84 | `test_accept_cb_survives_a_failed_enqueue`                       |   ✅   |             |
 
 </details>
 
@@ -14383,7 +14374,7 @@
 |  13 | `test_the_source_is_in_a_prefix_of_the_next_hop`                      |   ✅   |                                                                                     |
 |  14 | `test_a_packet_too_big_lowers_the_segment_size`                       |   ✅   |                                                                                     |
 |  15 | `test_a_packet_too_big_that_quotes_no_sent_octet_is_ignored`          |   ✅   |                                                                                     |
-|  16 | `test_an_acknowledgment_has_the_traffic_class_of_its_connection`      |   ✅   |                                                                                     |
+|  16 | `test_an_acknowledgment_has_the_traffic_class_of_its_connection`      |   ✅   | RFC 9293 sec 3.8.6.3 SHLD-18: the acknowledgment of one short segment has a delay.  |
 
 </details>
 
@@ -14448,20 +14439,20 @@
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                           | Status | Description                |
-| --: | :------------------------------------------------------------- | :----: | :------------------------- |
-|   1 | `test_a_datagram_with_no_address_is_refused`                   |   ✅   |                            |
-|   2 | `test_a_host_mask_sends_through_the_gateway`                   |   ✅   |                            |
-|   3 | `test_an_off_net_directed_broadcast_goes_through_the_gateway`  |   ✅   |                            |
-|   4 | `test_the_directed_broadcast_of_the_network_goes_to_each_host` |   ✅   |                            |
-|   5 | `test_a_datagram_to_the_loopback_address_stays_in_the_host`    |   ✅   |                            |
-|   6 | `test_each_address_of_the_loopback_network_stays_in_the_host`  |   ✅   |                            |
-|   7 | `test_an_unresolved_hop_draws_one_request`                     |   ✅   |                            |
-|   8 | `test_rfc6274_a_datagram_with_a_source_route_is_dropped`       |   ✅   |                            |
-|   9 | `test_rfc1812_an_echo_reply_has_the_tos_of_the_request`        |   ✅   |                            |
-|  10 | `test_a_datagram_to_a_closed_port_draws_port_unreachable`      |   ✅   |                            |
-|  11 | `test_the_rate_of_port_unreachable_has_a_limit`                |   ✅   |                            |
-|  12 | `test_a_segment_with_no_data_has_the_marks_of_its_connection`  |   ✅   | A TTL of 0 names no value. |
+|   # | Test                                                           | Status | Description                                                       |
+| --: | :------------------------------------------------------------- | :----: | :---------------------------------------------------------------- |
+|   1 | `test_a_datagram_with_no_address_is_refused`                   |   ✅   |                                                                   |
+|   2 | `test_a_host_mask_sends_through_the_gateway`                   |   ✅   |                                                                   |
+|   3 | `test_an_off_net_directed_broadcast_goes_through_the_gateway`  |   ✅   |                                                                   |
+|   4 | `test_the_directed_broadcast_of_the_network_goes_to_each_host` |   ✅   |                                                                   |
+|   5 | `test_a_datagram_to_the_loopback_address_stays_in_the_host`    |   ✅   |                                                                   |
+|   6 | `test_each_address_of_the_loopback_network_stays_in_the_host`  |   ✅   |                                                                   |
+|   7 | `test_an_unresolved_hop_draws_one_request`                     |   ✅   |                                                                   |
+|   8 | `test_rfc6274_a_datagram_with_a_source_route_is_dropped`       |   ✅   |                                                                   |
+|   9 | `test_rfc1812_an_echo_reply_has_the_tos_of_the_request`        |   ✅   |                                                                   |
+|  10 | `test_a_datagram_to_a_closed_port_draws_port_unreachable`      |   ✅   |                                                                   |
+|  11 | `test_the_rate_of_port_unreachable_has_a_limit`                |   ✅   |                                                                   |
+|  12 | `test_a_segment_with_no_data_has_the_marks_of_its_connection`  |   ✅   | RFC 9293 sec 3.8.6.2.2: a window update needs half of the buffer. |
 
 </details>
 
@@ -14529,7 +14520,7 @@
 
 ---
 
-## test_idemip_net_refusals - native_idemip_net_refusals - ✅ 17 passed
+## test_idemip_net_refusals - native_idemip_net_refusals - ✅ 21 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -14550,9 +14541,13 @@
 |  12 | `test_the_server_calls_refuse_an_address_of_no_version`                   |   ✅   |                                                                                                           |
 |  13 | `test_the_address_calls_take_no_place_and_refuse_an_index_past_the_table` |   ✅   |                                                                                                           |
 |  14 | `test_a_connect_with_no_source_address_is_refused`                        |   ✅   |                                                                                                           |
-|  15 | `test_the_address_text_refuses_a_missing_argument`                        |   ✅   |                                                                                                           |
-|  16 | `test_a_marshaled_call_needs_a_function_and_a_record`                     |   ✅   |                                                                                                           |
-|  17 | `test_an_ipv6_packet_with_too_many_options_goes_to_no_socket`             |   ✅   | Nine options of two octets with the type 0x1E, which a host that does not know it steps over, then a PadN |
+|  15 | `test_a_connection_that_no_user_takes_draws_a_reset`                      |   ✅   |                                                                                                           |
+|  16 | `test_data_after_a_close_draws_a_reset`                                   |   ✅   | The window of the peer is zero.                                                                           |
+|  17 | `test_a_write_and_a_close_with_no_queue_entry_go_out_later`               |   ✅   | The FIN has a sequence number too                                                                         |
+|  18 | `test_a_block_with_no_receive_callback_keeps_its_window_open`             |   ✅   |                                                                                                           |
+|  19 | `test_the_address_text_refuses_a_missing_argument`                        |   ✅   |                                                                                                           |
+|  20 | `test_a_marshaled_call_needs_a_function_and_a_record`                     |   ✅   |                                                                                                           |
+|  21 | `test_an_ipv6_packet_with_too_many_options_goes_to_no_socket`             |   ✅   | Nine options of two octets with the type 0x1E, which a host that does not know it steps over, then a PadN |
 
 </details>
 
