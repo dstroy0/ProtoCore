@@ -186,13 +186,6 @@ entry, and the other items are work.
     primitive that knows the width also knows the bound. Thus no caller joins them by hand.
   - **No new name family.** The job is to remove each copy, and to use the owner that exists.
 
-### SSH
-
-- [ ] **`ssh_pkt[]` / `ssh_keys[]` are plain BSS, and not the secure pool**
-      (`ssh/transport/transport/transport.c`, BUGS.md).
-- [ ] **`docs/TUNING.md` does not have three size values**, and the law requires it for each size constant:
-      `PROTOCORE_SSH_MAX_CHANNELS`, `PROTOCORE_SSH_CLIENT_MAX_CHANNELS` and `SSH_CHAN_WINDOW`.
-
 ### Residue
 
 - [ ] **`src/protocore.h`**: `MwResult` is a type name that is not `protocore_snake_case`. The documentation

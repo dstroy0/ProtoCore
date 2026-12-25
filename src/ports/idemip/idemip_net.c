@@ -2367,8 +2367,7 @@ static protocore_net_err net_dns_tcp_receive(void *arg, protocore_pcb *pcb, prot
     }
     if (q->reply == NULL && q->reply_len == IDEMIP_DNS_TCP_LEN_FIELD)
     {
-        q->reply = (uint8_t *)protocore_plain_guard()->persistent_buf_alloc(
-            IDEMIP_DNS_TCP_LEN_FIELD + (size_t)q->reply_whole, protocore_plain_owner());
+        q->reply = (uint8_t *)protocore_plain_body_alloc(IDEMIP_DNS_TCP_LEN_FIELD + (size_t)q->reply_whole);
         if (q->reply != NULL)
         {
             idemip_wr16(q->reply, q->reply_whole);

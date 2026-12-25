@@ -30,13 +30,10 @@
 #endif
 #endif
 
-// --- Scratch ---
-// The default scratch holds the deepest nest of the SSH receive path, and the compressor of one WebSocket message. A
-// build without SSH and without that compressor nests less deep, and 4096 octets hold it.
-#if !(PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT || PROTOCORE_ENABLE_WS_DEFLATE)
-#ifndef PROTOCORE_PLAINTEXT_SCRATCH
-#define PROTOCORE_PLAINTEXT_SCRATCH 4096
-#endif
+// --- Bodies ---
+// The room for the bodies that wait for the send window. The scratch of the features comes on top of it.
+#ifndef PROTOCORE_PLAINTEXT_BODY_ROOM
+#define PROTOCORE_PLAINTEXT_BODY_ROOM 4096
 #endif
 
 // --- Features ---

@@ -54,7 +54,7 @@ EMBED_BEGIN_DECLS
  *
  * All four are live together across one verify. Thus the term is their sum.
  */
-#define PROTOCORE_PLAINTEXT_WORK_OIDC                                                                                  \
+#define PROTOCORE_OIDC_DECODE_LEN                                                                                      \
     (PROTOCORE_OIDC_HDR_LEN + PROTOCORE_OIDC_RSA_BYTES + PROTOCORE_OIDC_MAX_LEN + PROTOCORE_OIDC_ISS_LEN)
 
 /** @brief Validation result codes (0 = the ID Token passes every step of OIDC Core sec 3.1.3.7). */

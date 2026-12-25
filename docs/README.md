@@ -3108,7 +3108,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_PER_IP_THROTTLE_SLOTS` | `16` | Number of source IPv4 addresses tracked by the per-IP throttle (BSS bucket table). |
 | `PROTOCORE_PER_IP_THROTTLE_WINDOW_MS` | `10000` | Per-IP throttle window length in milliseconds (see PROTOCORE_ENABLE_PER_IP_THROTTLE). |
 | `PROTOCORE_PHY_MAX_IFACES` | `4` | Interfaces layer 1 can carry: wifi station and softAP, ethernet, a bridged bus, a radio. |
-| `PROTOCORE_PLAINTEXT_SCRATCH` | `10240` | The transient end: what a request, a response body and a codec work out of while a call runs. |
+| `PROTOCORE_PLAINTEXT_BODY_ROOM` | `10240` | The room for each body that waits for the send window of its connection, and for a DNS answer over TCP. |
 | `PROTOCORE_PN532_MAX_DATA` | `254` | Reject a PN532 normal frame whose declared length exceeds this (framing sanity). |
 | `PROTOCORE_POWER_BUSY_PCT` | `40` | Load percentage at/above which the governor uses the ceiling clock. |
 | `PROTOCORE_POWER_MGMT_BORROW` | `8u` | The power manager's current mode and the two flags around it. |

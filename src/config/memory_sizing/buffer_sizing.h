@@ -795,7 +795,7 @@
  * arena has no worst case. `Ws.frame.len` is a `uint16_t`. WS_FRAME_SIZE bounds only the *inbound* reassembled message.
  * PROTOCORE_WS_FRAG_SIZE is off by default, and it is also a runtime setter. Thus neither bounds it.
  *
- * This is that bound, and it makes PROTOCORE_PLAINTEXT_WORK_WS_SEND a compile-time constant.
+ * This is that bound, and it makes PROTOCORE_PLAIN_WORK_WS_SEND a compile-time constant.
  *
  * The server still sends a larger message, with no compression, and the per-message RSV1 flag makes that legal. That is
  * a choice, and not the result of an allocation failure. A higher value costs arena: the term grows by about 1.125x the
@@ -3211,20 +3211,6 @@
 #define SSH_MAX_PASSWORD_LEN 64
 #endif
 
-/**
- * @brief Size in bytes of the shared per-dispatch scratch arena.
- *
- * Codec and protocol handlers borrow transient work memory from this single BSS arena (see worker.h). No
- * feature owns a dedicated buffer. The session layer empties it before every event dispatch. Thus it holds only the
- * *peak concurrent* scratch of one dispatch, and not the sum of all features. Tune from the mmgr_owner_high_water()
- * reading on a real workload; an over-budget borrow fails closed (temporary_buf_alloc returns NULL).
- */
-// The transient end: what a request, a response body and a codec work out of while a call runs. The deepest nest is an
-// SSH public key login. A static_assert in ssh/common/common.h proves that nest against this size.
-#ifndef PROTOCORE_PLAINTEXT_SCRATCH
-#define PROTOCORE_PLAINTEXT_SCRATCH 10240
-#endif
-
 // The session layer's per-protocol handler table, one pointer per registered ProtoHandler. Measured at 96 bytes for the
 // default PROTO_MAX_HANDLERS of 12, and scales with it. ProtoRegistryNs reads the same table through the same borrow:
 // the registry holds nothing of its own. No key material. Thus the plaintext end.
@@ -3615,8 +3601,122 @@
 #define PROTOCORE_STACK_CELLBLOCK_BYTES                                                                                \
     IDEMIP_ROUND_UP(IDEMIP_TOTAL_BORROW + (PROTOCORE_STACK_CELLS * PROTOCORE_CELL_COST), MMGR_ALIGN_BYTES)
 
+// The temporary borrows that one context can have at a time, one term for each module. Each term is the deepest nest of
+// its module, with the cost of its cells. A static_assert in the module proves the term against the real borrows. A
+// build without the module has a term of zero.
+
+// One line of the console, and the values of a failed call.
+#define PROTOCORE_PLAIN_WORK_CONSOLE (576u + (2u * PROTOCORE_CELL_COST))
+// The document of diag(): each flag as "false", and each size with ten digits.
+#define PROTOCORE_PLAIN_WORK_DIAG (975u + PROTOCORE_CELL_COST)
+// One dispatch of the SSH server: its reply, and the parts of a public key login or the output of the compressor.
+#if PROTOCORE_ENABLE_SSH
+#define PROTOCORE_PLAIN_WORK_SSH ((2u * SSH_PKT_BUF_SIZE) + 512u + (8u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_SSH 0u
+#endif
+// One dispatch of the SSH client. It can run in another context at the same time as the server.
+#if PROTOCORE_ENABLE_SSH_CLIENT
+#define PROTOCORE_PLAIN_WORK_SSH_CLIENT ((2u * SSH_PKT_BUF_SIZE) + 512u + (8u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_SSH_CLIENT 0u
+#endif
+// The compressor of one WebSocket message: its state and its output. PROTOCORE_WS_DEFLATE_MAX bounds the message.
+#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_WS_DEFLATE
+#define PROTOCORE_PLAIN_WORK_WS_SEND                                                                                   \
+    (4096u + PROTOCORE_WS_DEFLATE_MAX + (PROTOCORE_WS_DEFLATE_MAX / 8u) + 16u + (2u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_WS_SEND 0u
+#endif
+// The decompressor of one WebSocket message: the message with its marker, its output and the tables. They go back
+// before the application gets the message.
+#if PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_WS_DEFLATE
+#define PROTOCORE_PLAIN_WORK_WS_RECV (1536u + (2u * WS_FRAME_SIZE) + 4u + (3u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_WS_RECV 0u
+#endif
+// The key of a control message, and the JSON that its callback can publish.
+#if PROTOCORE_ENABLE_DASHBOARD
+#define PROTOCORE_PLAIN_WORK_DASHBOARD (32u + PROTOCORE_DASHBOARD_JSON_BUF + MAX_PATH_LEN + (3u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_DASHBOARD 0u
+#endif
+// One line of the web terminal.
+#if PROTOCORE_ENABLE_WEB_TERMINAL
+#define PROTOCORE_PLAIN_WORK_TERMINAL (TERM_TX_BUF_SIZE + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_TERMINAL 0u
+#endif
+// The path of a static request, and the head of the answer with its entity-tag and its date.
+#if PROTOCORE_ENABLE_FILE_SERVING
+#define PROTOCORE_PLAIN_WORK_FILE (MAX_PATH_LEN + RESP_HDR_BUF_SIZE + 72u + (2u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_FILE 0u
+#endif
+// The Cache-Control list of an answer of the origin.
+#if PROTOCORE_ENABLE_EDGE_CACHE
+#define PROTOCORE_PLAIN_WORK_EDGE_CACHE (128u + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_EDGE_CACHE 0u
+#endif
+// The claims of a token, and its JOSE header with the value of `alg`.
+#if PROTOCORE_ENABLE_JWT
+#define PROTOCORE_PLAIN_WORK_JWT (PROTOCORE_JWT_MAX_LEN + 104u + (2u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_JWT 0u
+#endif
+// The decoded parts of an ID token, and one string of its payload after its decode.
+#if PROTOCORE_ENABLE_OIDC
+#define PROTOCORE_PLAIN_WORK_OIDC (1024u + (2u * PROTOCORE_OIDC_MAX_LEN) + 1u + (2u * PROTOCORE_CELL_COST))
+#else
+#define PROTOCORE_PLAIN_WORK_OIDC 0u
+#endif
+// The digits of one integer of WAMP.
+#if PROTOCORE_ENABLE_WAMP
+#define PROTOCORE_PLAIN_WORK_WAMP (24u + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_WAMP 0u
+#endif
+// One frame of the Thread co-processor with no escapes.
+#if PROTOCORE_ENABLE_THREAD
+#define PROTOCORE_PLAIN_WORK_THREAD (PROTOCORE_THREAD_MAX_DATA + 2u + PROTOCORE_CELL_COST)
+#else
+#define PROTOCORE_PLAIN_WORK_THREAD 0u
+#endif
+
+/**
+ * @brief The octets that the temporary borrows of one context take together, DERIVED.
+ *
+ * This is the sum of each term, and not the deepest nest. Thus it covers each nest of the modules, also one that a
+ * callback of the application makes. The compressor and the decompressor of a WebSocket message do not nest.
+ */
+#define PROTOCORE_PLAINTEXT_SCRATCH                                                                                    \
+    (PROTOCORE_PLAIN_WORK_CONSOLE + PROTOCORE_PLAIN_WORK_DIAG + PROTOCORE_PLAIN_WORK_SSH +                             \
+     PROTOCORE_PLAIN_WORK_SSH_CLIENT +                                                                                 \
+     (PROTOCORE_PLAIN_WORK_WS_SEND > PROTOCORE_PLAIN_WORK_WS_RECV ? PROTOCORE_PLAIN_WORK_WS_SEND                       \
+                                                                  : PROTOCORE_PLAIN_WORK_WS_RECV) +                    \
+     PROTOCORE_PLAIN_WORK_DASHBOARD + PROTOCORE_PLAIN_WORK_TERMINAL + PROTOCORE_PLAIN_WORK_FILE +                      \
+     PROTOCORE_PLAIN_WORK_EDGE_CACHE + PROTOCORE_PLAIN_WORK_JWT + PROTOCORE_PLAIN_WORK_OIDC +                          \
+     PROTOCORE_PLAIN_WORK_WAMP + PROTOCORE_PLAIN_WORK_THREAD)
+
+/**
+ * @brief The room for each body that waits for the send window of its connection, and for a DNS answer over TCP.
+ *
+ * A body with no room gives an error answer to its client. A body never takes the octets of
+ * PROTOCORE_PLAINTEXT_SCRATCH.
+ */
+#ifndef PROTOCORE_PLAINTEXT_BODY_ROOM
+#define PROTOCORE_PLAINTEXT_BODY_ROOM 10240
+#endif
+
+/**
+ * @brief The octets of the plaintext arena of the library, DERIVED.
+ *
+ * Each worker with no arena of its own borrows from this one. Thus it has the scratch of each worker.
+ */
 #ifndef PROTOCORE_PLAINTEXT_ARENA_SIZE
-#define PROTOCORE_PLAINTEXT_ARENA_SIZE (PROTOCORE_PLAINTEXT_SCRATCH + 256)
+#define PROTOCORE_PLAINTEXT_ARENA_SIZE                                                                                 \
+    ((PROTOCORE_WORKER_COUNT * PROTOCORE_PLAINTEXT_SCRATCH) + PROTOCORE_PLAINTEXT_BODY_ROOM + 256u)
 #endif
 
 /**

@@ -375,13 +375,18 @@ EMBED_STATIC_ASSERT(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX,
     ((size_t)PROTOCORE_RSA_KEY_BYTES + 4u + 32u + PROTOCORE_ECDSA_P256_PUB_LEN + PROTOCORE_ECDSA_P256_SIG_LEN)
 #define PROTOCORE_SSH_LOGIN_NEST (PROTOCORE_SSH_SIGNED_DATA_MAX + PROTOCORE_SSH_KEY_PARTS_MAX)
 #define PROTOCORE_SSH_NEST_CELLS 8u
-#define PROTOCORE_PLAINTEXT_WORK_SSH                                                                                   \
+#define PROTOCORE_SSH_NEST                                                                                             \
     ((size_t)SSH_PKT_BUF_SIZE +                                                                                        \
      (PROTOCORE_SSH_LOGIN_NEST > SSH_MAX_EFFECTIVE_PAYLOAD ? PROTOCORE_SSH_LOGIN_NEST : SSH_MAX_EFFECTIVE_PAYLOAD) +   \
      (PROTOCORE_SSH_NEST_CELLS * PROTOCORE_CELL_COST))
-EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_SSH <= PROTOCORE_PLAINTEXT_SCRATCH,
-                    "PROTOCORE_PLAINTEXT_SCRATCH must hold the deepest nest of an SSH dispatch: raise it in "
-                    "protocore_config.h");
+#if PROTOCORE_ENABLE_SSH
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_NEST <= PROTOCORE_PLAIN_WORK_SSH,
+                    "PROTOCORE_PLAIN_WORK_SSH must cover the deepest nest of an SSH dispatch");
+#endif
+#if PROTOCORE_ENABLE_SSH_CLIENT
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_NEST <= PROTOCORE_PLAIN_WORK_SSH_CLIENT,
+                    "PROTOCORE_PLAIN_WORK_SSH_CLIENT must cover the deepest nest of an SSH dispatch");
+#endif
 
 // The secure-pool term that the connection declares against PROTOCORE_SECURE_ARENA_SIZE, proved against the real
 // borrows. The wire is not a borrow. It is the own span of the connection at SSH_OFF_WIRE, framed in place by

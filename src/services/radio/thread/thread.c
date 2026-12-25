@@ -22,6 +22,8 @@
 
 // The octets of one frame without its stuffing: the payload and the two octets of the FCS.
 #define THREAD_UNSTUFFED_CAP ((uint16_t)(PROTOCORE_THREAD_MAX_DATA + 2u))
+EMBED_STATIC_ASSERT(THREAD_UNSTUFFED_CAP + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_THREAD,
+                    "PROTOCORE_PLAIN_WORK_THREAD must cover one frame");
 
 static embed_bool is_reserved(uint8_t b)
 {

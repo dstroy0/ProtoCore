@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,6 +47,9 @@ extern "C"
     static inline size_t protocore_console_put(uint8_t stream, const mmgr_field *spec, const mmgr_fval *vals,
                                                size_t nvals)
     {
+        EMBED_STATIC_ASSERT(PROTOCORE_CONSOLE_LINE_MAX + (2u * sizeof(mmgr_fval)) + (2u * PROTOCORE_CELL_COST) <=
+                                PROTOCORE_PLAIN_WORK_CONSOLE,
+                            "PROTOCORE_PLAIN_WORK_CONSOLE must cover a line and two values");
         char *const line =
             (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_CONSOLE_LINE_MAX, protocore_plain_owner());
         if (line == NULL)

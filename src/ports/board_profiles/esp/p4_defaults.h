@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,8 +92,8 @@
 #ifndef RX_BUF_SIZE
 #define RX_BUF_SIZE 2048
 #endif
-#ifndef PROTOCORE_PLAINTEXT_SCRATCH
-#define PROTOCORE_PLAINTEXT_SCRATCH 16384
+#ifndef PROTOCORE_PLAINTEXT_BODY_ROOM
+#define PROTOCORE_PLAINTEXT_BODY_ROOM 16384
 #endif
 #ifndef PROTOCORE_CLIENT_RX_BUF
 #define PROTOCORE_CLIENT_RX_BUF 8192

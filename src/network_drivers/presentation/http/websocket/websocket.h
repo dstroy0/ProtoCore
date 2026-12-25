@@ -66,26 +66,6 @@ EMBED_BEGIN_DECLS
 #if PROTOCORE_ENABLE_WS_DEFLATE
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
 #include "network_drivers/presentation/codec/inflate/inflate.h"
-
-/**
- * @brief Scratch that the compressor borrows for one outbound message.
- *
- * The deflate state and the output buffer are live together. PROTOCORE_WS_DEFLATE_MAX bounds the payload that the
- * compressor accepts. That bound makes `len + len/8 + 16` a constant.
- */
-#define PROTOCORE_PLAINTEXT_WORK_WS_SEND                                                                               \
-    (DEFLATE_SCRATCH_SIZE + PROTOCORE_WS_DEFLATE_MAX + (PROTOCORE_WS_DEFLATE_MAX / 8) + 16)
-
-/**
- * @brief Scratch that the decompressor borrows for one assembled inbound message.
- *
- * Input (message + the RFC 7692 00 00 ff ff marker), output, and the inflate tables are live
- * together. The parser closes 1009 before a message exceeds WS_FRAME_SIZE, which bounds the input.
- */
-#define PROTOCORE_PLAINTEXT_WORK_WS_RECV (WS_FRAME_SIZE + 4 + WS_FRAME_SIZE + INFLATE_SCRATCH_SIZE)
-#else
-#define PROTOCORE_PLAINTEXT_WORK_WS_SEND 0
-#define PROTOCORE_PLAINTEXT_WORK_WS_RECV 0
 #endif
 
 // ---------------------------------------------------------------------------

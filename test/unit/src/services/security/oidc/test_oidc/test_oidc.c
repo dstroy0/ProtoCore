@@ -808,8 +808,7 @@ static size_t plain_room_less(size_t keep)
 void test_an_alg_compare_with_no_room_fails_closed(void)
 {
     const MinimumSecurityGuard *const plain = protocore_plain_guard();
-    void *const hog =
-        plain->temporary_buf_alloc(plain_room_less(PROTOCORE_PLAINTEXT_WORK_OIDC), protocore_plain_owner());
+    void *const hog = plain->temporary_buf_alloc(plain_room_less(PROTOCORE_OIDC_DECODE_LEN), protocore_plain_owner());
     TEST_ASSERT_NOT_NULL(hog);
     const protocore_oidc_result result = verify_a2(RFC7515_A2, "joe", NULL, BEFORE_EXP);
     plain->buf_release(hog, protocore_plain_owner());

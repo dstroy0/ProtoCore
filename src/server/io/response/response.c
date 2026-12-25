@@ -341,7 +341,7 @@ embed_bool protocore_resp_needs_http11(uint8_t slot_id)
 // the pump sends it over the next loops, and then gives it back.
 static uint8_t *body_cell(size_t len)
 {
-    return (uint8_t *)protocore_plain_guard()->persistent_buf_alloc(len, protocore_plain_owner());
+    return (uint8_t *)protocore_plain_body_alloc(len);
 }
 
 // Give the client a whole answer: the head in @p header, and its body. The buffer has RESP_HDR_BUF_SIZE octets. The

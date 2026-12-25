@@ -325,8 +325,10 @@ void protocore_ws_send_frame(uint8_t *work)
     // bounds what the compressor accepts. Thus the borrow below has a compile-time worst case, and cannot fail.
     //
     // A longer message goes out uncompressed, and the RSV1 flag of each message makes that legal.
-    EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_WS_SEND <= PROTOCORE_PLAINTEXT_ARENA_SIZE,
-                        "WS deflate scratch exceeds the arena");
+    EMBED_STATIC_ASSERT(DEFLATE_SCRATCH_SIZE + PROTOCORE_WS_DEFLATE_MAX + (PROTOCORE_WS_DEFLATE_MAX / 8u) + 16u +
+                                (2u * PROTOCORE_CELL_COST) <=
+                            PROTOCORE_PLAIN_WORK_WS_SEND,
+                        "PROTOCORE_PLAIN_WORK_WS_SEND must cover the compressor of one message");
     // `payload` below points at the compressed buffer, and the emit calls at the end of this function
     // read it. Thus the borrow spans the whole function, and each exit releases it. The function
     // releases the compressor scratch when the compressor returns.
@@ -485,8 +487,9 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
         {
             // The parser closes 1009 before msg_len passes WS_FRAME_SIZE. Thus all three borrows have a bound, and
             // cannot fail.
-            EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_WS_RECV <= PROTOCORE_PLAINTEXT_ARENA_SIZE,
-                                "WS inflate scratch exceeds the arena");
+            EMBED_STATIC_ASSERT((2u * WS_FRAME_SIZE) + 4u + INFLATE_SCRATCH_SIZE + (3u * PROTOCORE_CELL_COST) <=
+                                    PROTOCORE_PLAIN_WORK_WS_RECV,
+                                "PROTOCORE_PLAIN_WORK_WS_RECV must cover the decompressor of one message");
             size_t comp_len = ws->msg_len;
             uint8_t *in =
                 (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(comp_len + 4, protocore_plain_owner());

@@ -42,9 +42,10 @@ typedef struct
 #define OIDC_JWK_E_LEN 8u
 #define OIDC_FIND_WORK (OIDC_JWK_B64_LEN + OIDC_JWK_N_LEN + OIDC_JWK_E_LEN + PROTOCORE_OIDC_KID_LEN)
 
-EMBED_STATIC_ASSERT(OIDC_FIND_WORK <= PROTOCORE_PLAINTEXT_WORK_OIDC,
-                    "the cell of a JWK Set find exceeds the OIDC scratch");
-EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_OIDC <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "OIDC scratch exceeds the arena");
+// A string of the payload decodes under the decoded parts. The search of the key set runs alone.
+#define OIDC_NEST (PROTOCORE_OIDC_DECODE_LEN + PROTOCORE_OIDC_MAX_LEN + 1u + (2u * PROTOCORE_CELL_COST))
+EMBED_STATIC_ASSERT(OIDC_NEST <= PROTOCORE_PLAIN_WORK_OIDC && OIDC_FIND_WORK <= PROTOCORE_OIDC_DECODE_LEN,
+                    "PROTOCORE_PLAIN_WORK_OIDC must cover the deepest nest of a token check");
 
 // The longest member name that this module looks for, with its terminator.
 #define OIDC_NAME_MAX 8u
@@ -867,7 +868,7 @@ static protocore_oidc_result verify_parts(const uint8_t *work, const OidcCompact
 }
 
 // OIDC Core sec 3.1.3.7 against the key already in ns->key.rsa. The four decode buffers come from one temporary cell
-// of PROTOCORE_PLAINTEXT_WORK_OIDC at fixed offsets, because they are live together. The call gives the cell back
+// of PROTOCORE_OIDC_DECODE_LEN at fixed offsets, because they are live together. The call gives the cell back
 // before it returns. A pool with no room fails closed.
 void protocore_oidc_verify_with_key(const uint8_t *work)
 {
@@ -881,7 +882,7 @@ void protocore_oidc_verify_with_key(const uint8_t *work)
         return;
     }
     uint8_t *const decode =
-        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_PLAINTEXT_WORK_OIDC, protocore_plain_owner());
+        (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_OIDC_DECODE_LEN, protocore_plain_owner());
     if (!decode)
     {
         return;
