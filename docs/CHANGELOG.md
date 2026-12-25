@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`c4c9c15`](https://github.com/dstroy0/ProtoCore/commit/c4c9c155e68df92a09e435c94eea8abd1edcb142))
+- update CHANGELOG.md [skip ci] ([`f09c400`](https://github.com/dstroy0/ProtoCore/commit/f09c400ae48624d021f7dea2e27212e681d17c99))
 - update CHANGELOG.md [skip ci] ([`bd849ed`](https://github.com/dstroy0/ProtoCore/commit/bd849edee8b754d8f4b8ac56199ff7bebcd1976a))
 - update test report + coverage [skip ci] ([`4f7b377`](https://github.com/dstroy0/ProtoCore/commit/4f7b3773346e5a836dcd66025b9b92dd096a7d3a))
 - update CHANGELOG.md [skip ci] ([`88fca98`](https://github.com/dstroy0/ProtoCore/commit/88fca988deafa15a3d382c71fa3b2c13eb0ab3ab))
@@ -56,6 +58,18 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Two generators and two test files name the header of the widths that the tree has. ([`7083fcc`](https://github.com/dstroy0/ProtoCore/commit/7083fcc194fbbe51f7bdde528bcddb57443f8ca3))
+- The SSH cases reach each branch of the receive, compression and login code. ([`b3ac07a`](https://github.com/dstroy0/ProtoCore/commit/b3ac07a9ea37412fd1fadf80e9c44cd057f63780))
+- The network stack is the idemIP of 2026-12-24, with the settings of a host. ([`e7f81a8`](https://github.com/dstroy0/ProtoCore/commit/e7f81a8419bc6f4a50a4e24f3010b7692ca55318))
+- The plaintext arena is the sum of what each module takes from it, and a body never takes that room. ([`a8a8492`](https://github.com/dstroy0/ProtoCore/commit/a8a84924c15b59951ce7044cf63439246794b9ec))
+- The end of an SSH connection sets each octet of it to zero, in the client and in the server. ([`2ec63b5`](https://github.com/dstroy0/ProtoCore/commit/2ec63b5bbda2d61b392c251a20a5206084f33567))
+- Each comment of src/ names a file of the repository, and a CI check proves it. ([`97175af`](https://github.com/dstroy0/ProtoCore/commit/97175af3f65fd5c455cfe72c88f9ed329831ff0f))
+- SSH processes each packet of RFC 4253 sec 6.1, and data on the way at a key exchange does not end the connection. ([`0f50982`](https://github.com/dstroy0/ProtoCore/commit/0f5098289ef8bdbd5c90888a0783d12fb465a249))
+- Each PSRAM flag places its pool, and each TLS, QUIC and HTTP/2 connection has its memory one time. ([`8836e8f`](https://github.com/dstroy0/ProtoCore/commit/8836e8fa609e3dbeb0d71a7bd35fd0cd3aee308a))
+- A file route and a WebDAV mount read and write the store that they name. ([`0e78330`](https://github.com/dstroy0/ProtoCore/commit/0e78330ee1338ea69bb37654169ae5897b537eb1))
+- SFTP, SSH login, base64url, JWT, Digest, DNS names, Modbus and the ECN bits obey their standards. ([`b8ef2a6`](https://github.com/dstroy0/ProtoCore/commit/b8ef2a666ed1714313c531248c09aae29fcd5333))
+- An SSH port forward resolves and connects with no wait in the worker, and a remote forward obeys its bind address and port. ([`02f2d59`](https://github.com/dstroy0/ProtoCore/commit/02f2d59de03dce8b0a6b1cb510fe5a55872f2eb7))
+- The DNS client and the IPv6 Neighbor Discovery of idemIP run in the port, and each DNS answer must match its question. ([`403e3da`](https://github.com/dstroy0/ProtoCore/commit/403e3da8646de5a6b9fcfcfbdf61bc1b6b8c8ff8))
 - MTConnect writes nothing for a text that is NULL, and the README has the new headers. ([`919582e`](https://github.com/dstroy0/ProtoCore/commit/919582e0eadc8cfca9968231356c9e97ba8b0205))
 - idemIP gives each MLD Query to the group table, and the port does not do it again. ([`7a00078`](https://github.com/dstroy0/ProtoCore/commit/7a00078d89749ca7667e345ea265500df19e2ead))
 - idemIP opens, sends and closes each TCP connection, and the port has only the storage of the data to send. ([`f6e1909`](https://github.com/dstroy0/ProtoCore/commit/f6e190963eaa7bc1dd98d0781b4f972dca45caf5))
@@ -209,6 +223,8 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`0d1448e`](https://github.com/dstroy0/ProtoCore/commit/0d1448e2336bd926d17eaca331cd87e1d1a12175))
+- update the ESP32 build footprint table [skip ci] ([`49740d9`](https://github.com/dstroy0/ProtoCore/commit/49740d94fd30a39982912cba654c860fed4cf2ae))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`59bba1b`](https://github.com/dstroy0/ProtoCore/commit/59bba1b11407eff0d61610748ee1ac1d05a3af52))
 - update the ESP32 build footprint table [skip ci] ([`3ea0dd2`](https://github.com/dstroy0/ProtoCore/commit/3ea0dd231a1cf6538b15bcbc7d41eaf7b5efed52))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`dfc464a`](https://github.com/dstroy0/ProtoCore/commit/dfc464a5589d5e7904f90ab9a74f362086708e24))
