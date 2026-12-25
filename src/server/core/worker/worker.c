@@ -97,6 +97,8 @@ embed_bool protocore_worker_is_bound(int id)
 // at the top of a cellblock and goes down. Thus a size that is not a whole number of words misaligns each temporary
 // cell. A die with strict alignment then faults at the atomic store to the owner word of the cell.
 #define PROTOCORE_ARENA_BYTES(sum_) ((((size_t)(sum_) + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
+EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_ARENA_SIZE >= PROTOCORE_WORKER_COUNT * PROTOCORE_PLAINTEXT_SCRATCH,
+                    "PROTOCORE_PLAINTEXT_ARENA_SIZE must hold PROTOCORE_PLAINTEXT_SCRATCH for each worker");
 PROTOCORE_POOL_STORAGE(ghost_plain, PROTOCORE_ARENA_BYTES(PROTOCORE_PLAINTEXT_ARENA_SIZE));
 PROTOCORE_POOL_STORAGE(ghost_secure, PROTOCORE_ARENA_BYTES(PROTOCORE_SECURE_ARENA_SIZE));
 LocusCarcerum(ghost_site, MMGR_MINIMUM_SECURITY(ghost_plain), MMGR_MAXIMUM_SECURITY(ghost_secure));
@@ -157,6 +159,19 @@ void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t
         mmgr_buf_zero(p, n);
     }
     return p;
+}
+
+void *protocore_plain_body_alloc(size_t n)
+{
+    const MinimumSecurityGuard *const guard = protocore_plain_guard();
+    const size_t workers = guard == &ghost_site.ghost_plain ? PROTOCORE_WORKER_COUNT : 1u;
+    const size_t reserve = (workers * PROTOCORE_PLAINTEXT_SCRATCH) + PROTOCORE_CELL_COST;
+    const size_t free_octets = guard->buf_available();
+    if (free_octets < reserve || n > free_octets - reserve)
+    {
+        return NULL;
+    }
+    return guard->persistent_buf_alloc(n, protocore_plain_owner());
 }
 
 void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n)

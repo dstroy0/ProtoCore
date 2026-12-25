@@ -5,7 +5,7 @@
 CMakeLists.txt	18
 cmake/ProtoCoreModule.cmake	30
 cmake/ProtoCoreSuite.cmake	19
-docs/ARCHITECTURE.md	31
+docs/ARCHITECTURE.md	30
 docs/AUDIT.md	1
 docs/SECURITY.md	2
 docs/SONARQUBE.md	1

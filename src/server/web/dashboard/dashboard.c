@@ -27,6 +27,10 @@ EMBED_BEGIN_DECLS
 
 // The octets of the key of one control message, with its terminator.
 #define DASHBOARD_CONTROL_KEY_LEN 32u
+EMBED_STATIC_ASSERT(DASHBOARD_CONTROL_KEY_LEN + PROTOCORE_DASHBOARD_JSON_BUF + MAX_PATH_LEN +
+                            (3u * PROTOCORE_CELL_COST) <=
+                        PROTOCORE_PLAIN_WORK_DASHBOARD,
+                    "PROTOCORE_PLAIN_WORK_DASHBOARD must cover a control message that publishes");
 
 // All dashboard state, in one instance with internal linkage. It has the widget table, the value of each widget, and
 // the inbound-control callback. Thus the state has one named owner, and no other translation unit can reach it.

@@ -240,6 +240,8 @@ void protocore_edge_cache_header_list(const uint8_t *work)
 
 // The octets of the Cache-Control lines of one answer, joined to one list, with the NUL.
 #define EDGE_CONTROL_LIST_CAP 128u
+EMBED_STATIC_ASSERT(EDGE_CONTROL_LIST_CAP + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_EDGE_CACHE,
+                    "PROTOCORE_PLAIN_WORK_EDGE_CACHE must cover the Cache-Control list");
 
 // Read the Cache-Control of an answer. The member ok is true where the answer has the field. A field that does not fit
 // the cell can hold a directive that nobody reads. Thus it counts as no-store, and so does a pool with no cell.

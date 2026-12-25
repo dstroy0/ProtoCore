@@ -795,7 +795,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7353 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7354 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -83459,7 +83459,7 @@ A full directory of all **7353 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_worker_arena (2 tests)</b></summary>
+<summary><b>test_worker_arena (3 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_temporary_borrow_of_the_secure_arena_is_word_aligned</b> &mdash; <i>Explicit cast reads the address as an integer for the test of its low bits</i></summary>
@@ -83477,6 +83477,21 @@ A full directory of all **7353 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert not null (borrow)`
       * `Assert equal uint (0u, (uintptr_t)borrow % MMGR_CARCER_ALIGN)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_body_leaves_the_scratch_free</b> &mdash; <i>One word less than the most, because a cell has a whole number of words</i></summary>
+
+    * **Objective**: One word less than the most, because a cell has a whole number of words
+    * **Assertions**:
+      * `TEST_ASSERT_GREATER_THAN_size_t(PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_CELL_COST, whole);`
+      * `Assert null (protocore_plain_body_alloc(most + 1u))`
+      * `Assert null (protocore_plain_body_alloc(SIZE_MAX))`
+      * `TEST_ASSERT_EQUAL_size_t(whole, plain->buf_available());`
+      * `Assert not null (body)`
+      * `TEST_ASSERT_GREATER_OR_EQUAL_size_t(PROTOCORE_PLAINTEXT_SCRATCH, plain->buf_available());`
+      * `Assert not null (borrow)`
+      * `Assert null (protocore_plain_body_alloc(1u))`
   </details>
 
 </details>

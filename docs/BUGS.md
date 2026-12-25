@@ -917,10 +917,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `PROTOCORE_PLAINTEXT_ARENA_SIZE` is a chosen number, and not a sum. Thus no proof covers concurrent borrows
 
-- **Status:** PARTIALLY FIXED 2026-12-25. The arena is `PROTOCORE_PLAINTEXT_SCRATCH` and 256 bytes, and it has no memory
-  of a connection. `PROTOCORE_PLAINTEXT_WORK_SSH` is the sum of the memory that one SSH dispatch takes at a time. A static assert
-  proves that the scratch holds it, and thus a board profile with too little scratch stops the build. OPEN: the
-  WebSocket, OIDC and dashboard code has a proof for each term alone, and none for the sum.
+- **Status:** FIXED 2026-12-25.
 - **Symptom:** `protocore_config.h:6477` sets `PROTOCORE_PLAINTEXT_ARENA_SIZE` to 8192. The plaintext
   work terms have a sum of **15,011 B**. Each module header asserts only that its own term fits the
   arena alone. Thus no proof shows that a borrow fits beside a second, concurrent borrow. The live consequence:
@@ -933,8 +930,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   gap, seen from the other direction.
 - **No check can find it:** an assert that a term fits alone passes for each term. It passes at each
   arena size down to the largest single term.
-- **Fix:** not written. Derive the plaintext arena from its terms, as the secure arena is. That makes
-  both of the above into build failures.
+- **Fix:** `PROTOCORE_PLAINTEXT_SCRATCH` is the sum of one `PROTOCORE_PLAIN_WORK_*` term for each module, and no
+  board sets it. A static assert in each module proves its term against its code. The arena is the scratch
+  of each worker and `PROTOCORE_PLAINTEXT_BODY_ROOM`. A body that waits for its connection takes only that room.
 - **Filed halves:** `git_project/audit/resource/mmgr_shared_primitives.md` (the absent derivation, and
   the 15,011 B sum), `network_drivers_ssh_security_codec.md` (the 8,760 B borrow and the term with no
   reader).
@@ -1923,7 +1921,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## `PROTOCORE_PLAINTEXT_ARENA_SIZE` is guessed twelve times, and scaled by the wrong quantity
 
-- **Status:** PARTIALLY FIXED 2026-12-25. The entry above on this arena has the state.
+- **Status:** FIXED 2026-12-25.
 - **Symptom:** the arena size is an `#ifndef` default in `protocore_config.h:6469` (8192). It is also a
   default in all eleven `src/ports/board_profiles/esp/*_defaults.h`. The RAM of the die scales it:
   c2/c61/h2/h21/s2 8192, c3/c5/c6/h4 10240, s3/s31 12288 and p4 16384.
@@ -1937,10 +1935,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   each one against the arena alone. The arena does not come from them.
 - **The consequence now has no signal.** A borrow past the guess returns NULL, and the call site goes
   on to a degraded path (WebSocket sends with no compression). Thus no peer, log line or test shows it.
-- **Fix:** not written. The arena becomes the maximum of the stated `PROTOCORE_PLAINTEXT_WORK_*` terms.
-  It takes the maximum and not the sum, because the arena goes back to empty on each dispatch. `protocore_config.h`
-  takes it, because that is the only file that sees all of them. Then the eleven board profile
-  default values go, and no call can reach the NULL return of `protocore_plaintext_alloc`.
+- **Fix:** the arena comes from the terms of the features in the build. It takes the sum and not the maximum, because a
+  callback of the application can call one module from inside another. The board profiles set only the room of the
+  bodies.
 
 ## The DNS resolve stops its task until the answer comes
 

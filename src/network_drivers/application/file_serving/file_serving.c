@@ -164,6 +164,8 @@ typedef struct
     char date[PROTOCORE_HTTP_DATE_MAX]; ///< its time of change
     char lines[RESP_HDR_BUF_SIZE];      ///< the head of the answer
 } FileTexts;
+EMBED_STATIC_ASSERT(MAX_PATH_LEN + sizeof(FileTexts) + (2u * PROTOCORE_CELL_COST) <= PROTOCORE_PLAIN_WORK_FILE,
+                    "PROTOCORE_PLAIN_WORK_FILE must cover the path and the texts of an answer");
 
 // The entries that this file calls before their definitions.
 void protocore_file_serving_file_send_pump(const uint8_t *work);

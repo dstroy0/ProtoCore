@@ -117,6 +117,15 @@ const CellOwner *protocore_secure_owner(void);
  */
 void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t n);
 
+/**
+ * @brief A cell of @p n octets for a body that stays after the call, or NULL when the arena has no room for it.
+ *
+ * The cell is on the persistent end of the plaintext arena of the caller. The call leaves PROTOCORE_PLAINTEXT_SCRATCH
+ * free for each worker that borrows from that arena. Thus a body never takes the octets of a temporary borrow. The
+ * caller releases the cell through the plaintext guard.
+ */
+void *protocore_plain_body_alloc(size_t n);
+
 /** @brief @p n persistent key-material bytes from the cellblock of a module, zeroed, or NULL if it is full. */
 void *protocore_secure_persist_from(const MaxSecurityGuard *cellblock, size_t n);
 

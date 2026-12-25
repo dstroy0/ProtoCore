@@ -40,6 +40,9 @@ EMBED_BEGIN_DECLS
 #define JWT_MAC_WORK (PROTOCORE_HMAC_SHA256_BORROW + PROTOCORE_HMAC_SHA256_LEN + JWT_SIG_B64_CAP)
 EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_JWT >= JWT_MAC_WORK,
                     "PROTOCORE_SECURE_WORK_JWT must cover the MAC check: raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_JWT_MAX_LEN + JWT_JOSE_HDR_CAP + JWT_ALG_CAP + (2u * PROTOCORE_CELL_COST) <=
+                        PROTOCORE_PLAIN_WORK_JWT,
+                    "PROTOCORE_PLAIN_WORK_JWT must cover the claims and the header of a token");
 
 /**
  * @brief RFC 7515 sec 7.1: the three segments of a compact serialization, and the signing input.

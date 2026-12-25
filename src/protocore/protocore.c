@@ -816,16 +816,16 @@ static const mmgr_field DIAG_DOC[] = {
 };
 
 // Worst case: every flag rendering as the longer "false", every size at a uint32_t's ten digits.
-#define PROTOCORE_PLAINTEXT_WORK_DIAG 975
-EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_DIAG <= PROTOCORE_PLAINTEXT_ARENA_SIZE, "diag document exceeds the arena");
+#define PROTOCORE_DIAG_DOC_LEN 975u
+EMBED_STATIC_ASSERT(PROTOCORE_DIAG_DOC_LEN + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_DIAG,
+                    "PROTOCORE_PLAIN_WORK_DIAG must cover the document of diag()");
 
 void diag(uint8_t slot_id)
 {
     // Every exit releases the cell, because the document is transient.
-    char *doc =
-        (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_PLAINTEXT_WORK_DIAG, protocore_plain_owner());
+    char *doc = (char *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_DIAG_DOC_LEN, protocore_plain_owner());
     if (doc == NULL ||
-        EMBED_CALL(numer.build, NumerosCfg, .out = doc, .cap = PROTOCORE_PLAINTEXT_WORK_DIAG, .spec = DIAG_DOC,
+        EMBED_CALL(numer.build, NumerosCfg, .out = doc, .cap = PROTOCORE_DIAG_DOC_LEN, .spec = DIAG_DOC,
                    .vals = (const mmgr_fval[]){MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_WEBSOCKET]),
                                                MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_SSE]),
                                                MMGR_VSTR(PROTOCORE_DIAG_BOOL[!!PROTOCORE_ENABLE_MULTIPART]),

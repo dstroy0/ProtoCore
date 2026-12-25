@@ -337,14 +337,14 @@ an access layer that builds that one mechanism over its own storage, with a size
 fixed at compile time. It decides who can reach it. `server/core/worker` is the only module in
 `src/` that names `LocusCarcerum`.
 
-|                    | plaintext (`plain`)                 | secure (`secure`)                                              |
-| ------------------ | ----------------------------------- | -------------------------------------------------------------- |
-| holds              | anything whose bytes are not secret | key material only                                              |
-| hand-out           | uninitialized                       | uninitialized                                                  |
-| reclaim            | release the cell                    | **wipe, then** release the cell                                |
-| who reclaims       | the borrower, one release per cell  | the borrower, one release per cell                             |
-| long-lived storage | the persistent tier                 | `secure.persist_span()`, the persistent tier                   |
-| per-slot size      | `PROTOCORE_PLAINTEXT_ARENA_SIZE`    | `PROTOCORE_SECURE_ARENA_SIZE`, derived from the enabled crypto |
+|                    | plaintext (`plain`)                                                                                                 | secure (`secure`)                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| holds              | anything whose bytes are not secret                                                                                 | key material only                                              |
+| hand-out           | uninitialized                                                                                                       | uninitialized                                                  |
+| reclaim            | release the cell                                                                                                    | **wipe, then** release the cell                                |
+| who reclaims       | the borrower, one release per cell                                                                                  | the borrower, one release per cell                             |
+| long-lived storage | the persistent tier                                                                                                 | `secure.persist_span()`, the persistent tier                   |
+| size               | `PROTOCORE_PLAINTEXT_ARENA_SIZE`, the sum of the `PROTOCORE_PLAIN_WORK_*` terms and `PROTOCORE_PLAINTEXT_BODY_ROOM` | `PROTOCORE_SECURE_ARENA_SIZE`, derived from the enabled crypto |
 
 Only one thing selects the pool: whether the contents are secret. Lifetime is not the axis,
 because the plaintext pool and the secure pool each carry borrow cells of long and of short life. These are plaintext:

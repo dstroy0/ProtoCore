@@ -27,6 +27,8 @@ EMBED_BEGIN_DECLS
 
 // The bytes of the text of a uint64: 20 decimal digits at most, and the terminator.
 #define WAMP_U64_TEXT 21u
+EMBED_STATIC_ASSERT(WAMP_U64_TEXT + PROTOCORE_CELL_COST <= PROTOCORE_PLAIN_WORK_WAMP,
+                    "PROTOCORE_PLAIN_WORK_WAMP must cover the digits of an integer");
 
 // Emit a uint64 as a JSON number. The digits go in a borrow from the temporary tier, which the call gives back before
 // it returns. A refused borrow fails the writer, as a full buffer does.
