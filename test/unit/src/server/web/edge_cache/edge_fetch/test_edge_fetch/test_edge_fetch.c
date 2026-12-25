@@ -4,7 +4,6 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "server/web/edge_cache/edge_fetch/edge_fetch.h"
-#include <stdint.h>
 
 #include <unity.h>
 

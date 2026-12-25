@@ -1,4 +1,4 @@
-/* ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+/* ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
  * SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
  */
 /**
@@ -13,8 +13,8 @@
  *       could only be built inside that repository.
  */
 
-#include <stddef.h>
-#include <stdint.h>
+typedef __SIZE_TYPE__ size_t;
+typedef __UINT32_TYPE__ uint32_t;
 
 /**
  * @brief Counts matching 32 bit words, written so a vector target has something to widen.

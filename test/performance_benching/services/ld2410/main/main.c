@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HLK-LD2410 24 GHz mmWave radar codec (server/peripherals/ld2410):
@@ -25,10 +25,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/peripherals/ld2410/ld2410.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // A basic (target) report frame: moving target, moving 250cm/80, static 300cm/40, detect 250cm.
 static const uint8_t BASIC[] = {
@@ -65,9 +61,9 @@ static const uint8_t MAC_ACK[] = {0xFD, 0xFC, 0xFB, 0xFA, 0x0A, 0x00, 0xA5, 0x01
 // Drive the byte-by-byte stream reassembler over a whole frame. Returns true if it completed one.
 // protocore_ld2410_stream_push resets the stream itself on completion. Thus feeding a frame repeatedly is
 // safe. Kept out-of-line so the loop body is a single expression for DBENCH_BULK.
-static bool feed_frame(Ld2410Stream *s, const uint8_t *f, size_t n, Ld2410Report *out)
+static embed_bool feed_frame(Ld2410Stream *s, const uint8_t *f, size_t n, Ld2410Report *out)
 {
-    bool got = false;
+    embed_bool got = EMBED_FALSE;
     for (size_t i = 0; i < n; i++)
     {
         Ld2410.stream_push_args.s = s;
@@ -76,7 +72,7 @@ static bool feed_frame(Ld2410Stream *s, const uint8_t *f, size_t n, Ld2410Report
         Ld2410.stream_push(protocore_ld2410_span());
         if (Ld2410.ok)
         {
-            got = true;
+            got = EMBED_TRUE;
         }
     }
     return got;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Render the mock's UDP send log as a libpcap capture.
@@ -22,7 +22,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "protocore_config.h" // must be complete before pcap.h is reached
 #include "shared/pcap/pcap.h" // PROTOCORE_DLT_RAW, the global and record headers
-#include <stdint.h>
 
 #include "protocore_net_host.h" // the log this renders
 

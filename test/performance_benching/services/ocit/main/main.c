@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OCIT-Outstations message codec (services/transportation/ocit): building an
@@ -18,10 +18,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/transportation/ocit/ocit.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -44,7 +40,7 @@ void dbench_run(void)
         DBENCH_BANNER("ocit");
         volatile size_t sinkn = 0;
         volatile uint16_t sink16 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         DBENCH_OP("protocore_ocit_build SET u32", 200000,
                   sinkn += protocore_ocit_build(OCIT_MSG_SET, 0x0102, 0x0003, OCIT_TYPE_UINT32, val32, sizeof(val32),

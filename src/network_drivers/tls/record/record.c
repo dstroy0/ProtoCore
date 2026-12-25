@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -41,23 +41,24 @@ static void build_nonce(TlsRecordKeys *keys)
 // The two record suites, and the four places where they differ: the key length, the keyed context, the
 // seal and the open. All other parts of a record are the same for both: the header, the nonce, the
 // padding and the inner type. Thus only this code reads the suite.
-static_assert(PROTOCORE_AES128GCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW &&
-                  PROTOCORE_AESGCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW,
-              "PROTOCORE_TLS_RECORD_AEAD_BORROW must cover both record AEAD contexts - raise it in "
-              "protocore_config.h");
-static_assert(PROTOCORE_AES128GCM_IV_LEN == PROTOCORE_TLS_RECORD_IV_LEN &&
-                  PROTOCORE_AESGCM_IV_LEN == PROTOCORE_TLS_RECORD_IV_LEN,
-              "both record AEADs must take the same 12-octet nonce the sec 5.3 construction builds");
-static_assert(PROTOCORE_AES128GCM_TAG_LEN == PROTOCORE_AESGCM_TAG_LEN,
-              "both record AEADs must produce the same tag length the record body is sized on");
+EMBED_STATIC_ASSERT(PROTOCORE_AES128GCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW &&
+                        PROTOCORE_AESGCM_BORROW <= PROTOCORE_TLS_RECORD_AEAD_BORROW,
+                    "PROTOCORE_TLS_RECORD_AEAD_BORROW must cover both record AEAD contexts - raise it in "
+                    "protocore_config.h");
+EMBED_STATIC_ASSERT(PROTOCORE_AES128GCM_IV_LEN == PROTOCORE_TLS_RECORD_IV_LEN &&
+                        PROTOCORE_AESGCM_IV_LEN == PROTOCORE_TLS_RECORD_IV_LEN,
+                    "both record AEADs must take the same 12-octet nonce the sec 5.3 construction builds");
+EMBED_STATIC_ASSERT(PROTOCORE_AES128GCM_TAG_LEN == PROTOCORE_AESGCM_TAG_LEN,
+                    "both record AEADs must produce the same tag length the record body is sized on");
 // The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. The key derivation takes the key of
 // the suite and the work bytes of HKDF-SHA384 from the temporary end, and releases both before it returns.
-static_assert(PROTOCORE_SECURE_WORK_TLS_RECORD >= (PROTOCORE_AESGCM_KEY_LEN > PROTOCORE_AES128GCM_KEY_LEN
-                                                       ? (size_t)PROTOCORE_AESGCM_KEY_LEN
-                                                       : (size_t)PROTOCORE_AES128GCM_KEY_LEN) +
-                                                      (size_t)PROTOCORE_HKDF_SHA384_BORROW,
-              "PROTOCORE_SECURE_WORK_TLS_RECORD must cover the key and the HKDF-SHA384 bytes of one key derivation: "
-              "raise it in protocore_config.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_SECURE_WORK_TLS_RECORD >= (PROTOCORE_AESGCM_KEY_LEN > PROTOCORE_AES128GCM_KEY_LEN
+                                             ? (size_t)PROTOCORE_AESGCM_KEY_LEN
+                                             : (size_t)PROTOCORE_AES128GCM_KEY_LEN) +
+                                            (size_t)PROTOCORE_HKDF_SHA384_BORROW,
+    "PROTOCORE_SECURE_WORK_TLS_RECORD must cover the key and the HKDF-SHA384 bytes of one key derivation: "
+    "raise it in protocore_config.h");
 
 // Whether the suite's key schedule and transcript run on SHA-384 (RFC 8446 sec 7.1).
 embed_bool protocore_tls_cipher_is384(TlsCipher c)

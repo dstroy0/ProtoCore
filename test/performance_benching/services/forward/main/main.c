@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the interface forwarding plane (services/net/forward), the v5
@@ -33,28 +33,24 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/network/forward/forward.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // --- egress stubs (no hardware; same shape as the host test's cap_send) ----------------------
 static volatile uint32_t g_egress_bytes = 0;
 
 // Accepts and counts. Used wherever the decision cost, not the copy cost, is what is timed.
-static bool sink_send(uint8_t, const uint8_t *, uint16_t len, void *)
+static embed_bool sink_send(uint8_t, const uint8_t *, uint16_t len, void *)
 {
     g_egress_bytes += len;
-    return true;
+    return EMBED_TRUE;
 }
 
 static uint8_t g_stage[1600];
 
 // Accepts and stages the frame (stand-in for handing bytes to an egress DMA descriptor).
-static bool stage_send(uint8_t, const uint8_t *d, uint16_t len, void *)
+static embed_bool stage_send(uint8_t, const uint8_t *d, uint16_t len, void *)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (g_stage), .src = (d),
                .bytes = ((len > sizeof(g_stage)) ? sizeof(g_stage) : len));
-    return true;
+    return EMBED_TRUE;
 }
 
 #if PROTOCORE_FWD_INSPECT

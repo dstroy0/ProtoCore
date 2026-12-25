@@ -71,13 +71,13 @@
 /** @brief The longest signature of the two sets. */
 #define PQ_SIGNER_SIG_MAX PQ_SIGNER_SLHDSA_SIG_BYTES
 
-static_assert(PQ_SIGNER_MLDSA_SIG_BYTES <= PQ_SIGNER_SIG_MAX, "the ML-DSA-65 signature must fit a reply cell");
-static_assert(PQ_SIGNER_SLHDSA_N <= PQ_SIGNER_RANDOM_BYTES, "opt_rand of SLH-DSA must fit the random cell");
-static_assert(PQ_SIGNER_SEED_BYTES == PROTOCORE_MLDSA_SEED_BYTES + 3u * PQ_SIGNER_SLHDSA_N,
-              "the seeds are xi of ML-DSA, then SK.seed, SK.prf and PK.seed of SLH-DSA");
-static_assert(BODY_BUF_SIZE >= PQ_SIGNER_SLHDSA_PK_BYTES + PQ_SIGNER_SLHDSA_SIG_BYTES + 256u,
-              "a verify body of SLH-DSA holds the key, the signature and a message: set BODY_BUF_SIZE to 18432");
-static_assert(MAX_CONNS == 1, "PostQuantumSigner has one reply cellblock for one connection: set MAX_CONNS to 1");
+EMBED_STATIC_ASSERT(PQ_SIGNER_MLDSA_SIG_BYTES <= PQ_SIGNER_SIG_MAX, "the ML-DSA-65 signature must fit a reply cell");
+EMBED_STATIC_ASSERT(PQ_SIGNER_SLHDSA_N <= PQ_SIGNER_RANDOM_BYTES, "opt_rand of SLH-DSA must fit the random cell");
+EMBED_STATIC_ASSERT(PQ_SIGNER_SEED_BYTES == PROTOCORE_MLDSA_SEED_BYTES + 3u * PQ_SIGNER_SLHDSA_N,
+                    "the seeds are xi of ML-DSA, then SK.seed, SK.prf and PK.seed of SLH-DSA");
+EMBED_STATIC_ASSERT(BODY_BUF_SIZE >= PQ_SIGNER_SLHDSA_PK_BYTES + PQ_SIGNER_SLHDSA_SIG_BYTES + 256u,
+                    "a verify body of SLH-DSA holds the key, the signature and a message: set BODY_BUF_SIZE to 18432");
+EMBED_STATIC_ASSERT(MAX_CONNS == 1, "PostQuantumSigner has one reply cellblock for one connection: set MAX_CONNS to 1");
 
 /** @brief The cellblocks of the signer. Each cell costs PROTOCORE_CELL_COST, and PROTOCORE_CELLBLOCK_BYTES adds it. */
 #define PQ_SIGNER_SECRET_BYTES                                                                                         \

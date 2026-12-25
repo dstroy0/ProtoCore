@@ -2505,7 +2505,7 @@ void test_dedup_two_clients_with_one_message_id(void)
     static const char *const CLIENTS[3] = {"10.0.0.1", "10.0.0.2", "10.0.0.2"};
     static const uint16_t PORTS[3] = {5683u, 5683u, 5684u};
     static const uint8_t ANSWERS[3][2] = {{1, 1}, {2, 2}, {3, 3}};
-    static_assert(PROTOCORE_COAP_DEDUP_ENTRIES >= 3, "each client needs an entry");
+    EMBED_STATIC_ASSERT(PROTOCORE_COAP_DEDUP_ENTRIES >= 3, "each client needs an entry");
     Clock.src.fn = mock_clock;
     Clock.src.ticks_per_second = 1000;
     Clock.set_ms(Clock.internal);

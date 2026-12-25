@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA Robotics companion model (services/opcua/models/robotics). It times
@@ -11,10 +11,6 @@
 #include "services/opcua/models/robotics/robotics.h"
 #include "services/opcua/opcua.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static RoboticsMotionDeviceSystem g_mds;
 
 void dbench_run(void)
@@ -26,8 +22,8 @@ void dbench_run(void)
     g_mds.device.product_code = "AR6-STD";
     g_mds.device.serial_number = "SN-R-0007";
     g_mds.device.category = ROBOTICS_CAT_ARTICULATED_ROBOT;
-    g_mds.device.on_path = true;
-    g_mds.device.in_control = true;
+    g_mds.device.on_path = EMBED_TRUE;
+    g_mds.device.in_control = EMBED_TRUE;
     g_mds.device.speed_override = 75.0;
     g_mds.device.axis_count = 3;
     g_mds.device.axes[0].actual_position = 10.5;
@@ -38,7 +34,7 @@ void dbench_run(void)
     g_mds.controller.manufacturer = "Acme Controls";
     g_mds.controller.sw_revision = "4.2.0";
     g_mds.safety.operational_mode = ROBOTICS_MODE_AUTOMATIC;
-    g_mds.safety.protective_stop = true;
+    g_mds.safety.protective_stop = EMBED_TRUE;
     // Install and not bind: the resolvers answer the handler contract of the server. Thus the bench reaches them the
     // way the server reaches them.
     Robotics.install(protocore_robotics_span(), &g_mds);

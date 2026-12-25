@@ -29,7 +29,6 @@
 #include "server/core/worker/worker.h"
 #include "test/core_setup/hal/host/host_peer.h"
 #include <Arduino.h> // set_millis(): move the clock past the handshake deadline
-#include <stdint.h>
 #include <unity.h>
 
 // The port of the server on the stack, the port that the client dials on the peer, and the port of the remote forward.

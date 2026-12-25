@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,12 +46,12 @@ typedef struct
 #define ENTROPY_OFF_CTX 0u
 #define ENTROPY_OFF_CHUNK 16u
 #define ENTROPY_CHUNK_LEN 64u
-static_assert(sizeof(EntropySourceCtx) <= ENTROPY_OFF_CHUNK, "the entropy source context passes its place");
-static_assert(ENTROPY_OFF_CHUNK + ENTROPY_CHUNK_LEN <= PROTOCORE_ENTROPY_SOURCE_BORROW,
-              "PROTOCORE_ENTROPY_SOURCE_BORROW is short of the context and the startup samples - raise it in "
-              "feature_en_error.h");
-static_assert(PROTOCORE_ENTROPY_STARTUP_SAMPLES % ENTROPY_CHUNK_LEN == 0u,
-              "the startup samples are not a whole count of chunks");
+EMBED_STATIC_ASSERT(sizeof(EntropySourceCtx) <= ENTROPY_OFF_CHUNK, "the entropy source context passes its place");
+EMBED_STATIC_ASSERT(ENTROPY_OFF_CHUNK + ENTROPY_CHUNK_LEN <= PROTOCORE_ENTROPY_SOURCE_BORROW,
+                    "PROTOCORE_ENTROPY_SOURCE_BORROW is short of the context and the startup samples - raise it in "
+                    "feature_en_error.h");
+EMBED_STATIC_ASSERT(PROTOCORE_ENTROPY_STARTUP_SAMPLES % ENTROPY_CHUNK_LEN == 0u,
+                    "the startup samples are not a whole count of chunks");
 
 // The cellblock of the span, apart from the secure arena. See PROTOCORE_CELLBLOCK_BYTES.
 PROTOCORE_POOL_STORAGE(entropy_source_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_ENTROPY_SOURCE_BORROW));

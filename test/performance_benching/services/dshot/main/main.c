@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DShot ESC throttle codec (server/peripherals/dshot):
@@ -23,10 +23,6 @@
 #include "device_bench.h"
 #include "server/peripherals/dshot/dshot.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t dshot_work[16]; // the borrow an entry takes; Dshot never reads it
 
 void dbench_run(void)
@@ -45,7 +41,7 @@ void dbench_run(void)
 
         volatile uint16_t sink16 = 0;
         volatile uint32_t sink32 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         // Every entry call stays inside DBENCH_OP so the timed loop measures the codec, not the
         // read that follows it. The args do not vary across iterations. Thus they are staged once.

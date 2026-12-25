@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -48,17 +48,17 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers it before
 // anything runs.
 #define HPACK_OFF_CTX 0u
-static_assert(HPACK_OFF_CTX + sizeof(HpackDynTable) <= PROTOCORE_HPACK_BORROW,
-              "PROTOCORE_HPACK_BORROW is short of the dynamic table - raise it in protocore_config.h,"
-              " which sums it into the connection that owns it");
+EMBED_STATIC_ASSERT(HPACK_OFF_CTX + sizeof(HpackDynTable) <= PROTOCORE_HPACK_BORROW,
+                    "PROTOCORE_HPACK_BORROW is short of the dynamic table - raise it in protocore_config.h,"
+                    " which sums it into the connection that owns it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(HPACK_OFF_CTX % _Alignof(HpackDynTable) == 0,
-              "HPACK_OFF_CTX is not a multiple of alignof(HpackDynTable) - HPACK_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(HPACK_OFF_CTX % _Alignof(HpackDynTable) == 0,
+                    "HPACK_OFF_CTX is not a multiple of alignof(HpackDynTable) - HPACK_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define HPACK_CTX(w)                                                                                                   \

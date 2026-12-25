@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SNTP wall-clock service (network_drivers/application/ntp_service). The
@@ -28,9 +28,6 @@
 #include "shared/http_date/http_date.h" // protocore_http_date() - the shared IMF-fixdate formatter
 
 #include "server/io/http_clock/http_clock.h"
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Host/test time seam (see file header): defined by the host branch of ntp_service.cpp, which is the
 // branch that compiles when PROTOCORE_ENABLE_NTP is 0. The public header hides its declaration behind

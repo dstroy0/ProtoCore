@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the EUROMAP 77 (OPC 40077) IMM_MES_Interface model
@@ -27,10 +27,6 @@
 #include "services/opcua/models/euromap77/euromap77.h"
 #include "services/opcua/opcua.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Node ids (must track the internal enum in euromap77.cpp / test_euromap77.cpp).
 enum : uint32_t
 {
@@ -54,7 +50,7 @@ void dbench_run(void)
     g_imm.info.software_revision = "3.4.0";
     g_imm.info.device_revision = "D2";
     g_imm.info.manufacturer_uri = "urn:acme:plastics";
-    g_imm.status.is_present = true;
+    g_imm.status.is_present = EMBED_TRUE;
     g_imm.status.machine_mode = EM_MODE_AUTOMATIC;
     g_imm.active_job.job_name = "JOB-A";
     g_imm.active_job.job_description = "widget run";
@@ -88,7 +84,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("euromap77");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile int32_t sinki = 0;
 
         DBENCH_OP("em77_read (string leaf)", 100000,
@@ -102,7 +98,7 @@ void dbench_run(void)
         // to a client does this same Read and Binary encode.
         em77_read(PROTOCORE_EM77_NS, N_AJV_JOBCYCLECOUNTER, OPCUA_ATTR_VALUE, &v);
         DBENCH_BULK("protocore_ua_w_variant (uint64)", 100000, 9,
-                    (w = (UaWriter){wire, sizeof(wire), 0, true}, protocore_ua_w_variant(&w, &v)));
+                    (w = (UaWriter){wire, sizeof(wire), 0, EMBED_TRUE}, protocore_ua_w_variant(&w, &v)));
 
         (void)sinkb;
         (void)sinki;

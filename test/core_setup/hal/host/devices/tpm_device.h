@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: a TPM 2.0 with ML-DSA keys, on the FIFO interface of the PTP, on SPI or on I2C.
@@ -40,8 +40,6 @@
 #include "crypto/pqc/mldsa/mldsa.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
-
-#include <stdint.h>
 
 // Part 2: the tags, the command codes, the handles, the algorithms and the response codes.
 #define PROTOCORE_TPM_DEV_ST_NO_SESSIONS 0x8001u

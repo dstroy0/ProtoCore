@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the WebDAV 207 Multi-Status builder (RFC 4918). It is the pure,
@@ -20,8 +20,6 @@
 #include "network_drivers/application/webdav/webdav.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 static uint8_t webdav_work[16]; // the borrow an entry takes; Webdav never reads it
 
@@ -39,14 +37,14 @@ int main(void)
         HBENCH_NS(
             1000000,
             {
-                size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", false, 4096,
-                                                  mtime, "text/plain");
+                size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", EMBED_FALSE,
+                                                  4096, mtime, "text/plain");
                 size_t n = webdav_n;
                 sink += n;
             },
             ns);
-        size_t webdav_n =
-            Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", false, 4096, mtime, "text/plain");
+        size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), 0, "/dav/report.txt", EMBED_FALSE, 4096, mtime,
+                                          "text/plain");
         size_t bytes = webdav_n;
         hbench_row("webdav", "ms_entry file", ns, (double)bytes);
         (void)sink;
@@ -61,12 +59,12 @@ int main(void)
             {
                 size_t webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
                 size_t len = webdav_n;
-                webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", true, 0, mtime, "");
+                webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
                 len = webdav_n;
                 for (int k = 0; k < 8; k++)
                 {
-                    size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv", false,
-                                                      12800, mtime, "text/csv");
+                    size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv",
+                                                      EMBED_FALSE, 12800, mtime, "text/csv");
                     len = webdav_n;
                 }
                 webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);
@@ -76,12 +74,12 @@ int main(void)
             ns);
         size_t webdav_n = Webdav.ms_begin(webdav_work, buf, sizeof(buf), 0);
         size_t len = webdav_n;
-        webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", true, 0, mtime, "");
+        webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/", EMBED_TRUE, 0, mtime, "");
         len = webdav_n;
         for (int k = 0; k < 8; k++)
         {
-            size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv", false, 12800,
-                                              mtime, "text/csv");
+            size_t webdav_n = Webdav.ms_entry(webdav_work, buf, sizeof(buf), len, "/dav/sensor-log.csv", EMBED_FALSE,
+                                              12800, mtime, "text/csv");
             len = webdav_n;
         }
         webdav_n = Webdav.ms_end(webdav_work, buf, sizeof(buf), len);

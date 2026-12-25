@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_HBS_HASH_H
@@ -35,8 +35,8 @@
 
 /** @brief One hash region: the hash state, then the 32 octets of the SHA-256 digest. */
 #define PROTOCORE_HBS_HASH_REGION (PROTOCORE_HBS_HASH_STATE + PROTOCORE_SHA256_DIGEST_LEN)
-static_assert(PROTOCORE_HBS_HASH_STATE % 8u == 0u,
-              "PROTOCORE_HBS_HASH_STATE is not a multiple of 8 - the digest slot is misaligned");
+EMBED_STATIC_ASSERT(PROTOCORE_HBS_HASH_STATE % 8u == 0u,
+                    "PROTOCORE_HBS_HASH_STATE is not a multiple of 8 - the digest slot is misaligned");
 
 // The helpers exist only where LMS or XMSS calls them. Thus a build with neither one needs no SHA-256 for them.
 #if PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS

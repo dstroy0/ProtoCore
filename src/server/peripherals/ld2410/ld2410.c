@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -57,17 +57,17 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define LD2410_OFF_CTX 0u
-static_assert(LD2410_OFF_CTX + sizeof(Ld2410Ctx) <= PROTOCORE_LD2410_BORROW,
-              "PROTOCORE_LD2410_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(LD2410_OFF_CTX + sizeof(Ld2410Ctx) <= PROTOCORE_LD2410_BORROW,
+                    "PROTOCORE_LD2410_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(LD2410_OFF_CTX % _Alignof(Ld2410Ctx) == 0,
-              "LD2410_OFF_CTX is not a multiple of alignof(Ld2410Ctx) - LD2410_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(LD2410_OFF_CTX % _Alignof(Ld2410Ctx) == 0,
+                    "LD2410_OFF_CTX is not a multiple of alignof(Ld2410Ctx) - LD2410_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define LD2410_CTX(w)                                                                                                  \
@@ -549,7 +549,7 @@ static void ld2410_last(uint8_t *work)
 // The sequence builds each into the owned command buffer, and sends it before it builds the next.
 // The widest frame of these sequences is 14 octets: header 4, length 2, word 2, value 2 and footer 4. The assert
 // holds the buffer above that. Thus each build gives a length above 0.
-static_assert(LD2410_CMD_MAX >= 14u, "the LD2410 command buffer must hold a frame with a 2-octet value");
+EMBED_STATIC_ASSERT(LD2410_CMD_MAX >= 14u, "the LD2410 command buffer must hold a frame with a 2-octet value");
 static embed_bool send_cmd(uint8_t *work, size_t n)
 {
     return protocore_uart_write((uint8_t)PROTOCORE_LD2410_UART, LD2410_CTX(work)->cmd, n);

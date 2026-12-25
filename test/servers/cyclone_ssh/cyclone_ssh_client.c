@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 // Test tooling only, NOT part of the library; builds against Oryx CycloneSSH/CycloneCRYPTO
 // (GPLv2), fetched at run time by run_interop.sh - never vendored here.
@@ -23,11 +23,10 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
+#include "os_error.h" // os_error: the code of the OS call that failed
 #include <arpa/inet.h>
-#include <errno.h>
 #include <netdb.h>
 #include <netinet/in.h>
-#include <stdint.h>
 
 #include <sys/socket.h>
 #include <unistd.h>

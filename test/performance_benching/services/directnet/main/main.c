@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the AutomationDirect / Koyo DirectNET serial frame codec
@@ -20,10 +20,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/fieldbus/directnet/directnet.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t directnet_work[16]; // the borrow an entry takes; Directnet never reads it
 
@@ -50,7 +46,7 @@ void dbench_run(void)
         DBENCH_BANNER("directnet");
         volatile uint8_t sink8 = 0;
         volatile size_t sinkz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         DirectnetV.lrc_args.bytes = lrc_buf;
         DirectnetV.lrc_args.len = sizeof(lrc_buf);

@@ -6,7 +6,9 @@ This is the mechanical guardrail behind that checklist. The pre-commit hook runs
 land. It scans for the hard bans that a machine can detect:
 
 - unbounded ``strlen``;
-- ``<stdlib.h>`` and its heap / parse functions;
+- each standard header, in the whole repository and not only in src/ (ban #25). The one exception is a suite in
+  ORACLES, which compares the library with a function of the standard library;
+- the heap / parse functions of the standard library;
 - the ``auto`` keyword;
 - blocking ``delay()``;
 - the non-reentrant ``gmtime`` / ``localtime`` / ``ctime`` / ``asctime`` family;
@@ -41,6 +43,7 @@ scan reads only paths under ``src/``. ``examples/`` and ``test/`` are exempt per
 
 import pathlib
 import re
+import subprocess
 import sys
 
 from tools.ci_tooling import ports
@@ -76,7 +79,6 @@ _STDFUNCTION_MSG = "std::function type-erases through an allocation; use a plain
 # "protocore_millis" has no boundary before "millis".
 BANS = [
     (re.compile(r"\bstrlen\s*\("), 1, "strlen (unbounded read); use strnlen(p, cap)"),
-    (re.compile(r"#\s*include\s*<c?stdlib\.h>"), 2, "<stdlib.h>/<cstdlib>; no heap / hidden parse"),
     # Not after `.` or `->`, because a pimpl module publishes members by plain verb. Thus `Ws.free(...)` and
     # `Sse.free(...)` release an entry back to the own table of that module, and never get to the allocator. A match on
     # the bare token reads each of them as a heap call.
@@ -96,8 +98,6 @@ BANS = [
         "libc byte op; use memor.cpy / .move_down / .move_up / .cmp / .chr / .set (memoria_operor.h), "
         "or proxim.read / .load16|32|64 (proximus_operor.h) for a raw unaligned move",
     ),
-    (re.compile(r"#\s*include\s*<c?stdio\.h>"), 25, "<stdio.h>/<cstdio>; nothing in src/ formats"),
-    (re.compile(r"#\s*include\s*<c?string\.h>"), 25, "<string.h>/<cstring>; use memor.* / cellul.*"),
     (re.compile(r"\bauto\b"), 3, "auto keyword; spell the explicit type"),
     (re.compile(r"\bdelay\s*\("), 4, "delay(); use pcdelay(ms) from server/clock/clock.h"),
     # Not after `.` or `->`, as with the heap ban. TimeCompat publishes the reentrant call as a member with the name
@@ -300,6 +300,40 @@ def scan_file(path):
     return hits
 
 
+# Ban #25: the types come from embed_types.h, and the text and memory calls come from MMgr. The clock and the files of
+# a host program come from ports/host/host_os.h. A suite of ORACLES needs the function of the standard library. Its
+# cases compare the result of the library with the result of that function.
+_STD_HEADER = re.compile(
+    r"^\s*#\s*include\s*<(?:(?:assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math|setjmp|signal|"
+    r"stdalign|stdarg|stdatomic|stdbool|stddef|stdint|stdio|stdlib|stdnoreturn|string|tgmath|threads|time|uchar|wchar|"
+    r"wctype)\.h|[a-z_]+)>"
+)
+_STD_MSG = "standard header; use embed_types.h, MMgr or ports/host/host_os.h. Only a test oracle can have one"
+ORACLES = {
+    "test/unit/src/crypto/test_entropy_source/test_entropy_source.c",
+    "test/unit/src/shared/console/test_console/test_console.c",
+}
+
+
+def scan_std_headers(argv):
+    """Return the standard headers of the tracked C and C++ files, or of the files in @p argv."""
+    if "--all" in argv:
+        listed = subprocess.run(["git", "-C", _ROOT, "ls-files"], capture_output=True, text=True, check=True)
+        names = listed.stdout.splitlines()
+    else:
+        names = [_norm(f) for f in argv]
+    hits = []
+    for name in names:
+        path = pathlib.Path(_ROOT) / name
+        if path.suffix not in EXTS or name in ORACLES or not path.is_file():
+            continue
+        code = path.read_text(encoding="utf-8", errors="replace")
+        for line_no, line in enumerate(code.splitlines(), 1):
+            if _STD_HEADER.match(line):
+                hits.append((name, line_no, 25, _STD_MSG))
+    return hits
+
+
 def _norm(path):
     """Repo-relative, with forward slashes: the shape of the keys in the committed baseline.
 
@@ -324,9 +358,9 @@ def collect(argv):
     ]
 
 
-# Bans 19, 24 and 25 have a baseline: a recorded site passes, and a new site fails. Every other ban
+# Bans 19 and 24 have a baseline: a recorded site passes, and a new site fails. Every other ban
 # fails on sight. A number leaves this set when its count is zero.
-BASELINED = {19, 24, 25}
+BASELINED = {19, 24}
 BASELINE = bl.path_for(__file__, "sweep_baseline")
 
 
@@ -409,6 +443,7 @@ def main(argv):
     violations = []
     for path in collect(argv):
         violations.extend(scan_file(path))
+    violations.extend(scan_std_headers(argv))
 
     # A ban in BASELINED fails only on a site that the baseline does not record. Every other ban fails on sight.
     ratcheted = [v for v in violations if v[2] in BASELINED]
@@ -424,12 +459,10 @@ def main(argv):
     violations = others + new_ratcheted
 
     if violations:
-        print("check_src_banned: banned constructs in src/ (see docs/SRCBANNED.md):", file=sys.stderr)
+        print("check_src_banned: banned constructs (see docs/SRCBANNED.md):", file=sys.stderr)
         for path, line_no, ban_no, message in violations:
             print(f"  {path}:{line_no}: [ban #{ban_no}] {message}", file=sys.stderr)
-        print(
-            f"check_src_banned: {len(violations)} violation(s) - fix them; src/ is fully constrained.", file=sys.stderr
-        )
+        print(f"check_src_banned: {len(violations)} violation(s) - fix them.", file=sys.stderr)
         return 1
     if known:
         print(

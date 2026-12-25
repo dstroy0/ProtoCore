@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DNS answer classifier/verifier (network_drivers/application/dns_resolver):
@@ -22,10 +22,6 @@
 #include "device_bench.h"
 #include "network_drivers/application/dns/dns_resolver/dns_resolver.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 #define IPV4(a, b, c, d) (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 
 void dbench_run(void)
@@ -41,7 +37,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("dns_resolver");
         volatile uint8_t sink8 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         ResolverV.addr.ip = ip_public;
         DBENCH_OP("Resolver.classify (public)", 200000, Resolver.classify(protocore_dns_resolver_span());
                   sink8 += (uint8_t)ResolverV.cls);

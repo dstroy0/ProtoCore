@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for representative SSH crypto primitives (network_drivers/
@@ -9,10 +9,6 @@
 #include "crypto/hash/sha256/sha256.h"
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
 

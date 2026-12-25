@@ -15,7 +15,6 @@
 #include "spatium/spatium.h"
 #include "ssh_auth_vectors.h"
 #include <Arduino.h> // set_millis(): time travel past the change cooldown
-#include <stdint.h>
 #include <unity.h>
 
 static int auth_parse_request(const uint8_t *payload, size_t len, SshAuthReq *req)

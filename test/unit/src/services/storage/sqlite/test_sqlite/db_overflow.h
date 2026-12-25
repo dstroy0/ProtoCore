@@ -4,7 +4,7 @@
 // its leaves + the overflow pages follow. Do not hand-edit.
 #ifndef PROTOCORE_TEST_DB_OVERFLOW_H
 #define PROTOCORE_TEST_DB_OVERFLOW_H
-#include <stdint.h>
+#include "embed_types.h"
 #define OVF_PAGE_SIZE 512
 #define OVF_PAGE_COUNT 11
 #define OVF_ROOTPAGE 2

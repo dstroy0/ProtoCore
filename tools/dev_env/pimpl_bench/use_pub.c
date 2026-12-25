@@ -25,11 +25,11 @@ __attribute__((noinline)) size_t hot_pub(uint8_t slot, int n)
 void pub_produce(uint8_t slot, const uint8_t *src, size_t n)
 {
     PubConn *c = &pub_pool[slot];
-    size_t h = atomic_load_explicit(&c->head, memory_order_acquire);
+    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
     for (size_t i = 0; i < n; i++)
     {
         c->buf[h] = src[i];
         h = (h + 1u) & (RT_CAP - 1u);
     }
-    atomic_store_explicit(&c->head, h, memory_order_release);
+    __atomic_store_n(&c->head, h, __ATOMIC_RELEASE);
 }

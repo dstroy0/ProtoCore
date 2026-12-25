@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the authoritative DNS server (RFC 1035). The call DnsServer.build_response() parses an
@@ -20,7 +20,6 @@
 #include "network_drivers/application/dns/dns_server/dns_server.h"
 
 #include "host_bench.h"
-#include <stdint.h>
 
 // Always resolves. Thus build_response takes the A-answer path (the heaviest).
 static uint32_t resolve_hit(const char *name)

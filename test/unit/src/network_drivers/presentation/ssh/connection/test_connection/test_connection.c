@@ -11,7 +11,6 @@
 #include "network_drivers/application/ssh_forward/ssh_forward.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess: the authed flag of a dispatch
-#include <stdint.h>
 #include <unity.h>
 #if PROTOCORE_SSH_PORT_FORWARD
 #include "network_drivers/presentation/ssh/network/network.h"

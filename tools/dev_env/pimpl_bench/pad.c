@@ -3,9 +3,7 @@
 // The claim under test: a non-power-of-two stride forces a multiply on every accessor. Thus Internal
 // should be padded. The counter-claim: natural alignment padding already rounds the struct up. Thus
 // the pad is usually a no-op.
-#include <stdatomic.h>
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 #define SLOTS 8u
 #define CAP 1024u
@@ -19,8 +17,8 @@ struct Storage
 struct Nat
 {
     uint8_t id;
-    _Atomic size_t head;
-    _Atomic size_t tail;
+    size_t head;
+    size_t tail;
     struct Storage *store;
 };
 
@@ -28,8 +26,8 @@ struct Nat
 struct Odd
 {
     uint8_t id;
-    _Atomic size_t head;
-    _Atomic size_t tail;
+    size_t head;
+    size_t tail;
     struct Storage *store;
     uint64_t extra;
 };
@@ -38,8 +36,8 @@ struct Odd
 struct Padded
 {
     uint8_t id;
-    _Atomic size_t head;
-    _Atomic size_t tail;
+    size_t head;
+    size_t tail;
     struct Storage *store;
     uint64_t extra;
     uint8_t _pad[64 - 40]; // the fields above total 40, not 48 - counted by hand, then measured
@@ -56,23 +54,23 @@ static struct Padded s_pad[SLOTS];
 __attribute__((noinline)) size_t nat_avail(uint8_t slot)
 {
     const struct Nat *restrict c = &s_nat[slot];
-    size_t h = atomic_load_explicit(&c->head, memory_order_acquire);
-    size_t t = atomic_load_explicit(&c->tail, memory_order_acquire);
+    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
+    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     return (h - t) & (CAP - 1u);
 }
 
 __attribute__((noinline)) size_t odd_avail(uint8_t slot)
 {
     const struct Odd *restrict c = &s_odd[slot];
-    size_t h = atomic_load_explicit(&c->head, memory_order_acquire);
-    size_t t = atomic_load_explicit(&c->tail, memory_order_acquire);
+    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
+    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     return (h - t) & (CAP - 1u);
 }
 
 __attribute__((noinline)) size_t pad_avail(uint8_t slot)
 {
     const struct Padded *restrict c = &s_pad[slot];
-    size_t h = atomic_load_explicit(&c->head, memory_order_acquire);
-    size_t t = atomic_load_explicit(&c->tail, memory_order_acquire);
+    size_t h = __atomic_load_n(&c->head, __ATOMIC_ACQUIRE);
+    size_t t = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
     return (h - t) & (CAP - 1u);
 }

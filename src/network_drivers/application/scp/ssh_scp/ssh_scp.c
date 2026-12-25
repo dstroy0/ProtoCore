@@ -44,7 +44,7 @@ typedef struct
     uint8_t chunk[PROTOCORE_SSH_SCP_CHUNK];   ///< one send of a download: its control line, or a run of its file
 } SshScpCtx;
 
-static_assert(
+EMBED_STATIC_ASSERT(
     PROTOCORE_SSH_SCP_CHUNK >= PROTOCORE_FILESYSTEM_PATH_MAX + 32u,
     "PROTOCORE_SSH_SCP_CHUNK holds the control line of a download: C, the mode, the size and the longest name");
 
@@ -54,17 +54,17 @@ static_assert(
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_SCP_OFF_CTX 0u
-static_assert(SSH_SCP_OFF_CTX + sizeof(SshScpCtx) <= PROTOCORE_SSH_SCP_BORROW,
-              "PROTOCORE_SSH_SCP_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX + sizeof(SshScpCtx) <= PROTOCORE_SSH_SCP_BORROW,
+                    "PROTOCORE_SSH_SCP_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(SSH_SCP_OFF_CTX % _Alignof(SshScpCtx) == 0,
-              "SSH_SCP_OFF_CTX is not a multiple of alignof(SshScpCtx) - SSH_SCP_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(SSH_SCP_OFF_CTX % _Alignof(SshScpCtx) == 0,
+                    "SSH_SCP_OFF_CTX is not a multiple of alignof(SshScpCtx) - SSH_SCP_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define SSH_SCP_CTX(w)                                                                                                 \

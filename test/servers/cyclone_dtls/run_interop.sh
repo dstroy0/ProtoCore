@@ -46,7 +46,7 @@ if [[ ! -x "$WORK/cyclone_dtls_client" ]]; then
     echo ">> compiling CycloneSSL client"
     rm -rf "$OBJ"
     mkdir -p "$OBJ"
-    INCS="-I$HERE -I$CY/Common -I$CY/CycloneCRYPTO -I$CY/CycloneSSL \
+    INCS="-I$HERE -I$HERE/../../support -I$CY/Common -I$CY/CycloneCRYPTO -I$CY/CycloneSSL \
         -I$CY/CycloneSSL/tls -I$CY/CycloneSSL/tls13 -I$CY/CycloneSSL/dtls \
         -I$CY/CycloneSSL/dtls13 -I$CY/CycloneSSL/quic"
     CFLAGS="-O2 -w -DGPL_LICENSE_TERMS_ACCEPTED"
@@ -78,7 +78,7 @@ fi
 # --- 3. build the protocore_dtls_conn server harness (same units as test/servers/dtls_wolfssl) ---
 echo ">> compiling protocore_dtls_conn harness"
 D="$ROOT/src/network_drivers/presentation"
-g++ -O2 -std=gnu++17 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -I"$ROOT/src" -I"$ROOT/test/mocks" \
+g++ -O2 -std=gnu++17 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -I"$ROOT/src" -I"$ROOT/test/mocks" -I"$ROOT/test/support" \
     "$ROOT/test/servers/dtls_wolfssl/dtls_interop_server.cpp" \
     "$D/dtls/dtls_conn.cpp" "$D/dtls/dtls_record.cpp" "$D/dtls/dtls_handshake.cpp" \
     "$D/http3/tls13_msg.cpp" "$ROOT/src/network_drivers/tls/tls13_kdf.c" "$D/http3/quic_hkdf.cpp" "$D/http3/quic_aead.cpp" \

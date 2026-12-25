@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the adaptive mDNS beacon scheduler (network_drivers/application/mdns_adaptive):
@@ -27,10 +27,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "network_drivers/application/mdns_adaptive/mdns_adaptive.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -43,17 +43,18 @@ typedef struct
 #define HMAC384_OFF_OKEY (HMAC384_OFF_INNER + PROTOCORE_SHA384_BORROW)
 #define HMAC384_OFF_WORK (HMAC384_OFF_OKEY + PROTOCORE_SHA384_BLOCK_LEN)
 #define HMAC384_OFF_HASH (HMAC384_OFF_WORK + sizeof(Hmac384Work))
-static_assert(HMAC384_OFF_HASH + PROTOCORE_SHA384_BORROW <= PROTOCORE_HMAC_SHA384_BORROW,
-              "PROTOCORE_HMAC_SHA384_BORROW is short of the split - raise it in protocore_config.h, which "
-              "sums it into the secure arena");
+EMBED_STATIC_ASSERT(HMAC384_OFF_HASH + PROTOCORE_SHA384_BORROW <= PROTOCORE_HMAC_SHA384_BORROW,
+                    "PROTOCORE_HMAC_SHA384_BORROW is short of the split - raise it in protocore_config.h, which "
+                    "sums it into the secure arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(HMAC384_OFF_WORK % _Alignof(Hmac384Work) == 0,
-              "HMAC384_OFF_WORK is not a multiple of alignof(Hmac384Work) - HMAC384_WORK() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(
+    HMAC384_OFF_WORK % _Alignof(Hmac384Work) == 0,
+    "HMAC384_OFF_WORK is not a multiple of alignof(Hmac384Work) - HMAC384_WORK() would return a misaligned "
+    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define HMAC384_INNER(w) ((w) + HMAC384_OFF_INNER)

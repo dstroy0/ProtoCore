@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SCP/RCP control-line codec (network_drivers/application/scp): parse and
@@ -13,10 +13,6 @@
 // ```
 #include "device_bench.h"
 #include "network_drivers/application/scp/scp/scp.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t scp_work[16]; // the borrow an entry takes; Scp never reads it
 

@@ -66,9 +66,9 @@
 // DRBG starts, and the two never overlap in use.
 #define ECDSA_OFF_HASH 0u
 #define ECDSA_OFF_HMAC (ECDSA_OFF_HASH + PROTOCORE_SHA256_BORROW)
-static_assert(ECDSA_OFF_HMAC + PROTOCORE_HMAC_SHA256_BORROW <= PROTOCORE_ECDSA_BORROW,
-              "PROTOCORE_ECDSA_BORROW is short of the two nested borrows - raise it in protocore_config.h, "
-              "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(ECDSA_OFF_HMAC + PROTOCORE_HMAC_SHA256_BORROW <= PROTOCORE_ECDSA_BORROW,
+                    "PROTOCORE_ECDSA_BORROW is short of the two nested borrows - raise it in protocore_config.h, "
+                    "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // The regions, at their offsets in the caller's borrow.
 #define ECDSA_HASH(w) ((w) + ECDSA_OFF_HASH)

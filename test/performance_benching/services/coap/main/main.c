@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CoAP server codec (services/iot/coap):
@@ -31,10 +31,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/iot/coap/coap/coap.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // A resource handler mirroring test_coap.cpp's h_resource: GET returns a 2-byte text body, the
 // other allowed methods return an empty success body.

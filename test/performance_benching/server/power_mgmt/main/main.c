@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SoC power governor (server/power_mgmt): the pure clock
@@ -23,10 +23,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/core/power_mgmt/power_mgmt.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 /** @brief The clock plan for @p load_pct at @p temp_c under @p cfg. */
 static PowerPlan power_decide(const PowerCfg *cfg, uint8_t load_pct, int16_t temp_c, embed_bool brownout_boot,

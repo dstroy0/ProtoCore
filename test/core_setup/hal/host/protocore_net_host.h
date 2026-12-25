@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host pcb driver: the target's scheduler + TCP/UDP surface, implemented for the test build.
@@ -23,11 +23,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
-#include <Arduino.h> // the virtual clock the host time base reads: millis() / set_millis()
-#include <stddef.h>
-#include <stdint.h>
-
-#include <time.h>
+#include "ports/host/host_os.h" // the monotonic clock of the host
+#include <Arduino.h>            // the virtual clock the host time base reads: millis() / set_millis()
 
 // ---------------------------------------------------------------------------
 // Buses
@@ -673,7 +670,7 @@ static inline uint32_t protocore_platform_micros(void)
 // It wraps at 2^32, as the hardware counter does. Thus only short deltas are meaningful.
 //
 // On x86 the source is the timestamp counter, which ticks once per cycle. Elsewhere it is
-// CLOCK_MONOTONIC counted in nanoseconds. Thus the rate is 1000 MHz and a "cycle" is a nanosecond.
+// the monotonic clock in nanoseconds. Thus the rate is 1000 MHz and a "cycle" is a nanosecond.
 #if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
 #define PROTOCORE_HOST_CYCLE_TSC 1
 #else
@@ -700,19 +697,15 @@ static inline uint64_t protocore_host_cycle_raw(void)
 
 static inline uint64_t protocore_host_ns_now(void)
 {
-    struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-    {
-        return (uint64_t)protocore_platform_micros() * 1000ull;
-    }
-    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    // Explicit cast drops the fraction of a nanosecond
+    return (uint64_t)protocore_platform_monotonic_ns();
 }
 
 /**
  * @brief The rate protocore_platform_cycles() ticks at, in MHz.
  *
- * Measured one time against CLOCK_MONOTONIC, with a busy wait over a short window. The host clock is not a compile-time
- * fact, as a pinned rig clock is. Use -DPROTOCORE_HOST_CYCLE_MHZ=<n> to report against a fixed rate.
+ * Measured one time against the monotonic clock, with a busy wait over a short window. The host clock is not a
+ * compile-time fact, as a pinned rig clock is. Use -DPROTOCORE_HOST_CYCLE_MHZ=<n> to report against a fixed rate.
  */
 static inline uint32_t protocore_platform_cycle_mhz(void)
 {

@@ -256,8 +256,9 @@ void protocore_devicenet_frag_reset(const uint8_t *work)
 
 // A single append into an empty buffer always fits. Its count has 8 bits, and the header octet of the body is not in
 // it.
-static_assert(PROTOCORE_DEVICENET_MSG_MAX >= UINT8_MAX - 1,
-              "PROTOCORE_DEVICENET_MSG_MAX must be 254 or more: the largest body of one frame without its header");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_DEVICENET_MSG_MAX >= UINT8_MAX - 1,
+    "PROTOCORE_DEVICENET_MSG_MAX must be 254 or more: the largest body of one frame without its header");
 
 // Append @p n octets to the reassembly buffer. The caller knows that they fit.
 static void frag_append(DeviceNetFragRx *rx, const uint8_t *p, uint8_t n)

@@ -8,7 +8,6 @@
 #include "network_drivers/transport/tcp/tcp.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/core/proto_handler/proto_handler.h"
-#include <stdint.h>
 
 #include "rx_feed.h"
 #include <unity.h>

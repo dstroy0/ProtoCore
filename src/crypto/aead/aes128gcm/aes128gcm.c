@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -117,22 +117,23 @@ typedef struct
 #define AES128GCM_OFF_GHASH (AES128GCM_OFF_GCM + sizeof(Aes128GcmWork))
 #define AES128GCM_OFF_BLOCK (AES128GCM_OFF_GHASH + PROTOCORE_GHASH_BORROW)
 #define AES128GCM_OFF_END (AES128GCM_OFF_BLOCK + sizeof(Aes128Blk))
-static_assert(AES128GCM_OFF_END <= PROTOCORE_AES128GCM_BORROW,
-              "PROTOCORE_AES128GCM_BORROW is short of the AEAD context, the nested GHASH borrow and the "
-              "single-block context - raise it in protocore_config.h, which derives "
-              "PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(AES128GCM_OFF_END <= PROTOCORE_AES128GCM_BORROW,
+                    "PROTOCORE_AES128GCM_BORROW is short of the AEAD context, the nested GHASH borrow and the "
+                    "single-block context - raise it in protocore_config.h, which derives "
+                    "PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(
+EMBED_STATIC_ASSERT(
     AES128GCM_OFF_GCM % _Alignof(Aes128GcmWork) == 0,
     "AES128GCM_OFF_GCM is not a multiple of alignof(Aes128GcmWork) - AES128GCM_GCM() would return a misaligned "
     "pointer; pad the region ahead of it");
-static_assert(AES128GCM_OFF_BLOCK % _Alignof(Aes128Blk) == 0,
-              "AES128GCM_OFF_BLOCK is not a multiple of alignof(Aes128Blk) - AES128GCM_BLK() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(
+    AES128GCM_OFF_BLOCK % _Alignof(Aes128Blk) == 0,
+    "AES128GCM_OFF_BLOCK is not a multiple of alignof(Aes128Blk) - AES128GCM_BLK() would return a misaligned "
+    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define AES128GCM_GCM(w)                                                                                               \

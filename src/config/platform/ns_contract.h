@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #ifndef PROTOCORE_NS_CONTRACT_H
 #define PROTOCORE_NS_CONTRACT_H
@@ -19,8 +19,7 @@
  * @date    2026
  */
 
-#include <assert.h> // The call static_assert, which writes every pin below.
-#include <stddef.h> // The macro offsetof.
+#include "config/platform/types.h" // static_assert, which writes every pin below, and the macro offsetof.
 
 /**
  * @brief Suppress the unused warning. Every module ends in a namespace most callers only partly use.
@@ -78,8 +77,8 @@
 
 /** @brief Assert that one member is at one dispatch position. */
 #define PROTOCORE_NS_SLOT(T, member, slot)                                                                             \
-    static_assert(offsetof(T, member) == (size_t)(slot) * PROTOCORE_FP_SIZE,                                           \
-                  #T "." #member " is not at dispatch slot " #slot)
+    EMBED_STATIC_ASSERT(offsetof(T, member) == (size_t)(slot) * PROTOCORE_FP_SIZE,                                     \
+                        #T "." #member " is not at dispatch slot " #slot)
 
 /*
  * Unrolled and not recursive, because a failed assert must name only the member and the position. One line for each
@@ -492,9 +491,9 @@
  * Costs nothing at run time.
  */
 #define PROTOCORE_NS_LAYOUT(T, ...)                                                                                    \
-    PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__) static_assert(                          \
-        sizeof(T) == (size_t)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,                                          \
-        #T " has a member that is not in its dispatch list, or is padded")
+    PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \
+        EMBED_STATIC_ASSERT(sizeof(T) == (size_t)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,                      \
+                            #T " has a member that is not in its dispatch list, or is padded")
 
 /**
  * @brief Pin the dispatch positions of a table that carries state after its entries.
@@ -503,9 +502,9 @@
  * its offset does the same job. If an edit adds or removes an entry, the tail moves, and the assert fails.
  */
 #define PROTOCORE_NS_LAYOUT_OPEN(T, tail, ...)                                                                         \
-    PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__) static_assert(                          \
-        offsetof(T, tail) == (size_t)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,                                  \
-        #T "." #tail " does not begin where the dispatch run ends")
+    PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \
+        EMBED_STATIC_ASSERT(offsetof(T, tail) == (size_t)PROTOCORE_NARG(__VA_ARGS__) * PROTOCORE_FP_SIZE,              \
+                            #T "." #tail " does not begin where the dispatch run ends")
 
 /**
  * @brief Storage for a dispatch table. The const is necessary.

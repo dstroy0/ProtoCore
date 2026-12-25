@@ -3,7 +3,6 @@
 //
 #include "memoria_operor/memoria_operor.h"
 #include "services/storage/wal/wal_store/wal_store.h"
-#include <stdint.h>
 
 #include <unity.h>
 

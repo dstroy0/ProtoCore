@@ -9,7 +9,6 @@
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
-#include <stdint.h>
 
 #include <unity.h>
 

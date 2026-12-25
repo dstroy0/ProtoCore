@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CDN edge-cache pure engine (server/web/edge_cache):
@@ -24,10 +24,6 @@
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t edge_cache_work[16]; // the borrow an entry takes; EdgeCache never reads it
 
@@ -81,7 +77,7 @@ void dbench_run(void)
     EdgeCacheV.key_canon_args.host = "Example.COM";
     EdgeCacheV.key_canon_args.path = "/a/b";
     EdgeCacheV.key_canon_args.query = "x=1";
-    EdgeCacheV.key_canon_args.include_query = /*include_query=*/true;
+    EdgeCacheV.key_canon_args.include_query = /*include_query=*/EMBED_TRUE;
     EdgeCacheV.key_canon_args.out = key_out;
     EdgeCacheV.key_canon_args.out_cap = sizeof(key_out);
     EdgeCache.key_canon(edge_cache_work);
@@ -99,7 +95,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("edge_cache");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile int64_t sink64 = 0;
         volatile size_t sinksz = 0;
         volatile void *sinkp = NULL;
@@ -112,7 +108,7 @@ void dbench_run(void)
                   sink64 += edge_parse_http_date(
                       IMF_DATE, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IMF_DATE), .cap = MMGR_CARCER_MAX)));
         DBENCH_OP("edge_key_canon", 100000,
-                  sinksz = edge_key_canon("GET", "Example.COM", "/a/b", "x=1", true, key_out, sizeof(key_out)));
+                  sinksz = edge_key_canon("GET", "Example.COM", "/a/b", "x=1", EMBED_TRUE, key_out, sizeof(key_out)));
         EdgeCacheV.key_digest_args.digest_work = tw;
         EdgeCacheV.key_digest_args.canon = key_out;
         EdgeCacheV.key_digest_args.len = key_len;

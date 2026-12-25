@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -15,10 +15,6 @@
 
 #ifndef PROTOCORE_TYPES_H
 #define PROTOCORE_TYPES_H
-
-#include <assert.h> // C11 spells static_assert here; C++ has it built in
-#include <stddef.h> // size_t, and the one place it enters the library
-#include <stdint.h>
 
 #include "embed_atomic.h"              // the atomic words, for each field that two tasks reach
 #include "embed_compiler_directives.h" // EMBED_INLINE, EMBED_BEGIN_DECLS, EMBED_ENUM_BYTE
@@ -38,5 +34,8 @@ extern "C++"
 #undef EMBED_CALL
 #define EMBED_CALL(entry_, ArgsType_, ...) entry_(protocore_call_args(ArgsType_{__VA_ARGS__}))
 #endif
+
+/** @brief The largest finite value of a float. */
+#define PROTOCORE_FLOAT_MAX 3.40282346638528859811704183484516925e+38
 
 #endif // PROTOCORE_TYPES_H

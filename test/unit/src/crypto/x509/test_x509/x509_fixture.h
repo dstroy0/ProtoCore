@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // GENERATED - real certificates, produced by OpenSSL and dumped here with the values OpenSSL itself
@@ -11,8 +11,7 @@
 #ifndef PROTOCORE_TEST_X509_FIXTURE_H
 #define PROTOCORE_TEST_X509_FIXTURE_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 // subject=CN=Test Root CA
 static const uint8_t X509_CA_DER[] = {

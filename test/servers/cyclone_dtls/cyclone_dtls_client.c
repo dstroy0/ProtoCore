@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // CycloneSSL DTLS 1.3 interop client (host Linux). Test tooling only, NOT part of the library; it
@@ -17,10 +17,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 
+#include "os_error.h" // os_error: the code of the OS call that failed
 #include <arpa/inet.h>
-#include <errno.h>
 #include <netinet/in.h>
-#include <stdint.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -58,7 +57,7 @@ static error_t socket_recv_cb(TlsSocketHandle handle, void *data, size_t size, s
     {
         *received = 0;
         // SO_RCVTIMEO fired: report a timeout so the DTLS layer can retransmit its flight.
-        if (errno == EAGAIN || errno == EWOULDBLOCK)
+        if (os_error() == EAGAIN || os_error() == EWOULDBLOCK)
         {
             return ERROR_TIMEOUT;
         }
@@ -154,7 +153,7 @@ int main(int argc, char **argv)
     g_sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (g_sock < 0)
     {
-        protocore_console_fail("socket", errno);
+        protocore_console_fail("socket", os_error());
         return 2;
     }
     struct sockaddr_in sa;
@@ -173,7 +172,7 @@ int main(int argc, char **argv)
     }
     if (connect(g_sock, (struct sockaddr *)&sa, sizeof sa) < 0)
     {
-        protocore_console_fail("connect", errno);
+        protocore_console_fail("connect", os_error());
         return 2;
     }
     // Bounded blocking recv so ERROR_TIMEOUT drives DTLS retransmission (DTLS_INIT_TIMEOUT=1000ms).

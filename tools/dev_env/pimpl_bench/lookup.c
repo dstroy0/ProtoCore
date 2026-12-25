@@ -11,8 +11,6 @@
 
 #include "memoria_operor/memoria_operor.h"
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
-#include <stdatomic.h>
-#include <stdint.h>
 
 #ifndef SLOTS
 #define SLOTS 8
@@ -28,7 +26,7 @@ typedef struct
 } Slot;
 
 static Slot pool[SLOTS];
-static _Atomic uint32_t freemask;
+static uint32_t freemask;
 
 static double now_ns(void)
 {
@@ -90,7 +88,7 @@ __attribute__((noinline)) static int scan_lookup(const void *pcb)
 
 __attribute__((noinline)) static int mask_lookup(const void *pcb)
 {
-    uint32_t m = ~atomic_load_explicit(&freemask, memory_order_acquire) & slot_all(SLOTS);
+    uint32_t m = ~__atomic_load_n(&freemask, __ATOMIC_ACQUIRE) & slot_all(SLOTS);
     while (m != 0u)
     {
         int i = __builtin_ctz(m);
@@ -128,7 +126,7 @@ static void occupy(int live)
         pool[i].pcb = (void *)(uintptr_t)(0x1000 + i);
         f &= ~(1u << i); // not free
     }
-    atomic_store_explicit(&freemask, f, memory_order_release);
+    __atomic_store_n(&freemask, f, __ATOMIC_RELEASE);
 }
 
 static double timeit(int (*fn)(const void *), const void *target)
@@ -188,7 +186,7 @@ int main(void)
     {
         int live = levels[L] > 0 ? levels[L] : 1;
         occupy(live);
-        uint32_t occupied = ~atomic_load_explicit(&freemask, memory_order_acquire) & slot_all(SLOTS);
+        uint32_t occupied = ~__atomic_load_n(&freemask, __ATOMIC_ACQUIRE) & slot_all(SLOTS);
 
         // hit: the LAST live entry. Thus both do their full work before they answer
         const void *hit = (const void *)(uintptr_t)(0x1000 + live - 1);

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -22,8 +22,7 @@
 #ifndef REVERSE_ENGINEERING_DAQ_PROTOCOL_H
 #define REVERSE_ENGINEERING_DAQ_PROTOCOL_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "embed_types.h"
 
 #define DAQ_PROTO_VERSION 2 // v2 added wall_clock_us (48 -> 56-byte header)
 

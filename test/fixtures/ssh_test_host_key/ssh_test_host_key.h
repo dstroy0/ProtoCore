@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #ifndef PROTOCORE_SSH_TEST_HOST_KEY_H
 #define PROTOCORE_SSH_TEST_HOST_KEY_H
@@ -22,7 +22,7 @@
  *     openssl genrsa 2048 | openssl pkcs8 -topk8 -nocrypt -outform DER
  */
 
-#include <stdint.h>
+#include "embed_types.h"
 
 static const uint8_t PROTOCORE_SSH_TEST_HOST_KEY_DER[] = {
     0x30, 0x82, 0x04, 0xbc, 0x02, 0x01, 0x00, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01,

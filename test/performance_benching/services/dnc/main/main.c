@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CNC RS-232 DNC drip-feed codec (services/machine_tool/dnc):
@@ -31,10 +31,6 @@
 #include "device_bench.h"
 #include "services/machine_tool/dnc/dnc/dnc.h"
 #include "services/machine_tool/dnc/dnc_stream/dnc_stream.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Transport seam stub for dnc_stream: send just counts bytes (never touches a real UART/socket),
 // recv always reports "no reverse-channel bytes available" (i.e. the controller never asserts
@@ -85,8 +81,8 @@ static int dnc_bench_decode_full(DncCode code, const uint8_t *buf, size_t len)
 
 void dbench_run(void)
 {
-    DncCfg iso_cfg = {DNC_CODE_ISO, false, false, 0};
-    DncCfg eia_cfg = {DNC_CODE_EIA, false, false, 0};
+    DncCfg iso_cfg = {DNC_CODE_ISO, EMBED_FALSE, EMBED_FALSE, 0};
+    DncCfg eia_cfg = {DNC_CODE_EIA, EMBED_FALSE, EMBED_FALSE, 0};
 
     // "G1 Z-1. F100" (test_roundtrip_program) framed as one ISO block (LF end-of-block).
     static const char iso_line[] = "G1 Z-1. F100";

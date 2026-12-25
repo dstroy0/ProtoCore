@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the GraphQL query subset (services/iot/graphql):
@@ -30,55 +30,51 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "services/iot/graphql/graphql.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Demo schema resolver (mirrors test/test_graphql's): a handful of flat scalar fields, a nested
 // `device` object, and argument-driven `sensor`/`greet` leaves. Pure - no I/O of any kind.
-static bool gql_resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
+static embed_bool gql_resolver(const char *path, const struct protocore_gql_args *args, protocore_gql_value *out)
 {
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("name"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "esp32";
-        return true;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("uptime"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 12345;
-        return true;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("temp"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_FLOAT;
         out->f = 21.5;
-        return true;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("online"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_BOOL;
-        out->b = true;
-        return true;
+        out->b = EMBED_TRUE;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("device.name"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_STR;
         out->s = "dev1";
-        return true;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("device.uptime"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
     {
         out->type = PROTOCORE_GQL_INT;
         out->i = 99;
-        return true;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("sensor.value"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
@@ -88,7 +84,7 @@ static bool gql_resolver(const char *path, const struct protocore_gql_args *args
         GraphQL.arg_int(protocore_graphql_span());
         out->type = PROTOCORE_GQL_INT;
         out->i = GraphQLV.ok ? GraphQLV.i64 * 10 : -1;
-        return true;
+        return EMBED_TRUE;
     }
     if (!(!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = (path), .other = ("greet"), .cap = MMGR_CARCER_MAX,
                       .ci = EMBED_FALSE)))
@@ -104,9 +100,9 @@ static bool gql_resolver(const char *path, const struct protocore_gql_args *args
             .vals = (const mmgr_fval[]){MMGR_VSTR((const char *)(who))}, .nvals = 1u));
         out->type = PROTOCORE_GQL_STR;
         out->s = b;
-        return true;
+        return EMBED_TRUE;
     }
-    return false; // -> JSON null
+    return EMBED_FALSE; // -> JSON null
 }
 
 /** @brief Execute @p doc through gql_resolver into @p out; the outcome code. */

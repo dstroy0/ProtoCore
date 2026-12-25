@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_XMSS_H
@@ -157,8 +157,9 @@ PROTOCORE_NS XmssNs Xmss PROTOCORE_UNUSED = {.xmss_verify = protocore_xmss_verif
 #define PROTOCORE_XMSS_OFF_PK (PROTOCORE_XMSS_OFF_PAIR + 2u * PROTOCORE_HBS_MAX_N)
 #define PROTOCORE_XMSS_OFF_PUB (PROTOCORE_XMSS_OFF_PK + PROTOCORE_XMSS_MAX_LEN * PROTOCORE_HBS_MAX_N)
 #define PROTOCORE_XMSS_OFF_END (PROTOCORE_XMSS_OFF_PUB + PROTOCORE_XMSS_MAX_PUB + 4u)
-static_assert(PROTOCORE_XMSS_OFF_END <= PROTOCORE_XMSS_BORROW,
-              "PROTOCORE_XMSS_BORROW is short of the hash region and the WOTS+ key - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_XMSS_OFF_END <= PROTOCORE_XMSS_BORROW,
+    "PROTOCORE_XMSS_BORROW is short of the hash region and the WOTS+ key - raise it in feature_en_error.h");
 
 /** @brief The address of RFC 8391 sec 2.5, 32 octets, as the keyed hashes read it. */
 #define PROTOCORE_XMSS_ADRS(w) ((w) + PROTOCORE_XMSS_OFF_ADRS)

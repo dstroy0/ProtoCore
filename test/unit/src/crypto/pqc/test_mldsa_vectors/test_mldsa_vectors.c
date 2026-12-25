@@ -14,8 +14,8 @@
 #include "crypto/pqc/mldsa/mldsa.h"
 #include "crypto/pqc/pqc_prehash/pqc_prehash.h"
 #include "memoria_operor/memoria_operor.h"
+#include "numeros_scribo/numeros_scribo.h"
 
-#include <stdio.h>
 #include <unity.h>
 
 #include "acvp_reader.h"
@@ -49,8 +49,16 @@ static const uint16_t LAMBDA[3] = {128u, 192u, 256u};
 
 static const char *name_of(const AcvpRecord *record)
 {
-    snprintf(g_name, sizeof(g_name), "set %u tg %u tc %u", (unsigned)record->set, (unsigned)record->tg_id,
-             (unsigned)record->tc_id);
+    static const mmgr_field SPEC[] = {{MMGR_FK_LIT, 0u, 4u, "set "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " tg "},
+                                      MMGR_U64,
+                                      {MMGR_FK_LIT, 0u, 4u, " tc "},
+                                      MMGR_U64,
+                                      MMGR_END};
+    const mmgr_fval values[] = {MMGR_VU64(record->set), MMGR_VU64(record->tg_id), MMGR_VU64(record->tc_id)};
+    (void)EMBED_CALL(numer.build, NumerosCfg, .out = g_name, .cap = sizeof(g_name), .spec = SPEC, .vals = values,
+                     .nvals = 3u);
     return g_name;
 }
 

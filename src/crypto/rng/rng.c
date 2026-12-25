@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -52,18 +52,18 @@ typedef struct
 #define RNG_OFF_IV (RNG_OFF_KEY + PROTOCORE_RAND_SEED_LEN)
 #define RNG_OFF_NEXT (RNG_OFF_IV + RNG_IV_LEN)
 #define RNG_OFF_CHACHA (RNG_OFF_NEXT + PROTOCORE_RAND_SEED_LEN)
-static_assert(RNG_OFF_CHACHA + PROTOCORE_CHACHA20_BORROW <= PROTOCORE_RNG_BORROW,
-              "PROTOCORE_RNG_BORROW is short of the budget, the seed, its nonce, the ratchet copy and "
-              "the nested borrow - raise it in protocore_config.h, which derives "
-              "PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(RNG_OFF_CHACHA + PROTOCORE_CHACHA20_BORROW <= PROTOCORE_RNG_BORROW,
+                    "PROTOCORE_RNG_BORROW is short of the budget, the seed, its nonce, the ratchet copy and "
+                    "the nested borrow - raise it in protocore_config.h, which derives "
+                    "PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(RNG_OFF_CTX % _Alignof(RngCtx) == 0,
-              "RNG_OFF_CTX is not a multiple of alignof(RngCtx) - RNG_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(RNG_OFF_CTX % _Alignof(RngCtx) == 0,
+                    "RNG_OFF_CTX is not a multiple of alignof(RngCtx) - RNG_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow. The key and the nonce are adjacent. Thus one
 // platform draw of RNG_SEEDED_LEN bytes at RNG_KEY fills both.

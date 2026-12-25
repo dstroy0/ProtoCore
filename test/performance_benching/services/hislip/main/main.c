@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the HiSLIP (IVI-6.1) message codec (services/instrumentation/hislip): the
@@ -19,10 +19,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/instrumentation/hislip/hislip.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -48,7 +44,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("hislip");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         // 16-byte header build (prologue + type + control + BE param + BE length).
         DBENCH_OP("protocore_hislip_build_header", 100000,
@@ -69,11 +65,11 @@ void dbench_run(void)
 
         // DataEND framing carrying a short SCPI query ("*IDN?\n").
         DBENCH_OP("protocore_hislip_build_dataend", 50000,
-                  sink += protocore_hislip_build_data(out, sizeof(out), true, 0, PROTOCORE_HISLIP_MESSAGE_ID_INIT,
+                  sink += protocore_hislip_build_data(out, sizeof(out), EMBED_TRUE, 0, PROTOCORE_HISLIP_MESSAGE_ID_INIT,
                                                       (const uint8_t *)"*IDN?\n", 6));
         // Data framing over a 512-byte payload - reports MB/s of the header-build + memcpy path.
         DBENCH_BULK("protocore_hislip_build_data 512B", 20000, sizeof(big_payload),
-                    sink += protocore_hislip_build_data(out, sizeof(out), false, 0, 0x00001000, big_payload,
+                    sink += protocore_hislip_build_data(out, sizeof(out), EMBED_FALSE, 0, 0x00001000, big_payload,
                                                         sizeof(big_payload)));
 
         (void)sink;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the hash-chained audit log (server/security/audit_log):
@@ -20,10 +20,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/security/audit_log/audit_log.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -49,7 +45,7 @@ void dbench_run(void)
 
         // Verify: recompute the chain hash over the full retained window (by now wrapped to
         // PROTOCORE_AUDIT_LOG_ENTRIES records) - one SHA-256 per retained record.
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         AuditLogV.verify_args.first_broken_seq = NULL;
         DBENCH_OP("protocore_audit_verify (full ring)", 500,
                   (AuditLog.verify(protocore_audit_log_span()), sinkb += AuditLogV.ok));

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: TI FDC2212 / FDC2214 / FDC2112 / FDC2114 capacitance-to-digital converter.
@@ -39,7 +39,7 @@
 
 #include "protocore_net_host.h" // protocore_bus_host_attach
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // 7.6.1: the addresses this model acts on.
 #define PROTOCORE_FDC2214_DEV_DATA_CH0 0x00u

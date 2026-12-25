@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEEE C37.118.2 synchrophasor frame codec
@@ -21,10 +21,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/energy/c37118/c37118.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -49,7 +45,7 @@ void dbench_run(void)
 
         volatile uint16_t sink16 = 0;
         volatile size_t sinksz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         DBENCH_BULK("protocore_c37118_crc", 100000, (size_t)(cmd_len - 2),
                     sink16 += protocore_c37118_crc(cmd_buf, cmd_len - 2));

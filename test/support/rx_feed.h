@@ -1,13 +1,10 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 // Feed bytes into a connection's rx ring, the way the wire would.
 
 #ifndef PROTOCORE_TEST_RX_FEED_H
 #define PROTOCORE_TEST_RX_FEED_H
-
-#include <stddef.h>
-#include <stdint.h>
 
 // TcpConn, conn_pool and RX_BUF_SIZE, named here and not left to the includer: a suite that
 // pulled them in through some other header broke the moment they moved to common.h.

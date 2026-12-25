@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the multi-interface link-manager policy (server/signaling/link_manager):
@@ -19,10 +19,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/signaling/link_manager/link_manager.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t link_manager_work[16]; // the borrow an entry takes; Link never reads it
 
@@ -61,9 +57,9 @@ void dbench_run(void)
     // WiFi STA (prio 10), softAP (prio 5) - the priority order that drives escalate-to-Eth /
     // fail-over-to-WiFi.
     static LinkIface ifaces[3] = {
-        {LINK_KIND_ETH, 20, true},
-        {LINK_KIND_WIFI_STA, 10, true},
-        {LINK_KIND_WIFI_AP, 5, true},
+        {LINK_KIND_ETH, 20, EMBED_TRUE},
+        {LINK_KIND_WIFI_STA, 10, EMBED_TRUE},
+        {LINK_KIND_WIFI_AP, 5, EMBED_TRUE},
     };
     static LinkManager m;
     link_init(&m, ifaces, 3);
@@ -72,7 +68,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("link_manager");
         volatile int sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
         int from = 0, to = 0;
 
         // Best-link-up selection: full priority scan over the 3-interface table (all up).

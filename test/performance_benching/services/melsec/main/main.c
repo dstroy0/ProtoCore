@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Mitsubishi MELSEC MC binary 3E codec (services/fieldbus/melsec):
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "services/fieldbus/melsec/melsec.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t melsec_work[16]; // the borrow an entry takes; Melsec never reads it
 
 void dbench_run(void)
@@ -44,7 +40,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("melsec");
         volatile size_t sink = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         MelsecResponse parsed;
 
         // Batch-read request build: read 5 words of D100 (data register), monitoring timer 0x0010 -

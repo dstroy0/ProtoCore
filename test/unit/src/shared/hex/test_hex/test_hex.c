@@ -12,9 +12,11 @@
 // refusal cases matter as much as the conversions: a malformed byte that came back as 0 would be
 // indistinguishable from a valid zero.
 
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "memoria_operor/memoria_operor.h"
 #include "shared/hex/hex.h"
 
-#include <string.h>
 #include <unity.h>
 
 static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
@@ -117,7 +119,7 @@ void test_encode_decode_round_trip(void)
 static char uri_out[64];
 static int32_t uri_run(void (*call)(const uint8_t *), const char *text, uint32_t n, uint32_t cap)
 {
-    memset(uri_out, 0x5A, sizeof(uri_out));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = uri_out, .val = 0x5A, .bytes = sizeof(uri_out));
     HexV.io.text = text;
     HexV.io.n = n;
     HexV.io.out = uri_out;
@@ -135,8 +137,10 @@ void test_a_uri_path_reads_and_writes_its_escapes(void)
     for (unsigned k = 0u; k < sizeof(ROW) / sizeof(ROW[0]); k++)
     {
         // Explicit casts narrow the lengths of the texts above
-        const uint32_t plain = (uint32_t)strlen(ROW[k][0]);
-        const uint32_t coded = (uint32_t)strlen(ROW[k][1]);
+        const uint32_t plain =
+            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROW[k][0], .cap = MMGR_CARCER_MAX);
+        const uint32_t coded =
+            (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = ROW[k][1], .cap = MMGR_CARCER_MAX);
         TEST_ASSERT_EQUAL_INT32((int32_t)coded, uri_run(Hex.uri_encode, ROW[k][0], plain, sizeof(uri_out)));
         TEST_ASSERT_EQUAL_STRING(ROW[k][1], uri_out);
         TEST_ASSERT_EQUAL_INT32((int32_t)plain, uri_run(Hex.uri_decode, ROW[k][1], coded, sizeof(uri_out)));
@@ -160,8 +164,12 @@ void test_a_bad_uri_escape_is_refused(void)
     for (unsigned k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         // Explicit cast narrows the length of a text above
-        TEST_ASSERT_EQUAL_INT32_MESSAGE(-1, uri_run(Hex.uri_decode, BAD[k], (uint32_t)strlen(BAD[k]), sizeof(uri_out)),
-                                        BAD[k]);
+        TEST_ASSERT_EQUAL_INT32_MESSAGE(
+            -1,
+            uri_run(Hex.uri_decode, BAD[k],
+                    (uint32_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = BAD[k], .cap = MMGR_CARCER_MAX),
+                    sizeof(uri_out)),
+            BAD[k]);
     }
     // The digits after the end of the text are not a part of it.
     TEST_ASSERT_EQUAL_INT32(-1, uri_run(Hex.uri_decode, "%41", 2u, sizeof(uri_out)));

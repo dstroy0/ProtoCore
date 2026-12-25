@@ -27,8 +27,9 @@
 
 EMBED_BEGIN_DECLS
 
-static_assert(PROTOCORE_HMAC_DRBG_RESEED_INTERVAL >= 1u && PROTOCORE_HMAC_DRBG_RESEED_INTERVAL <= (UINT64_C(1) << 48),
-              "PROTOCORE_HMAC_DRBG_RESEED_INTERVAL must be in [1, 2^48] (SP 800-90A sec 10.1 Table 2)");
+EMBED_STATIC_ASSERT(PROTOCORE_HMAC_DRBG_RESEED_INTERVAL >= 1u &&
+                        PROTOCORE_HMAC_DRBG_RESEED_INTERVAL <= (UINT64_C(1) << 48),
+                    "PROTOCORE_HMAC_DRBG_RESEED_INTERVAL must be in [1, 2^48] (SP 800-90A sec 10.1 Table 2)");
 
 // The values of the state that are not octet strings. It sits at HMAC_DRBG_OFF_CTX in the borrow.
 typedef struct
@@ -46,25 +47,26 @@ typedef struct
 #define HMAC_DRBG_OFF_VALUE (HMAC_DRBG_OFF_KEY + PROTOCORE_HMAC_DRBG_OUTLEN)
 #define HMAC_DRBG_OFF_SEED (HMAC_DRBG_OFF_VALUE + PROTOCORE_HMAC_DRBG_OUTLEN)
 #define HMAC_DRBG_OFF_HMAC (HMAC_DRBG_OFF_SEED + PROTOCORE_HMAC_DRBG_SEED_BYTES)
-static_assert(HMAC_DRBG_OFF_SEED == 152u, "the fixed part of the HMAC_DRBG borrow is not the 152 octets that "
-                                          "feature_en_error.h states");
-static_assert(HMAC_DRBG_OFF_HMAC + PROTOCORE_HMAC_SHA512_BORROW <= PROTOCORE_HMAC_DRBG_BORROW,
-              "PROTOCORE_HMAC_DRBG_BORROW is short of the state and the HMAC region - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(HMAC_DRBG_OFF_SEED == 152u, "the fixed part of the HMAC_DRBG borrow is not the 152 octets that "
+                                                "feature_en_error.h states");
+EMBED_STATIC_ASSERT(
+    HMAC_DRBG_OFF_HMAC + PROTOCORE_HMAC_SHA512_BORROW <= PROTOCORE_HMAC_DRBG_BORROW,
+    "PROTOCORE_HMAC_DRBG_BORROW is short of the state and the HMAC region - raise it in feature_en_error.h");
 
 // The entropy of an instantiate and of a reseed at a strength of s = 256 bits (SP 800-90C sec 5.2.1 and 5.2.3).
 #define HMAC_DRBG_SEED_BITS 384u
 #define HMAC_DRBG_RESEED_BITS 256u
-static_assert(PROTOCORE_ENTROPY_SAMPLES(HMAC_DRBG_SEED_BITS) <= PROTOCORE_HMAC_DRBG_SEED_BYTES,
-              "the place of an entropy request is short of the samples of an instantiate");
-static_assert(PROTOCORE_ENTROPY_SAMPLES(HMAC_DRBG_RESEED_BITS) >= PROTOCORE_HMAC_DRBG_ENTROPY_MIN &&
-                  PROTOCORE_ENTROPY_SAMPLES(HMAC_DRBG_SEED_BITS) >=
-                      PROTOCORE_HMAC_DRBG_ENTROPY_MIN + PROTOCORE_HMAC_DRBG_NONCE_MIN,
-              "an entropy request is shorter than the entropy input and the nonce of SP 800-90A");
+EMBED_STATIC_ASSERT(PROTOCORE_ENTROPY_SAMPLES(HMAC_DRBG_SEED_BITS) <= PROTOCORE_HMAC_DRBG_SEED_BYTES,
+                    "the place of an entropy request is short of the samples of an instantiate");
+EMBED_STATIC_ASSERT(PROTOCORE_ENTROPY_SAMPLES(HMAC_DRBG_RESEED_BITS) >= PROTOCORE_HMAC_DRBG_ENTROPY_MIN &&
+                        PROTOCORE_ENTROPY_SAMPLES(HMAC_DRBG_SEED_BITS) >=
+                            PROTOCORE_HMAC_DRBG_ENTROPY_MIN + PROTOCORE_HMAC_DRBG_NONCE_MIN,
+                    "an entropy request is shorter than the entropy input and the nonce of SP 800-90A");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow.
-static_assert(HMAC_DRBG_OFF_CTX % _Alignof(HmacDrbgCtx) == 0u && HMAC_DRBG_OFF_HMAC % 8u == 0u,
-              "an HMAC_DRBG region is not on its boundary - pad the region ahead of it");
+EMBED_STATIC_ASSERT(HMAC_DRBG_OFF_CTX % _Alignof(HmacDrbgCtx) == 0u && HMAC_DRBG_OFF_HMAC % 8u == 0u,
+                    "an HMAC_DRBG region is not on its boundary - pad the region ahead of it");
 
 #define HMAC_DRBG_CTX(w)                                                                                               \
     _Generic((w),                                                                                                      \
@@ -114,8 +116,8 @@ static const uint8_t HMAC_DRBG_KAT_RETURNED[64] = {
     0x57u, 0xFAu, 0x08u, 0xD3u, 0xF8u, 0x22u, 0x5Bu, 0x30u, 0xD2u, 0x98u, 0x87u, 0xD2u, 0x09u, 0x07u, 0xD1u, 0x23u};
 // The first output of the test: the whole 256 octets of the CAVP request, so that the second output follows it.
 #define HMAC_DRBG_KAT_FIRST_LEN 256u
-static_assert(HMAC_DRBG_KAT_FIRST_LEN <= PROTOCORE_HMAC_DRBG_SEED_BYTES,
-              "the place of an entropy request is short of the first output of the known-answer test");
+EMBED_STATIC_ASSERT(HMAC_DRBG_KAT_FIRST_LEN <= PROTOCORE_HMAC_DRBG_SEED_BYTES,
+                    "the place of an entropy request is short of the first output of the known-answer test");
 
 // The provided data of one update: at most three inputs, in order. An input of length 0 adds nothing.
 typedef struct

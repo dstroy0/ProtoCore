@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,9 +92,9 @@ typedef struct AesCmacCtx
 #define AES_CMAC_OFF_LAST (AES_CMAC_OFF_CTX + sizeof(struct AesCmacCtx))
 #define AES_CMAC_OFF_X (AES_CMAC_OFF_LAST + PROTOCORE_AES_CMAC_LEN)
 #define AES_CMAC_OFF_Y (AES_CMAC_OFF_X + PROTOCORE_AES_CMAC_LEN)
-static_assert(AES_CMAC_OFF_Y + PROTOCORE_AES_CMAC_LEN <= PROTOCORE_AES_CMAC_BORROW,
-              "PROTOCORE_AES_CMAC_BORROW is short of the block context, the subkeys and the three CMAC "
-              "blocks - raise it in protocore_config.h, which sums it into the secure arena");
+EMBED_STATIC_ASSERT(AES_CMAC_OFF_Y + PROTOCORE_AES_CMAC_LEN <= PROTOCORE_AES_CMAC_BORROW,
+                    "PROTOCORE_AES_CMAC_BORROW is short of the block context, the subkeys and the three CMAC "
+                    "blocks - raise it in protocore_config.h, which sums it into the secure arena");
 
 // The regions, at their offsets in the caller's borrow.
 #define AES_CMAC_CTX(w)                                                                                                \

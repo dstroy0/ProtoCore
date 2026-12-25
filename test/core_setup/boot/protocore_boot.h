@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,7 +18,7 @@
 #ifndef PROTOCORE_BOOT_H
 #define PROTOCORE_BOOT_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 /** @brief The word written across the unused stack, and the value scanned for to measure it. */
 #define PROTOCORE_BOOT_STACK_PAINT 0xC0DEFACEu

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the typed NVS config store (server/storage/config_store): the
@@ -27,10 +27,6 @@
 #include "device_bench.h"
 #include "server/storage/config_store/config_store.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     // protocore_config_begin() is deliberately never called - see file header. Every op below therefore
@@ -43,7 +39,7 @@ void dbench_run(void)
         DBENCH_BANNER("config_store");
 
         volatile size_t sink_sz = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile uint32_t sink32 = 0;
 
         ConfigStoreV.get_str_args.key = "k";

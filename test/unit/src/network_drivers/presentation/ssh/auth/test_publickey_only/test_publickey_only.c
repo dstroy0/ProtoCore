@@ -10,7 +10,6 @@
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/clock/clock.h"
 #include <Arduino.h> // set_millis(): time past the cooldown of a change
-#include <stdint.h>
 #include <unity.h>
 
 static int s_calls;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the nRF24L01+ radio driver (services/radio/nrf24): the Nordic SPI
@@ -22,10 +22,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/radio/nrf24/nrf24.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t nrf24_work[16]; // the borrow an entry takes; Nrf24 never reads it
 
@@ -60,7 +56,7 @@ void bench_spi(const uint8_t *tx, uint8_t *rx, uint8_t len, void *)
     // real bus is never touched, only the caller's framing/parsing cycles are measured.
 }
 
-void bench_ce(bool, void *)
+void bench_ce(embed_bool, void *)
 {
     // CE keying is a GPIO toggle on real hardware; a no-op here (no radio attached).
 }
@@ -84,7 +80,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("nrf24");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile int sinki = 0;
         DBENCH_OP("protocore_nrf24_init", 20000, sinkb = protocore_nrf24_init(&g_bus, &cfg));
         DBENCH_OP("protocore_nrf24_send", 50000, sinkb = protocore_nrf24_send(&g_bus, send_data, sizeof(send_data)));

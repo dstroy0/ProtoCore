@@ -472,8 +472,8 @@
  *
  * This file declares them, because PROTOCORE_SECURE_ARENA_SIZE below comes from them, and only this file can see them
  * all. A module header cannot hold its own, because every module header includes this file. The file of each struct
- * PROVES its value: the .cpp that owns it has a static_assert(sizeof(X) <= PROTOCORE_WORK_X). Thus a working set that
- * grows past its declaration fails the build, and names itself. It does not use all of the pool at run time.
+ * PROVES its value: the .cpp that owns it has a EMBED_STATIC_ASSERT(sizeof(X) <= PROTOCORE_WORK_X). Thus a working set
+ * that grows past its declaration fails the build, and names itself. It does not use all of the pool at run time.
  *
  * These are SIZES, and not offsets. Nothing here couples one module to another. Each is a term in a sum, the order is
  * not important, and a new module moves no other module.
@@ -1426,8 +1426,9 @@
 // Both of these are struct members (TcpConn::proto, TcpConn::iface, Listener::proto, and a route's interface gate).
 // Thus their width is per-connection BSS, and not a detail of the type. This file pins it, because the footprint comes
 // from the pool sizes in this file.
-static_assert(sizeof(ProtoConn) == 1, "ProtoConn must stay one byte: it is a per-slot struct member");
-static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one byte: it is a per-slot struct member");
+EMBED_STATIC_ASSERT(sizeof(ProtoConn) == 1, "ProtoConn must stay one byte: it is a per-slot struct member");
+EMBED_STATIC_ASSERT(sizeof(protocore_if_kind) == 1,
+                    "protocore_if_kind must stay one byte: it is a per-slot struct member");
 
 // ---------------------------------------------------------------------------
 // Compile-time sanity checks
@@ -1829,7 +1830,8 @@ static_assert(sizeof(protocore_if_kind) == 1, "protocore_if_kind must stay one b
 #define PROTO_MAX_HANDLERS 12
 #endif
 // proto_register / proto_get index this table by ProtoConn id. Thus it must be wide enough for every id.
-static_assert((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS, "PROTO_MAX_HANDLERS must exceed the largest ProtoConn id");
+EMBED_STATIC_ASSERT((unsigned)PROTO_UDP < PROTO_MAX_HANDLERS,
+                    "PROTO_MAX_HANDLERS must exceed the largest ProtoConn id");
 /** @brief Reverse-SSH tunnel: max concurrent forwarded-tcpip channels bridged at once. A remote server that
  * forwards to a web UI opens one channel per inbound TCP connection. Thus this bounds concurrency. */
 #if PROTOCORE_ENABLE_SSH_CLIENT

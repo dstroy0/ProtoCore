@@ -58,17 +58,17 @@ typedef struct
 // that pointer plus a compile-time offset. Thus the assert below proves the span covers them before
 // anything runs.
 #define WS_OFF_CTX 0u
-static_assert(WS_OFF_CTX + sizeof(WsCtx) <= PROTOCORE_WS_BORROW,
-              "PROTOCORE_WS_BORROW is short of the module context - raise it in protocore_config.h,"
-              " which sums it into its arena");
+EMBED_STATIC_ASSERT(WS_OFF_CTX + sizeof(WsCtx) <= PROTOCORE_WS_BORROW,
+                    "PROTOCORE_WS_BORROW is short of the module context - raise it in protocore_config.h,"
+                    " which sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(WS_OFF_CTX % _Alignof(WsCtx) == 0,
-              "WS_OFF_CTX is not a multiple of alignof(WsCtx) - WS_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(WS_OFF_CTX % _Alignof(WsCtx) == 0,
+                    "WS_OFF_CTX is not a multiple of alignof(WsCtx) - WS_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define WS_CTX(w)                                                                                                      \
@@ -325,8 +325,8 @@ void protocore_ws_send_frame(uint8_t *work)
     // bounds what the compressor accepts. Thus the borrow below has a compile-time worst case, and cannot fail.
     //
     // A longer message goes out uncompressed, and the RSV1 flag of each message makes that legal.
-    static_assert(PROTOCORE_PLAINTEXT_WORK_WS_SEND <= PROTOCORE_PLAINTEXT_ARENA_SIZE,
-                  "WS deflate scratch exceeds the arena");
+    EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_WS_SEND <= PROTOCORE_PLAINTEXT_ARENA_SIZE,
+                        "WS deflate scratch exceeds the arena");
     // `payload` below points at the compressed buffer, and the emit calls at the end of this function
     // read it. Thus the borrow spans the whole function, and each exit releases it. The function
     // releases the compressor scratch when the compressor returns.
@@ -485,8 +485,8 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
         {
             // The parser closes 1009 before msg_len passes WS_FRAME_SIZE. Thus all three borrows have a bound, and
             // cannot fail.
-            static_assert(PROTOCORE_PLAINTEXT_WORK_WS_RECV <= PROTOCORE_PLAINTEXT_ARENA_SIZE,
-                          "WS inflate scratch exceeds the arena");
+            EMBED_STATIC_ASSERT(PROTOCORE_PLAINTEXT_WORK_WS_RECV <= PROTOCORE_PLAINTEXT_ARENA_SIZE,
+                                "WS inflate scratch exceeds the arena");
             size_t comp_len = ws->msg_len;
             uint8_t *in =
                 (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(comp_len + 4, protocore_plain_owner());

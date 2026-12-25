@@ -16,8 +16,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
 
-#include <limits.h> // LONG_MAX: the bound of the number that get_int gives
-
 EMBED_BEGIN_DECLS
 
 // ---------------------------------------------------------------------------
@@ -353,8 +351,9 @@ typedef struct
 // The largest magnitude that get_int gives. The conversion of MMgr has the width of a word, and the caller takes a
 // long. Either one can be the smaller, thus this is the smaller of the two bounds.
 #define JSON_WORD_MAX ((embed_word) ~(embed_word)0u >> 1)
+#define JSON_LONG_MAX (~0ul >> 1)
 static const embed_word JSON_INT_MAX =
-    ((uint64_t)LONG_MAX < (uint64_t)JSON_WORD_MAX) ? (embed_word)LONG_MAX : JSON_WORD_MAX;
+    ((uint64_t)JSON_LONG_MAX < (uint64_t)JSON_WORD_MAX) ? (embed_word)JSON_LONG_MAX : JSON_WORD_MAX;
 
 // The octets that can come behind a number or a literal name, and the whitespace of RFC 8259 sec 2.
 static const char JSON_AFTER_VALUE[] = " \t\r\n,]}";

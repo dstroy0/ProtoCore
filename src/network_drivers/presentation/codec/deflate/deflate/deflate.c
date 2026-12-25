@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -47,7 +47,7 @@ typedef struct
     uint16_t d_code[30];                // fixed distance Huffman codes (bit-reversed)
     uint8_t d_len[30];                  // their lengths in bits (all 5)
 } Tables;
-static_assert(sizeof(Tables) <= DEFLATE_SCRATCH_SIZE, "bump DEFLATE_SCRATCH_SIZE");
+EMBED_STATIC_ASSERT(sizeof(Tables) <= DEFLATE_SCRATCH_SIZE, "bump DEFLATE_SCRATCH_SIZE");
 
 // 3-byte rolling hash into a PROTOCORE_HASH_SIZE bucket.
 static inline int hash3(const uint8_t *p)

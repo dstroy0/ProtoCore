@@ -10,7 +10,7 @@
 set -u
 cd "$(dirname "$0")"
 
-STD="-std=c11 -D_POSIX_C_SOURCE=200809L"
+STD="-std=c11 -D_POSIX_C_SOURCE=200809L -I../../../include/embedded_types/include"
 MINGW_SYSROOT="/c/Strawberry/c"
 
 # Disassembly of one function, up to the blank line that ends it. Matches on a PREFIX: GCC's LTO

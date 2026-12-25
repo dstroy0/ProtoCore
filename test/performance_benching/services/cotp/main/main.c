@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the TPKT (RFC 1006) + COTP X.224 class-0 frame codec
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "services/fieldbus/cotp/cotp.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t cotp_work[16]; // the borrow an entry takes; Cotp never reads it
 
 void dbench_run(void)
@@ -39,7 +35,7 @@ void dbench_run(void)
     CotpV.build_dt_args.cap = sizeof(dt_buf);
     CotpV.build_dt_args.data = dt_data;
     CotpV.build_dt_args.data_len = sizeof(dt_data);
-    CotpV.build_dt_args.eot = true;
+    CotpV.build_dt_args.eot = EMBED_TRUE;
     Cotp.build_dt(cotp_work);
     size_t dt_len = CotpV.n;
 
@@ -78,7 +74,7 @@ void dbench_run(void)
         CotpV.build_dt_args.cap = sizeof(dt_buf);
         CotpV.build_dt_args.data = dt_data;
         CotpV.build_dt_args.data_len = sizeof(dt_data);
-        CotpV.build_dt_args.eot = true;
+        CotpV.build_dt_args.eot = EMBED_TRUE;
         DBENCH_OP("Cotp.build_dt", 100000, sink += (Cotp.build_dt(cotp_work), CotpV.n));
 
         CotpV.build_cr_args.buf = cr_buf;

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -33,10 +33,6 @@
 #include "ports/host/tap_link.h"
 
 #if defined(__linux__) || defined(_WIN32)
-
-#if defined(__linux__)
-#include <time.h> // clock_gettime and nanosleep: the monotonic clock and the sleep of POSIX
-#endif
 
 #include <Arduino.h> // set_millis: the clock of the stack on the host
 
@@ -88,26 +84,13 @@ static void tap_echo_say(const char *text)
 // The milliseconds of the monotonic clock of the host, modulo 2^32.
 static uint32_t tap_echo_now_ms(void)
 {
-#if defined(_WIN32)
-    // Explicit cast keeps the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)GetTickCount64();
-#else
-    struct timespec now = {0};
-    (void)clock_gettime(CLOCK_MONOTONIC, &now);
-    // Explicit casts keep the low 32 bits of the count, which the clock of the stack reads modulo 2^32
-    return (uint32_t)((uint64_t)now.tv_sec * 1000u + (uint64_t)now.tv_nsec / 1000000u);
-#endif
+    return protocore_platform_monotonic_ms();
 }
 
 // Waits about one millisecond, the gap between two passes.
 static void tap_echo_gap(void)
 {
-#if defined(_WIN32)
-    Sleep(1u);
-#else
-    const struct timespec gap = {.tv_sec = 0, .tv_nsec = 1000000};
-    (void)nanosleep(&gap, NULL);
-#endif
+    protocore_platform_wait_ms(1u);
 }
 
 // Closes connection @p c, and frees its entry. A close that finds no room to queue its FIN reports ERR_MEM and changes

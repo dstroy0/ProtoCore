@@ -21,8 +21,6 @@
 
 // The host answers read this header while vendor detection runs, before the configuration is whole. Thus it reads
 // only the widths, the macros of embedded_types and the answer of idemIP, and not protocore_config.h.
-#include <stddef.h>
-#include <stdint.h>
 
 #include "embed_compiler_directives.h"   // EMBED_BEGIN_DECLS
 #include "embed_types.h"                 // embed_bool

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the raw L2 Ethernet codec (services/fieldbus/rawl2): the Ethernet II
@@ -12,10 +12,6 @@
 // ```
 #include "device_bench.h"
 #include "services/fieldbus/rawl2/rawl2.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t rawl2_work[16]; // the borrow an entry takes; Rawl2 never reads it
 
@@ -41,7 +37,7 @@ void dbench_run(void)
     Rawl2V.build_vlan_args.dst = DST;
     Rawl2V.build_vlan_args.src = SRC;
     Rawl2V.build_vlan_args.pcp = 5;
-    Rawl2V.build_vlan_args.dei = false;
+    Rawl2V.build_vlan_args.dei = EMBED_FALSE;
     Rawl2V.build_vlan_args.vid = 100;
     Rawl2V.build_vlan_args.ethertype = 0x0800;
     Rawl2V.build_vlan_args.payload = payload;
@@ -66,7 +62,7 @@ void dbench_run(void)
         Rawl2V.build_vlan_args.dst = DST;
         Rawl2V.build_vlan_args.src = SRC;
         Rawl2V.build_vlan_args.pcp = 5;
-        Rawl2V.build_vlan_args.dei = false;
+        Rawl2V.build_vlan_args.dei = EMBED_FALSE;
         Rawl2V.build_vlan_args.vid = 100;
         Rawl2V.build_vlan_args.ethertype = 0x0800;
         Rawl2V.build_vlan_args.payload = payload;

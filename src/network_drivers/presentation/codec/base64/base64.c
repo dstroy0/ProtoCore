@@ -128,7 +128,7 @@ static inline uint32_t ct_b64_val_plus1(uint32_t c, int urlsafe)
 // A base64 quad is four characters by definition of the encoding. Thus this path wants at least four
 // lanes. The quad is in the low four. Each lane above them holds zero and matches no range, and the cast to 32 bits
 // drops it.
-static_assert(MMGR_SWAR_BYTES >= 4, "base64 SWAR decodes one four-character quad per word");
+EMBED_STATIC_ASSERT(MMGR_SWAR_BYTES >= 4, "base64 SWAR decodes one four-character quad per word");
 
 // The lanes of @p a in [@p lo, @p hi], widened to 0xFF per lane.
 static inline embed_word swar_range(embed_word a, uint8_t lo, uint8_t hi)

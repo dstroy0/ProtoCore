@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -26,9 +26,9 @@ EMBED_BEGIN_DECLS
 // which sums it into the plaintext arena. One region: the rendered date, held from the render until
 // the caller copied it out.
 #define HTTP_CLOCK_OFF_IMF 0u
-static_assert(HTTP_CLOCK_OFF_IMF + PROTOCORE_HTTP_DATE_MAX <= PROTOCORE_HTTP_CLOCK_BORROW,
-              "PROTOCORE_HTTP_CLOCK_BORROW is smaller than the IMF-fixdate it has to hold - raise it to at least "
-              "PROTOCORE_HTTP_DATE_MAX");
+EMBED_STATIC_ASSERT(HTTP_CLOCK_OFF_IMF + PROTOCORE_HTTP_DATE_MAX <= PROTOCORE_HTTP_CLOCK_BORROW,
+                    "PROTOCORE_HTTP_CLOCK_BORROW is smaller than the IMF-fixdate it has to hold - raise it to at least "
+                    "PROTOCORE_HTTP_DATE_MAX");
 
 // char. Thus alignment is 1 by the standard and the offset needs no alignment assert.
 #define HTTP_CLOCK_IMF(w)                                                                                              \

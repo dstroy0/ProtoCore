@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // RFC 8448 sec 4 (Resumed 0-RTT Handshake): the octets of the resumption key schedule and of the
@@ -8,7 +8,7 @@
 #ifndef RFC8448_RESUMPTION_VECTORS_H
 #define RFC8448_RESUMPTION_VECTORS_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 static const uint8_t RFC8448_RESUMPTION_MASTER[32] = {
     0x7du, 0xf2u, 0x35u, 0xf2u, 0x03u, 0x1du, 0x2au, 0x05u, 0x12u, 0x87u, 0xd0u, 0x2bu, 0x02u, 0x41u, 0xb0u, 0xbfu,

@@ -28,4 +28,4 @@ The numbers do not change, and source comments cite them. Rule #12 includes #16,
 | 22  | `virtual` `: public` `: protected` `: private` `dynamic_cast` `typeid` `std::function`                                                                                             |
 | 23  | `?:`                                                                                                                                                                               |
 | 24  | `memcpy` `memmove` `memcmp` `memchr` `memset`                                                                                                                                      |
-| 25  | `<stdio.h>` `<cstdio>` `<string.h>` `<cstring>`                                                                                                                                    |
+| 25  | each standard header (`<stdint.h>`, `<string.h>`, `<cstdint>`), in the whole repository; only a test oracle can have one                                                           |

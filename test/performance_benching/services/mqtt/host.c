@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the MQTT 3.1.1 client codec: the pure packet build/parse hot ops that the device runs as
@@ -20,15 +20,13 @@
 #include "services/iot/mqtt/mqtt/mqtt.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 int main(void)
 {
     MqttConnectOpts opts = {0};
     opts.client_id = "pc-s3-rig";
     opts.keepalive_s = 60;
-    opts.clean_session = true;
+    opts.clean_session = EMBED_TRUE;
 
     const char *topic = "factory/line1/sensor/temp";
     const uint8_t payload[] = "{\"v\":21.4,\"u\":\"C\",\"ts\":1720700000}";
@@ -39,8 +37,8 @@ int main(void)
     // payload, before the call knows the length of the fixed header.
     static uint8_t scratch[256];
     size_t clen = pc_mqtt_build_connect(conn, sizeof(conn), &opts, scratch, sizeof(scratch));
-    size_t publen = pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, false, false, scratch,
-                                          sizeof(scratch));
+    size_t publen = pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, EMBED_FALSE, EMBED_FALSE,
+                                          scratch, sizeof(scratch));
 
     hbench_header();
 
@@ -57,8 +55,8 @@ int main(void)
         volatile size_t sink = 0;
         double ns = 0.0;
         HBENCH_NS(1000000,
-                  sink += pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, false, false,
-                                                scratch, sizeof(scratch)),
+                  sink += pc_mqtt_build_publish(pub, sizeof(pub), topic, payload, plen, 1, 0x1234, EMBED_FALSE,
+                                                EMBED_FALSE, scratch, sizeof(scratch)),
                   ns);
         hbench_row("mqtt", "build PUBLISH (qos1)", ns, (double)publen);
         (void)sink;

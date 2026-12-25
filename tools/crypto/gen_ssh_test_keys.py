@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Emit the two RSA host keys that the SSH and OIDC suites put in NVS. For Ed25519, the files
@@ -92,7 +92,7 @@ def render():
             "// PROTOCORE_SSH_BASELINE_KEY_* is the committed fixture key, PROTOCORE_SSH_THROWAWAY_KEY_* is new per run.",
             "// TEST ONLY - both private keys are in plain sight and authenticate nothing.",
             "#pragma once",
-            "#include <stdint.h>",
+            '#include "embed_types.h"',
             "",
             key_block("PROTOCORE_SSH_BASELINE_KEY", baseline_der()),
             key_block("PROTOCORE_SSH_THROWAWAY_KEY", fresh_der()),

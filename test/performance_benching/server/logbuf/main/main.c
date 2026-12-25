@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the rotating log ring (server/logbuf): a fixed-RAM ring of
@@ -24,10 +24,6 @@
 #include "device_bench.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/core/logbuf/logbuf.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Stands in for the production severity-trap sink (an SNMP trap / webhook forwarder). Kept a pure
 // no-op - it only bumps a volatile counter so the compiler cannot elide the trap dispatch and no

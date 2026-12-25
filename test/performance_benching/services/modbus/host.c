@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the Modbus TCP slave codec (Modbus Application Protocol). The call Modbus.process_adu
@@ -21,19 +21,17 @@
 #include "services/fieldbus/modbus/modbus/modbus.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 // The PROTO_MODBUS rx handler (not exercised) references these transport symbols. Stub them. Thus the pure codec
 // benches with no transport.
 TcpConn conn_pool[CONN_POOL_SLOTS];
 
-bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
+embed_bool protocore_conn_send(uint8_t slot, const void *data, uint16_t len)
 {
     (void)slot;
     (void)data;
     (void)len;
-    return true;
+    return EMBED_TRUE;
 }
 
 void protocore_conn_flush(uint8_t slot)

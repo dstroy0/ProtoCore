@@ -26,7 +26,7 @@
 
 #include "server/core/worker/worker.h" // Workers.wake() - resume a paced send when the window drains
 
-static_assert(MMGR_RING_POW2(RX_BUF_SIZE), "RX_BUF_SIZE must be a power of two: a ring index wraps with a mask");
+EMBED_STATIC_ASSERT(MMGR_RING_POW2(RX_BUF_SIZE), "RX_BUF_SIZE must be a power of two: a ring index wraps with a mask");
 
 TcpConn conn_pool[CONN_POOL_SLOTS] PROTOCORE_POOL_PLACEMENT;
 const TcpSecureLayer *protocore_tcp_secure_layer;
@@ -52,9 +52,9 @@ struct ConnPoolStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define CONN_POOL_OFF_CTX 0u
-static_assert(CONN_POOL_OFF_CTX + sizeof(struct ConnPoolStorage) <= PROTOCORE_CONN_POOL_BORROW,
-              "PROTOCORE_CONN_POOL_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(CONN_POOL_OFF_CTX + sizeof(struct ConnPoolStorage) <= PROTOCORE_CONN_POOL_BORROW,
+                    "PROTOCORE_CONN_POOL_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define CONN_POOL_CTX(w)                                                                                               \
@@ -246,7 +246,7 @@ static void protocore_conn_set_state(uint8_t slot, ConnState st)
     conn_state_store(slot, st);
 }
 
-static_assert(EVT_DISCONNECT != 0 && EVT_ERROR != 0, "0 in TcpConn::end is a connection that did not end");
+EMBED_STATIC_ASSERT(EVT_DISCONNECT != 0 && EVT_ERROR != 0, "0 in TcpConn::end is a connection that did not end");
 
 // How the connection on entry @p slot ended, or 0.
 static uint32_t conn_end_of(uint8_t slot)

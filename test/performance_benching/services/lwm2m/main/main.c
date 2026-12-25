@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OMA LwM2M TLV codec (services/iot/lwm2m): the zero-heap
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "services/iot/lwm2m/lwm2m_tlv/lwm2m_tlv.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Build a small, realistic LwM2M Device-object (Object 3) instance payload: a resource integer
 // (shortest-octet encode), a UTF-8 manufacturer string, a boolean, and an 8-octet IEEE-754 float -
 // exercising every value-helper path of the writer. Returns bytes emitted (0 on overflow).
@@ -33,13 +29,13 @@ static size_t lwm2m_encode_instance(uint8_t *buf, size_t cap)
     pc_lwm2m_tlv_init(&w, buf, cap);
     pc_lwm2m_tlv_write_int(&w, 0, 12345);                     // Resource /0: int (2-octet)
     pc_lwm2m_tlv_write_string(&w, 1, "Open Mobile Alliance"); // Resource /1: UTF-8 string
-    pc_lwm2m_tlv_write_bool(&w, 2, true);                     // Resource /2: bool
+    pc_lwm2m_tlv_write_bool(&w, 2, EMBED_TRUE);               // Resource /2: bool
     pc_lwm2m_tlv_write_float(&w, 3, 3.14159265358979);        // Resource /3: 8-octet float
     return pc_lwm2m_tlv_finish(&w);
 }
 
 // A single shortest-octet resource-integer write (init + one write_int), the hottest encode path.
-static bool lwm2m_write_one_int(uint8_t *buf, size_t cap)
+static embed_bool lwm2m_write_one_int(uint8_t *buf, size_t cap)
 {
     Lwm2mTlvWriter w;
     pc_lwm2m_tlv_init(&w, buf, cap);

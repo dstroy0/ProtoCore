@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -46,20 +46,20 @@ typedef struct
 #define SHA384_OFF_RX (SHA384_OFF_CTX + sizeof(Sha384Ctx))
 #define SHA384_OFF_TX (SHA384_OFF_RX + PROTOCORE_SHA384_BLOCK_LEN)
 #define SHA384_OFF_STATE (SHA384_OFF_TX + PROTOCORE_SHA384_BLOCK_LEN)
-static_assert(SHA384_OFF_STATE + sizeof(uint64_t) * 8 <= PROTOCORE_SHA384_BORROW,
-              "PROTOCORE_SHA384_BORROW is short of the context, the two blocks and the state copy - "
-              "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(SHA384_OFF_STATE + sizeof(uint64_t) * 8 <= PROTOCORE_SHA384_BORROW,
+                    "PROTOCORE_SHA384_BORROW is short of the context, the two blocks and the state copy - "
+                    "raise it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(SHA384_OFF_CTX % _Alignof(Sha384Ctx) == 0,
-              "SHA384_OFF_CTX is not a multiple of alignof(Sha384Ctx) - SHA384_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
-static_assert(SHA384_OFF_STATE % _Alignof(uint64_t) == 0,
-              "SHA384_OFF_STATE is not a multiple of alignof(uint64_t) - SHA384_FS() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(SHA384_OFF_CTX % _Alignof(Sha384Ctx) == 0,
+                    "SHA384_OFF_CTX is not a multiple of alignof(Sha384Ctx) - SHA384_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(SHA384_OFF_STATE % _Alignof(uint64_t) == 0,
+                    "SHA384_OFF_STATE is not a multiple of alignof(uint64_t) - SHA384_FS() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The regions, at their offsets in the caller's borrow.
 #define SHA384_CTX(w)                                                                                                  \

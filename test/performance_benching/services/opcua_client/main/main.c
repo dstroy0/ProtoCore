@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA Binary client codec (services/opcua/opcua_client). It times the
@@ -26,10 +26,6 @@
 #include "services/opcua/opcua.h"
 #include "services/opcua/opcua_client/opcua_client.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Browse resolver the server-side builder calls to manufacture a realistic BrowseResponse (two
 // forward references off the Objects folder) - copied verbatim from test/test_opcua_client.
 static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *window)
@@ -45,7 +41,7 @@ static int32_t srv_browse(uint16_t ns, uint32_t id, const OpcUaBrowseWindow *win
                 continue;
             }
             out->ref_type_id = OPCUA_REFTYPE_ORGANIZES;
-            out->is_forward = true;
+            out->is_forward = EMBED_TRUE;
             out->target_ns = 1;
             out->target_id = i + 1u;
             out->browse_name_ns = 1;
@@ -66,7 +62,7 @@ void dbench_run(void)
     c.token_id = 88; // pretend a SecureChannel is open (the builders stamp it into each MSG)
 
     // Two nodes to read (ns=1 ids 1,2, the Value attribute) - the request the Read builder frames.
-    static const OpcUaReadItem items[2] = {{1, 1, true, OPCUA_ATTR_VALUE}, {1, 2, true, OPCUA_ATTR_VALUE}};
+    static const OpcUaReadItem items[2] = {{1, 1, EMBED_TRUE, OPCUA_ATTR_VALUE}, {1, 2, EMBED_TRUE, OPCUA_ATTR_VALUE}};
     static uint8_t reqbuf[256]; // scratch the builders write into
 
     // ---- Prepare a wire-accurate ReadResponse for the on_read parser (server builder, once) ----

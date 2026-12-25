@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the NTS framing codecs (RFC 8915): the NTS-KE record builder/parser (the
@@ -18,12 +18,10 @@
 #include "network_drivers/application/nts/nts.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
 
-static void ke_count_cb(bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
+static void ke_count_cb(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
 {
     (void)critical;
     (void)type;
@@ -47,7 +45,7 @@ int main(void)
     {
         cookie[i] = (uint8_t)(i * 7 + 3);
     }
-    NtsV.ke_record_args.critical = true;
+    NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_NEXT_PROTOCOL;
     NtsV.ke_record_args.body = next_proto;
     NtsV.ke_record_args.body_len = 2;
@@ -55,7 +53,7 @@ int main(void)
     NtsV.ke_record_args.cap = sizeof(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
-    NtsV.ke_record_args.critical = true;
+    NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_AEAD_ALGORITHM;
     NtsV.ke_record_args.body = aead;
     NtsV.ke_record_args.body_len = 2;
@@ -63,7 +61,7 @@ int main(void)
     NtsV.ke_record_args.cap = sizeof(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
-    NtsV.ke_record_args.critical = false;
+    NtsV.ke_record_args.critical = EMBED_FALSE;
     NtsV.ke_record_args.type = NTS_KE_COOKIE;
     NtsV.ke_record_args.body = cookie;
     NtsV.ke_record_args.body_len = sizeof(cookie);
@@ -71,7 +69,7 @@ int main(void)
     NtsV.ke_record_args.cap = sizeof(resp) - rl;
     Nts.ke_record(nts_work);
     rl += NtsV.n;
-    NtsV.ke_record_args.critical = true;
+    NtsV.ke_record_args.critical = EMBED_TRUE;
     NtsV.ke_record_args.type = NTS_KE_END_OF_MESSAGE;
     NtsV.ke_record_args.body = NULL;
     NtsV.ke_record_args.body_len = 0;

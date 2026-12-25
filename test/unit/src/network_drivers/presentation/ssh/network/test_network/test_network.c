@@ -17,7 +17,6 @@
 #include "network_drivers/transport/tcp/protocol/protocol.h"
 #include "network_drivers/transport/tcp/server/server.h"
 #include "test/core_setup/hal/host/host_peer.h"
-#include <stdint.h>
 
 #include <unity.h>
 

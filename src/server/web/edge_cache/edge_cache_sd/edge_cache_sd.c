@@ -37,13 +37,13 @@ static embed_bool put_str(uint8_t *out, size_t cap, size_t *pos, const char *s)
 {
     // Each string is a terminated field of an EdgeEntry. The asserts hold each field under the 16-bit prefix. Thus the
     // cast of sl to uint16_t keeps the value.
-    static_assert(PROTOCORE_EDGE_KEY_MAX <= 0xFFFFu, "the key must fit the 16-bit length prefix");
-    static_assert(PROTOCORE_EDGE_VARY_MAX <= 0xFFFFu, "the Vary fields must fit the 16-bit length prefix");
-    static_assert(PROTOCORE_EDGE_CTYPE_MAX <= 0xFFFFu, "the Content-Type must fit the 16-bit length prefix");
-    static_assert(PROTOCORE_EDGE_ETAG_MAX <= 0xFFFFu, "the ETag must fit the 16-bit length prefix");
-    static_assert(PROTOCORE_EDGE_LASTMOD_MAX <= 0xFFFFu, "the Last-Modified must fit the 16-bit length prefix");
-    static_assert(PROTOCORE_EDGE_CENC_MAX <= 0xFFFFu, "the Content-Encoding must fit the 16-bit length prefix");
-    static_assert(PROTOCORE_EDGE_CCTL_MAX <= 0xFFFFu, "the Cache-Control must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_KEY_MAX <= 0xFFFFu, "the key must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_VARY_MAX <= 0xFFFFu, "the Vary fields must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CTYPE_MAX <= 0xFFFFu, "the Content-Type must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_ETAG_MAX <= 0xFFFFu, "the ETag must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_LASTMOD_MAX <= 0xFFFFu, "the Last-Modified must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CENC_MAX <= 0xFFFFu, "the Content-Encoding must fit the 16-bit length prefix");
+    EMBED_STATIC_ASSERT(PROTOCORE_EDGE_CCTL_MAX <= 0xFFFFu, "the Cache-Control must fit the 16-bit length prefix");
     size_t sl = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s, .cap = cap);
     if (*pos + 2 + sl > cap)
     {
@@ -175,7 +175,7 @@ void protocore_edge_cache_sd_deserialize(const uint8_t *work)
 #if PROTOCORE_ENABLE_DBM
 
 // The L2 key is the entry's SHA-256 digest, which must fit a dbm key exactly.
-static_assert(PROTOCORE_DBM_KEY_MAX >= 32, "edge cache L2 uses a 32-byte SHA-256 digest as the dbm key");
+EMBED_STATIC_ASSERT(PROTOCORE_DBM_KEY_MAX >= 32, "edge cache L2 uses a 32-byte SHA-256 digest as the dbm key");
 
 // The path portion of a canonical key "METHOD\nhost\npath[\nquery]" (after the 2nd '\n'), or nullptr.
 static const char *canon_path(const char *canon)

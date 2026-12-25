@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the IEC 61784-3 black-channel Safety Communication Layer
@@ -15,10 +15,6 @@
 #include "device_bench.h"
 #include "services/machine_tool/safety_scl/safety_scl.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 void dbench_run(void)
 {
     for (;;)
@@ -30,7 +26,7 @@ void dbench_run(void)
         uint32_t counter = 1, t = 0;
         // A stream of valid, in-sequence frames: exercises the accept + watchdog-refresh hot path.
         DBENCH_OP("protocore_scl_on_frame (valid seq)", 200000, {
-            sink += protocore_scl_on_frame(&c, true, counter, t);
+            sink += protocore_scl_on_frame(&c, EMBED_TRUE, counter, t);
             counter = protocore_scl_next_counter(counter, 0);
             t += 1;
         });

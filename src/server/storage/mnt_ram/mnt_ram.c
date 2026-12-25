@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -49,8 +49,8 @@ typedef struct
 } RamCtx;
 static RamCtx s_mnt;
 
-static_assert(PROTOCORE_MNT_RAM_FILES > 0 && PROTOCORE_MNT_RAM_FILES <= 32,
-              "the RAM pool's occupancy is one 32-bit word, one bit per file");
+EMBED_STATIC_ASSERT(PROTOCORE_MNT_RAM_FILES > 0 && PROTOCORE_MNT_RAM_FILES <= 32,
+                    "the RAM pool's occupancy is one 32-bit word, one bit per file");
 #define PROTOCORE_MNT_RAM_BITS ((uint32_t)(((uint64_t)1 << PROTOCORE_MNT_RAM_FILES) - 1u))
 
 static embed_bool ram_used(int i)

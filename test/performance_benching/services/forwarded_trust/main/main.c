@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the trusted-reverse-proxy forwarded-client resolver
@@ -23,10 +23,6 @@
 #include "server/security/forwarded_trust/forwarded_trust.h"
 #include "shared/ip/ip.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // v4()/v6() mirror the helpers in test/test_forwarded_trust/test_forwarded_trust.cpp (already
 // known-good) so every address below is built the same way the host test builds it.
 static protocore_ip v4(uint8_t a, uint8_t b, uint8_t c, uint8_t d)
@@ -44,7 +40,7 @@ static protocore_ip v6(const char *s)
 
 // Fresh add_cidr(): reset the table first so every benched call is a genuine parse-and-insert into
 // an empty slot, not a "table full" short-circuit (PROTOCORE_TRUSTED_PROXY_MAX defaults to 2).
-static bool add_v4_cidr_fresh()
+static embed_bool add_v4_cidr_fresh()
 {
     ForwardedTrust.reset(protocore_forwarded_trust_span());
     ForwardedTrustV.add_cidr_args.cidr = "10.0.0.0/8";
@@ -52,7 +48,7 @@ static bool add_v4_cidr_fresh()
     return ForwardedTrustV.ok;
 }
 
-static bool add_v6_cidr_fresh()
+static embed_bool add_v6_cidr_fresh()
 {
     ForwardedTrust.reset(protocore_forwarded_trust_span());
     ForwardedTrustV.add_cidr_args.cidr = "2001:db8::/32";
@@ -74,7 +70,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("forwarded_trust");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         // Config-time cost: parse a CIDR string and insert it into an empty table.
         DBENCH_OP("protocore_forwarded_trust_add_cidr (v4)", 50000, sinkb ^= add_v4_cidr_fresh());

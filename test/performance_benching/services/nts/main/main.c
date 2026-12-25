@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Network Time Security wire codec (network_drivers/application/nts, RFC 8915):
@@ -24,15 +24,11 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/nts/nts.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t nts_work[16]; // the borrow an entry takes; Nts never reads it
 
 // No-op sink satisfying the protocore_nts_ke_cb function-pointer arg of protocore_nts_ke_parse; counts records so the
 // parse cannot be optimized away. Not a hardware/transport stub - the parser has no such dependency.
-static void nts_ke_sink(bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
+static void nts_ke_sink(embed_bool critical, uint16_t type, const uint8_t *body, size_t body_len, void *arg)
 {
     (void)critical;
     (void)type;
@@ -73,8 +69,8 @@ void dbench_run(void)
 
         DBENCH_OP("protocore_nts_ke_request", 100000, sink += protocore_nts_ke_request(out, sizeof(out)));
         DBENCH_OP("protocore_nts_ke_record aead", 100000,
-                  sink +=
-                  protocore_nts_ke_record(true, NTS_KE_AEAD_ALGORITHM, aead_body, sizeof(aead_body), out, sizeof(out)));
+                  sink += protocore_nts_ke_record(EMBED_TRUE, NTS_KE_AEAD_ALGORITHM, aead_body, sizeof(aead_body), out,
+                                                  sizeof(out)));
         DBENCH_OP("protocore_nts_ke_parse request", 100000,
                   sink += protocore_nts_ke_parse(req, req_len, nts_ke_sink, (void *)&rec_count));
         DBENCH_OP("protocore_nts_ef_unique_id 32B", 100000,

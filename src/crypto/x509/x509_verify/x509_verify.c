@@ -39,15 +39,15 @@ typedef struct
 // so the assert below proves the span covers them before anything runs.
 #define X509_VERIFY_OFF_CTX 0u
 #define X509_VERIFY_OFF_ALG ((size_t)sizeof(X509VerifyCtx))
-static_assert(X509_VERIFY_OFF_ALG + PROTOCORE_RSA_BORROW <= PROTOCORE_X509_VERIFY_BORROW,
-              "PROTOCORE_X509_VERIFY_BORROW is short of the context and an RSA verification - raise it in"
-              " protocore_config.h, which sums it into its arena");
+EMBED_STATIC_ASSERT(X509_VERIFY_OFF_ALG + PROTOCORE_RSA_BORROW <= PROTOCORE_X509_VERIFY_BORROW,
+                    "PROTOCORE_X509_VERIFY_BORROW is short of the context and an RSA verification - raise it in"
+                    " protocore_config.h, which sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(
+EMBED_STATIC_ASSERT(
     X509_VERIFY_OFF_CTX % _Alignof(X509VerifyCtx) == 0,
     "X509_VERIFY_OFF_CTX is not a multiple of alignof(X509VerifyCtx) - X509_VERIFY_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");

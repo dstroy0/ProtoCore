@@ -9,7 +9,7 @@
 set -u
 cd "$(dirname "$0")"
 
-STD="-std=c11 -D_POSIX_C_SOURCE=200809L"
+STD="-std=c11 -D_POSIX_C_SOURCE=200809L -I../../../include/embedded_types/include"
 
 printf '%-6s %-4s %-5s | %-11s %-11s %-7s | %-11s %-11s %-7s\n' \
     CC OPT LTO "avail opq" "avail inl" "ratio" "drain opq" "drain inl" "ratio"

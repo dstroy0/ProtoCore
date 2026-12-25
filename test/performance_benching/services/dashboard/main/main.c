@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the dashboard widget-table JSON serializers
@@ -23,10 +23,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/web/dashboard/dashboard.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Two widgets (a scaled gauge + a plain value), the same shape as test/test_dashboard/test_dashboard.cpp.
 static const protocore_widget kWidgets[] = {
@@ -65,7 +61,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("dashboard");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile int sinki = 0;
 
         // The bench sets the arguments outside the timed expression and calls the entry inside it. Thus the time is the

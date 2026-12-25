@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -91,8 +91,8 @@
 #endif
 
 #if PROTOCORE_HAS_DRAM2
+#include "embed_types.h"        // uint8_t, intptr_t, uintptr_t: the bytes of a pool and the addresses of the segments
 #include "heap_memory_layout.h" // SOC_RESERVE_MEMORY_REGION: the range that the heap does not take
-#include <stdint.h>             // uint8_t, intptr_t, uintptr_t: the bytes of a pool and the addresses of the segments
 
 // MMgr reads this header before it defines MMGR_PARS_DECLARED_ONCE, MMGR_PARS_TOKEN and MMGR_ALIGN_BYTES. Thus the
 // declarator below names them, and the file that declares a pool includes mmgr.h first.

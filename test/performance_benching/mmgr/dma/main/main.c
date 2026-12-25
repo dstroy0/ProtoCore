@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the DMA peripheral ingest/egress simulator
@@ -21,10 +21,6 @@
 #include "device_bench.h"
 #include "memoriam_praetereo/memoriam_praetereo.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 volatile uint32_t g_ev_bytes = 0;
 
 void dma_bench_cb(const protocore_dma_event *ev, void *ctx)
@@ -40,14 +36,14 @@ void dbench_run(void)
     protocore_dma_config cfg0 = {};
     cfg0.channel = 0;
     cfg0.periph = PROTOCORE_DMA_UART;
-    cfg0.loopback = false;
+    cfg0.loopback = EMBED_FALSE;
     cfg0.on_complete = dma_bench_cb;
     cfg0.ctx = NULL;
 
     protocore_dma_config cfg1 = {};
     cfg1.channel = 1;
     cfg1.periph = PROTOCORE_DMA_UART;
-    cfg1.loopback = true;
+    cfg1.loopback = EMBED_TRUE;
     cfg1.on_complete = dma_bench_cb;
     cfg1.ctx = NULL;
 

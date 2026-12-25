@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the UDP telemetry line builder (services/iot/udp_telemetry): the
@@ -8,10 +8,6 @@
 // Build/flash:  idf.py -C test/performance_benching/udp_telemetry -t upload --upload-port COM7
 #include "device_bench.h"
 #include "services/iot/udp_telemetry/udp_telemetry.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 /** @brief Bind @p buf as the line buffer and open the line with @p measurement. */
 static void line_open(char *buf, size_t cap, const char *measurement)

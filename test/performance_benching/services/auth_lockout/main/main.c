@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the per-IP brute-force auth lockout (server/security/auth_lockout):
@@ -21,10 +21,6 @@
 #include "device_bench.h"
 #include "server/security/auth_lockout/auth_lockout.h"
 #include "shared/ip/ip.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Build a v4 protocore_ip from a host-order word (0x0A000001 -> 10.0.0.1). Mirrors the v4w() helper in
 // test/test_auth_lockout/test_auth_lockout.cpp (already known-good).

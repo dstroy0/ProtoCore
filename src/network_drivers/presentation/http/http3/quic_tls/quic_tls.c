@@ -30,9 +30,9 @@ EMBED_BEGIN_DECLS
 
 // EncryptedExtensions is the FIRST message in flight_hs, and the code sets flight_hs_len to 0 just before it. A build
 // can override PROTOCORE_H3_CRYPTO_BUF (protocore_config.h). Thus the assert below keeps the room for that message.
-static_assert(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
-              "PROTOCORE_H3_CRYPTO_BUF (QuicTls.flight_hs) must hold a whole EncryptedExtensions: the fixed "
-              "512-byte transport-parameter buffer plus the ALPN and extension framing");
+EMBED_STATIC_ASSERT(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
+                    "PROTOCORE_H3_CRYPTO_BUF (QuicTls.flight_hs) must hold a whole EncryptedExtensions: the fixed "
+                    "512-byte transport-parameter buffer plus the ALPN and extension framing");
 
 /// The octets of a ServerHello without its key share. They are the handshake header (4), legacy_version (2), the
 /// random (32), the session id with its length (33) and the suite (2). Then come the compression (1), the extensions
@@ -43,12 +43,12 @@ static_assert(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
 #define PROTOCORE_QUIC_TLS_HRR_MAX (PROTOCORE_QUIC_TLS_SH_FIXED - 2)
 
 #if PROTOCORE_ENABLE_PQC_KEX
-static_assert(sizeof(((QuicTls *)0)->flight_initial) >=
-                  PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + MLKEM768_CT_BYTES + 32,
-              "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the hybrid share");
+EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >=
+                        PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + MLKEM768_CT_BYTES + 32,
+                    "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the hybrid share");
 #else
-static_assert(sizeof(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
-              "QuicTls.flight_initial must hold a ServerHello with the X25519 share");
+EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
+                    "QuicTls.flight_initial must hold a ServerHello with the X25519 share");
 #endif
 
 static void fail(QuicTls *qt, uint8_t alert)

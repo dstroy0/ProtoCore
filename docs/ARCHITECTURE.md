@@ -407,7 +407,7 @@ worst case that it takes in a single call. That is a `PROTOCORE_WORK_*` constant
 `protocore_config.h`. The module that owns the working set proves it where its structure lives:
 
 ```c
-static_assert(sizeof(ChachapolyWork) <= PROTOCORE_WORK_CHACHAPOLY, "...");
+EMBED_STATIC_ASSERT(sizeof(ChachapolyWork) <= PROTOCORE_WORK_CHACHAPOLY, "...");
 ```
 
 `PROTOCORE_SECURE_ARENA_SIZE` is then the **sum** of the terms of the modules in the build,

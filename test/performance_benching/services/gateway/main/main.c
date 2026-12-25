@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the radio / wireless gateway bridge (server/net/gateway):
@@ -23,22 +23,18 @@
 #include "device_bench.h"
 #include "server/net/gateway/gateway.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Trivial northbound sink: accepts everything, does no work - stands in for the MQTT / HTTP /
 // WebSocket / UDP publish a real binding would perform (see test_gateway.cpp's cap_uplink()).
-bool stub_uplink(const protocore_gateway_msg *, void *)
+embed_bool stub_uplink(const protocore_gateway_msg *, void *)
 {
-    return true;
+    return EMBED_TRUE;
 }
 
 // Trivial southbound transmit: accepts everything - stands in for the radio's SPI/UART write a
 // real LoRa/nRF24/CC1101 driver would perform (see test_gateway.cpp's cap_tx()).
-bool stub_tx(uint8_t, uint16_t, const uint8_t *, uint16_t, void *)
+embed_bool stub_tx(uint8_t, uint16_t, const uint8_t *, uint16_t, void *)
 {
-    return true;
+    return EMBED_TRUE;
 }
 
 void dbench_run(void)
@@ -77,7 +73,7 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("gateway");
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
         volatile uint16_t sink16 = 0;
         DBENCH_OP("protocore_gateway_uplink (publish)", 50000,
                   sinkb = protocore_gateway_uplink(0, 0x42, up_payload, sizeof(up_payload), -50));

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the flash partition-map monitor (server/storage/partition_monitor):
@@ -20,10 +20,6 @@
 #include "device_bench.h"
 #include "server/storage/partition_monitor/partition_monitor.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 static uint8_t partition_monitor_work[16]; // the borrow an entry takes; PartitionMonitor never reads it
 
 void dbench_run(void)
@@ -32,13 +28,13 @@ void dbench_run(void)
     // out of a factory csv layout) - the exact shape protocore_partition_collect() would hand the
     // serializer at runtime. Field ordering matches the protocore_partition_info test fixtures.
     static const protocore_partition_info table[] = {
-        {"nvs", 1, 0x02, 0x009000, 0x005000, false},      // data / nvs
-        {"otadata", 1, 0x00, 0x00E000, 0x002000, false},  // data / otadata
-        {"phy_init", 1, 0x01, 0x010000, 0x001000, false}, // data / phy
-        {"app0", 0, 0x10, 0x020000, 0x180000, true},      // app / ota_0 (running)
-        {"app1", 0, 0x11, 0x1A0000, 0x180000, false},     // app / ota_1
-        {"spiffs", 1, 0x82, 0x320000, 0x0D0000, false},   // data / spiffs
-        {"coredump", 1, 0x03, 0x3F0000, 0x010000, false}, // data / coredump
+        {"nvs", 1, 0x02, 0x009000, 0x005000, EMBED_FALSE},      // data / nvs
+        {"otadata", 1, 0x00, 0x00E000, 0x002000, EMBED_FALSE},  // data / otadata
+        {"phy_init", 1, 0x01, 0x010000, 0x001000, EMBED_FALSE}, // data / phy
+        {"app0", 0, 0x10, 0x020000, 0x180000, EMBED_TRUE},      // app / ota_0 (running)
+        {"app1", 0, 0x11, 0x1A0000, 0x180000, EMBED_FALSE},     // app / ota_1
+        {"spiffs", 1, 0x82, 0x320000, 0x0D0000, EMBED_FALSE},   // data / spiffs
+        {"coredump", 1, 0x03, 0x3F0000, 0x010000, EMBED_FALSE}, // data / coredump
     };
     static const uint8_t count = (uint8_t)(sizeof(table) / sizeof(table[0]));
     static char buf[1024];

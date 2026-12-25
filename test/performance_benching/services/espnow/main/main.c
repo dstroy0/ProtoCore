@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ESP-NOW envelope codec + peer registry
@@ -20,10 +20,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "services/radio/espnow/espnow.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 void dbench_run(void)
 {
@@ -68,7 +64,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("espnow");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         DBENCH_OP("protocore_espnow_encode", 100000,
                   sink +=

@@ -7,7 +7,7 @@
 #ifndef PROTOCORE_TEST_MLKEM_KAT_H
 #define PROTOCORE_TEST_MLKEM_KAT_H
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // clang-format off
 static const uint8_t kat_d[32] = {

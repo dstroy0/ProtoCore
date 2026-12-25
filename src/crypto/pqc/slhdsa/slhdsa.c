@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -110,25 +110,25 @@ static const uint8_t SLHDSA_ZEROS[128] = {0u};
 #define SLHDSA_OFF_DIGITS (SLHDSA_OFF_PREHASH + 80u)
 #define SLHDSA_OFF_END (SLHDSA_OFF_DIGITS + 2u * (SLHDSA_LEN_MAX + 5u))
 
-static_assert(SLHDSA_OFF_END - SLHDSA_OFF_ADRS <= 1152u,
-              "the small fields of the SLH-DSA borrow pass the 1,152 octets that feature_en_error.h states");
-static_assert(SLHDSA_OFF_END <= PROTOCORE_SLHDSA_BORROW,
-              "PROTOCORE_SLHDSA_BORROW is short of the regions and the fields - raise it in feature_en_error.h");
-static_assert(PROTOCORE_SLHDSA_HASH_STATE >= PROTOCORE_SHA256_BORROW &&
-                  PROTOCORE_SLHDSA_HASH_STATE >= PROTOCORE_SHA512_BORROW &&
-                  PROTOCORE_SLHDSA_HASH_STATE >= PROTOCORE_SHA3_BORROW,
-              "a hash region of SLH-DSA is short of one hash state");
-static_assert(PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_HMAC_SHA512_BORROW &&
-                  PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_HMAC_SHA256_BORROW &&
-                  PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_PQC_PREHASH_BORROW &&
-                  PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_SLHDSA_HASH_REGION,
-              "the message region of SLH-DSA is short of an HMAC, a pre-hash or a hash");
-static_assert(SLHDSA_OFF_REGION_A % 8u == 0u && SLHDSA_OFF_REGION_B % 8u == 0u && SLHDSA_OFF_MSG % 8u == 0u &&
-                  SLHDSA_OFF_SEED_WIDE % 8u == 0u && SLHDSA_OFF_DIGITS % 8u == 0u,
-              "an SLH-DSA region is not on its boundary - pad the region ahead of it");
-static_assert(PROTOCORE_PQC_PREHASH_MAX <= 80u, "the pre-hash output passes its field of the SLH-DSA borrow");
-static_assert(SLHDSA_OFF_INNER == SLHDSA_OFF_BLOCK + 64u && 3u * PROTOCORE_SLHDSA_N_MAX <= 128u,
-              "the three seeds of a key generation pass the block and the inner digest");
+EMBED_STATIC_ASSERT(SLHDSA_OFF_END - SLHDSA_OFF_ADRS <= 1152u,
+                    "the small fields of the SLH-DSA borrow pass the 1,152 octets that feature_en_error.h states");
+EMBED_STATIC_ASSERT(SLHDSA_OFF_END <= PROTOCORE_SLHDSA_BORROW,
+                    "PROTOCORE_SLHDSA_BORROW is short of the regions and the fields - raise it in feature_en_error.h");
+EMBED_STATIC_ASSERT(PROTOCORE_SLHDSA_HASH_STATE >= PROTOCORE_SHA256_BORROW &&
+                        PROTOCORE_SLHDSA_HASH_STATE >= PROTOCORE_SHA512_BORROW &&
+                        PROTOCORE_SLHDSA_HASH_STATE >= PROTOCORE_SHA3_BORROW,
+                    "a hash region of SLH-DSA is short of one hash state");
+EMBED_STATIC_ASSERT(PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_HMAC_SHA512_BORROW &&
+                        PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_HMAC_SHA256_BORROW &&
+                        PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_PQC_PREHASH_BORROW &&
+                        PROTOCORE_SLHDSA_MSG_REGION >= PROTOCORE_SLHDSA_HASH_REGION,
+                    "the message region of SLH-DSA is short of an HMAC, a pre-hash or a hash");
+EMBED_STATIC_ASSERT(SLHDSA_OFF_REGION_A % 8u == 0u && SLHDSA_OFF_REGION_B % 8u == 0u && SLHDSA_OFF_MSG % 8u == 0u &&
+                        SLHDSA_OFF_SEED_WIDE % 8u == 0u && SLHDSA_OFF_DIGITS % 8u == 0u,
+                    "an SLH-DSA region is not on its boundary - pad the region ahead of it");
+EMBED_STATIC_ASSERT(PROTOCORE_PQC_PREHASH_MAX <= 80u, "the pre-hash output passes its field of the SLH-DSA borrow");
+EMBED_STATIC_ASSERT(SLHDSA_OFF_INNER == SLHDSA_OFF_BLOCK + 64u && 3u * PROTOCORE_SLHDSA_N_MAX <= 128u,
+                    "the three seeds of a key generation pass the block and the inner digest");
 
 #define SLHDSA_REGION_A(w) ((w) + SLHDSA_OFF_REGION_A)
 #define SLHDSA_REGION_B(w) ((w) + SLHDSA_OFF_REGION_B)

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the S7comm codec (Siemens S7 / ISO-on-TCP application layer): the client
@@ -17,7 +17,6 @@
 #include "services/fieldbus/s7comm/s7comm.h"
 
 #include "host_bench.h"
-#include <stdint.h>
 
 static uint8_t s7comm_work[16]; // the borrow an entry takes; S7comm never reads it
 

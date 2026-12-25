@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -16,8 +16,6 @@
 #if PROTOCORE_ENABLE_TELEMETRY
 
 #include "services/iot/telemetry/telemetry.h"
-
-#include <math.h> // sqrtf: the standard deviation
 
 EMBED_BEGIN_DECLS
 
@@ -139,7 +137,7 @@ void protocore_telemetry_window_stddev(const uint8_t *work)
     {
         return;
     }
-    TelemetryV.f32 = sqrtf((float)window_variance_of(w));
+    TelemetryV.f32 = __builtin_sqrtf((float)window_variance_of(w));
     TelemetryV.ok = EMBED_TRUE;
 }
 

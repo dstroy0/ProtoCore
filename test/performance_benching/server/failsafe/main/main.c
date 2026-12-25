@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the software watchdog / deadlock detector (server/failsafe):
@@ -22,10 +22,6 @@
 // capture that opens at any time still gets a full cycle.
 #include "device_bench.h"
 #include "server/core/failsafe/failsafe.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Trivial breach callback (mirrors test_failsafe.cpp's on_breach): just counts fires so the
 // fire-once-per-episode path is fully exercised by protocore_failsafe_check_at below.
@@ -97,8 +93,8 @@ void dbench_run(void)
     for (;;)
     {
         DBENCH_BANNER("failsafe");
-        volatile bool sinkb = false;
-        volatile bool sinkf = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
+        volatile embed_bool sinkf = EMBED_FALSE;
         volatile uint32_t sinkm = 0;
         volatile int sinkj = 0;
 

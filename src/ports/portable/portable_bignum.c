@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -123,8 +123,9 @@ typedef struct
 
 // Worst-case bytes this backend borrows in one modexp. PROTOCORE_SECURE_ARENA_SIZE is derived
 // from declarations like this one; the static_assert below is what proves it.
-static_assert(sizeof(BnExpmodWork) <= PROTOCORE_WORK_BIGNUM_SW,
-              "BnExpmodWork outgrew PROTOCORE_WORK_BIGNUM_SW - raise it; PROTOCORE_SECURE_ARENA_SIZE derives from it");
+EMBED_STATIC_ASSERT(
+    sizeof(BnExpmodWork) <= PROTOCORE_WORK_BIGNUM_SW,
+    "BnExpmodWork outgrew PROTOCORE_WORK_BIGNUM_SW - raise it; PROTOCORE_SECURE_ARENA_SIZE derives from it");
 
 // ---------------------------------------------------------------------------
 // Montgomery SOS multiplication: out = a * b * R^-1 mod p

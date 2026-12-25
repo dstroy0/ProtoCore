@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the stateless HMAC-signed CSRF token (server/security/csrf):
@@ -24,10 +24,6 @@
 #include "device_bench.h"
 #include "server/security/csrf/csrf.h"
 #include "shared/hex/hex.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t hex_work[16]; // the borrow an entry takes; Hex never reads it
 
@@ -79,7 +75,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("csrf");
         volatile int sinki = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         CsrfV.issue_args.out = token;
         CsrfV.issue_args.cap = sizeof(token);

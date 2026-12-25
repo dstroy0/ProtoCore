@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -92,7 +92,7 @@ DncStreamResult dnc_stream(const DncCfg *cfg, const char *program, size_t prog_l
     // program-start marker
     // A marker is at most three bytes: '%' or EOR, then CR and LF. The assert holds buf above that. Thus
     // the encode of the marker cannot fail.
-    static_assert(PROTOCORE_DNC_LINE_MAX + 8u >= 3u, "the DNC line buffer must hold a program marker");
+    EMBED_STATIC_ASSERT(PROTOCORE_DNC_LINE_MAX + 8u >= 3u, "the DNC line buffer must hold a program marker");
     size_t n = protocore_dnc_encode_marker(cfg, buf, sizeof(buf));
     if (!emit(&flow, send, recv, ctx, buf, n))
     {

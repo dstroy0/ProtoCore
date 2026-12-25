@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the EtherNet/IP (CIP encapsulation over TCP/44818) codec. It covers the 24-octet
@@ -19,7 +19,6 @@
 #include "services/fieldbus/enip/enip.h"
 
 #include "host_bench.h"
-#include <stdint.h>
 
 static uint8_t enip_work[16]; // the borrow an entry takes; Enip never reads it
 

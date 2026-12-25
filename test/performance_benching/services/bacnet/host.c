@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host-side microbenchmark for the BACnet/IP codec (ASHRAE 135): the BVLC envelope (Annex J) + the NPDU
@@ -15,8 +15,6 @@
 #include "services/fieldbus/bacnet/bacnet.h"
 
 #include "host_bench.h"
-#include <stdbool.h>
-#include <stdint.h>
 
 static uint8_t bacnet_work[16]; // the borrow an entry takes; Bacnet never reads it
 
@@ -34,9 +32,9 @@ int main(void)
     uint8_t npdu[64];
     BacnetV.npdu_build_args.buf = npdu;
     BacnetV.npdu_build_args.cap = sizeof(npdu);
-    BacnetV.npdu_build_args.expecting_reply = true;
+    BacnetV.npdu_build_args.expecting_reply = EMBED_TRUE;
     BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
-    BacnetV.npdu_build_args.has_dest = true;
+    BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
     BacnetV.npdu_build_args.dnet = 100;
     BacnetV.npdu_build_args.dadr = dadr;
     BacnetV.npdu_build_args.dadr_len = 2;
@@ -111,9 +109,9 @@ int main(void)
         double ns = 0.0;
         BacnetV.npdu_build_args.buf = npdu;
         BacnetV.npdu_build_args.cap = sizeof(npdu);
-        BacnetV.npdu_build_args.expecting_reply = true;
+        BacnetV.npdu_build_args.expecting_reply = EMBED_TRUE;
         BacnetV.npdu_build_args.priority = NPDU_PRIO_NORMAL;
-        BacnetV.npdu_build_args.has_dest = true;
+        BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
         BacnetV.npdu_build_args.dnet = 100;
         BacnetV.npdu_build_args.dadr = dadr;
         BacnetV.npdu_build_args.dadr_len = 2;

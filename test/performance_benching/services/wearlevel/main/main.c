@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the wear-leveling slot picker (services/storage/wearlevel): pick the
@@ -8,10 +8,6 @@
 // Build/flash:  idf.py -C test/performance_benching/wearlevel -t upload --upload-port COM7
 #include "device_bench.h"
 #include "server/storage/wearlevel/wearlevel.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t wearlevel_work[16]; // the borrow an entry takes; Wearlevel never reads it
 

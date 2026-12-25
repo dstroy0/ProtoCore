@@ -97,7 +97,8 @@ embed_bool protocore_dnp3_parse_frame(const uint8_t *buf, size_t len, Dnp3Frame 
     // LEN is a uint8_t, and the check above keeps it at DNP3_LEN_OVERHEAD or more. Thus the subtraction cannot wrap,
     // and user_len is at most UINT8_MAX - DNP3_LEN_OVERHEAD. The assert proves at build time that this fits
     // DNP3_MAX_USER_DATA.
-    static_assert(UINT8_MAX - DNP3_LEN_OVERHEAD <= DNP3_MAX_USER_DATA, "a LEN of 255 must fit DNP3_MAX_USER_DATA");
+    EMBED_STATIC_ASSERT(UINT8_MAX - DNP3_LEN_OVERHEAD <= DNP3_MAX_USER_DATA,
+                        "a LEN of 255 must fit DNP3_MAX_USER_DATA");
     const size_t user_len = (size_t)length - DNP3_LEN_OVERHEAD;
 
     uint16_t hcrc = protocore_dnp3_crc(buf, DNP3_HEADER_LEN);

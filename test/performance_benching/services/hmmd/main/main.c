@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Waveshare HMMD 24GHz mmWave micro-motion radar codec
@@ -25,10 +25,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/peripherals/hmmd/hmmd.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 // Build one spec-conformant report frame in place (mirrors test/test_hmmd build_report): a target
 // detected at `dist` cm with gate energies gate0..gate0+15. len = 35 = detect(1)+dist(2)+16*2.
@@ -95,7 +91,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("hmmd");
         volatile size_t sink = 0;
-        volatile bool bsink = false;
+        volatile embed_bool bsink = EMBED_FALSE;
 
         // parse a whole report frame (header/footer/length checks + 16 gate energies) - bulk over 45B
         Hmmd.parse_report_args.frame = REPORT;

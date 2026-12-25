@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OPC UA umati (MachineTool) companion model (services/opcua/models/umati).
@@ -10,10 +10,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/opcua/models/umati/umati.h"
 #include "services/opcua/opcua.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static UmatiMachineTool g_mt;
 
@@ -33,7 +29,7 @@ void dbench_run(void)
     g_mt.channel.feed_override = 85.0;
     g_mt.channel.active_program = "PART_A.NC";
     g_mt.spindle.rotation_speed = 1200.0;
-    g_mt.spindle.is_rotating = true;
+    g_mt.spindle.is_rotating = EMBED_TRUE;
     g_mt.axis_x.actual_position = 10.5;
     g_mt.axis_y.actual_position = -3.25;
     g_mt.axis_z.actual_position = 42.0;

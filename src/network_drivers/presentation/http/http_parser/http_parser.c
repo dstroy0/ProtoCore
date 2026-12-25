@@ -36,15 +36,16 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define HTTP_PARSER_OFF_CTX 0u
-static_assert(HTTP_PARSER_OFF_CTX + sizeof(HttpParserCtx) <= PROTOCORE_HTTP_PARSER_BORROW,
-              "PROTOCORE_HTTP_PARSER_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(
+    HTTP_PARSER_OFF_CTX + sizeof(HttpParserCtx) <= PROTOCORE_HTTP_PARSER_BORROW,
+    "PROTOCORE_HTTP_PARSER_BORROW is short of the module context - raise it in protocore_config.h, which"
+    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(
+EMBED_STATIC_ASSERT(
     HTTP_PARSER_OFF_CTX % _Alignof(HttpParserCtx) == 0,
     "HTTP_PARSER_OFF_CTX is not a multiple of alignof(HttpParserCtx) - HTTP_PARSER_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
@@ -368,7 +369,7 @@ static inline void header_val_store(HttpReq *p, char c)
 // The most digits of a Content-Length that the parser reads. A longer run is past each body that this server takes,
 // a streamed upload to flash included.
 #define HTTP_LENGTH_DIGITS 9u
-static_assert(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
+EMBED_STATIC_ASSERT(999999999ULL <= (unsigned long long)(embed_word)-1, "HTTP_LENGTH_DIGITS must fit in an embed_word");
 
 // Reads a Content-Length value. RFC 7230 sec 3.3.2: Content-Length = 1*DIGIT. False for an empty value, a non-digit
 // or a run of more than HTTP_LENGTH_DIGITS digits.

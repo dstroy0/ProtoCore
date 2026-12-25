@@ -51,9 +51,9 @@ struct TcpLowerStorage
 // context at its offset. One pointer arrives, and every region is that pointer plus a compile-time offset. Thus the
 // assert below proves that the span covers them before code runs.
 #define TCP_LOWER_OFF_CTX 0u
-static_assert(TCP_LOWER_OFF_CTX + sizeof(struct TcpLowerStorage) <= PROTOCORE_TCP_LOWER_BORROW,
-              "PROTOCORE_TCP_LOWER_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(TCP_LOWER_OFF_CTX + sizeof(struct TcpLowerStorage) <= PROTOCORE_TCP_LOWER_BORROW,
+                    "PROTOCORE_TCP_LOWER_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define TCP_LOWER_CTX(w)                                                                                               \

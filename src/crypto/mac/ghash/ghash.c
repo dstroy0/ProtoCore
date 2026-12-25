@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,17 +37,17 @@ typedef struct
 // The caller's borrow, split: the table at the base. Nothing else is carried across a call.
 #define GHASH_OFF_CTX 0u
 #define GHASH_OFF_END (GHASH_OFF_CTX + sizeof(GhashCtx))
-static_assert(GHASH_OFF_END <= PROTOCORE_GHASH_BORROW,
-              "PROTOCORE_GHASH_BORROW is short of the 4-bit table - raise it in protocore_config.h, "
-              "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
+EMBED_STATIC_ASSERT(GHASH_OFF_END <= PROTOCORE_GHASH_BORROW,
+                    "PROTOCORE_GHASH_BORROW is short of the 4-bit table - raise it in protocore_config.h, "
+                    "which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(GHASH_OFF_CTX % _Alignof(GhashCtx) == 0,
-              "GHASH_OFF_CTX is not a multiple of alignof(GhashCtx) - GHASH_CTX() would return a misaligned "
-              "pointer; pad the region ahead of it");
+EMBED_STATIC_ASSERT(GHASH_OFF_CTX % _Alignof(GhashCtx) == 0,
+                    "GHASH_OFF_CTX is not a multiple of alignof(GhashCtx) - GHASH_CTX() would return a misaligned "
+                    "pointer; pad the region ahead of it");
 
 // The region, at its offset in the caller's borrow.
 #define GHASH_CTX(w)                                                                                                   \

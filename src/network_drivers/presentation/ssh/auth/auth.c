@@ -84,9 +84,9 @@ struct SshAuthStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SSH_AUTH_OFF_CTX 0u
-static_assert(SSH_AUTH_OFF_CTX + sizeof(struct SshAuthStorage) <= PROTOCORE_SSH_AUTH_BORROW,
-              "PROTOCORE_SSH_AUTH_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SSH_AUTH_OFF_CTX + sizeof(struct SshAuthStorage) <= PROTOCORE_SSH_AUTH_BORROW,
+                    "PROTOCORE_SSH_AUTH_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define SSH_AUTH_CTX(w)                                                                                                \
@@ -782,7 +782,7 @@ SshPwChange protocore_ssh_auth_pw_change_take(uint8_t i)
 }
 
 #if PROTOCORE_ENABLE_SSH_KEYBOARD_INTERACTIVE
-void protocore_ssh_auth_handle_info_response(uint8_t *work)
+void protocore_ssh_auth_handle_info_response(const uint8_t *work)
 {
     const uint8_t i = SshAuthV.slot;
     const uint8_t *payload = SshAuthV.msg.payload;

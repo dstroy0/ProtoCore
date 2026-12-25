@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Real-network HTTP/3 interop harness (Linux / POSIX). Runs the library's quic_server as an actual
@@ -14,9 +14,9 @@
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
+#include "os_error.h"               // os_error: the code of the OS call that failed
 #include "shared/console/console.h" // protocore_console_put: the text of the program to the console
 #include <arpa/inet.h>
-#include <errno.h> // errno: the code of the OS call that failed
 #include <fcntl.h>
 #include <netinet/in.h>
 
@@ -86,7 +86,7 @@ static size_t load(const char *path, uint8_t *buf, size_t cap)
     const intptr_t f = protocore_platform_file_open(path, PROTOCORE_FILE_READ);
     if (f == -1)
     {
-        protocore_console_fail(path, errno);
+        protocore_console_fail(path, os_error());
         protocore_platform_exit(1);
     }
     // The read goes to the end of a file or to the end of the buffer, whichever comes first.
@@ -130,7 +130,7 @@ int main(int argc, char **argv)
     a.sin_port = htons(port);
     if (bind(g_sock, (struct sockaddr *)&a, sizeof a) < 0)
     {
-        protocore_console_fail("bind", errno);
+        protocore_console_fail("bind", os_error());
         return 1;
     }
     // A short receive timeout so the loop polls on a timer even when no datagram arrives - this is

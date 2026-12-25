@@ -97,8 +97,8 @@ typedef struct
 // The send queue always has room for the acknowledgement of the next packet, and for a DISCONNECT behind it.
 #define MQ_QUEUE_DISCONNECT MQ_EMPTY_PACKET_LEN
 #define MQ_QUEUE_ACK (MQ_ACK_PACKET_LEN + MQ_QUEUE_DISCONNECT)
-static_assert(PROTOCORE_MQTT_BUF_SIZE > MQ_QUEUE_ACK + MQ_HEADER_MAX, "PROTOCORE_MQTT_BUF_SIZE holds no packet");
-static_assert(PROTOCORE_MQTT_BUF_SIZE <= 0xFFFFu, "one send of the TCP client takes 65535 octets at most");
+EMBED_STATIC_ASSERT(PROTOCORE_MQTT_BUF_SIZE > MQ_QUEUE_ACK + MQ_HEADER_MAX, "PROTOCORE_MQTT_BUF_SIZE holds no packet");
+EMBED_STATIC_ASSERT(PROTOCORE_MQTT_BUF_SIZE <= 0xFFFFu, "one send of the TCP client takes 65535 octets at most");
 
 /** @brief Where an outbound QoS 1 or QoS 2 exchange has got to (MQTT 3.1.1 sec 4.3.2, sec 4.3.3). */
 EMBED_ENUM_BYTE(MqttInflightState,
@@ -171,9 +171,9 @@ struct MqttStorage
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define MQTT_OFF_CTX 0u
-static_assert(MQTT_OFF_CTX + sizeof(struct MqttStorage) <= PROTOCORE_MQTT_BORROW,
-              "PROTOCORE_MQTT_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(MQTT_OFF_CTX + sizeof(struct MqttStorage) <= PROTOCORE_MQTT_BORROW,
+                    "PROTOCORE_MQTT_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // The region, at its offset in the caller's borrow.
 #define MQTT_CTX(w)                                                                                                    \

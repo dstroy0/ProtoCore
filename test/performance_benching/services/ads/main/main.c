@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Beckhoff ADS / AMS codec (services/fieldbus/ads): the AMS/TCP +
@@ -25,10 +25,6 @@
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/ads/ads.h"
-
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 
 static uint8_t ads_work[16]; // the borrow an entry takes; Ads never reads it
 
@@ -94,7 +90,7 @@ void dbench_run(void)
     {
         DBENCH_BANNER("ads");
         volatile size_t sink = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         AdsV.build_read_args.buf = buf;
         AdsV.build_read_args.cap = sizeof(buf);

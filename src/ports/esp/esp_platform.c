@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -95,7 +95,7 @@ embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count)
 
 // Each count of the vendor is 32 bits or a size_t, and the word of an ESP32 is 32 bits. Thus each cast below keeps the
 // whole count.
-static_assert(EMBED_WORD_BITS >= 32, "an ESP32 count of bytes needs a word of 32 bits");
+EMBED_STATIC_ASSERT(EMBED_WORD_BITS >= 32, "an ESP32 count of bytes needs a word of 32 bits");
 
 embed_word protocore_platform_heap_free(void)
 {

@@ -32,19 +32,20 @@
 // a separate write puts the 4-byte NetBIOS length prefix:
 //
 // An encrypted request also carries a TRANSFORM_HEADER in the same space.
-static_assert(PROTOCORE_SMB2_TRANSFORM_HDR_LEN + 64 + 56 + PROTOCORE_SMB_BUF / 2 <= PROTOCORE_SMB_BUF - 4,
-              "PROTOCORE_SMB_BUF is too small to frame a CREATE around a full-length path (52B transform header + "
-              "64B header + 56B body + PROTOCORE_SMB_BUF/2 path must fit PROTOCORE_SMB_BUF-4)");
+EMBED_STATIC_ASSERT(
+    PROTOCORE_SMB2_TRANSFORM_HDR_LEN + 64 + 56 + PROTOCORE_SMB_BUF / 2 <= PROTOCORE_SMB_BUF - 4,
+    "PROTOCORE_SMB_BUF is too small to frame a CREATE around a full-length path (52B transform header + "
+    "64B header + 56B body + PROTOCORE_SMB_BUF/2 path must fit PROTOCORE_SMB_BUF-4)");
 // NEGOTIATE: the header, the fixed body, five dialects, and three contexts, each on a boundary of 8 octets.
-static_assert(64 + 48 + 48 + 16 + 10 + 2 * PROTOCORE_SMB2_MAX_OFFER_CIPHERS <= PROTOCORE_SMB_BUF - 4,
-              "PROTOCORE_SMB_BUF is too small to frame a NEGOTIATE with its three contexts");
+EMBED_STATIC_ASSERT(64 + 48 + 48 + 16 + 10 + 2 * PROTOCORE_SMB2_MAX_OFFER_CIPHERS <= PROTOCORE_SMB_BUF - 4,
+                    "PROTOCORE_SMB_BUF is too small to frame a NEGOTIATE with its three contexts");
 // WRITE is the other case that carries a payload. Its chunk_max stays 128 octets short, and an encrypted WRITE stays
 // a TRANSFORM_HEADER shorter.
-static_assert(64 + 48 + (PROTOCORE_SMB_BUF - 128) <= PROTOCORE_SMB_BUF - 4,
-              "PROTOCORE_SMB_BUF is too small to frame a WRITE around a full chunk");
+EMBED_STATIC_ASSERT(64 + 48 + (PROTOCORE_SMB_BUF - 128) <= PROTOCORE_SMB_BUF - 4,
+                    "PROTOCORE_SMB_BUF is too small to frame a WRITE around a full chunk");
 // SESSION_SETUP round 2 wraps the NTLMSSP AUTHENTICATE blob, capped at sizeof(SMB_CLIENT_CTX(work)->sp2).
-static_assert(64 + 24 + PROTOCORE_SMB_BUF / 2 <= PROTOCORE_SMB_BUF - 4,
-              "PROTOCORE_SMB_BUF is too small to frame a SESSION_SETUP around a full security blob");
+EMBED_STATIC_ASSERT(64 + 24 + PROTOCORE_SMB_BUF / 2 <= PROTOCORE_SMB_BUF - 4,
+                    "PROTOCORE_SMB_BUF is too small to frame a SESSION_SETUP around a full security blob");
 
 // Give the UTF-16LE form of @p text to the @p cap octets at @p out. Gives its length, or 0 when it does not fit. With
 // NULL for @p out, the call only sets Utf8V.ok, which tells whether the text is UTF-8.
@@ -161,15 +162,15 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define SMB_CLIENT_OFF_CTX 0u
-static_assert(SMB_CLIENT_OFF_CTX + sizeof(SmbClientCtx) <= PROTOCORE_SMB_CLIENT_BORROW,
-              "PROTOCORE_SMB_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
-              " sums it into its arena");
+EMBED_STATIC_ASSERT(SMB_CLIENT_OFF_CTX + sizeof(SmbClientCtx) <= PROTOCORE_SMB_CLIENT_BORROW,
+                    "PROTOCORE_SMB_CLIENT_BORROW is short of the module context - raise it in protocore_config.h, which"
+                    " sums it into its arena");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
 // is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
 // nothing about where a region begins.
-static_assert(
+EMBED_STATIC_ASSERT(
     SMB_CLIENT_OFF_CTX % _Alignof(SmbClientCtx) == 0,
     "SMB_CLIENT_OFF_CTX is not a multiple of alignof(SmbClientCtx) - SMB_CLIENT_CTX() would return a misaligned "
     "pointer; pad the region ahead of it");
@@ -213,7 +214,8 @@ typedef struct
     uint8_t session[16]; ///< the NTLMv2 session key
     uint8_t sign[16];    ///< the signature key
 } SmbSetupKeys;
-static_assert(sizeof(SmbSetupKeys) <= PROTOCORE_SMB_KEYS_BORROW, "the arena has no room for the keys of a session");
+EMBED_STATIC_ASSERT(sizeof(SmbSetupKeys) <= PROTOCORE_SMB_KEYS_BORROW,
+                    "the arena has no room for the keys of a session");
 
 // The SMB message signature state of a session. It is the algorithm (HMAC-SHA256 for SMB 2.x, AES-CMAC for SMB 3.x),
 // and the 16-byte signature key. It is also a flag that tells if the server required signatures. When active, this

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the authoritative DNS server codec (services/net/dns_server):
@@ -25,13 +25,9 @@
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore_config.h" // PROTOCORE_DNS_SERVER_MAX_RECORDS
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Build a DNS query: header + one question (QNAME / QTYPE / QCLASS=IN). Copied verbatim from
 // test/test_dns_server/test_dns_server.cpp (already known-good, spec-conformant wire encoding).
-static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t qtype, bool rd)
+static size_t make_query(uint8_t *buf, uint16_t id, const char *name, uint16_t qtype, embed_bool rd)
 {
     size_t n = 0;
     buf[n++] = (uint8_t)(id >> 8);
@@ -86,8 +82,8 @@ static uint32_t resolve_none(const char *name)
 void dbench_run(void)
 {
     static uint8_t q_hit[128], q_miss[128], out[256];
-    size_t qlen_hit = make_query(q_hit, 0x1234, "foo.lan", 1, true);   // A hit -> answer
-    size_t qlen_miss = make_query(q_miss, 1, "unknown.lan", 1, false); // A miss -> NXDOMAIN
+    size_t qlen_hit = make_query(q_hit, 0x1234, "foo.lan", 1, EMBED_TRUE);   // A hit -> answer
+    size_t qlen_miss = make_query(q_miss, 1, "unknown.lan", 1, EMBED_FALSE); // A miss -> NXDOMAIN
 
     char nm[16];
 
@@ -96,7 +92,7 @@ void dbench_run(void)
         DBENCH_BANNER("dns_server");
         volatile size_t sink = 0;
         volatile uint32_t sink32 = 0;
-        volatile bool sinkb = false;
+        volatile embed_bool sinkb = EMBED_FALSE;
 
         DBENCH_OP("DnsServer.build_response A", 20000,
                   sink += DnsServer.build_response(q_hit, qlen_hit, 60, resolve_foo, out, sizeof(out)));

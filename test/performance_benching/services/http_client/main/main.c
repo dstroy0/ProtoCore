@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the outbound HTTP client's pure core (services/net/http_client):
@@ -29,10 +29,6 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/net/http_client/http_client.h"
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
-
 // Known-good, spec-conformant sample data lifted straight out of test/test_http_client.cpp.
 static const char *const URL_HTTP = "http://example.com/api/v1"; // scheme + host + path
 static const char *const URL_HTTPS = "https://10.0.0.5:8443";    // scheme + host + non-default port
@@ -61,7 +57,7 @@ void dbench_run(void)
         volatile size_t sinkn = 0; // build_request byte count
         volatile int sinks = 0;    // parse_response status
 
-        bool is_https;
+        embed_bool is_https;
         char host[80], path[160];
         uint16_t port;
         size_t body_off, body_len;

@@ -31,7 +31,7 @@
 #include "network_drivers/application/web_assets/web_assets.h" // PROTOCORE_STATS_JSON / PROTOCORE_METRICS_PROM (generated)
 #include "server/clock/clock.h" // protocore_millis: the library clock, not the platform's
 
-static_assert(EMBED_WORD_BITS >= 32, "the stats and metrics pages write counters of 32 bits as words");
+EMBED_STATIC_ASSERT(EMBED_WORD_BITS >= 32, "the stats and metrics pages write counters of 32 bits as words");
 
 /** @brief The text of a word in base ten, with its terminator: 20 digits at 64 bits, and 10 at 32. */
 #define RESPONSE_WORD_TEXT_BYTES (EMBED_WORD_BITS == 64 ? 21u : 11u)

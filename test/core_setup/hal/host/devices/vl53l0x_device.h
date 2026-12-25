@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host device model: ST VL53L0X optical time-of-flight ranging sensor.
@@ -40,7 +40,7 @@
 
 #include "protocore_net_host.h" // protocore_bus_host_attach
 
-#include <stdint.h>
+#include "embed_types.h"
 
 // ST's API header: the addresses this model acts on.
 #define PROTOCORE_VL53L0X_DEV_SYSRANGE_START 0x00u
