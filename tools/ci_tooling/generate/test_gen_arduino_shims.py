@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for gen_arduino_shims.
 
@@ -130,6 +130,9 @@ class TheShims(unittest.TestCase):
         with tree("script"):
             pass
         old = sys.argv
+        # A script has its own folder on the path, and not the root of the repository.
+        path = sys.path
+        sys.path = [entry for entry in path if entry != ROOT]
         sys.argv = ["gen_arduino_shims.py", "--check"]
         out = io.StringIO()
         try:
@@ -137,6 +140,7 @@ class TheShims(unittest.TestCase):
                 runpy.run_path(os.path.join(HERE, "gen_arduino_shims.py"), run_name="__main__")
         finally:
             sys.argv = old
+            sys.path = path
         self.assertEqual(stop.exception.code, 0)
         self.assertIn("gen_arduino_shims: OK - ", out.getvalue())
 
