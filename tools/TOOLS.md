@@ -119,7 +119,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 
 | Script                         | W | Flags                          | Shells out to                |
 | ------------------------------ | - | ------------------------------ | ---------------------------- |
-| `check_comments.py`            |   | `--save`                       |                              |
+| `check_comments.py`            |   | `--files --save`               |                              |
 | `check_coverage_xml.py`        |   |                                | git                          |
 | `check_docs.py`                |   | `--all --strict`               |                              |
 | `check_duplicate_symbols.py`   |   |                                |                              |

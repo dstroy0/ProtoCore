@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Write the Ed25519 fixed-base comb table: src/crypto/asymmetric/ed25519_comb_table/ed25519_comb_table.h.
@@ -168,7 +168,7 @@ def render(table):
         "#ifndef PROTOCORE_ED25519_COMB_TABLE_H",
         "#define PROTOCORE_ED25519_COMB_TABLE_H",
         "",
-        '#include "protocore_config.h" // the entry point: protocore_types.h for the widths',
+        '#include "protocore_config.h" // the entry point: embed_types.h for the widths',
         "",
         "#if PROTOCORE_ENABLE_ED25519",
         "",
