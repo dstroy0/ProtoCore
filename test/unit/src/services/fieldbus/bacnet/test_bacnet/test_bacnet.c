@@ -1,16 +1,15 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the BACnet/IP BVLC + NPDU + APDU codec (services/fieldbus/bacnet/bacnet.h).
 //
-// The load-bearing case is test_global_broadcast_who_is_datagram. A global-broadcast Who-Is is the
-// one BACnet/IP datagram every device on a network must answer, and ASHRAE 135 fixes all twelve of
-// its octets: Annex J's BVLL header (0x81, Original-Broadcast-NPDU, a big-endian length covering the
-// whole BVLL), Clause 6's NPDU (version 1, NPCI with the destination bit, DNET 0xFFFF with DLEN 0
-// for the global network, a hop count), and Clause 21's unconfirmed-request APDU. Building anything
-// else means no device replies. Every tag octet below is computed from the Clause 20.2.1.3 tag
-// layout - tag number in bits 7..4, class in bit 3, length/value/type in bits 2..0 - and not
-// copied from the encoder.
+// Each device on a network answers a Who-Is that goes to each network. ASHRAE 135 gives its twelve octets, and the case
+// test_global_broadcast_who_is_datagram compares them. Annex J has the BVLL header: 0x81, Original-Broadcast-NPDU, and
+// the length of the whole BVLL. Clause 6 has the NPDU: version 1, the destination bit, DNET 0xFFFF, DLEN 0 and the hop
+// count. Clause 21 has the APDU of an unconfirmed request.
+//
+// The suite computes each tag octet from the layout of clause 20.2.1.3. The tag number is in bits 7..4, the class in
+// bit 3, and the length in bits 2..0.
 
 #include "memoria_operor/memoria_operor.h"
 #include "services/fieldbus/bacnet/bacnet.h"
@@ -471,6 +470,10 @@ void test_who_is_with_limits_uses_context_tags(void)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WIDE, buf, 8);
 
     // Out-of-range or inverted limits are refused and not emitted.
+    BacnetV.apdu_build_who_is_args.low_limit = BACNET_MAX_INSTANCE + 1;
+    BacnetV.apdu_build_who_is_args.high_limit = BACNET_MAX_INSTANCE + 1;
+    Bacnet.apdu_build_who_is(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
     BacnetV.apdu_build_who_is_args.buf = buf;
     BacnetV.apdu_build_who_is_args.cap = sizeof(buf);
     BacnetV.apdu_build_who_is_args.low_limit = 0;
@@ -872,4 +875,135 @@ void test_datagram_round_trip(void)
     TEST_ASSERT_EQUAL_UINT8(BACNET_PDU_UNCONFIRMED_REQUEST, a.pdu_type);
     TEST_ASSERT_EQUAL_UINT8(BACNET_SVC_UN_WHO_IS, a.service_choice);
     TEST_ASSERT_EQUAL_size_t(4u, a.service_data_len); // the two context-tagged limits
+}
+
+// A caller that does not need an output gives NULL for it. An NPDU of zero octets is a BVLL with a header only.
+void test_bvlc_with_no_npdu_and_no_outputs(void)
+{
+    uint8_t frame[BVLC_HEADER_SIZE];
+    BacnetV.bvlc_build_args.buf = frame;
+    BacnetV.bvlc_build_args.cap = sizeof(frame);
+    BacnetV.bvlc_build_args.function = BVLC_FUNC_ORIGINAL_UNICAST;
+    BacnetV.bvlc_build_args.npdu = NULL;
+    BacnetV.bvlc_build_args.npdu_len = 0u;
+    Bacnet.bvlc_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(sizeof(frame), BacnetV.n);
+    BacnetV.bvlc_parse_args.buf = frame;
+    BacnetV.bvlc_parse_args.len = sizeof(frame);
+    BacnetV.bvlc_parse_args.function = NULL;
+    BacnetV.bvlc_parse_args.npdu = NULL;
+    BacnetV.bvlc_parse_args.npdu_len = NULL;
+    Bacnet.bvlc_parse(bacnet_work);
+    TEST_ASSERT_TRUE(BacnetV.ok);
+    BacnetV.bvlc_parse_args.len = sizeof(frame) - 1u;
+    Bacnet.bvlc_parse(bacnet_work);
+    TEST_ASSERT_FALSE(BacnetV.ok);
+}
+
+// The length of a BVLL has 16 bits. A length near the top of size_t does not wrap the test of the buffer, in the BVLL
+// and in the NPDU.
+void test_a_length_that_does_not_fit_is_refused(void)
+{
+    static const uint8_t DATA[4] = {1, 2, 3, 4};
+    static const size_t LENGTHS[] = {0xFFFCu, SIZE_MAX, SIZE_MAX - 3u};
+    uint8_t out[16];
+    for (size_t i = 0u; i < sizeof(LENGTHS) / sizeof(LENGTHS[0]); i++)
+    {
+        BacnetV.bvlc_build_args.buf = out;
+        BacnetV.bvlc_build_args.cap = SIZE_MAX;
+        BacnetV.bvlc_build_args.npdu = DATA;
+        BacnetV.bvlc_build_args.npdu_len = LENGTHS[i];
+        Bacnet.bvlc_build(bacnet_work);
+        TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+
+        BacnetV.npdu_build_args.buf = out;
+        BacnetV.npdu_build_args.cap = sizeof(out);
+        BacnetV.npdu_build_args.has_dest = EMBED_TRUE;
+        BacnetV.npdu_build_args.dadr = DATA;
+        BacnetV.npdu_build_args.dadr_len = sizeof(DATA);
+        BacnetV.npdu_build_args.apdu = DATA;
+        BacnetV.npdu_build_args.apdu_len = LENGTHS[i];
+        Bacnet.npdu_build(bacnet_work);
+        TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+    }
+    BacnetV.npdu_build_args.apdu_len = 0u;
+    Bacnet.npdu_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(10u, BacnetV.n); // no APDU: a header with a destination
+    BacnetV.npdu_build_args.cap = 9u;
+    Bacnet.npdu_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+    BacnetV.npdu_build_args.cap = sizeof(out);
+    BacnetV.npdu_build_args.dadr = NULL;
+    Bacnet.npdu_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+    BacnetV.npdu_build_args.buf = NULL;
+    Bacnet.npdu_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+    BacnetV.bvlc_build_args.npdu = NULL;
+    BacnetV.bvlc_build_args.npdu_len = 1u;
+    Bacnet.bvlc_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+    BacnetV.bvlc_build_args.buf = NULL;
+    Bacnet.bvlc_build(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+}
+
+// Each part of a header that ends early is refused: an NPDU with a destination and a source, and each APDU header.
+void test_each_cut_header_is_refused(void)
+{
+    static const uint8_t NPDU[] = {0x01, 0x28, 0x00, 0x05, 0x01, 0xAA, 0x00, 0x03, 0x02, 0xBB, 0xCC, 0xFF};
+    NpduInfo info;
+    for (size_t len = 0u; len <= sizeof(NPDU); len++)
+    {
+        BacnetV.npdu_parse_args.buf = NPDU;
+        BacnetV.npdu_parse_args.len = len;
+        BacnetV.npdu_parse_args.out = &info;
+        Bacnet.npdu_parse(bacnet_work);
+        TEST_ASSERT_EQUAL(len == sizeof(NPDU), BacnetV.ok);
+    }
+    BacnetV.npdu_parse_args.out = NULL;
+    Bacnet.npdu_parse(bacnet_work);
+    TEST_ASSERT_FALSE(BacnetV.ok);
+
+    // A confirmed request and a complex ACK with the segment octets, a simple ACK, and an unconfirmed request.
+    static const uint8_t CONFIRMED[] = {0x08, 0x05, 0x2A, 0x00, 0x04, 0x0C};
+    static const uint8_t COMPLEX[] = {0x38, 0x2A, 0x01, 0x04, 0x0C};
+    static const uint8_t SIMPLE[] = {0x20, 0x2A, 0x0C};
+    static const uint8_t UNCONFIRMED[] = {0x10, 0x08};
+    static const struct
+    {
+        const uint8_t *apdu;
+        size_t len;
+    } EACH[] = {{CONFIRMED, sizeof(CONFIRMED)},
+                {COMPLEX, sizeof(COMPLEX)},
+                {SIMPLE, sizeof(SIMPLE)},
+                {UNCONFIRMED, sizeof(UNCONFIRMED)}};
+    BacnetApdu a;
+    for (size_t i = 0u; i < sizeof(EACH) / sizeof(EACH[0]); i++)
+    {
+        for (size_t len = 0u; len <= EACH[i].len; len++)
+        {
+            BacnetV.apdu_parse_args.apdu = EACH[i].apdu;
+            BacnetV.apdu_parse_args.len = len;
+            BacnetV.apdu_parse_args.out = &a;
+            Bacnet.apdu_parse(bacnet_work);
+            TEST_ASSERT_EQUAL(len == EACH[i].len, BacnetV.ok);
+        }
+    }
+}
+
+// The high limit of a Who-Is is an instance of 22 bits, as the low limit is.
+void test_who_is_refuses_a_high_limit_out_of_range(void)
+{
+    uint8_t apdu[16];
+    BacnetV.apdu_build_who_is_args.buf = apdu;
+    BacnetV.apdu_build_who_is_args.cap = sizeof(apdu);
+    BacnetV.apdu_build_who_is_args.low_limit = 1u;
+    BacnetV.apdu_build_who_is_args.high_limit = BACNET_MAX_INSTANCE + 1u;
+    BacnetV.apdu_build_who_is_args.has_limits = EMBED_TRUE;
+    Bacnet.apdu_build_who_is(bacnet_work);
+    TEST_ASSERT_EQUAL_size_t(0u, BacnetV.n);
+    BacnetV.apdu_build_who_is_args.high_limit = BACNET_MAX_INSTANCE;
+    Bacnet.apdu_build_who_is(bacnet_work);
+    TEST_ASSERT_TRUE(BacnetV.n > 0u);
 }

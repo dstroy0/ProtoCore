@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "memoria_operor/memoria_operor.h"
@@ -630,4 +630,5 @@ void test_pread_in_and_out_of_range(void)
     TEST_ASSERT_TRUE(protocore_wal_store_pread(&s, WAL_RECORD_HEADER, buf, 5));
     TEST_ASSERT_EQUAL_MEMORY("hello", buf, 5);
     TEST_ASSERT_FALSE(protocore_wal_store_pread(&s, protocore_wal_store_capacity(&s) - 2, buf, 5));
+    TEST_ASSERT_FALSE(protocore_wal_store_pread(&s, UINT64_MAX - 2u, buf, 5)); // a sum with this offset wraps
 }

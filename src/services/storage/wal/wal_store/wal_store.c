@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -311,7 +311,7 @@ size_t protocore_wal_store_scan(const WalStore *s, WalStoreRecordCb cb, void *ct
 
 embed_bool protocore_wal_store_pread(const WalStore *s, uint64_t off, uint8_t *buf, size_t len)
 {
-    if (off + len > s->data_cap)
+    if (off > s->data_cap || len > s->data_cap - off) // a sum can wrap
     {
         return EMBED_FALSE;
     }
