@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.2 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for the tree guards of ci_tooling: each guard runs over a small tree under build/, and each verdict shows.
 
@@ -15,6 +15,7 @@ import io
 import json
 import os
 import pathlib
+import runpy
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,9 @@ def write(path, text):
 
 def fresh(name):
     where = os.path.join(WORK, name)
+    # git makes its object files read-only, and Windows does not delete a read-only file.
+    for path in pathlib.Path(where).rglob("*"):
+        path.chmod(0o700)
     shutil.rmtree(where, ignore_errors=True)
     os.makedirs(where)
     return where
@@ -294,6 +298,13 @@ class TheTestMatrix(unittest.TestCase):
 
 
 class TheVersionSites(unittest.TestCase):
+    def test_the_file_runs_as_a_script(self):
+        # A script has its own folder on the path, and not the root of the repository.
+        with Patched(sys, path=[entry for entry in sys.path if entry != ROOT]):
+            loaded = runpy.run_path(version_sites.__file__, run_name="check_version_sites")
+            self.assertIn(ROOT, sys.path)
+        self.assertEqual(loaded["CFG"], version_sites.CFG)
+
     def test_each_kind_of_site(self):
         tree = fresh("version_sites")
         cfg = os.path.join(tree, ".bumpversion.cfg")
@@ -478,7 +489,6 @@ class TheSrcBanned(unittest.TestCase):
     def test_each_ban_in_one_file(self):
         self.assertEqual(
             [
-                (1, 2),
                 (7, 18),
                 (17, 18),
                 (28, 19),
@@ -490,6 +500,17 @@ class TheSrcBanned(unittest.TestCase):
             ],
             self.hits("mod.c"),
         )
+
+    def test_the_standard_headers(self):
+        oracle = sorted(src_banned.ORACLES)[0]
+        write(str(self.where / oracle), "#include <string.h>\n")
+        write(str(self.where / "tools" / "one.cpp"), '#include "x.h"\n  # include <cstdint>\n#include <unity.h>\n')
+        named = ["src/mod/mod.c", "src/mod/notes.txt", "src/mod/gone.c", "tools/one.cpp", oracle]
+        found = [("src/mod/mod.c", 1, 25), ("tools/one.cpp", 2, 25)]
+        self.assertEqual(found, [hit[:3] for hit in src_banned.scan_std_headers(named)])
+        subprocess.run(["git", "init", "-q", str(self.where)], check=True)
+        subprocess.run(["git", "-C", str(self.where), "add", "-A"], check=True)
+        self.assertEqual(found, [hit[:3] for hit in src_banned.scan_std_headers(["--all"])])
 
     def test_a_late_include_after_an_allman_function(self):
         self.assertEqual([(9, 17)], self.hits("allman.c"))
