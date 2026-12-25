@@ -2130,6 +2130,12 @@ src/
 │   │   ├── stats.h
 │   │   ├── tick.h
 │   │   └── timeouts.h
+│   ├── crypto/
+│   │   ├── hash/
+│   │   │   ├── md4.h
+│   │   │   ├── sha3.h
+│   │   │   └── sha512.h
+│   │   └── mix.h
 │   ├── dhcp/
 │   │   ├── dhcp4.h
 │   │   └── dhcp6.h
@@ -2234,6 +2240,7 @@ src/
 │   ├── permute.h
 │   ├── sha1.h
 │   ├── sha256.h
+│   ├── sha_engine.h
 │   ├── shuffle.h
 │   ├── time_determinism.h
 │   └── time_determinism_defines.h
