@@ -498,7 +498,7 @@ void protocore_platform_can_close(void)
 }
 #endif // PROTOCORE_HAS_VENDOR_CAN
 
-#if PROTOCORE_POOLS_IN_PSRAM
+#if PROTOCORE_HAS_PSRAM_POOL
 #include "esp_log.h"                      // ESP_EARLY_LOGE: the reason for a stop at boot
 #include "esp_private/startup_internal.h" // ESP_SYSTEM_INIT_FN: a step of the system start
 #include "esp_psram.h"                    // esp_psram_is_initialized: PSRAM started
@@ -523,6 +523,6 @@ ESP_SYSTEM_INIT_FN(protocore_psram_pools_zero, CORE, BIT(0), 100)
     mmgr_buf_zero(&_ext_ram_bss_start, bytes);
     return ESP_OK;
 }
-#endif // PROTOCORE_POOLS_IN_PSRAM
+#endif // PROTOCORE_HAS_PSRAM_POOL
 
 #endif // PROTOCORE_VENDOR_ESP

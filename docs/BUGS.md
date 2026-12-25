@@ -897,7 +897,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## The plaintext pool has no PSRAM seam. Thus the converted HTTP buffers landed in DRAM twice
 
-- **Status:** OPEN. The change of `h2_conn` and `h3_conn` to the rule that the connection owns the
+- **Status:** FIXED 2026-12-25. The change of `h2_conn` and `h3_conn` to the rule that the connection owns the
   memory found it, on 2026-08-09.
 - **Symptom:** before the change, `h2_conn` and `h3_conn` kept each frame, header block, scratch and stream buffer
   inline. They were in `s_h2` (`PROTOCORE_H2_POOL_ATTR`) and `s_qpool` (`PROTOCORE_QUIC_POOL_ATTR`), and a board can
@@ -910,9 +910,10 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 - **Not a new class:** `PROTOCORE_WORK_SSH_CONN` and `PROTOCORE_WORK_TLS_CONN` have the same budget in
   `s_secure_storage`, which also has no placement attribute. The change made the current budget
   large enough to see, and it did not make that budget.
-- **Fix:** not written, and it is two decisions, and not one. First, whether the pool storage gets the placement
-  attribute that each module pool already has. Second, whether a term for each connection needs a budget in each worker
-  partition at all, when exactly one worker serves a connection. The owner decides both.
+- **Fix:** each `PROTOCORE_*_IN_PSRAM` flag places its pool through `PROTOCORE_POOL_STORAGE_AT`. With 1 the pool goes to
+  PSRAM, and with 0 it stays in internal RAM. A flag that the vendor core cannot obey stops the build. Each TLS, QUIC
+  and HTTP/2 connection has its memory one time, in static storage of its module. The arena of a worker has no part of
+  it. A board profile adds connections only where each pool goes to PSRAM.
 
 ## `Content-Length` folds with no overflow guard. Thus a 33-digit value frames as 0
 

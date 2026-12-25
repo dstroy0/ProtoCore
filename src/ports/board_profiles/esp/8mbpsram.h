@@ -13,21 +13,14 @@
 #ifndef PROTOCORE_8MBPSRAM_H
 #define PROTOCORE_8MBPSRAM_H
 
-// PSRAM fitted: move the big TLS/HTTP-2/zlib pools off internal DRAM and raise concurrency.
-#ifndef PROTOCORE_TLS_ARENA_IN_PSRAM
-#define PROTOCORE_TLS_ARENA_IN_PSRAM 1
-#endif
-#ifndef PROTOCORE_H2_POOL_IN_PSRAM
-#define PROTOCORE_H2_POOL_IN_PSRAM 1
-#endif
-#ifndef PROTOCORE_SSH_ZLIB_IN_PSRAM
-#define PROTOCORE_SSH_ZLIB_IN_PSRAM 1
-#endif
+// More connections and streams, where the vendor core lets the pools sit in PSRAM.
+#if PROTOCORE_POOLS_IN_PSRAM
 #ifndef MAX_TLS_CONNS
 #define MAX_TLS_CONNS 6
 #endif
 #ifndef PROTOCORE_H3_MAX_STREAMS
 #define PROTOCORE_H3_MAX_STREAMS 16
+#endif
 #endif
 #ifndef PROTOCORE_EDGE_CACHE_SLOTS
 #define PROTOCORE_EDGE_CACHE_SLOTS 16

@@ -38,6 +38,8 @@ EMBED_BEGIN_DECLS
 
 // The octets of the working set of one MAC: the borrow of HMAC, the MAC, and its base64url text.
 #define JWT_MAC_WORK (PROTOCORE_HMAC_SHA256_BORROW + PROTOCORE_HMAC_SHA256_LEN + JWT_SIG_B64_CAP)
+EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_JWT >= JWT_MAC_WORK,
+                    "PROTOCORE_SECURE_WORK_JWT must cover the MAC check: raise it in protocore_config.h");
 
 /**
  * @brief RFC 7515 sec 7.1: the three segments of a compact serialization, and the signing input.

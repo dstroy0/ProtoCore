@@ -40280,6 +40280,7 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
       * `Assert true (Fs.i32 >= 0)`
       * `Assert true (Fs.ok)`
       * `Assert equal uint (6u, s_second_calls)`
+      * `Assert false (Fs.ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -75568,13 +75569,15 @@ A full directory of all **7322 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_free_gives_the_connection_borrow_back</b></summary>
+    <summary><b>test_a_free_gives_the_connection_borrow_back</b> &mdash; <i>The secure arena of the worker has no byte of a connection</i></summary>
 
+    * **Objective**: The secure arena of the worker has no byte of a connection
     * **Assertions**:
       * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
       * `Assert not null (pcb)`
       * `Assert equal int (0, protocore_tls_handshake(0))`
-      * `Assert true (protocore_secure_guard()->buf_available() < available_before)`
+      * `Assert not null (protocore_tls_conn_at(0)->tx)`
+      * `Assert null (protocore_tls_conn_at(0)->tx)`
       * `Assert equal uint (available_before, protocore_secure_guard()->buf_available())`
   </details>
 

@@ -109,21 +109,11 @@ const CellOwner *protocore_plain_owner(void);
 const CellOwner *protocore_secure_owner(void);
 
 /**
- * @brief @p n persistent plaintext bytes, zeroed, or NULL if the cellblock of the worker that calls is full.
- *
- * State that lasts across dispatches starts from zero, and a cellblock gives its cells back as they were. Thus this is
- * the persistent borrow, and then a zero fill.
- */
-void *protocore_plain_persist(size_t n);
-
-/** @brief @p n persistent key-material bytes, zeroed, or NULL if the cellblock of the worker that calls is full. */
-void *protocore_secure_persist(size_t n);
-
-/**
  * @brief @p n persistent plaintext bytes from the cellblock of a module, zeroed, or NULL if that cellblock is full.
  *
- * A module span has a cellblock of its own, apart from the plaintext arena. On a 32-bit word, a cellblock holds
- * MMGR_CARCER_BYTES_MAX bytes at most, and the arena and the spans together are larger.
+ * State that lasts across dispatches starts from zero, and a cellblock gives its cells back as they were. Thus this is
+ * the persistent borrow, and then a zero fill. A module span has a cellblock of its own, apart from the plaintext
+ * arena.
  */
 void *protocore_plain_persist_from(const MinimumSecurityGuard *cellblock, size_t n);
 

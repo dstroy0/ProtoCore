@@ -37,18 +37,9 @@ typedef struct
 } TcpClientOwnCtx;
 static TcpClientOwnCtx s_own;
 
-// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES. Under
-// PROTOCORE_TCP_CLIENT_IN_PSRAM the cellblock is in external memory.
-#if PROTOCORE_TCP_CLIENT_IN_PSRAM && PROTOCORE_HAS_PSRAM
-#include <esp_attr.h> // EXT_RAM_BSS_ATTR, and sdkconfig.h: CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
-#if !defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY) || !MMGR_ENABLE_EXTRAM
-#error                                                                                                                 \
-    "PROTOCORE_TCP_CLIENT_IN_PSRAM needs MMGR_ENABLE_EXTRAM=1, MMGR_EXTRAM_ATTR=EXT_RAM_BSS_ATTR and a framework built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y. Without it, the span would stay in internal DRAM. See tools/psram/README.md."
-#endif
-ParsMemoriaeExternum(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
-#else
-PROTOCORE_POOL_STORAGE(tcp_client_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
-#endif
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+PROTOCORE_POOL_STORAGE_AT(PROTOCORE_TCP_CLIENT_IN_PSRAM, tcp_client_span_cells,
+                          PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_TCP_CLIENT_BORROW));
 LocusCarcerum(tcp_client_span_site, MMGR_MINIMUM_SECURITY(tcp_client_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.

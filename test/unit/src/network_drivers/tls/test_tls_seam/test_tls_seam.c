@@ -559,24 +559,28 @@ void test_free_wipes_the_key_generations(void)
     TEST_ASSERT_FALSE(protocore_tls_established(0));
 }
 
-// The secure pool holds MAX_TLS_CONNS connection borrows, and each live connection on any index takes one. Thus the
-// free of a connection gives its borrow back to the pool, and the pool has the bytes it had before the begin. The
-// flight of the server signs the CertificateVerify and runs X25519 in the borrow. A write past its end overwrites the
-// owner word at its foot, and the pool then refuses the release.
+// The cellblock of the connections has room for MAX_TLS_CONNS borrows. Thus one more connection than that, each with a
+// free after it, opens only if each free gives its borrow back. The flight of the server signs the CertificateVerify
+// and runs X25519 in the borrow. A write past its end overwrites the owner word at its foot, and the cellblock then
+// refuses the release.
 void test_a_free_gives_the_connection_borrow_back(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     const size_t available_before = protocore_secure_guard()->buf_available();
-    protocore_pcb *const pcb = host_peer_test_open();
-    TEST_ASSERT_NOT_NULL(pcb);
-    arm_slot(0);
-    conn_pool[0].pcb = pcb;
-    push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
-    TEST_ASSERT_TRUE(protocore_secure_guard()->buf_available() < available_before);
-
-    protocore_tls_conn_free(0);
-
+    for (size_t turn = 0; turn <= MAX_TLS_CONNS; turn++)
+    {
+        setUp();
+        protocore_pcb *const pcb = host_peer_test_open();
+        TEST_ASSERT_NOT_NULL(pcb);
+        arm_slot(0);
+        conn_pool[0].pcb = pcb;
+        push(0, CLIENT_HELLO_RECORD, sizeof(CLIENT_HELLO_RECORD));
+        TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+        TEST_ASSERT_NOT_NULL(protocore_tls_conn_at(0)->tx);
+        protocore_tls_conn_free(0);
+        TEST_ASSERT_NULL(protocore_tls_conn_at(0)->tx);
+    }
+    // The secure arena of the worker has no byte of a connection
     TEST_ASSERT_EQUAL_UINT(available_before, protocore_secure_guard()->buf_available());
 }
 

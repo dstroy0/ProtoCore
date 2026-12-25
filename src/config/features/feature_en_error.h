@@ -216,18 +216,9 @@
 #error "ProtoCore: PROTOCORE_SSH_MAX_CHANNELS must be >= 1"
 #endif
 
-// One borrow for each HTTP/2 connection from the PERSISTENT end of the plaintext pool. Offsets split it into the frame
-// payload buffer, the header block, the HPACK emit scratch, and the 9-octet frame header. The frame header gets 16
-// bytes of its own. Thus the three power-of-two regions keep their alignment. Proved against the real
-// PROTOCORE_H2_CONN_BORROW by a static_assert in h2_conn.c.
-#ifndef PROTOCORE_WORK_H2_CONN
-#define PROTOCORE_WORK_H2_CONN                                                                                         \
-    ((size_t)MAX_CONNS * ((size_t)PROTOCORE_H2_MAX_FRAME + 2u * (size_t)PROTOCORE_H2_HDR_BLOCK + 16u))
-#endif
-
-// One borrow for each HTTP/3 connection from the same persistent end: the context, and then one reassembly buffer for
-// each stream. The size of a buffer is a power of two. Thus stream i gets to its bytes with a shift. Proved by a
-// static_assert in h3_conn.c.
+// One borrow for each HTTP/3 connection from the cellblock of quic_server.c: the context, and then one reassembly
+// buffer for each stream. The size of a buffer is a power of two. Thus stream i gets to its bytes with a shift. Proved
+// by a static_assert in h3_conn.c.
 //
 // The context leads the borrow, as the digest context leads sha256's: it carries no key material. Thus it belongs with
 // the stream bytes and not in the secure arena. It has one record for each stream. Proved against sizeof(H3ConnCtx) by
@@ -242,9 +233,6 @@
 #define PROTOCORE_H3_CONN_BORROW                                                                                       \
     ((size_t)PROTOCORE_H3_CONN_CTX + (size_t)PROTOCORE_H3_MAX_STREAMS * (size_t)PROTOCORE_H3_STREAM_BUF +              \
      2u * (size_t)PROTOCORE_H3_STREAM_BUF + (size_t)PROTOCORE_H3_QPACK_SCRATCH + (size_t)PROTOCORE_H3_QPACK_BLOCK)
-#endif
-#ifndef PROTOCORE_WORK_H3_CONN
-#define PROTOCORE_WORK_H3_CONN ((size_t)PROTOCORE_QUIC_MAX_CONNS * PROTOCORE_H3_CONN_BORROW)
 #endif
 
 // The whole QUIC/HTTP3 server: its control state, the connection pool and the ingest ring. All come from the one span
@@ -261,16 +249,13 @@
      (size_t)PROTOCORE_QUIC_INGEST_RING * ((size_t)PROTOCORE_QUIC_MAX_DATAGRAM + 56u))
 #endif
 
-// The QUIC transport under it takes its own borrow from the same end. That borrow holds the bytes for each stream, and
-// the CRYPTO window of each packet-number space. Proved by a static_assert in quic_conn.c. Only the byte buffers: the
-// connection's context is key material and takes a secure borrow instead (PROTOCORE_QUIC_CONN_CTX_BORROW). Proved
-// against the real split by a static_assert in quic_conn.c.
+// The QUIC transport under it takes its own borrow from the same cellblock. That borrow holds the bytes for each
+// stream, and the CRYPTO window of each packet-number space. Proved by a static_assert in quic_conn.c. Only the byte
+// buffers: the connection's context is key material and takes a secure borrow instead (PROTOCORE_QUIC_CONN_CTX_BORROW).
+// Proved against the real split by a static_assert in quic_conn.c.
 #ifndef PROTOCORE_QUIC_CONN_BORROW
 #define PROTOCORE_QUIC_CONN_BORROW                                                                                     \
     (((size_t)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX) + 3u * (size_t)PROTOCORE_QUIC_CRYPTO_RX)
-#endif
-#ifndef PROTOCORE_WORK_QUIC_CONN
-#define PROTOCORE_WORK_QUIC_CONN ((size_t)PROTOCORE_QUIC_MAX_CONNS * PROTOCORE_QUIC_CONN_BORROW)
 #endif
 
 // The state of the edge cache, split across both pools, as a QUIC connection is. The L1 response store, the route maps,
@@ -845,8 +830,8 @@
 #define PROTOCORE_WORK_SSH_CONN ((size_t)SSH_PKT_BUF_SIZE)
 #endif
 
-// The software TLS 1.3 handshake driver takes one borrow for each connection from the PERSISTENT end of the secure
-// pool. It splits it by offset. TX is at 0, where the driver builds a message to send, and opens a received record. RX
+// The software TLS 1.3 handshake driver takes one borrow for each connection from the secure cellblock of handshake.c.
+// It splits it by offset. TX is at 0, where the driver builds a message to send, and opens a received record. RX
 // is at PROTOCORE_TLS_CONN_MSG_CAP, and the worker fills it with one record. The terms after it are the key share, the
 // ECDHE secret, and the current transcript hash. The last terms are the Finished MAC and Transcript-Hash(CH..server
 // Finished).
@@ -952,12 +937,6 @@
 #else
 #define PROTOCORE_TLS13_TRANSCRIPT_BORROW PROTOCORE_SHA256_BORROW
 #endif
-#endif
-#ifndef PROTOCORE_WORK_TLS_CONN
-#define PROTOCORE_WORK_TLS_CONN                                                                                        \
-    ((size_t)MAX_TLS_CONNS * ((size_t)PROTOCORE_TLS_CONN_MSG_CAP + (size_t)PROTOCORE_TLS_CONN_REC_CAP +                \
-                              (size_t)PROTOCORE_TLS_CONN_TERMS_CAP + (size_t)PROTOCORE_TLS_CONN_STATE_CAP +            \
-                              (size_t)PROTOCORE_TLS_CONN_PEERKEY_CAP + (size_t)PROTOCORE_TLS_CONN_KEM_CAP))
 #endif
 
 /**
@@ -1280,28 +1259,12 @@
 #define PROTOCORE_H2_CONN_RECORD 32768
 #endif
 
-// HTTP/2 runs over TLS. Thus a connection's bytes are secure. The connection table holds the pointers, and the
-// connections hold the bytes.
-#if PROTOCORE_ENABLE_HTTP2 && PROTOCORE_ENABLE_TLS
-#define PROTOCORE_SECURE_WORK_H2_SERVER                                                                                \
-    (PROTOCORE_H2_SERVER_BORROW +                                                                                      \
-     (size_t)MAX_CONNS * (PROTOCORE_H2_CONN_RECORD + PROTOCORE_H2_MAX_FRAME + 2 * PROTOCORE_H2_HDR_BLOCK + 16))
+// The MAC check of a JWT: the work bytes of HMAC-SHA256, the MAC, and its base64url text. A static_assert in jwt.c
+// proves it.
+#if PROTOCORE_ENABLE_JWT
+#define PROTOCORE_SECURE_WORK_JWT ((size_t)PROTOCORE_HMAC_SHA256_BORROW + 80u)
 #else
-#define PROTOCORE_SECURE_WORK_H2_SERVER 0
-#endif
-
-#if PROTOCORE_ENABLE_TLS
-#define PROTOCORE_SECURE_WORK_TLSCONN PROTOCORE_WORK_TLS_CONN
-#else
-#define PROTOCORE_SECURE_WORK_TLSCONN 0
-#endif
-
-// The HTTP/3 connection above it carries no key material. Thus its context sits in the plaintext
-// borrow with the stream bytes and takes nothing from here.
-#if PROTOCORE_ENABLE_HTTP3
-#define PROTOCORE_SECURE_WORK_QUICCONN ((size_t)PROTOCORE_QUIC_MAX_CONNS * PROTOCORE_QUIC_CONN_CTX_BORROW)
-#else
-#define PROTOCORE_SECURE_WORK_QUICCONN 0
+#define PROTOCORE_SECURE_WORK_JWT 0
 #endif
 
 #if PROTOCORE_ENABLE_SHA1
@@ -1411,11 +1374,10 @@
 #ifndef PROTOCORE_SECURE_ARENA_SIZE
 #define PROTOCORE_SECURE_ARENA_SIZE                                                                                    \
     (PROTOCORE_SECURE_WORK_BIGNUM + PROTOCORE_SECURE_WORK_AEAD + PROTOCORE_SECURE_WORK_SMB +                           \
-     PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_TLSCONN + PROTOCORE_SECURE_WORK_SHA1 +                      \
+     PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_JWT + PROTOCORE_SECURE_WORK_SHA1 +                          \
      PROTOCORE_SECURE_WORK_SHA3 + PROTOCORE_SECURE_WORK_SHA256 + PROTOCORE_SECURE_WORK_CURVE25519 +                    \
-     PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM + PROTOCORE_SECURE_WORK_QUICCONN +                    \
-     PROTOCORE_SECURE_WORK_H2_SERVER + PROTOCORE_SECURE_WORK_TLS_RECORD + PROTOCORE_SECURE_WORK_DTLS_RECORD +          \
-     256) // + 256: alignment round-up across the individual borrows
+     PROTOCORE_SECURE_WORK_RSA + PROTOCORE_SECURE_WORK_AES128GCM + PROTOCORE_SECURE_WORK_TLS_RECORD +                  \
+     PROTOCORE_SECURE_WORK_DTLS_RECORD + 256) // + 256: alignment round-up across the individual borrows
 #endif
 
 // Both of these are struct members (TcpConn::proto, TcpConn::iface, Listener::proto, and a route's interface gate).

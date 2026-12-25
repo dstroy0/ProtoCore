@@ -1276,13 +1276,13 @@
 #endif
 
 /**
- * @brief Place the arena of @ref PROTOCORE_TLS_ARENA_SIZE in external PSRAM instead of internal DRAM (ESP32).
+ * @brief Place the bytes of each TLS connection in external PSRAM instead of internal DRAM (ESP32).
  *
- * This knob puts the TLS arena of ProtoCore in external RAM through `EXT_RAM_BSS_ATTR` / `EXT_RAM_ATTR`. The PSRAM
- * board profiles set it to 1. The TLS 1.3 engine does not read the arena now. Thus the knob moves no TLS state now.
+ * This knob puts the bytes of the MAX_TLS_CONNS live TLS connections in external RAM through `EXT_RAM_BSS_ATTR`. The
+ * default is PROTOCORE_POOLS_IN_PSRAM (src/ports/board_profiles/pool_placement.h).
  *
  * It requires `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY`, and PSRAM on, in the ESP-IDF/PlatformIO config. Without
- * it, the attribute is a no-op, and the arena stays in DRAM. No effect on the native host build.
+ * it, the build stops with an error. No effect on the native host build.
  */
 #ifndef PROTOCORE_TLS_ARENA_IN_PSRAM
 #define PROTOCORE_TLS_ARENA_IN_PSRAM PROTOCORE_POOLS_IN_PSRAM
@@ -2667,9 +2667,8 @@
  * @brief Place the span of the outbound TCP client pool in external PSRAM (ESP32).
  *
  * The span holds the receive ring of each client entry. A build that opens client connections seldom, as a port
- * forward does, can give the internal DRAM to the hot pools. The span is then a ParsMemoriaeExternum of MMgr, which
- * needs MMGR_ENABLE_EXTRAM=1 and MMGR_EXTRAM_ATTR=EXT_RAM_BSS_ATTR. It also needs a framework built with
- * `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y` (tools/psram/README.md), which client.c checks.
+ * forward does, can give the internal DRAM to the hot pools. The span is then a ParsMemoriaeExternum of MMgr. It
+ * needs a framework built with `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y` (tools/psram/README.md).
  */
 #ifndef PROTOCORE_TCP_CLIENT_IN_PSRAM
 #define PROTOCORE_TCP_CLIENT_IN_PSRAM PROTOCORE_POOLS_IN_PSRAM
@@ -3194,12 +3193,6 @@
 #define PROTOCORE_PLAINTEXT_SCRATCH 10240
 #endif
 
-#if PROTOCORE_ENABLE_HTTP3
-#define PROTOCORE_PLAINTEXT_WORK_H3CONN (PROTOCORE_WORK_H3_CONN + PROTOCORE_WORK_QUIC_CONN)
-#else
-#define PROTOCORE_PLAINTEXT_WORK_H3CONN 0
-#endif
-
 // The session layer's per-protocol handler table, one pointer per registered ProtoHandler. Measured at 96 bytes for the
 // default PROTO_MAX_HANDLERS of 12, and scales with it. ProtoRegistryNs reads the same table through the same borrow:
 // the registry holds nothing of its own. No key material. Thus the plaintext end.
@@ -3562,8 +3555,8 @@
  * @brief The cellblock of one module span: the span and the cost of its cell, in whole MMGR_ALIGN_BYTES.
  *
  * @param[in] span_ The bytes of the span.
- * @note A module span has a cellblock of its own, apart from the arenas. On a 32-bit word, a cellblock holds
- *       MMGR_CARCER_BYTES_MAX bytes at most, and the arenas and the spans together are larger.
+ * @note A module span has a cellblock of its own, apart from the arenas. Thus the size of one module does not change
+ *       the room of the others, and a flag can place one span alone.
  */
 #define PROTOCORE_CELLBLOCK_BYTES(span_)                                                                               \
     ((((size_t)(span_) + PROTOCORE_CELL_COST + MMGR_ALIGN_BYTES) - 1u) / MMGR_ALIGN_BYTES * MMGR_ALIGN_BYTES)
@@ -3584,14 +3577,14 @@
 /**
  * @brief The cellblock of the units of idemIP: each unit and the cost of its cell, in whole MMGR_ALIGN_BYTES.
  *
- * @note The units have a cellblock of their own, apart from the plaintext arena. On a 32-bit word, a
- *       cellblock holds MMGR_CARCER_BYTES_MAX bytes at most, and the arena and the units together are larger.
+ * @note The units have a cellblock of their own, apart from the plaintext arena. Thus the stack always has the bytes
+ *       that its units need.
  */
 #define PROTOCORE_STACK_CELLBLOCK_BYTES                                                                                \
     IDEMIP_ROUND_UP(IDEMIP_TOTAL_BORROW + (PROTOCORE_STACK_CELLS * PROTOCORE_CELL_COST), MMGR_ALIGN_BYTES)
 
 #ifndef PROTOCORE_PLAINTEXT_ARENA_SIZE
-#define PROTOCORE_PLAINTEXT_ARENA_SIZE (PROTOCORE_PLAINTEXT_SCRATCH + PROTOCORE_PLAINTEXT_WORK_H3CONN + 256)
+#define PROTOCORE_PLAINTEXT_ARENA_SIZE (PROTOCORE_PLAINTEXT_SCRATCH + 256)
 #endif
 
 /**

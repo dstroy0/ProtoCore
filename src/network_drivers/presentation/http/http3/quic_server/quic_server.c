@@ -41,19 +41,6 @@ EMBED_BEGIN_DECLS
 #error                                                                                                                 \
     "ProtoCore: PROTOCORE_ENABLE_HTTP3 - the protocore_quic_server QuicConn+H3Conn pool + ingest ring are tens of KB. Set PROTOCORE_QUIC_SERVER_IN_PSRAM=1 on a PSRAM board (S3 / P4 / WROVER built with CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y, tools/psram/README.md), OR set PROTOCORE_QUIC_SERVER_ACK_DRAM=1 to accept the internal-DRAM cost (fits a small pool on a roomy chip)."
 #endif
-#if PROTOCORE_QUIC_SERVER_IN_PSRAM && PROTOCORE_HAS_PSRAM
-#include <esp_attr.h>
-#if defined(EXT_RAM_BSS_ATTR)
-#define PROTOCORE_QUIC_POOL_ATTR EXT_RAM_BSS_ATTR
-#elif defined(EXT_RAM_ATTR)
-#define PROTOCORE_QUIC_POOL_ATTR EXT_RAM_ATTR
-#else
-#define PROTOCORE_QUIC_POOL_ATTR
-#endif
-#else
-#define PROTOCORE_QUIC_POOL_ATTR
-#endif
-
 // One buffered inbound datagram (payload + the peer it arrived from).
 typedef struct
 {
@@ -148,8 +135,18 @@ EMBED_STATIC_ASSERT(QSRV_OFF_RING % _Alignof(QuicIngest) == 0,
 static uint8_t *s_span;
 
 // The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
-PROTOCORE_POOL_STORAGE(quic_server_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_SERVER_BORROW));
+PROTOCORE_POOL_STORAGE_AT(PROTOCORE_QUIC_SERVER_IN_PSRAM, quic_server_span_cells,
+                          PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_SERVER_BORROW));
 LocusCarcerum(quic_server_span_site, MMGR_MINIMUM_SECURITY(quic_server_span_cells));
+
+// The cellblocks of the connections: the QUIC contexts, which are key material, and the plaintext bytes of the two
+// engines. Each entry of the pool takes its three cells one time.
+PROTOCORE_POOL_STORAGE_AT(PROTOCORE_QUIC_SERVER_IN_PSRAM, quic_context_cells,
+                          (size_t)PROTOCORE_QUIC_MAX_CONNS *PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_CONN_CTX_BORROW));
+PROTOCORE_POOL_STORAGE_AT(PROTOCORE_QUIC_SERVER_IN_PSRAM, quic_stream_cells,
+                          (size_t)PROTOCORE_QUIC_MAX_CONNS *(PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_QUIC_CONN_BORROW) +
+                                                             PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_H3_CONN_BORROW)));
+LocusCarcerum(quic_conn_site, MMGR_MAXIMUM_SECURITY(quic_context_cells), MMGR_MINIMUM_SECURITY(quic_stream_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
 uint8_t *protocore_quic_server_span(void)
@@ -342,19 +339,22 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
     uint8_t our_scid[PROTOCORE_QUIC_SCID_LEN];
     QSRV_CTX(work)->cfg.rng(our_scid, sizeof our_scid);
 
-    // The slot's spans, taken once from each pool's persistent end and reused by every connection
+    // The slot's spans, taken once from the cellblocks of the connections and reused by every connection
     // this slot carries. The context span is secure because the TLS handshake in it is key material.
     if (s->qc == NULL)
     {
         mmgr_span c = EMBED_CALL(spat.from, SpatiumCfg,
-                                 .buf = (uint8_t *)protocore_secure_persist(PROTOCORE_QUIC_CONN_CTX_BORROW),
+                                 .buf = (uint8_t *)protocore_secure_persist_from(&quic_conn_site.quic_context_cells,
+                                                                                 PROTOCORE_QUIC_CONN_CTX_BORROW),
                                  .cap = PROTOCORE_QUIC_CONN_CTX_BORROW);
-        mmgr_span b =
-            EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_plain_persist(PROTOCORE_QUIC_CONN_BORROW),
-                       .cap = PROTOCORE_QUIC_CONN_BORROW);
-        mmgr_span h =
-            EMBED_CALL(spat.from, SpatiumCfg, .buf = (uint8_t *)protocore_plain_persist(PROTOCORE_H3_CONN_BORROW),
-                       .cap = PROTOCORE_H3_CONN_BORROW);
+        mmgr_span b = EMBED_CALL(spat.from, SpatiumCfg,
+                                 .buf = (uint8_t *)protocore_plain_persist_from(&quic_conn_site.quic_stream_cells,
+                                                                                PROTOCORE_QUIC_CONN_BORROW),
+                                 .cap = PROTOCORE_QUIC_CONN_BORROW);
+        mmgr_span h = EMBED_CALL(
+            spat.from, SpatiumCfg,
+            .buf = (uint8_t *)protocore_plain_persist_from(&quic_conn_site.quic_stream_cells, PROTOCORE_H3_CONN_BORROW),
+            .cap = PROTOCORE_H3_CONN_BORROW);
         if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = c) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = b) ||
             !EMBED_CALL(spat.ok, SpatiumCfg, .span = h))
         {
