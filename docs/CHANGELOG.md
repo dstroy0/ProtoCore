@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`bd849ed`](https://github.com/dstroy0/ProtoCore/commit/bd849edee8b754d8f4b8ac56199ff7bebcd1976a))
 - update test report + coverage [skip ci] ([`4f7b377`](https://github.com/dstroy0/ProtoCore/commit/4f7b3773346e5a836dcd66025b9b92dd096a7d3a))
 - update CHANGELOG.md [skip ci] ([`88fca98`](https://github.com/dstroy0/ProtoCore/commit/88fca988deafa15a3d382c71fa3b2c13eb0ab3ab))
 - update CHANGELOG.md [skip ci] ([`41e39d4`](https://github.com/dstroy0/ProtoCore/commit/41e39d47e50ee1d3a0d5233ac323c6d2b5977d66))
@@ -55,6 +56,8 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- MTConnect writes nothing for a text that is NULL, and the README has the new headers. ([`919582e`](https://github.com/dstroy0/ProtoCore/commit/919582e0eadc8cfca9968231356c9e97ba8b0205))
+- idemIP gives each MLD Query to the group table, and the port does not do it again. ([`7a00078`](https://github.com/dstroy0/ProtoCore/commit/7a00078d89749ca7667e345ea265500df19e2ead))
 - idemIP opens, sends and closes each TCP connection, and the port has only the storage of the data to send. ([`f6e1909`](https://github.com/dstroy0/ProtoCore/commit/f6e190963eaa7bc1dd98d0781b4f972dca45caf5))
 - The test of the header scan reads each kind of file and the full tree. ([`655c189`](https://github.com/dstroy0/ProtoCore/commit/655c189ae5e5068f11c8603d7bca40f8419d6e21))
 - Only the tests that compare with it include a header of the C standard library. ([`78ec88a`](https://github.com/dstroy0/ProtoCore/commit/78ec88ac98d1120f636353eed439da43884b0c2b))
@@ -206,6 +209,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`59bba1b`](https://github.com/dstroy0/ProtoCore/commit/59bba1b11407eff0d61610748ee1ac1d05a3af52))
 - update the ESP32 build footprint table [skip ci] ([`3ea0dd2`](https://github.com/dstroy0/ProtoCore/commit/3ea0dd231a1cf6538b15bcbc7d41eaf7b5efed52))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`dfc464a`](https://github.com/dstroy0/ProtoCore/commit/dfc464a5589d5e7904f90ab9a74f362086708e24))
 - update the ESP32 build footprint table [skip ci] ([`24edcd2`](https://github.com/dstroy0/ProtoCore/commit/24edcd289eb6d668929def33e3f5b5e207e2dcf9))
