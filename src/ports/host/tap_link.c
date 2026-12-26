@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -20,11 +20,9 @@
 #if defined(__linux__) || defined(_WIN32)
 
 #if defined(__linux__)
-#include <fcntl.h>
-#include <linux/if.h>
-#include <linux/if_tun.h>
-#include <sys/ioctl.h>
-#include <unistd.h>
+#include "ports/host/linux_call.h" // the calls of the kernel
+#include <linux/if_tun.h>          // TUNSETIFF, IFF_TAP and IFF_NO_PI
+#include <linux/ioctl.h>           // _IOW, which TUNSETIFF calls
 #else
 #include "ports/host/host_os.h"             // windows.h, with the window, message and drawing parts left out
 #include "ports/host/win_tap/win_tap_abi.h" // the path of the control device, and the bounds of a frame
@@ -62,11 +60,20 @@ static uint8_t s_tap_rx_order[2u * IDEMIP_RX_DESCRIPTORS];
 typedef int TapDevice;
 #define TAP_DEVICE_NONE (-1)
 
+/** @brief The struct ifreq of the kernel, with the two members of TUNSETIFF. The kernel reads its 40 octets. */
+typedef struct
+{
+    char ifr_name[16];
+    short ifr_flags;
+    uint8_t rest[22];
+} TapRequest;
+_Static_assert(sizeof(TapRequest) == 40u, "the kernel copies sizeof(struct ifreq), which is 40 on a 64-bit host");
+
 // Attaches the TAP device @p name. IFF_NO_PI: each read and each write is one Ethernet frame, with no packet
 // information in front of it. O_NONBLOCK: a read that finds no frame gives -1 at once.
 static TapDevice tap_device_attach(const char *name)
 {
-    struct ifreq request = {0};
+    TapRequest request = {0};
     const size_t len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof request.ifr_name);
     if (len >= sizeof request.ifr_name)
     {
@@ -74,14 +81,15 @@ static TapDevice tap_device_attach(const char *name)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = request.ifr_name, .src = name, .bytes = len);
     request.ifr_flags = IFF_TAP | IFF_NO_PI;
-    const int fd = open("/dev/net/tun", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    const int fd = protocore_linux_open("/dev/net/tun", O_RDWR | O_NONBLOCK | O_CLOEXEC, 0);
     if (fd < 0)
     {
         return TAP_DEVICE_NONE;
     }
-    if (ioctl(fd, TUNSETIFF, &request) < 0)
+    // Explicit casts give each operand the width of a register
+    if (protocore_linux_call(__NR_ioctl, fd, (long)TUNSETIFF, (long)&request, 0) < 0)
     {
-        (void)close(fd);
+        protocore_linux_close(fd);
         return TAP_DEVICE_NONE;
     }
     return fd;
@@ -90,18 +98,19 @@ static TapDevice tap_device_attach(const char *name)
 // Reads one frame into @p frame. Gives its length, or 0 or less when no frame waits.
 static long tap_device_read(TapDevice device, uint8_t *frame, size_t capacity)
 {
-    return (long)read(device, frame, capacity);
+    return protocore_linux_read(device, frame, capacity);
 }
 
 // The write gives the whole frame to the kernel before it returns.
 static embed_bool tap_device_write(TapDevice device, const uint8_t *frame, size_t len)
 {
-    return (embed_bool)(write(device, frame, len) == (ssize_t)len);
+    // Explicit cast keeps the length, which is that of one frame
+    return (embed_bool)(protocore_linux_write(device, frame, len) == (long)len);
 }
 
 static void tap_device_close(TapDevice device)
 {
-    (void)close(device);
+    protocore_linux_close(device);
 }
 
 #else

@@ -38,6 +38,14 @@ else()
   add_compile_options(-O1 -ffunction-sections -fdata-sections)
 endif()
 
+# A Linux program links no C library. src/ports/host/linux_start.c has the start of the program, and the link has
+# -nostdlib. Thus one name of the C library stops the link. The runtime of gcov needs that library, and a build for
+# gcov links it. The stack protector of the distribution reads its word from the C library, and thus it is off.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT PROTOCORE_HOST_COVERAGE)
+  set(PROTOCORE_HOST_NO_LIBC ON)
+  add_compile_options(-fno-stack-protector)
+endif()
+
 # The stack, the server and its route table. An example adds its own features to these.
 set(PROTOCORE_ENABLE_TCP ON CACHE BOOL "" FORCE)
 set(PROTOCORE_ENABLE_HTTP_ROUTE ON CACHE BOOL "" FORCE)
@@ -72,7 +80,18 @@ function(protocore_host_example name main_source)
   if(PROTOCORE_HOST_COVERAGE)
     target_sources(${name} PRIVATE "${PROTOCORE_ROOT}/test/core_setup/hal/host/coverage_dump.c")
   endif()
-  target_link_libraries(${name} PRIVATE ${_modules} pc_mmgr pc_mmgr_host_hooks pc_idemip m)
+  target_link_libraries(${name} PRIVATE ${_modules} pc_mmgr pc_idemip)
+  if(PROTOCORE_HOST_NO_LIBC)
+    set(_start "${PROTOCORE_ROOT}/src/ports/host/linux_start.c")
+    # The compiler writes its calls of memcpy after the link-time optimization. Thus this file has none.
+    set_source_files_properties("${_start}" PROPERTIES COMPILE_OPTIONS "-fno-lto")
+    target_sources(${name} PRIVATE "${_start}")
+    target_link_options(${name} PRIVATE -nostdlib -static -no-pie)
+    # The arithmetic of the compiler, as the division of a type that the processor does not divide
+    target_link_libraries(${name} PRIVATE gcc)
+  else()
+    target_link_libraries(${name} PRIVATE pc_mmgr_host_hooks)
+  endif()
   if(NOT WIN32)
     target_link_options(${name} PRIVATE -Wl,--gc-sections)
   endif()

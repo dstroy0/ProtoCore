@@ -126,7 +126,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `check_examples.py`            |   | `--verbose`                    |                              |
 | `check_frame_specs.py`         | W | `--fix`                        |                              |
 | `check_layering.py`            |   | `--baseline --list`            |                              |
-| `check_libc.py`                |   |                                |                              |
+| `check_libc.py`                |   |                                | gcc                          |
 | `check_matrix_outputs.py`      |   |                                | python                       |
 | `check_module_graph.py`        |   |                                |                              |
 | `check_null_ctx.py`            | W | `--baseline`                   |                              |
@@ -141,7 +141,7 @@ One entry point for CI: `harness.py ci` passes the arguments to it as they are. 
 | `test_check_coverage_xml.py`   | W |                                | python                       |
 | `test_check_guards.py`         | W |                                | git, python                  |
 | `test_check_layering.py`       | W |                                |                              |
-| `test_check_libc.py`           | W |                                |                              |
+| `test_check_libc.py`           | W |                                | python                       |
 | `test_check_matrix_outputs.py` |   |                                |                              |
 | `test_check_symbols.py`        | W |                                |                              |
 | `test_source_checks.py`        | W |                                |                              |

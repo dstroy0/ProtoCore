@@ -1194,6 +1194,11 @@ def idemip_sources():
     return [DEPS + "/idemIP/src/" + s for s in deps_list("PROTOCORE_IDEMIP_SOURCES")]
 
 
+def arith_sources():
+    """The source of arith, from cmake/ProtoCoreDeps.cmake, which lists it for pc_arith. Every env links it."""
+    return [DEPS + "/arith/src/" + s for s in deps_list("PROTOCORE_ARITH_SOURCES")]
+
+
 def _resolve_src(globs):
     """Expand an env's build_src_filter '+<glob>' entries into repo-relative .c paths.
 
@@ -1973,6 +1978,7 @@ def build_and_run(name, e, jobs, keep, verbose, debug=False, coverage=False, run
     tus = _resolve_src(e["src"])
     tus += [source for source in mmgr_sources() if source not in tus]
     tus += [source for source in idemip_sources() if source not in tus]
+    tus += [source for source in arith_sources() if source not in tus]
     tus.append(MMGR_HOST_HOOKS)
     incs.append(MMGR_HOST_HOOKS_INCLUDE)
     tus.append(os.path.relpath(os.path.join(usrc, "unity.c"), ROOT).replace("\\", "/"))

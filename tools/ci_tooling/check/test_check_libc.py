@@ -101,5 +101,76 @@ class TheMapOfAnImage(unittest.TestCase):
         self.assertEqual(end.exception.code, 0)
 
 
+BASE = "cc -DA=1 -flto=auto -fno-fat-lto-objects -MD -MT x.o -MF x.o.d -o x.o -c "
+
+
+class TheObjectsOfAHostBuild(unittest.TestCase):
+    """The build, the compiler and nm are replaced by the text that each one writes."""
+
+    def setUp(self):
+        shutil.rmtree(WORK, ignore_errors=True)
+        os.makedirs(WORK)
+        self.words = []
+        self.undefined = "                 U protocore_other\n"
+        self.listing = BASE + "/r/src/a.c\n" + BASE.replace("-DA=1", "-DA=1 -DB=1") + "/r/src/a.c\n"
+        self.fails = False
+        self.old = cl.run
+        cl.run = self.run_instead
+
+    def tearDown(self):
+        cl.run = self.old
+
+    def run_instead(self, words, where):
+        if words[0] == "ninja":
+            return self.listing
+        if words[:2] == ["gcc", "-print-file-name=" + words[1].split("=")[-1]]:
+            return "/lib/" + words[1].split("=")[-1] + "\n"
+        if words[:2] == ["nm", "-D"]:
+            return "0001 T memcpy@@GLIBC_2.14\n0002 W sin\n"
+        if words[0] == "nm":
+            return self.undefined
+        self.words.append(words)
+        return None if self.fails else ""
+
+    def test_an_object_with_no_call_passes(self):
+        status, out, _ = said(["--objects", WORK])
+        self.assertEqual(status, 0)
+        self.assertIn("none of the 1 host objects", out)
+        self.assertEqual(len(self.words), 1)
+        self.assertIn("-DB=1", self.words[0])
+        self.assertIn("-fno-stack-protector", self.words[0])
+        for word in ("-flto=auto", "-fno-fat-lto-objects", "-MD", "-MF", "-MT", "x.o.d"):
+            self.assertNotIn(word, self.words[0])
+
+    def test_a_call_of_the_library_fails(self):
+        self.undefined += "                 U memcpy\n                 U sin\n"
+        status, _, err = said(["--objects", WORK, "clang"])
+        self.assertEqual(status, 1)
+        self.assertIn("/r/src/a.c calls memcpy, sin", err)
+        self.assertEqual(self.words[0][0], "clang")
+
+    def test_a_source_that_does_not_compile_fails(self):
+        self.fails = True
+        status, _, err = said(["--objects", WORK])
+        self.assertEqual(status, 1)
+        self.assertIn("/r/src/a.c does not compile", err)
+
+    def test_a_build_with_no_source_fails(self):
+        for path in ("/r/include/idemIP/src/a.c", "/r/.pio/libdeps/host/Unity/src/unity.c"):
+            self.listing = BASE + path + "\n"
+            self.assertEqual(said(["--objects", WORK])[0], 1)
+        self.listing = None
+        self.assertEqual(said(["--objects", WORK])[0], 1)
+
+
+class TheProgramThatItRuns(unittest.TestCase):
+    def test_the_output_and_the_failure(self):
+        self.assertEqual(cl.run([sys.executable, "-c", "print(7)"], None).strip(), "7")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertIsNone(cl.run([sys.executable, "-c", "raise SystemExit('no')"], None))
+        self.assertIn("no", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

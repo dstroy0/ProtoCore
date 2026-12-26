@@ -14,6 +14,7 @@ test/README.md
 include/MMgr/
 include/embedded_types/
 include/idemIP/
+include/arith/
 
 # Generated data: the compiler dependency graph is written by ci_tooling/generate/gen_dep_graph.py (compact
 # json.dump) and regenerated verbatim by CI; Prettier would reformat it and cause churn.

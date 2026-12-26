@@ -98,7 +98,7 @@ function(protocore_env name)
   target_link_libraries(${name} PRIVATE protocore_env_base)
   # Every env links MMgr and the host hooks of its turnstiles itself. The objects of an OBJECT
   # library reach only the target that names it, and never pass through protocore_env_base.
-  target_link_libraries(${name} PRIVATE pc_mmgr pc_mmgr_host_hooks)
+  target_link_libraries(${name} PRIVATE pc_mmgr pc_mmgr_host_hooks pc_arith)
   # The table sizes of idemIP set the layout of its memory, and the port computes that layout too. Thus an
   # env that gives a size builds idemIP again with it, and does not link pc_idemip.
   set(_sizes ${E_DEFINES})

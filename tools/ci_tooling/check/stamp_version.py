@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The version a source file was last edited against, carried on its copyright line.
 
@@ -65,7 +65,12 @@ SKIP_DIRS = {
 SKIP_EXTS = {".pyc", ".pyo", ".merged", ".bin", ".elf", ".o", ".a"}
 # The ASD-STE100 checker that embedded_types, MMgr, orior and ProtoCore hold as the same bytes. A stamp
 # here makes this copy differ from the others, and a change to it goes into embedded_types first.
-SKIP_FILES = {"tools/prose/ste_check.py"}
+# The files of arith are those of orior, with no change.
+SKIP_FILES = {
+    "tools/prose/ste_check.py",
+    "include/arith/src/arith/arith.c",
+    "include/arith/src/arith/arith.h",
+}
 OWNER = "Copyright (C) 2026 Douglas Quigg"
 COPYRIGHT = OWNER + " (dstroy0) <dquigg123@gmail.com>"
 # The stamp, and the copyright it sits in front of. Group `pre` keeps the comment opener.

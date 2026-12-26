@@ -15,6 +15,7 @@
 
 #if PROTOCORE_ENABLE_TELEMETRY
 
+#include "arith/arith.h" // arith_root: the standard deviation
 #include "services/iot/telemetry/telemetry.h"
 
 EMBED_BEGIN_DECLS
@@ -137,7 +138,8 @@ void protocore_telemetry_window_stddev(const uint8_t *work)
     {
         return;
     }
-    TelemetryV.f32 = __builtin_sqrtf((float)window_variance_of(w));
+    // Explicit cast narrows the root to the type of the member, and the last bits round
+    TelemetryV.f32 = (float)arith_root(window_variance_of(w));
     TelemetryV.ok = EMBED_TRUE;
 }
 

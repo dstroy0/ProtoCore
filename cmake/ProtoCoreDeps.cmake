@@ -1,7 +1,7 @@
 # ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
-# The sources of MMgr and idemIP that ProtoCore builds. The file include/CMakeLists.txt builds them for the host, and
+# The sources of MMgr, idemIP and arith that ProtoCore builds. The file include/CMakeLists.txt builds them for the host, and
 # the root CMakeLists.txt builds them for the ESP-IDF component. Each name is under the src/ of its submodule.
 #
 # impensa_ancorae_acus has one profile here, generic. mmgr_settings.h and idemip_capabilities.h are at the top of src/.
@@ -157,10 +157,16 @@ set(PROTOCORE_IDEMIP_SOURCES
   "ip/pseudo_v4.c"
   "ip/pseudo_v6.c")
 
-# The include directories of the three submodules, under include/. idemIP includes its own headers as "src/...". Thus
+# The library arith of orior, with no change. orior is no package. Thus the files are in include/arith.
+set(PROTOCORE_ARITH_SOURCES
+  "arith/arith.c"
+)
+
+# The include directories of the dependencies, under include/. idemIP includes its own headers as "src/...". Thus
 # its root is an include directory.
 set(PROTOCORE_DEP_INCLUDE_DIRS
   "embedded_types/include"
   "MMgr/include"
   "MMgr/src"
-  "idemIP")
+  "idemIP"
+  "arith/src")

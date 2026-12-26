@@ -42,6 +42,11 @@ if(WIN32)
 endif()
 
 
+# The library arith: the root, the sines and the logarithms, with no function of the C library.
+list(TRANSFORM PROTOCORE_ARITH_SOURCES PREPEND "${_pc_deps}/arith/src/" OUTPUT_VARIABLE _pc_arith_files)
+add_library(pc_arith STATIC ${_pc_arith_files})
+target_link_libraries(pc_arith PUBLIC pc_deps)
+
 # The idemIP sources of cmake/ProtoCoreDeps.cmake. The tree includes itself as "src/...". Thus the root of idemIP is
 # its include root. A static library gives each program only the files that the program calls. Thus the link-time
 # optimization does not compile the full stack again for each test.

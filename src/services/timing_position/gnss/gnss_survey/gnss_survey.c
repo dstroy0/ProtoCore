@@ -10,6 +10,7 @@
 
 #if PROTOCORE_ENABLE_NTRIP_CASTER
 
+#include "arith/arith.h" // The root, the sine, the cosine and the arctangent.
 #include "memoria_operor/memoria_operor.h"
 #include "services/timing_position/gnss/gnss_survey/gnss_survey.h"
 
@@ -30,11 +31,11 @@ void protocore_gnss_geodetic_to_ecef(const GnssGeodetic *g, GnssEcef *e)
 {
     double lat = g->lat_deg * DEG2RAD;
     double lon = g->lon_deg * DEG2RAD;
-    double slat = __builtin_sin(lat);
-    double clat = __builtin_cos(lat);
-    double slon = __builtin_sin(lon);
-    double clon = __builtin_cos(lon);
-    double n = WGS84_A / __builtin_sqrt(1.0 - WGS84_E2 * slat * slat); // prime vertical radius of curvature
+    double slat = arith_sin(lat);
+    double clat = arith_cos(lat);
+    double slon = arith_sin(lon);
+    double clon = arith_cos(lon);
+    double n = WGS84_A / arith_root(1.0 - WGS84_E2 * slat * slat); // prime vertical radius of curvature
     e->x = (n + g->height_m) * clat * clon;
     e->y = (n + g->height_m) * clat * slon;
     e->z = (n * (1.0 - WGS84_E2) + g->height_m) * slat;
@@ -42,26 +43,26 @@ void protocore_gnss_geodetic_to_ecef(const GnssGeodetic *g, GnssEcef *e)
 
 void protocore_gnss_ecef_to_geodetic(const GnssEcef *e, GnssGeodetic *g)
 {
-    double p = __builtin_sqrt(e->x * e->x + e->y * e->y);
-    g->lon_deg = __builtin_atan2(e->y, e->x) * RAD2DEG;
+    double p = arith_root(e->x * e->x + e->y * e->y);
+    g->lon_deg = arith_atan2(e->y, e->x) * RAD2DEG;
     if (p < 1e-9) // on the polar axis: latitude is +/-90, height is measured along z
     {
         double b = WGS84_A * (1.0 - WGS84_F);
         g->lat_deg = (e->z >= 0.0) ? 90.0 : -90.0;
-        g->height_m = __builtin_fabs(e->z) - b;
+        g->height_m = arith_abs(e->z) - b;
         return;
     }
-    double lat = __builtin_atan2(e->z, p * (1.0 - WGS84_E2)); // Bowring-style seed
+    double lat = arith_atan2(e->z, p * (1.0 - WGS84_E2)); // Bowring-style seed
     double n = WGS84_A;
     for (int i = 0; i < 6; i++) // fixed-point iteration; sub-mm after a few passes
     {
-        double slat = __builtin_sin(lat);
-        n = WGS84_A / __builtin_sqrt(1.0 - WGS84_E2 * slat * slat);
-        double h = p / __builtin_cos(lat) - n;
-        lat = __builtin_atan2(e->z, p * (1.0 - WGS84_E2 * n / (n + h)));
+        double slat = arith_sin(lat);
+        n = WGS84_A / arith_root(1.0 - WGS84_E2 * slat * slat);
+        double h = p / arith_cos(lat) - n;
+        lat = arith_atan2(e->z, p * (1.0 - WGS84_E2 * n / (n + h)));
     }
     g->lat_deg = lat * RAD2DEG;
-    g->height_m = p / __builtin_cos(lat) - n;
+    g->height_m = p / arith_cos(lat) - n;
 }
 
 int64_t protocore_gnss_ecef_m_to_01mm(double metres)
@@ -140,7 +141,7 @@ double protocore_gnss_survey_accuracy_m(const GnssSurvey *s)
     double vz = s->sdz2 / n - mz * mz;
     // The rounding of the sums can give a spread a little below zero for equal observations.
     const double spread = vx + vy + vz;
-    return spread > 0.0 ? __builtin_sqrt(spread) : 0.0;
+    return spread > 0.0 ? arith_root(spread) : 0.0;
 }
 
 embed_bool protocore_gnss_survey_complete(const GnssSurvey *s, uint32_t min_obs, double acc_limit_m)
