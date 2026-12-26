@@ -581,7 +581,7 @@ void test_serve_static_head_and_cors_headers()
 void test_serve_static_inm_non_matching_forms()
 {
     mock_mnt_reset();
-    mock_mnt_add_text("/www/p.html", "123456789012345", (time_t)1000);
+    mock_mnt_add_text("/www/p.html", "123456789012345", 1000);
     FileServingV.serve_static_args.url_prefix = "/";
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = "/www";
@@ -760,7 +760,7 @@ static void inject_header(uint8_t slot, const char *key, const char *val)
 void test_inm_leading_ows_still_matches()
 {
     mock_mnt_reset();
-    mock_mnt_add_text("/www/p.html", "123456789012345", (time_t)1000);
+    mock_mnt_add_text("/www/p.html", "123456789012345", 1000);
     FileServingV.serve_static_args.url_prefix = "/";
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = "/www";
@@ -780,7 +780,7 @@ void test_inm_leading_ows_still_matches()
 void test_inm_list_separators_reach_later_tag()
 {
     mock_mnt_reset();
-    mock_mnt_add_text("/www/p.html", "123456789012345", (time_t)1000);
+    mock_mnt_add_text("/www/p.html", "123456789012345", 1000);
     FileServingV.serve_static_args.url_prefix = "/";
     FileServingV.serve_static_args.file_sys = g_fs;
     FileServingV.serve_static_args.fs_root = "/www";
@@ -795,7 +795,7 @@ void test_inm_list_separators_reach_later_tag()
 void test_conditional_304_carries_cors_block()
 {
     mock_mnt_reset();
-    mock_mnt_add_text("/www/p.html", "123456789012345", (time_t)1000);
+    mock_mnt_add_text("/www/p.html", "123456789012345", 1000);
     set_cors("*");
     FileServingV.serve_static_args.url_prefix = "/";
     FileServingV.serve_static_args.file_sys = g_fs;
