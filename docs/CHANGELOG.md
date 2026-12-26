@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ec522fe`](https://github.com/dstroy0/ProtoCore/commit/ec522fe8d750e964d9f7a1ce94a3115dc0af8c7b))
 - update CHANGELOG.md [skip ci] ([`85e16da`](https://github.com/dstroy0/ProtoCore/commit/85e16dae6cf03385f114a32d85ed3b1e827107c9))
 - update CHANGELOG.md [skip ci] ([`1b09ab7`](https://github.com/dstroy0/ProtoCore/commit/1b09ab7b5f3102ad1eaf4996bdf466ef804a388f))
 - update CHANGELOG.md [skip ci] ([`9b39a61`](https://github.com/dstroy0/ProtoCore/commit/9b39a618bbd9bf3826ba70acd367fa2b7ad5a55a))
@@ -78,6 +79,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The hash of a core dump on the ESP32 comes from idemIP, and the IPv4 security label of idemIP is off. ([`2a60539`](https://github.com/dstroy0/ProtoCore/commit/2a6053992ed9e7f75a5bcf80101351691bc7cafa))
 - The ESP32 job links each image, and the check names the archive that asks for each part of the C library. ([`3a72e6e`](https://github.com/dstroy0/ProtoCore/commit/3a72e6ec8d7a193133ddac11670ea467a520131c))
 - The check of an image names the object that brings in each part of the C library. ([`ed4dafd`](https://github.com/dstroy0/ProtoCore/commit/ed4dafdec883d17773b7acb3174cfc6cae0c0f81))
 - The two board tools get the name and the password of the network from the build. ([`513e0c3`](https://github.com/dstroy0/ProtoCore/commit/513e0c33ee238ace07fc2749712d7f4a649b6da5))
@@ -259,6 +261,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`4e17a00`](https://github.com/dstroy0/ProtoCore/commit/4e17a0049dd1704dc423709f975db2b06fe82712))
 - update the ESP32 build footprint table [skip ci] ([`04fe078`](https://github.com/dstroy0/ProtoCore/commit/04fe07812f2fa600fbe14f550c38f4ed7417718a))
 - update the ESP32 build footprint table [skip ci] ([`aab62ca`](https://github.com/dstroy0/ProtoCore/commit/aab62ca679c71ce7fc45f9b36594969519875ca6))
 - update the ESP32 build footprint table [skip ci] ([`8f58e7c`](https://github.com/dstroy0/ProtoCore/commit/8f58e7c1d6da5038349cc2af077a1468eadfa663))
