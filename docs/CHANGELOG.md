@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`ed96e45`](https://github.com/dstroy0/ProtoCore/commit/ed96e45710ba17af8daf521bd1723c6b39e97f0a))
+- update CHANGELOG.md [skip ci] ([`db16944`](https://github.com/dstroy0/ProtoCore/commit/db16944b0d8296379a0e4333b4197284507446bf))
 - update test report + coverage [skip ci] ([`b68c188`](https://github.com/dstroy0/ProtoCore/commit/b68c18832bb37a719ea1cc5a21b0849ac5d54de0))
 - update CHANGELOG.md [skip ci] ([`b68da17`](https://github.com/dstroy0/ProtoCore/commit/b68da17bc816f9b17c5fb5fbd7d6df54cde403c7))
 - update test report + coverage [skip ci] ([`91f7358`](https://github.com/dstroy0/ProtoCore/commit/91f7358d2bc9b3c943ebbb1d0ae7aca2f0040ea4))
@@ -67,6 +69,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The TCP server refuses the number of a listener that does not exist, and each host test links only the idemIP files that it calls. ([`c77ee88`](https://github.com/dstroy0/ProtoCore/commit/c77ee88fe4e8ecd195867d61925ce51d8a9a400a))
 - The linker puts large memory in the second RAM segment, an SSH server reports a host key that does not load, and idemIP is current. ([`a690780`](https://github.com/dstroy0/ProtoCore/commit/a69078030c5b1738fbdab18bd27f79c9760f8583))
 - An ESP32 image links no function of the C library, and a connection with no request closes at once. ([`36e3cca`](https://github.com/dstroy0/ProtoCore/commit/36e3ccae3533613e68b3c610cff4cbc3185b0704))
 - The three SSH examples have four TCP connections, and thus they fit the memory of an ESP32-S3. ([`31d3027`](https://github.com/dstroy0/ProtoCore/commit/31d3027388043b2eb706b2e49c0b391aa2bf4ee2))
@@ -237,6 +240,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`6cc3470`](https://github.com/dstroy0/ProtoCore/commit/6cc34700cd52d68d1f1e4d501e4f76f8984047d4))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`76c5bcb`](https://github.com/dstroy0/ProtoCore/commit/76c5bcbe601e60ddf679407f5627f504ad6b2208))
 - update the ESP32 build footprint table [skip ci] ([`5b2b81e`](https://github.com/dstroy0/ProtoCore/commit/5b2b81e643e7056ee1dbed405fd4bb304e316d36))
 - update the ESP32 build footprint table [skip ci] ([`b56cab4`](https://github.com/dstroy0/ProtoCore/commit/b56cab4068b6f5df14a3bd878d9a5fe7efbfb4ba))
