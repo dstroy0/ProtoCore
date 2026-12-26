@@ -2965,6 +2965,21 @@ protocore_env(native_esp_stdlib
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The calendar and the time zone of an ESP die, against fixed instants.
+protocore_env(native_esp_time
+  SUITE unit/src/ports/esp/esp_time/test_esp_time
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/esp/esp_time/esp_time.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c).
 protocore_env(native_espnow_envelope
   SUITE unit/src/services/radio/espnow/test_espnow

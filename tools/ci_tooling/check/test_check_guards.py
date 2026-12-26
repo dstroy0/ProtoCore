@@ -574,13 +574,19 @@ class TheSrcBanned(unittest.TestCase):
         self.assertIn("2 violation(s)", text)
         status, text = said(src_banned.main, ["--baseline", clean])
         self.assertEqual(0, status)
-        self.assertIn("recorded 2 known site(s)", text)
+        self.assertIn("recorded 1 known site(s)", text)
+        # The floor never takes a call of the C library
         status, text = said(src_banned.main, [clean])
-        self.assertEqual(0, status)
-        self.assertIn("OK - no new violations (2 known ratcheted site(s) remain)", text)
+        self.assertEqual(1, status)
+        self.assertIn("[ban #24]", text)
+        self.assertIn("1 violation(s)", text)
         write(clean, "char g[4];\nvoid f(void)\n{\n    char a[2];\n}\n")
         status, text = said(src_banned.main, [clean])
-        self.assertIn("(1 known ratcheted site(s) remain, 1 fixed)", text)
+        self.assertEqual(0, status)
+        self.assertIn("OK - no new violations (1 known ratcheted site(s) remain)", text)
+        write(clean, "char g[4];\nvoid f(void)\n{\n}\n")
+        status, text = said(src_banned.main, [clean])
+        self.assertEqual(0, status)
 
 
 OWNER_LINE = "Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>"

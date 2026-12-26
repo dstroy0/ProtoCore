@@ -119,4 +119,7 @@ jobs:
         env:
           EX_FQBN: ${{ matrix.example.fqbn }}
         run: |
-          arduino-cli compile --fqbn "$EX_FQBN" --library "$PROTOCORE_LIB" "examples/${{ matrix.example.name }}"
+          arduino-cli compile --fqbn "$EX_FQBN" --library "$PROTOCORE_LIB" --build-path "$RUNNER_TEMP/image" \
+            "examples/${{ matrix.example.name }}"
+      - name: Refuse the C library in the image
+        run: python3 -m tools.ci_tooling.check.check_libc "$RUNNER_TEMP/image"

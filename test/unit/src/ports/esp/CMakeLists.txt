@@ -3,3 +3,4 @@
 
 add_subdirectory(esp_format_words)
 add_subdirectory(esp_stdlib)
+add_subdirectory(esp_time)

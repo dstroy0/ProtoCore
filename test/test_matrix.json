@@ -8254,6 +8254,18 @@
       ]
     },
     
+    "native_esp_time": {
+      "desc": "The calendar and the time zone of an ESP die, against fixed instants.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<ports/esp/esp_time/esp_time.c>"
+      ],
+      "tests": [
+        "unit/src/ports/esp/esp_time/test_esp_time"
+      ]
+    },
+    
     "native_channel_switch": {
       "desc": "The count of a channel switch announcement: a station moves at the last counts only.",
       "flags": [],
