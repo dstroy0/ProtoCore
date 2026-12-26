@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`55b3990`](https://github.com/dstroy0/ProtoCore/commit/55b3990b5c9113415fea9a852a3ce028abb62304))
+- update CHANGELOG.md [skip ci] ([`733da2c`](https://github.com/dstroy0/ProtoCore/commit/733da2cc40b78c583e69934f7304ed03c1f6f4de))
 - update CHANGELOG.md [skip ci] ([`f5ce034`](https://github.com/dstroy0/ProtoCore/commit/f5ce034f97d9a72733bb54c1a4868c03fdb149b9))
 - update test report + coverage [skip ci] ([`ed96e45`](https://github.com/dstroy0/ProtoCore/commit/ed96e45710ba17af8daf521bd1723c6b39e97f0a))
 - update CHANGELOG.md [skip ci] ([`db16944`](https://github.com/dstroy0/ProtoCore/commit/db16944b0d8296379a0e4333b4197284507446bf))
@@ -70,6 +72,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A host program links no C library, CI refuses a host object that calls it, and the arithmetic is the proven library of orior. ([`0822c0e`](https://github.com/dstroy0/ProtoCore/commit/0822c0e42b34a60efeee73e791859090d49d3f6a))
 - CI fails for one byte of the C library in an image, and the ESP file system calls the time and text functions of ProtoCore. ([`5375619`](https://github.com/dstroy0/ProtoCore/commit/5375619d4eec242fde162e759438d202e5bf6bb6))
 - The TCP server refuses the number of a listener that does not exist, and each host test links only the idemIP files that it calls. ([`c77ee88`](https://github.com/dstroy0/ProtoCore/commit/c77ee88fe4e8ecd195867d61925ce51d8a9a400a))
 - The linker puts large memory in the second RAM segment, an SSH server reports a host key that does not load, and idemIP is current. ([`a690780`](https://github.com/dstroy0/ProtoCore/commit/a69078030c5b1738fbdab18bd27f79c9760f8583))
@@ -242,6 +245,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`1c20243`](https://github.com/dstroy0/ProtoCore/commit/1c20243fc1769c8dc764b01ac521e737dc4c7213))
 - update the ESP32 build footprint table [skip ci] ([`6cc3470`](https://github.com/dstroy0/ProtoCore/commit/6cc34700cd52d68d1f1e4d501e4f76f8984047d4))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`76c5bcb`](https://github.com/dstroy0/ProtoCore/commit/76c5bcbe601e60ddf679407f5627f504ad6b2208))
 - update the ESP32 build footprint table [skip ci] ([`5b2b81e`](https://github.com/dstroy0/ProtoCore/commit/5b2b81e643e7056ee1dbed405fd4bb304e316d36))
