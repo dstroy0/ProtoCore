@@ -86,15 +86,17 @@ and real credential storage. The `strcmp` of this example only shows the shape.
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DMAX_CONNS=4" \
   --lib="." examples/L5-Session/SSH/SSH.ino
 ```
+
+`MAX_CONNS=4` sets the number of TCP connections. The default is 12 on an ESP32-S3, and each one takes about 6 KB.
 
 To build with port forwarding, add the forwarding flags:
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_SSH_PORT_FORWARD=1 -DPROTOCORE_SSH_MAX_CHANNELS=4 -DPROTOCORE_CLIENT_CONNS=3 -DPROTOCORE_SSH_FWD_MAX=3" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DMAX_CONNS=4 -DPROTOCORE_SSH_PORT_FORWARD=1 -DPROTOCORE_SSH_MAX_CHANNELS=4 -DPROTOCORE_CLIENT_CONNS=3 -DPROTOCORE_SSH_FWD_MAX=3" \
   --lib="." examples/L5-Session/SSH/SSH.ino
 ```
 

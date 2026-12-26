@@ -53,9 +53,11 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DPROTOCORE_SSH_KEX_HYBRID_ONLY=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DPROTOCORE_SSH_KEX_HYBRID_ONLY=1 -DMAX_CONNS=4" \
   --lib="." examples/L5-Session/SSHPostQuantum/SSHPostQuantum.ino
 ```
+
+`MAX_CONNS=4` sets the number of TCP connections. The default is 12 on an ESP32-S3, and each one takes about 6 KB.
 
 Then:
 
