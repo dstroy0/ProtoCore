@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`27a084a`](https://github.com/dstroy0/ProtoCore/commit/27a084a6e710a880d354e18c8466bf3c251ed0e1))
+- update CHANGELOG.md [skip ci] ([`48de9c1`](https://github.com/dstroy0/ProtoCore/commit/48de9c14e9bb89127cf5629f92d66125a1b40b1d))
 - update test report + coverage [skip ci] ([`c4c9c15`](https://github.com/dstroy0/ProtoCore/commit/c4c9c155e68df92a09e435c94eea8abd1edcb142))
 - update CHANGELOG.md [skip ci] ([`f09c400`](https://github.com/dstroy0/ProtoCore/commit/f09c400ae48624d021f7dea2e27212e681d17c99))
 - update CHANGELOG.md [skip ci] ([`bd849ed`](https://github.com/dstroy0/ProtoCore/commit/bd849edee8b754d8f4b8ac56199ff7bebcd1976a))
@@ -58,6 +60,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The crypto comes from idemIP, and an ESP device joins a WPA2 network with no code of the C, WPA or mbedTLS libraries. ([`a28c616`](https://github.com/dstroy0/ProtoCore/commit/a28c61613632bcf3e306a011d193004e550886d9))
 - Two generators and two test files name the header of the widths that the tree has. ([`7083fcc`](https://github.com/dstroy0/ProtoCore/commit/7083fcc194fbbe51f7bdde528bcddb57443f8ca3))
 - The SSH cases reach each branch of the receive, compression and login code. ([`b3ac07a`](https://github.com/dstroy0/ProtoCore/commit/b3ac07a9ea37412fd1fadf80e9c44cd057f63780))
 - The network stack is the idemIP of 2026-12-24, with the settings of a host. ([`e7f81a8`](https://github.com/dstroy0/ProtoCore/commit/e7f81a8419bc6f4a50a4e24f3010b7692ca55318))
@@ -223,6 +226,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`b829d26`](https://github.com/dstroy0/ProtoCore/commit/b829d260d865b658087c0a1ca3193bd332f50167))
 - update the ESP32 build footprint table [skip ci] ([`0d1448e`](https://github.com/dstroy0/ProtoCore/commit/0d1448e2336bd926d17eaca331cd87e1d1a12175))
 - update the ESP32 build footprint table [skip ci] ([`49740d9`](https://github.com/dstroy0/ProtoCore/commit/49740d94fd30a39982912cba654c860fed4cf2ae))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`59bba1b`](https://github.com/dstroy0/ProtoCore/commit/59bba1b11407eff0d61610748ee1ac1d05a3af52))
