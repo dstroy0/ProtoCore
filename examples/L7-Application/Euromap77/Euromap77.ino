@@ -27,6 +27,7 @@
 #define PROTOCORE_ENABLE_EUROMAP77 1
 
 #include "protocore.h"
+#include "arith/arith.h" // arith_sin and arith_cos
 #include "network_drivers/physical/physical/physical.h"
 #include "services/opcua/models/euromap77/euromap77.h"
 
@@ -106,7 +107,7 @@ void loop()
         imm.active_job_values.job_good_parts_counter += good;
         imm.active_job_values.job_parts_counter += imm.active_job.num_cavities;
         double t = now / 1000.0;
-        imm.active_job_values.last_cycle_time = 12.5 + 0.5 * sin(t / 5.0);
+        imm.active_job_values.last_cycle_time = 12.5 + 0.5 * arith_sin(t / 5.0);
         uint64_t cyc = imm.active_job_values.job_cycle_counter;
         imm.active_job_values.average_cycle_time =
             (imm.active_job_values.average_cycle_time * (double)(cyc - 1) + imm.active_job_values.last_cycle_time) /

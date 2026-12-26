@@ -36,7 +36,7 @@ import sys
 
 BANNED = re.compile(
     r"(?:^|[\\/])(lib(?:c|c_nano|g|g_nano|m|m_nano|stdc\+\+|stdc\+\+_nano|supc\+\+|supc\+\+_nano|"
-    r"wpa_supplicant|mbed\w*|everest|p256m))\.a$",
+    r"wpa_supplicant|mbed\w*|tfpsacrypto|builtin|everest|p256m))\.a$",
     re.I,
 )
 # A placed section: its name, its address, its size, and archive(member). A long name has a line of its own, and the
