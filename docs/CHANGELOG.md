@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`91f7358`](https://github.com/dstroy0/ProtoCore/commit/91f7358d2bc9b3c943ebbb1d0ae7aca2f0040ea4))
+- update CHANGELOG.md [skip ci] ([`d9ffede`](https://github.com/dstroy0/ProtoCore/commit/d9ffede104533549fad1e1cdd8105e1acbb8579d))
 - update CHANGELOG.md [skip ci] ([`3ec43e9`](https://github.com/dstroy0/ProtoCore/commit/3ec43e9d6b099d868bf2b499ea528ac45093d031))
 - update test report + coverage [skip ci] ([`744dfda`](https://github.com/dstroy0/ProtoCore/commit/744dfdade556fb723c135d4a7855394c9478dab5))
 - update CHANGELOG.md [skip ci] ([`64af899`](https://github.com/dstroy0/ProtoCore/commit/64af899b86fb57d1bcfff6521f295c31a69bdf83))
@@ -63,6 +65,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- An ESP32 image links no function of the C library, and a connection with no request closes at once. ([`36e3cca`](https://github.com/dstroy0/ProtoCore/commit/36e3ccae3533613e68b3c610cff4cbc3185b0704))
 - The three SSH examples have four TCP connections, and thus they fit the memory of an ESP32-S3. ([`31d3027`](https://github.com/dstroy0/ProtoCore/commit/31d3027388043b2eb706b2e49c0b391aa2bf4ee2))
 - A client gets the answer to an upload that is too large, and an ESP32 package that the release 2.0.3 changed still links. ([`54edaa0`](https://github.com/dstroy0/ProtoCore/commit/54edaa063d9a4f7c352f493280f66d71e55139b3))
 - The crypto comes from idemIP, and an ESP device joins a WPA2 network with no code of the C, WPA or mbedTLS libraries. ([`a28c616`](https://github.com/dstroy0/ProtoCore/commit/a28c61613632bcf3e306a011d193004e550886d9))
@@ -231,6 +234,9 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`5b2b81e`](https://github.com/dstroy0/ProtoCore/commit/5b2b81e643e7056ee1dbed405fd4bb304e316d36))
+- update the ESP32 build footprint table [skip ci] ([`b56cab4`](https://github.com/dstroy0/ProtoCore/commit/b56cab4068b6f5df14a3bd878d9a5fe7efbfb4ba))
+- update the ESP32 build footprint table [skip ci] ([`e4881d7`](https://github.com/dstroy0/ProtoCore/commit/e4881d738e06868bdb4234c499c19be0143d8747))
 - update the ESP32 build footprint table [skip ci] ([`4978d59`](https://github.com/dstroy0/ProtoCore/commit/4978d59b8c4d24072ad53551e22e87b4b788a1e7))
 - update the ESP32 build footprint table [skip ci] ([`b829d26`](https://github.com/dstroy0/ProtoCore/commit/b829d260d865b658087c0a1ca3193bd332f50167))
 - update the ESP32 build footprint table [skip ci] ([`0d1448e`](https://github.com/dstroy0/ProtoCore/commit/0d1448e2336bd926d17eaca331cd87e1d1a12175))
