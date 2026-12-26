@@ -23,6 +23,7 @@ if(ESP_PLATFORM)
       esp_bus.c
       esp_crypto_engines.c
       esp_crypto_hal.c
+      esp_dump_hash.c
       esp_file.c
       esp_file_names.c
       esp_format.c

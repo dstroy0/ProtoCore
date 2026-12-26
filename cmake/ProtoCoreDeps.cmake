@@ -154,6 +154,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "udp/udp_reass.c"
   "udp/udplite.c"
   "raw/raw_pcb.c"
+  "ip/ip4_security.c"
   "ip/pseudo.c"
   "ip/pseudo_v4.c"
   "ip/pseudo_v6.c")

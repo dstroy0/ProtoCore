@@ -573,6 +573,7 @@ Espressif give to the ROM.
 | `esp_format_words/` | the order of the argument words, which a host test covers                                    |
 | `esp_stdlib/`       | the sort, the integer text and the floor, which a host test covers                           |
 | `esp_time/`         | the calendar and the POSIX time zone, which a host test covers                               |
+| `esp_dump_hash.c`   | the hash of a core dump on the ESP32 under ESP-IDF 6                                         |
 | `esp_file_names.c`  | the time and text names of the C library that the file system drivers call                   |
 
 - **The key exchange of a Wi-Fi network is `network_drivers/datalink/rsn`.** It joins a network with a pre-shared key and

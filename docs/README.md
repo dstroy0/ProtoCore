@@ -807,6 +807,7 @@ src/
 │   │   │   │   ├── ip4_path.c
 │   │   │   │   ├── ip4_reass.c
 │   │   │   │   ├── ip4_route.c
+│   │   │   │   ├── ip4_security.c
 │   │   │   │   ├── ip4_source_route.c
 │   │   │   │   ├── ip6_addr.c
 │   │   │   │   ├── ip6_forward.c
@@ -977,6 +978,7 @@ src/
 │   │   ├── esp_crypto_engines.c
 │   │   ├── esp_crypto_hal.c
 │   │   ├── esp_crypto_hal.h
+│   │   ├── esp_dump_hash.c
 │   │   ├── esp_file.c
 │   │   ├── esp_file.h
 │   │   ├── esp_file_names.c
@@ -2154,6 +2156,7 @@ src/
 │   │   ├── ip4_path.h
 │   │   ├── ip4_reass.h
 │   │   ├── ip4_route.h
+│   │   ├── ip4_security.h
 │   │   ├── ip4_source_route.h
 │   │   ├── ip6_addr.h
 │   │   ├── ip6_forward.h

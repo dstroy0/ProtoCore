@@ -70,6 +70,11 @@
 #define IDEMIP_ENABLE_UDP_OUTPUT 0
 #endif
 
+/** @brief The security label of an IPv4 datagram (RFC 1108): off, because the adapter labels no datagram. */
+#ifndef IDEMIP_ENABLE_IP4_SECURITY
+#define IDEMIP_ENABLE_IP4_SECURITY 0
+#endif
+
 #ifndef IDEMIP_ENABLE_TIME_DETERMINISM
 #define IDEMIP_ENABLE_TIME_DETERMINISM 0
 #endif
