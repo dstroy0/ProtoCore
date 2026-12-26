@@ -173,7 +173,8 @@ def main():
     ver = current_version()
 
     if a.files:
-        paths = [os.path.abspath(p) for p in a.files]
+        # A caller can name a file that has the copyright line of another library
+        paths = [os.path.abspath(p) for p in a.files if rel(os.path.abspath(p)) not in SKIP_FILES]
     else:
         paths = list(walk())
 
