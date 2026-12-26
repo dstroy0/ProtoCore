@@ -59,6 +59,16 @@ class TheMapOfAnImage(unittest.TestCase):
         self.assertIn("has 21 bytes", err)
         self.assertIn("libc(libc_a-strdup.o) .text.strdup", err)
 
+    def test_a_failure_names_who_asked_for_the_member(self):
+        head = (
+            "Archive member included to satisfy reference by file (symbol)\n\n"
+            "/lib/libc.a(libc_a-strdup.o)\n                              /lib/libvfs.a(vfs.c.obj) (strdup)\n"
+            "/lib/libvfs.a(vfs.c.obj)      /tmp/main.o (open)\n\n"
+        )
+        status, _, err = said([self.write("a.map", head + START + SHORT)])
+        self.assertEqual(status, 1)
+        self.assertIn("libc_a-strdup.o comes from: libvfs.a(vfs.c.obj) (strdup) < main.o (open)", err)
+
     def test_a_long_name_and_a_common_block_count(self):
         status, _, err = said([self.write("a.map", HEAD + START + LONG + SHARED)])
         self.assertEqual(status, 1)
