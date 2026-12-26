@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`3ec43e9`](https://github.com/dstroy0/ProtoCore/commit/3ec43e9d6b099d868bf2b499ea528ac45093d031))
 - update test report + coverage [skip ci] ([`744dfda`](https://github.com/dstroy0/ProtoCore/commit/744dfdade556fb723c135d4a7855394c9478dab5))
 - update CHANGELOG.md [skip ci] ([`64af899`](https://github.com/dstroy0/ProtoCore/commit/64af899b86fb57d1bcfff6521f295c31a69bdf83))
 - update test report + coverage [skip ci] ([`27a084a`](https://github.com/dstroy0/ProtoCore/commit/27a084a6e710a880d354e18c8466bf3c251ed0e1))
@@ -62,6 +63,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The three SSH examples have four TCP connections, and thus they fit the memory of an ESP32-S3. ([`31d3027`](https://github.com/dstroy0/ProtoCore/commit/31d3027388043b2eb706b2e49c0b391aa2bf4ee2))
 - A client gets the answer to an upload that is too large, and an ESP32 package that the release 2.0.3 changed still links. ([`54edaa0`](https://github.com/dstroy0/ProtoCore/commit/54edaa063d9a4f7c352f493280f66d71e55139b3))
 - The crypto comes from idemIP, and an ESP device joins a WPA2 network with no code of the C, WPA or mbedTLS libraries. ([`a28c616`](https://github.com/dstroy0/ProtoCore/commit/a28c61613632bcf3e306a011d193004e550886d9))
 - Two generators and two test files name the header of the widths that the tree has. ([`7083fcc`](https://github.com/dstroy0/ProtoCore/commit/7083fcc194fbbe51f7bdde528bcddb57443f8ca3))
