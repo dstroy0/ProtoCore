@@ -101,6 +101,8 @@ name. The tree gives the count of the generated web asset blobs, and does not li
 
 ```text
 src/
+├── arith/
+│   └── arith.h
 ├── ascii_persona_bitorum/
 │   └── ascii_persona_bitorum.h
 ├── bitorum_introitus_exitus/
@@ -715,6 +717,9 @@ src/
 │   └── octetus_introitus_exitus.h
 ├── ports/
 │   ├── arduino/
+│   │   ├── arith/
+│   │   │   └── arith/
+│   │   │       └── arith.c
 │   │   ├── idemIP/
 │   │   │   ├── acd/
 │   │   │   │   └── acd.c
@@ -1009,6 +1014,8 @@ src/
 │   │   ├── host_heap_info.c
 │   │   ├── host_nvs.c
 │   │   ├── host_os.h
+│   │   ├── linux_call.h
+│   │   ├── linux_start.c
 │   │   ├── tap_link.c
 │   │   └── tap_link.h
 │   ├── idemip/

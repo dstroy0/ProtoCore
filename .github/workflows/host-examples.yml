@@ -30,6 +30,7 @@ on:
       - "test/core_setup/hal/host/**"
       - "examples/host/**"
       - "test/servers/**"
+      - "tools/ci_tooling/check/check_libc.py"
       - ".github/workflows/host-examples.yml"
   workflow_dispatch:
 
@@ -87,6 +88,29 @@ jobs:
 
       - name: Check
         run: python3 examples/host/check_host_example.py ${{ matrix.example }} build/host/${{ matrix.example }}/${{ matrix.example }}
+
+  # Each source of src/ compiles here with the flags of its host env. A name of the C library in an object is a
+  # failure, and the calls that the compiler adds count too.
+  libc:
+    name: No C library in a host object
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install Ninja and PlatformIO
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ninja-build
+          pip install --upgrade platformio
+      - name: Install the host libraries (Unity, littlefs)
+        run: python3 test/harness.py libs
+      - name: Write the test runners
+        run: |
+          git ls-files 'test/**/test_*.c' | xargs -n1 dirname | sort -u | xargs python3 test/harness.py runners gen
+      - name: Refuse the C library in the objects
+        run: |
+          cmake -S test -B build/native -G Ninja
+          python3 -m tools.ci_tooling.check.check_libc --objects build/native
 
   driver:
     name: Windows TAP driver

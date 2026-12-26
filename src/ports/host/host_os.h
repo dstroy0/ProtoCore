@@ -5,9 +5,9 @@
  * @file host_os.h
  * @brief The console, the files, the environment and the exit of a host program, over the calls of the OS.
  *
- * A host program takes no C library call. Each call here goes to the OS: the Win32 calls of kernel32 on Windows,
- * and the POSIX calls on each other host. The program builds its text with MMgr first, and then writes the octets.
- * A file is a handle: an intptr_t that is -1 where the open failed.
+ * A host program takes no C library call. Each call here goes to the OS. On Windows that is kernel32, on Linux the
+ * kernel through linux_call.h, and on macOS libSystem. The program builds its text with MMgr
+ * first, and then writes the octets. A file is a handle: an intptr_t that is -1 where the open failed.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -34,25 +34,17 @@
 #undef IN
 #undef OUT
 #undef IGNORE
-#else
+#elif defined(__APPLE__)
 #include <fcntl.h>
-#if defined(__APPLE__)
 #include <mach/mach_time.h> // mach_absolute_time: the monotonic count of the kernel
-#else
-#include <sys/syscall.h> // SYS_clock_gettime and SYS_nanosleep: the clock and the wait of the kernel
-#endif
 #include <unistd.h>
+#else
+#include "ports/host/linux_call.h" // the calls of the kernel
 #endif
 
 #ifdef __cplusplus
 extern "C"
 {
-#endif
-
-#if !defined(_WIN32) && !defined(__APPLE__)
-    /** @brief The function syscall of the C library: call @p number of the kernel. A strict C11 build has no prototype
-     * of it. */
-    extern long protocore_kernel_call(long number, ...) __asm__("syscall");
 #endif
 
 /** @brief The console streams: the output of the program, and its errors. */
@@ -70,8 +62,12 @@ extern "C"
         HANDLE const out = GetStdHandle(stream == PROTOCORE_CONSOLE_ERR ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE);
         DWORD done = 0u;
         return WriteFile(out, buf, len, &done, NULL) ? (int)done : -1;
-#else
+#elif defined(__APPLE__)
     return (int)write(stream == PROTOCORE_CONSOLE_ERR ? 2 : 1, buf, len);
+#else
+    const long done = protocore_linux_write(stream == PROTOCORE_CONSOLE_ERR ? 2 : 1, buf, len);
+    // Explicit cast narrows the count, which the kernel holds below 2^31
+    return done < 0 ? -1 : (int)done;
 #endif
     }
 
@@ -84,9 +80,13 @@ extern "C"
                 ? CreateFileA(path, GENERIC_WRITE, 0u, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
                 : CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
         return (h == INVALID_HANDLE_VALUE) ? (intptr_t)-1 : (intptr_t)h;
-#else
+#elif defined(__APPLE__)
     return (intptr_t)((mode == PROTOCORE_FILE_WRITE) ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
                                                      : open(path, O_RDONLY));
+#else
+    const int file = (mode == PROTOCORE_FILE_WRITE) ? protocore_linux_open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600)
+                                                    : protocore_linux_open(path, O_RDONLY, 0);
+    return file < 0 ? -1 : (intptr_t)file;
 #endif
     }
 
@@ -97,8 +97,12 @@ extern "C"
 #if defined(_WIN32)
         DWORD done = 0u;
         return ReadFile((HANDLE)handle, buf, len, &done, NULL) ? (int32_t)done : -1;
-#else
+#elif defined(__APPLE__)
     return (int32_t)read((int)handle, buf, len);
+#else
+    // Explicit casts narrow the descriptor to an int, and the count, which the kernel holds below 2^31
+    const long done = protocore_linux_read((int)handle, buf, len);
+    return done < 0 ? -1 : (int32_t)done;
 #endif
     }
 
@@ -108,8 +112,12 @@ extern "C"
 #if defined(_WIN32)
         DWORD done = 0u;
         return WriteFile((HANDLE)handle, buf, len, &done, NULL) ? (int32_t)done : -1;
-#else
+#elif defined(__APPLE__)
     return (int32_t)write((int)handle, buf, len);
+#else
+    // Explicit casts narrow the descriptor to an int, and the count, which the kernel holds below 2^31
+    const long done = protocore_linux_write((int)handle, buf, len);
+    return done < 0 ? -1 : (int32_t)done;
 #endif
     }
 
@@ -120,10 +128,16 @@ extern "C"
         DWORD high = 0u;
         const DWORD low = GetFileSize((HANDLE)handle, &high);
         return (low == INVALID_FILE_SIZE && GetLastError() != NO_ERROR) ? -1 : (int64_t)(((uint64_t)high << 32) | low);
-#else
+#elif defined(__APPLE__)
     const off_t at = lseek((int)handle, 0, SEEK_CUR);
     const off_t end = lseek((int)handle, 0, SEEK_END);
     (void)lseek((int)handle, at, SEEK_SET);
+    return (at < 0 || end < 0) ? -1 : (int64_t)end;
+#else
+    // The origins of the kernel: 0 is the start, 1 is the position, and 2 is the end
+    const long at = protocore_linux_call(__NR_lseek, (long)handle, 0, 1, 0);
+    const long end = protocore_linux_call(__NR_lseek, (long)handle, 0, 2, 0);
+    (void)protocore_linux_call(__NR_lseek, (long)handle, at, 0, 0);
     return (at < 0 || end < 0) ? -1 : (int64_t)end;
 #endif
     }
@@ -133,8 +147,10 @@ extern "C"
     {
 #if defined(_WIN32)
         (void)CloseHandle((HANDLE)handle);
-#else
+#elif defined(__APPLE__)
     (void)close((int)handle);
+#else
+    protocore_linux_close((int)handle);
 #endif
     }
 
@@ -152,10 +168,13 @@ extern "C"
 #if defined(_WIN32)
         const DWORD n = GetEnvironmentVariableA(name, out, (DWORD)cap);
         return (embed_bool)(n != 0u && n < cap);
+#elif defined(__APPLE__)
+    // macOS has no /proc, and thus no block to read
+    return EMBED_FALSE;
 #else
     // The environment of the process, as NAME=VALUE texts, each with its terminator.
     char block[16384];
-    const int fd = open("/proc/self/environ", O_RDONLY);
+    const int fd = protocore_linux_open("/proc/self/environ", O_RDONLY, 0);
     if (fd < 0)
     {
         return EMBED_FALSE;
@@ -163,14 +182,14 @@ extern "C"
     size_t used = 0u;
     for (;;)
     {
-        const ssize_t got = read(fd, block + used, sizeof(block) - 1u - used);
+        const long got = protocore_linux_read(fd, block + used, sizeof(block) - 1u - used);
         if (got <= 0)
         {
             break;
         }
         used += (size_t)got;
     }
-    (void)close(fd);
+    protocore_linux_close(fd);
     block[used] = '\0';
     const size_t name_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = cap);
     size_t at = 0u;
@@ -211,7 +230,8 @@ extern "C"
         long seconds;
         long nanoseconds;
     } now = {0, 0};
-    (void)protocore_kernel_call(SYS_clock_gettime, 1L, &now);
+    // Explicit cast gives the address the width of a register
+    (void)protocore_linux_call(__NR_clock_gettime, 1L, (long)&now, 0, 0);
     return (double)now.seconds * 1e9 + (double)now.nanoseconds;
 #endif
     }
@@ -244,7 +264,7 @@ extern "C"
             long seconds;
             long nanoseconds;
         } gap = {seconds, (long)(left - (double)seconds * 1e9)};
-        (void)protocore_kernel_call(SYS_nanosleep, &gap, NULL);
+        (void)protocore_linux_call(__NR_nanosleep, (long)&gap, 0, 0, 0);
 #endif
         left = end - protocore_platform_monotonic_ns();
     }
@@ -256,8 +276,10 @@ extern "C"
     {
 #if defined(_WIN32)
         ExitProcess((UINT)code);
-#else
+#elif defined(__APPLE__)
     _exit(code);
+#else
+    (void)protocore_linux_call(__NR_exit_group, code, 0, 0, 0);
 #endif
     }
 

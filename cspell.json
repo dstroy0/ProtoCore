@@ -1743,6 +1743,7 @@
     "include/MMgr/**",
     "include/embedded_types/**",
     "include/idemIP/**",
+    "include/arith/**",
     ".vscode/**",
     ".github/workflows/**",
     "**/*.txt",

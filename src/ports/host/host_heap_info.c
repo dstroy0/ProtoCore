@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,7 +24,7 @@
 #include "ports/host/host_os.h"                              // windows.h, with the window and drawing parts left out.
 
 #if defined(__linux__)
-#include <sys/sysinfo.h> // sysinfo: the free RAM of the kernel, in units of mem_unit.
+#include <linux/sysinfo.h> // struct sysinfo: the free RAM of the kernel, in units of mem_unit.
 #endif
 
 /** @brief The largest value of the word. */
@@ -43,7 +43,8 @@ embed_word protocore_platform_heap_free(void)
                                                                     : (embed_word)status.ullAvailPhys;
 #else
     struct sysinfo status = {0};
-    if (sysinfo(&status) != 0)
+    // Explicit cast gives the address the width of a register
+    if (protocore_linux_call(__NR_sysinfo, (long)&status, 0, 0, 0) != 0)
     {
         return 0u;
     }

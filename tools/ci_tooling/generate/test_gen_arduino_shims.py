@@ -25,7 +25,7 @@ from tools.ci_tooling.generate import gen_arduino_shims as gas  # noqa: E402
 
 WORK = os.path.join(ROOT, "build", "test_gen_arduino_shims")
 
-DEPS_CMAKE = 'set(PROTOCORE_MMGR_SOURCES\n  "clz/clz.c"\n)\nset(PROTOCORE_IDEMIP_SOURCES\n  "ip/ipv4.c"\n)\n'
+DEPS_CMAKE = 'set(PROTOCORE_MMGR_SOURCES\n  "clz/clz.c"\n)\nset(PROTOCORE_IDEMIP_SOURCES\n  "ip/ipv4.c"\n)\nset(PROTOCORE_ARITH_SOURCES\n  "arith/arith.c"\n)\n'
 
 
 def put(path, text):
@@ -79,6 +79,7 @@ class TheShims(unittest.TestCase):
                     "src/embed_types.h",
                     "src/mmgr.h",
                     "src/ports/arduino/MMgr/clz/clz.c",
+                    "src/ports/arduino/arith/arith/arith.c",
                     "src/ports/arduino/idemIP/ip/ipv4.c",
                     "src/src/ip/ipv4.h",
                 ],
@@ -97,11 +98,11 @@ class TheShims(unittest.TestCase):
         with tree("clean") as root:
             code, out = run()
             self.assertEqual(code, 0)
-            self.assertIn("wrote 6, removed 0, 6 shims", out)
+            self.assertIn("wrote 7, removed 0, 7 shims", out)
             self.assertEqual(body(os.path.join(root, "src", "mmgr.h")), gas.shims()["src/mmgr.h"])
             code, out = run("--check")
             self.assertEqual(code, 0)
-            self.assertIn("OK - 6 shims", out)
+            self.assertIn("OK - 7 shims", out)
 
     def test_check_fails_on_a_changed_shim_and_on_an_extra_one(self):
         with tree("stale") as root:
@@ -122,7 +123,7 @@ class TheShims(unittest.TestCase):
             put(os.path.join(root, "src", "gone.h"), "// " + gas.MARKER + "\n")
             code, out = run()
             self.assertEqual(code, 0)
-            self.assertIn("wrote 1, removed 1, 6 shims", out)
+            self.assertIn("wrote 1, removed 1, 7 shims", out)
             self.assertFalse(os.path.exists(os.path.join(root, "src", "gone.h")))
             self.assertTrue(os.path.exists(os.path.join(root, "src", "protocore.h")))
 

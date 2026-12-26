@@ -12,10 +12,7 @@
 
 #if defined(__linux__)
 
-#include <sys/syscall.h> // SYS_rt_sigaction: the call of the kernel that installs a handler
-#include <unistd.h>
-
-#include "ports/host/host_os.h" // protocore_kernel_call
+#include "ports/host/linux_call.h" // rt_sigaction: the call of the kernel that installs a handler
 
 #define COVERAGE_SIGNAL_INT 2L          // SIGINT of the kernel
 #define COVERAGE_SIGNAL_TERM 15L        // SIGTERM of the kernel
@@ -29,7 +26,7 @@ static void coverage_dump_stop(int signal_number)
 {
     (void)signal_number;
     __gcov_dump();
-    _exit(0);
+    (void)protocore_linux_call(__NR_exit_group, 0, 0, 0, 0);
 }
 
 // The process installs the handler before main runs.
@@ -43,8 +40,10 @@ __attribute__((constructor)) static void coverage_dump_install(void)
         void (*restorer)(int);
         uint64_t mask;
     } action = {coverage_dump_stop, COVERAGE_HAS_RESTORER, coverage_dump_stop, 0u};
-    (void)protocore_kernel_call(SYS_rt_sigaction, COVERAGE_SIGNAL_TERM, &action, NULL, sizeof(action.mask));
-    (void)protocore_kernel_call(SYS_rt_sigaction, COVERAGE_SIGNAL_INT, &action, NULL, sizeof(action.mask));
+    // Explicit casts give each operand the width of a register
+    const long mask_size = (long)sizeof(action.mask);
+    (void)protocore_linux_call(__NR_rt_sigaction, COVERAGE_SIGNAL_TERM, (long)&action, 0, mask_size);
+    (void)protocore_linux_call(__NR_rt_sigaction, COVERAGE_SIGNAL_INT, (long)&action, 0, mask_size);
 }
 
 #endif // __linux__

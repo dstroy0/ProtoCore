@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
-"""Fail if an image has code or data of the C library in it.
+"""Fail if an image has code or data of the C library in it, or if a host object calls that library.
 
 The link map of an image names the archive of each section that the linker placed. This check reads
 the map. It fails on the first byte that comes from the C, C++, math, WPA or mbedTLS library of the
@@ -11,17 +11,27 @@ Usage:
 
 ```
 python -m tools.ci_tooling.check.check_libc <map or directory>...
+python -m tools.ci_tooling.check.check_libc --objects <host build directory>
 ```
 
 A directory stands for each `.map` file below it. A path with no map is a failure. Thus a build that
 writes no map cannot pass.
 
-Exit status: 1 for a byte of one of these libraries or for no map, and else 0.
+The second form compiles each source of src/ one time, with the flags of its host env. It reads the names
+that the object does not define. A name of the C library or of the math library is a failure. A source
+scan does not see the calls that the compiler adds, and this form does. The objects have no link-time
+optimization, because `nm` reads no name of the compiler from such an object. They have no stack
+protector, which is a setting of the distribution and not of this library.
+
+Exit status: 1 for a byte or a call of one of these libraries, or for no input, and else 0.
 """
 
 import collections
+import concurrent.futures
 import os
 import re
+import shlex
+import subprocess
 import sys
 
 BANNED = re.compile(
@@ -69,7 +79,81 @@ def maps_of(path):
     )
 
 
+def run(words, where):
+    """Run @p words in @p where. Give its output, or None when it fails."""
+    done = subprocess.run(words, cwd=where, capture_output=True, text=True, check=False)
+    if done.returncode:
+        print("check_libc: %s\n%s" % (" ".join(words), done.stderr[-800:]), file=sys.stderr)
+        return None
+    return done.stdout
+
+
+def library_names():
+    """The names that the C library and the math library of this host define."""
+    names = set()
+    for library in ("libc.so.6", "libm.so.6"):
+        path = run(["gcc", "-print-file-name=" + library], None)
+        listing = run(["nm", "-D", "--defined-only", path.strip()], None)
+        names |= {line.split()[-1].split("@")[0] for line in listing.splitlines()}
+    return names
+
+
+def commands_of(listing):
+    """Give {source: command} for the sources of src/. The longest command of a source has the most features on."""
+    chosen = {}
+    for line in listing.splitlines():
+        found = re.search(r" -c (\S*/src/\S+\.c)$", line)
+        if found and not re.search(r"/(include|test|\.pio)/", found[1]) and len(line) > len(chosen.get(found[1], "")):
+            chosen[found[1]] = line
+    return chosen
+
+
+def object_command(line, target, compiler=None):
+    """The words of @p line with the object at @p target, no link-time optimization and no dependency file."""
+    words = [word for word in shlex.split(line) if not word.startswith("-flto") and word != "-fno-fat-lto-objects"]
+    for flag in ("-MF", "-MT"):
+        if flag in words:
+            at = words.index(flag)
+            del words[at : at + 2]
+    words = [word for word in words if word != "-MD"] + ["-fno-stack-protector"]
+    words[words.index("-o") + 1] = target
+    if compiler:
+        words[0] = compiler
+    return words
+
+
+def check_objects(where, compiler=None):
+    """Compile each source of src/ from the build at @p where, and refuse a call of the C library."""
+    listing = run(["ninja", "-C", where, "-t", "commands"], None)
+    sources = commands_of(listing or "")
+    if not sources:
+        print("check_libc: no source of src/ in the build at %s" % where, file=sys.stderr)
+        return 1
+    names = library_names()
+    out = os.path.abspath(os.path.join(where, "check_libc"))
+    os.makedirs(out, exist_ok=True)
+
+    def calls(item):
+        number, (source, line) = item
+        target = os.path.join(out, "%d.o" % number)
+        if run(object_command(line, target, compiler), where) is None:
+            return source, None
+        return source, {row.split()[-1] for row in run(["nm", "-u", target], where).splitlines()} & names
+
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        results = list(pool.map(calls, enumerate(sorted(sources.items()))))
+    bad = [(source, found) for source, found in results if found is None or found]
+    for source, found in bad:
+        reason = "does not compile" if found is None else "calls " + ", ".join(sorted(found))
+        print("check_libc: %s %s" % (source, reason), file=sys.stderr)
+    if not bad:
+        print("check_libc: OK - none of the %d host objects calls the C library" % len(results))
+    return 1 if bad else 0
+
+
 def main(argv):
+    if argv[:1] == ["--objects"]:
+        return check_objects(*argv[1:])
     status = 0
     read = 0
     for path in argv:

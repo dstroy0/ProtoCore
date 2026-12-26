@@ -124,6 +124,17 @@ void protocore_esp_tzset(void)
 {
 }
 
+/**
+ * @brief _tzset_unlocked: no work, as tzset.
+ *
+ * One object of the C library defines tzset and this name. Thus the linker takes that object for each of the two that
+ * has no definition here, and the other one is then there two times.
+ */
+void protocore_esp_tzset_unlocked(void) PROTOCORE_ESP_VENDOR_NAME("_tzset_unlocked");
+void protocore_esp_tzset_unlocked(void)
+{
+}
+
 /** @brief strspn: the octets at the start of @p text that are in @p set. */
 size_t protocore_esp_span(const char *text, const char *set) PROTOCORE_ESP_VENDOR_NAME("strspn");
 size_t protocore_esp_span(const char *text, const char *set)

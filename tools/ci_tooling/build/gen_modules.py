@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Audit the module declarations of the tree against what the sources of each module include.
 
@@ -382,7 +382,7 @@ DECL_SKIP = {".git", ".pio", "build", "node_modules", "__pycache__"}
 # A DEPS name no CMakeLists declares with protocore_add_module(): MMgr, which include/CMakeLists.txt
 # builds as the target pc_mmgr. It is a real target, and its headers belong to no ProtoCore module.
 # idemIP is the same. include/CMakeLists.txt builds it as the target pc_idemip.
-EXTERNAL_DEPS = {"mmgr", "idemip"}
+EXTERNAL_DEPS = {"mmgr", "idemip", "arith"}
 
 
 def declared():
