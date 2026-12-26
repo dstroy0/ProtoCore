@@ -17,7 +17,8 @@
 
 #if PROTOCORE_VENDOR_ESP
 
-#include "ports/esp/esp_vendor_name.h" // The names of the C library and of the C++ library.
+#include "ports/esp/esp_stdlib/esp_stdlib.h" // The sort, the digits and the floor.
+#include "ports/esp/esp_vendor_name.h"       // The names of the C library and of the C++ library.
 
 #include "esp_heap_caps.h"     // heap_caps_malloc, heap_caps_free
 #include "esp_system.h"        // esp_system_abort
@@ -321,6 +322,47 @@ embed_bool protocore_esp_shared_tag(const void *type)
 {
     (void)type;
     return EMBED_FALSE;
+}
+
+/** @brief qsort. The heap of the vendor sorts its memory regions with it at the start. */
+void protocore_esp_qsort(void *base, size_t count, size_t size, EspOrder order) PROTOCORE_ESP_VENDOR_NAME("qsort");
+void protocore_esp_qsort(void *base, size_t count, size_t size, EspOrder order)
+{
+    protocore_esp_sort(base, count, size, order);
+}
+
+/** @brief itoa: the text of @p value. A minus sign is in base 10 alone, as in the C library of the vendor. */
+char *protocore_esp_itoa(int value, char *out, int base) PROTOCORE_ESP_VENDOR_NAME("itoa");
+char *protocore_esp_itoa(int value, char *out, int base)
+{
+    const embed_bool negative = (embed_bool)(base == 10 && value < 0);
+    // Explicit cast gives the 32 bits of the number, and the subtraction gives its magnitude
+    const uint32_t bits = (uint32_t)value;
+
+    return protocore_esp_digits(negative ? 0u - bits : bits, negative, out, base);
+}
+
+/** @brief utoa: the text of @p value. */
+char *protocore_esp_utoa(unsigned int value, char *out, int base) PROTOCORE_ESP_VENDOR_NAME("utoa");
+char *protocore_esp_utoa(unsigned int value, char *out, int base)
+{
+    return protocore_esp_digits(value, EMBED_FALSE, out, base);
+}
+
+/** @brief div: the quotient and the remainder. */
+div_t protocore_esp_div(int number, int divisor) PROTOCORE_ESP_VENDOR_NAME("div");
+div_t protocore_esp_div(int number, int divisor)
+{
+    const div_t result = {.quot = number / divisor, .rem = number % divisor};
+
+    return result;
+}
+
+/** @brief floor. The radio library of the ESP32-C6 calls it. */
+double protocore_esp_floor_name(double value) PROTOCORE_ESP_VENDOR_NAME("floor");
+double protocore_esp_floor_name(double value)
+{
+    return protocore_esp_floor(value);
 }
 
 /**

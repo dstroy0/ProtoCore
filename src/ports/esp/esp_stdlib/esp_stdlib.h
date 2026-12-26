@@ -1,0 +1,47 @@
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
+
+/**
+ * @file esp_stdlib.h
+ * @brief The sort, the integer text and the floor that the vendor objects of an ESP die call.
+ *
+ * Some dies have these functions in the ROM. A link for such a die drops the ones here. esp_runtime.c gives them the
+ * names of the C library.
+ *
+ * This module includes no ESP-IDF header. Thus a host build compiles it and tests it.
+ */
+
+#ifndef PROTOCORE_ESP_STDLIB_H
+#define PROTOCORE_ESP_STDLIB_H
+
+#include "protocore_config.h"
+
+EMBED_BEGIN_DECLS
+
+/** @brief The order of two elements: below 0, 0, or above 0. ISO C 7.22.5.2 has this form. */
+typedef int (*EspOrder)(const void *left, const void *right);
+
+/**
+ * @brief Sorts @p count elements of @p size octets at @p base, with no memory of its own.
+ *
+ * The sort is a heap sort. Its time is count * log(count) for each input. Equal elements can change their order.
+ */
+void protocore_esp_sort(void *base, size_t count, size_t size, EspOrder order);
+
+/**
+ * @brief Writes @p value in base @p base to @p out, with a NUL behind it.
+ *
+ * @param value    the number without its sign
+ * @param negative EMBED_TRUE writes a minus sign first
+ * @param out      room for 34 octets: a sign, 32 digits and the NUL
+ * @param base     2 to 36. Each other base writes the empty text
+ * @return         @p out, or NULL for a base out of the bounds
+ */
+char *protocore_esp_digits(uint32_t value, embed_bool negative, char *out, int base);
+
+/** @brief The largest whole number that is not above @p value. A NaN and an infinity come back as they are. */
+double protocore_esp_floor(double value);
+
+EMBED_END_DECLS
+
+#endif // PROTOCORE_ESP_STDLIB_H

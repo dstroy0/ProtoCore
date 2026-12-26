@@ -571,6 +571,7 @@ Espressif give to the ROM.
 | `esp_wifi_start.c`  | the key exchange of `rsn.c` on the radio, and the check of an application image              |
 | `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr, with seven of them in RAM              |
 | `esp_format_words/` | the order of the argument words, which a host test covers                                    |
+| `esp_stdlib/`       | the sort, the integer text and the floor, which a host test covers                           |
 
 - **The key exchange of a Wi-Fi network is `network_drivers/datalink/rsn`.** It joins a network with a pre-shared key and
   CCMP (WPA2), or a network with no encryption. It refuses WEP, TKIP, a network with WPA3 alone, and one with a server

@@ -81,18 +81,18 @@ void test_rfc4648_section_10_vectors(void)
 // spellings are "/+//" and "_-__" respectively.
 void test_rfc4648_alphabets_are_the_two_tables(void)
 {
-    static const uint8_t IN[3] = {0xFF, 0xEF, 0xFF};
+    static const uint8_t INPUT[3] = {0xFF, 0xEF, 0xFF};
     char std_enc[8];
     char url_enc[8];
 
-    Base64V.encode_args.src = IN;
-    Base64V.encode_args.src_len = sizeof(IN);
+    Base64V.encode_args.src = INPUT;
+    Base64V.encode_args.src_len = sizeof(INPUT);
     Base64V.encode_args.dst = std_enc;
     Base64.encode(base64_work);
     TEST_ASSERT_EQUAL_STRING("/+//", std_enc);
 
-    Base64V.url_encode_args.src = IN;
-    Base64V.url_encode_args.src_len = sizeof(IN);
+    Base64V.url_encode_args.src = INPUT;
+    Base64V.url_encode_args.src_len = sizeof(INPUT);
     Base64V.url_encode_args.dst = url_enc;
     Base64.url_encode(base64_work);
     size_t n = Base64V.n;
@@ -106,7 +106,7 @@ void test_rfc4648_alphabets_are_the_two_tables(void)
     Base64V.url_decode_args.dst_cap = sizeof(out);
     Base64.url_decode(base64_work);
     TEST_ASSERT_EQUAL_size_t(3, Base64V.n);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(IN, out, 3);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(INPUT, out, 3);
 }
 
 // sec 3.3: characters outside the alphabet in use MUST be rejected. Each alphabet's 62/63 characters

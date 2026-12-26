@@ -6,12 +6,13 @@
 # has the names of the C library, the C++ library and the WPA library that the vendor objects call.
 #
 # Each source includes an ESP-IDF header. ESP_PLATFORM is the variable that the build system of the IDF
-# sets. Thus a host build takes the answers header and esp_format_words, and no other source.
+# sets. Thus a host build takes the answers header, esp_format_words and esp_stdlib, and no other source.
 #
 # The accelerator files take the locks that the crypto library of the vendor takes. Thus
 # two tasks do not mix their work in one block.
 
 add_subdirectory(esp_format_words)
+add_subdirectory(esp_stdlib)
 
 if(ESP_PLATFORM)
   protocore_add_module(ports/esp
@@ -33,6 +34,7 @@ if(ESP_PLATFORM)
     DEPS
       ports
       ports/esp/esp_format_words
+      ports/esp/esp_stdlib
       network_drivers/datalink/channel_switch
       network_drivers/datalink/rsn
       idemip

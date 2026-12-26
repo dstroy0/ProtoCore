@@ -3,8 +3,10 @@
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
+#include "host_peer.h"          // the client side of a connection
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h"
+#include "network_drivers/transport/tcp/protocol/protocol.h" // the receive callback of the stack
 #include "protocore.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
@@ -314,5 +316,11 @@ void test_a_refusal_has_no_header_of_the_client_before(void)
         handle();
         TEST_ASSERT_TRUE_MESSAGE(answer_has(REFUSED[row]), REFUSED[row]);
         TEST_ASSERT_FALSE_MESSAGE(answer_has("Set-Cookie"), REFUSED[row]);
+        // The client reads the answer and closes. The entry is then free for the next client.
+        (void)lowlevel_recv_cb(&conn_pool[0], conn_pool[0].pcb, NULL, PROTOCORE_NET_OK); // the FIN of the client
+        TEST_ASSERT_EQUAL_MESSAGE(
+            CONN_FREE,
+            (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[0].state),
+            REFUSED[row]);
     }
 }

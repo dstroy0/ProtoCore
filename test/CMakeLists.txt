@@ -2950,6 +2950,21 @@ protocore_env(native_esp_format_words
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# The sort, the integer text and the floor of an ESP die, against the C library.
+protocore_env(native_esp_stdlib
+  SUITE unit/src/ports/esp/esp_stdlib/test_esp_stdlib
+  SOURCES
+    "${PROTOCORE_ROOT}/src/ports/esp/esp_stdlib/esp_stdlib.c"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c).
 protocore_env(native_espnow_envelope
   SUITE unit/src/services/radio/espnow/test_espnow

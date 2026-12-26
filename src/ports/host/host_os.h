@@ -28,6 +28,12 @@
 #define NOUSER
 #define NOGDI
 #include <windows.h>
+// These macros are plain words, and a source of the tree can have a variable with such a name. No call here needs them.
+#undef near
+#undef far
+#undef IN
+#undef OUT
+#undef IGNORE
 #else
 #include <fcntl.h>
 #if defined(__APPLE__)
