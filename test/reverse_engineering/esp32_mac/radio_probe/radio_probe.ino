@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Reproduction firmware for the radio analysis.
@@ -16,6 +16,14 @@
 //   arduino-cli upload  -b esp32:esp32:esp32s3 -p COM3 reverse_engineering/esp32_mac/radio_probe
 
 #include <WiFi.h>
+
+// The access point of the probe. The build gives the two names: -DPROBE_SSID and -DPROBE_PASS.
+#ifndef PROBE_SSID
+#define PROBE_SSID "ssid"
+#endif
+#ifndef PROBE_PASS
+#define PROBE_PASS "password"
+#endif
 
 extern "C"
 {
@@ -42,7 +50,7 @@ void setup()
 
     // The table holds nothing until the radio has been brought up.
     WiFi.mode(WIFI_STA);
-    WiFi.begin("ssid", "password");
+    WiFi.begin(PROBE_SSID, PROBE_PASS);
     uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < 15000)
     {
