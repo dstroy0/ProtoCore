@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`744dfda`](https://github.com/dstroy0/ProtoCore/commit/744dfdade556fb723c135d4a7855394c9478dab5))
+- update CHANGELOG.md [skip ci] ([`64af899`](https://github.com/dstroy0/ProtoCore/commit/64af899b86fb57d1bcfff6521f295c31a69bdf83))
 - update test report + coverage [skip ci] ([`27a084a`](https://github.com/dstroy0/ProtoCore/commit/27a084a6e710a880d354e18c8466bf3c251ed0e1))
 - update CHANGELOG.md [skip ci] ([`48de9c1`](https://github.com/dstroy0/ProtoCore/commit/48de9c14e9bb89127cf5629f92d66125a1b40b1d))
 - update test report + coverage [skip ci] ([`c4c9c15`](https://github.com/dstroy0/ProtoCore/commit/c4c9c155e68df92a09e435c94eea8abd1edcb142))
@@ -60,6 +62,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- A client gets the answer to an upload that is too large, and an ESP32 package that the release 2.0.3 changed still links. ([`54edaa0`](https://github.com/dstroy0/ProtoCore/commit/54edaa063d9a4f7c352f493280f66d71e55139b3))
 - The crypto comes from idemIP, and an ESP device joins a WPA2 network with no code of the C, WPA or mbedTLS libraries. ([`a28c616`](https://github.com/dstroy0/ProtoCore/commit/a28c61613632bcf3e306a011d193004e550886d9))
 - Two generators and two test files name the header of the widths that the tree has. ([`7083fcc`](https://github.com/dstroy0/ProtoCore/commit/7083fcc194fbbe51f7bdde528bcddb57443f8ca3))
 - The SSH cases reach each branch of the receive, compression and login code. ([`b3ac07a`](https://github.com/dstroy0/ProtoCore/commit/b3ac07a9ea37412fd1fadf80e9c44cd057f63780))
@@ -226,6 +229,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`4978d59`](https://github.com/dstroy0/ProtoCore/commit/4978d59b8c4d24072ad53551e22e87b4b788a1e7))
 - update the ESP32 build footprint table [skip ci] ([`b829d26`](https://github.com/dstroy0/ProtoCore/commit/b829d260d865b658087c0a1ca3193bd332f50167))
 - update the ESP32 build footprint table [skip ci] ([`0d1448e`](https://github.com/dstroy0/ProtoCore/commit/0d1448e2336bd926d17eaca331cd87e1d1a12175))
 - update the ESP32 build footprint table [skip ci] ([`49740d9`](https://github.com/dstroy0/ProtoCore/commit/49740d94fd30a39982912cba654c860fed4cf2ae))
