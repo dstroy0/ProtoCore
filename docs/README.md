@@ -2381,10 +2381,10 @@ workflow makes this table again from `docs/footprints.json`.
 | `AUTH+AUTH_LOCKOUT+FORWARDED_TRUST` | `L6-Presentation/ForwardedTrust` | 826,385 | 81,684 |
 | `MDNS+UDP+PROMISC+WIFI_SNIFFER+MDNS_ADAPTIVE` | `L7-Application/MdnsAdaptive` | 829,361 | 88,284 |
 | `COAP+UDP` | `L7-Application/CoAP` | 829,709 | 88,692 |
-| `SSH` | `L5-Session/SSHHostKey` | 830,684 | 286,352 |
+| `SSH` | `L5-Session/SSHHostKey` | 830,776 | 237,776 |
 | `RTC+TIME_SOURCE+NTP+UDP` | `Drivers/Rtc` | 831,181 | 88,108 |
 | `OPCUA` | `L7-Application/OpcUa` | 839,381 | 95,524 |
-| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 840,364 | 289,200 |
+| `SSH+PQC_KEX+SSH_KEX_HYBRID_ONLY` | `L5-Session/SSHPostQuantum` | 840,456 | 240,624 |
 | `WEBSOCKET+SSE+DASHBOARD+WEB_ASSETS+JSON` | `L7-Application/Dashboard` | 851,347 | 81,744 |
 | `IFACE_BRIDGE` | `L7-Application/InterfaceBridge` | 852,261 | 82,416 |
 | `SSH+SSH_CLIENT+SSH_CLIENT_MAX_CHANNELS+CLIENT_RX_BUF+TCP_CLIENT+DNS_RESOLVER+UDP` | `L5-Session/SSHReverseTunnel` | 858,852 | 259,840 |
