@@ -12,9 +12,9 @@
     "example": "Drivers/Ads1115",
     "flags": "-DPROTOCORE_ENABLE_ADS1115=1",
     "board": "esp32dev",
-    "flash_bytes": 406124,
+    "flash_bytes": 405144,
     "flash_capacity": 1310720,
-    "ram_bytes": 43300,
+    "ram_bytes": 43084,
     "ram_capacity": 327680
   },
   "AES256CTR": {
@@ -57,9 +57,9 @@
     "example": "L6-Presentation/AuthLockout",
     "flags": "-DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1",
     "board": "esp32dev",
-    "flash_bytes": 826304,
+    "flash_bytes": 825336,
     "flash_capacity": 1310720,
-    "ram_bytes": 81040,
+    "ram_bytes": 80808,
     "ram_capacity": 327680
   },
   "AUTH+AUTH_LOCKOUT+FORWARDED_TRUST": {
@@ -226,9 +226,9 @@
     "example": "L7-Application/EthernetDnc",
     "flags": "-DPROTOCORE_ENABLE_DNC=1 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32dev",
-    "flash_bytes": 800516,
+    "flash_bytes": 799656,
     "flash_capacity": 1310720,
-    "ram_bytes": 80784,
+    "ram_bytes": 80552,
     "ram_capacity": 327680
   },
   "DNS_RESOLVER": {
@@ -415,9 +415,9 @@
     "example": "Drivers/EnOceanGateway",
     "flags": "-DPROTOCORE_ENABLE_ENOCEAN=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 397556,
+    "flash_bytes": 396592,
     "flash_capacity": 1310720,
-    "ram_bytes": 40716,
+    "ram_bytes": 40516,
     "ram_capacity": 327680
   },
   "ESPNOW": {
@@ -573,9 +573,9 @@
     "example": "Drivers/Ina219",
     "flags": "-DPROTOCORE_ENABLE_INA219=1",
     "board": "esp32dev",
-    "flash_bytes": 406304,
+    "flash_bytes": 405324,
     "flash_capacity": 1310720,
-    "ram_bytes": 43332,
+    "ram_bytes": 43116,
     "ram_capacity": 327680
   },
   "IPV6": {
@@ -591,9 +591,9 @@
     "example": "L4-Transport/IpAllowlist",
     "flags": "-DPROTOCORE_ENABLE_IP_ALLOWLIST=1",
     "board": "esp32dev",
-    "flash_bytes": 819004,
+    "flash_bytes": 818036,
     "flash_capacity": 1310720,
-    "ram_bytes": 76496,
+    "ram_bytes": 76264,
     "ram_capacity": 327680
   },
   "JSON": {
@@ -627,18 +627,18 @@
     "example": "L4-Transport/KeepAlive",
     "flags": "-DPROTOCORE_ENABLE_KEEPALIVE=1",
     "board": "esp32dev",
-    "flash_bytes": 818392,
+    "flash_bytes": 817416,
     "flash_capacity": 1310720,
-    "ram_bytes": 76368,
+    "ram_bytes": 76168,
     "ram_capacity": 327680
   },
   "LD2410": {
     "example": "Drivers/Ld2410",
     "flags": "-DPROTOCORE_ENABLE_LD2410=1",
     "board": "esp32dev",
-    "flash_bytes": 404068,
+    "flash_bytes": 403068,
     "flash_capacity": 1310720,
-    "ram_bytes": 40660,
+    "ram_bytes": 40460,
     "ram_capacity": 327680
   },
   "LMS+XMSS": {
@@ -663,9 +663,9 @@
     "example": "Drivers/LoRaGateway",
     "flags": "-DPROTOCORE_ENABLE_LORA=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 407228,
+    "flash_bytes": 406252,
     "flash_capacity": 1310720,
-    "ram_bytes": 40556,
+    "ram_bytes": 40348,
     "ram_capacity": 327680
   },
   "MDNS": {
@@ -758,9 +758,9 @@
     "example": "Drivers/Mpr121",
     "flags": "-DPROTOCORE_ENABLE_MPR121=1",
     "board": "esp32dev",
-    "flash_bytes": 409416,
+    "flash_bytes": 408448,
     "flash_capacity": 1310720,
-    "ram_bytes": 43396,
+    "ram_bytes": 43188,
     "ram_capacity": 327680
   },
   "MQTT+TCP_CLIENT+DNS_RESOLVER": {
@@ -801,9 +801,9 @@
     "example": "Drivers/UbloxGnss",
     "flags": "-DPROTOCORE_ENABLE_NMEA0183=1 -DPROTOCORE_ENABLE_UBX=1",
     "board": "esp32dev",
-    "flash_bytes": 386368,
+    "flash_bytes": 385396,
     "flash_capacity": 1310720,
-    "ram_bytes": 38860,
+    "ram_bytes": 38652,
     "ram_capacity": 327680
   },
   "NRF24+GATEWAY": {
@@ -943,9 +943,9 @@
     "example": "Drivers/Pca9685",
     "flags": "-DPROTOCORE_ENABLE_PCA9685=1",
     "board": "esp32dev",
-    "flash_bytes": 405216,
+    "flash_bytes": 404228,
     "flash_capacity": 1310720,
-    "ram_bytes": 43324,
+    "ram_bytes": 43116,
     "ram_capacity": 327680
   },
   "PER_IP_THROTTLE": {
@@ -961,9 +961,9 @@
     "example": "Drivers/NfcGateway",
     "flags": "-DPROTOCORE_ENABLE_PN532=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 429564,
+    "flash_bytes": 428572,
     "flash_capacity": 1310720,
-    "ram_bytes": 41892,
+    "ram_bytes": 41684,
     "ram_capacity": 327680
   },
   "POWER_MGMT": {
@@ -985,12 +985,12 @@
     "ram_capacity": 327680
   },
   "PREEMPT_QUEUE": {
-    "example": "Foundation/PreemptQueue",
+    "example": "Foundation/PreemptLanes",
     "flags": "-DPROTOCORE_ENABLE_PREEMPT_QUEUE=1",
     "board": "esp32dev",
-    "flash_bytes": 403952,
+    "flash_bytes": 397220,
     "flash_capacity": 1310720,
-    "ram_bytes": 43436,
+    "ram_bytes": 43212,
     "ram_capacity": 327680
   },
   "PROMISC+UDP+FORWARD+ETHERNET": {
@@ -1065,9 +1065,9 @@
     "example": "Drivers/Sen0192",
     "flags": "-DPROTOCORE_ENABLE_SEN0192=1",
     "board": "esp32dev",
-    "flash_bytes": 400472,
+    "flash_bytes": 399500,
     "flash_capacity": 1310720,
-    "ram_bytes": 40204,
+    "ram_bytes": 39996,
     "ram_capacity": 327680
   },
   "SHT3X": {
@@ -1083,9 +1083,9 @@
     "example": "Drivers/SigfoxUplink",
     "flags": "-DPROTOCORE_ENABLE_SIGFOX=1",
     "board": "esp32dev",
-    "flash_bytes": 379124,
+    "flash_bytes": 378156,
     "flash_capacity": 1310720,
-    "ram_bytes": 37916,
+    "ram_bytes": 37708,
     "ram_capacity": 327680
   },
   "SIMATIC": {
@@ -1189,9 +1189,9 @@
     "example": "L5-Session/SSHReverseTunnel",
     "flags": "-DPROTOCORE_ENABLE_SSH=1 -DPROTOCORE_ENABLE_SSH_CLIENT=1 -DPROTOCORE_SSH_CLIENT_MAX_CHANNELS=2 -DPROTOCORE_CLIENT_RX_BUF=2048 -DMAX_CONNS=4 -DPROTOCORE_ENABLE_TCP_CLIENT=1 -DPROTOCORE_ENABLE_DNS_RESOLVER=1 -DPROTOCORE_ENABLE_UDP=1",
     "board": "esp32-s3-devkitc1-n8r8",
-    "flash_bytes": 864276,
+    "flash_bytes": 863244,
     "flash_capacity": 3342336,
-    "ram_bytes": 267712,
+    "ram_bytes": 267472,
     "ram_capacity": 327680
   },
   "SSH+SSH_SFTP+SSH_SCP+MNT": {
@@ -1252,9 +1252,9 @@
     "example": "L5-Session/Telnet",
     "flags": "-DPROTOCORE_ENABLE_TELNET=1",
     "board": "esp32dev",
-    "flash_bytes": 820772,
+    "flash_bytes": 819804,
     "flash_capacity": 1310720,
-    "ram_bytes": 77648,
+    "ram_bytes": 77416,
     "ram_capacity": 327680
   },
   "THREAD+GATEWAY": {
@@ -1412,36 +1412,36 @@
     "example": "Drivers/ZigbeeGateway",
     "flags": "-DPROTOCORE_ENABLE_ZIGBEE=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 398116,
+    "flash_bytes": 397148,
     "flash_capacity": 1310720,
-    "ram_bytes": 40972,
+    "ram_bytes": 40772,
     "ram_capacity": 327680
   },
   "ZWAVE+GATEWAY": {
     "example": "Drivers/ZWaveGateway",
     "flags": "-DPROTOCORE_ENABLE_ZWAVE=1 -DPROTOCORE_ENABLE_GATEWAY=1",
     "board": "esp32dev",
-    "flash_bytes": 397528,
+    "flash_bytes": 396564,
     "flash_capacity": 1310720,
-    "ram_bytes": 40700,
+    "ram_bytes": 40492,
     "ram_capacity": 327680
   },
   "core/Advanced": {
     "example": "Foundation/Advanced",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 824076,
+    "flash_bytes": 823112,
     "flash_capacity": 1310720,
-    "ram_bytes": 76496,
+    "ram_bytes": 76296,
     "ram_capacity": 327680
   },
   "core/Basic": {
     "example": "Foundation/Basic",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 817196,
+    "flash_bytes": 816232,
     "flash_capacity": 1310720,
-    "ram_bytes": 76368,
+    "ram_bytes": 76168,
     "ram_capacity": 327680
   },
   "core/CORS": {
@@ -1466,9 +1466,9 @@
     "example": "Foundation/Expert",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 819640,
+    "flash_bytes": 818672,
     "flash_capacity": 1310720,
-    "ram_bytes": 76400,
+    "ram_bytes": 76200,
     "ram_capacity": 327680
   },
   "core/FormParams": {
@@ -1556,9 +1556,9 @@
     "example": "Foundation/Sysadmin",
     "flags": "",
     "board": "esp32dev",
-    "flash_bytes": 831036,
+    "flash_bytes": 830076,
     "flash_capacity": 1310720,
-    "ram_bytes": 76368,
+    "ram_bytes": 76168,
     "ram_capacity": 327680
   },
   "core/Templating": {
