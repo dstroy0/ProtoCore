@@ -2087,7 +2087,7 @@ void test_sec5_1_a_full_channel_table_refuses_a_new_channel(void)
 static int global_request(uint8_t slot, const char *name, int want_reply, const char *addr, int32_t port, uint8_t *out,
                           size_t cap, size_t *out_len)
 {
-    static uint8_t pkt[96];
+    static uint8_t pkt[128];
     size_t n = 0;
     pkt[n++] = SSH_MSG_GLOBAL_REQUEST;
     n += put_string(pkt + n, name);

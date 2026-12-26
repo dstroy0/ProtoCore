@@ -2169,7 +2169,7 @@
  * @brief The questions that the resolver sends for one name before it reports a failure (RFC 1123 sec 6.1.3.3).
  *
  * The first question has 2 seconds for its answer, and each later one has two times longer. Thus 3 questions with no
- * answer end after 14 seconds.
+ * answer end after 14 seconds. RFC 9520 sec 3.1 sets the limit of 3.
  */
 #ifndef PROTOCORE_DNS_TRIES
 #define PROTOCORE_DNS_TRIES 3

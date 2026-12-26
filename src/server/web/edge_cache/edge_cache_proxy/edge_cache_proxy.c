@@ -13,8 +13,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/httpcache/httpcache.h"
-#include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_EDGE_PROXY_AT: the cellblock of the span
-#include "server/core/worker/worker.h"         // The persistent end that holds the cached bytes.
+#include "ports/board_profiles/dram2_pools.h" // protocore_dram2_start: the zero of the cellblock of the span
+#include "server/core/worker/worker.h"        // The persistent end that holds the cached bytes.
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "server/web/edge_cache/edge_cache_proxy/edge_cache_proxy.h"
 #include "services/storage/dbm/dbm.h"
@@ -1530,14 +1530,8 @@ typedef struct
 } EdgeProxyOwnCtx;
 static EdgeProxyOwnCtx s_own;
 
-// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES. On the classic ESP32 it
-// sits at the top of the second segment of DRAM (dram2_layout.h).
-#if PROTOCORE_DRAM2_TOP_POOLS
-PROTOCORE_POOL_PLACED(edge_proxy_span_cells, PROTOCORE_DRAM2_EDGE_PROXY_BYTES, PROTOCORE_DRAM2_EDGE_PROXY_AT,
-                      PROTOCORE_DRAM2_END);
-#else
-PROTOCORE_POOL_STORAGE(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
-#endif
+// The cellblock of the span, apart from the plaintext arena. See PROTOCORE_CELLBLOCK_BYTES.
+PROTOCORE_POOL_STORAGE_LARGE(edge_proxy_span_cells, PROTOCORE_CELLBLOCK_BYTES(PROTOCORE_EDGE_PROXY_BORROW));
 LocusCarcerum(edge_proxy_span_site, MMGR_MINIMUM_SECURITY(edge_proxy_span_cells));
 
 // This function is not an entry. An entry takes a borrow, and this function gives that borrow.
@@ -1545,11 +1539,7 @@ uint8_t *protocore_edge_cache_proxy_span(void)
 {
     if (s_own.span == NULL)
     {
-#if PROTOCORE_DRAM2_TOP_POOLS
-        // The cellblock holds the bytes that the boot left in the segment. A first take that fails comes back here,
-        // and the cellblock still has no cell out.
-        mmgr_buf_zero(mmgr_pars_storage_edge_proxy_span_cells, edge_proxy_span_cells_bytes);
-#endif
+        protocore_dram2_start();
         s_own.span = (uint8_t *)protocore_plain_persist_from(&edge_proxy_span_site.edge_proxy_span_cells,
                                                              PROTOCORE_EDGE_PROXY_BORROW);
     }

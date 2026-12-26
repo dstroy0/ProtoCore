@@ -373,7 +373,8 @@ void test_a_server_failure_asks_again_up_to_the_tries(void)
 }
 
 // RFC 1123 sec 6.1.3.3: the question goes again after 2 seconds and after 4 seconds more, and the resolver gives up 8
-// seconds after that. The next resolve starts again.
+// seconds after that. RFC 9520 sec 3.2: the failure stays in the cache. Thus a resolve in that time fails with no
+// question, and a later one asks again.
 void test_a_silent_server_ends_the_question_after_its_tries(void)
 {
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
@@ -388,7 +389,9 @@ void test_a_silent_server_ends_the_question_after_its_tries(void)
     host_peer_advance(1000u);
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, resolve("example.com"));
     TEST_ASSERT_FALSE(busy());
+    TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_FAILED, resolve("example.com"));
     TEST_ASSERT_EQUAL_size_t(3u, protocore_net_host_udp_count());
+    host_peer_advance(6000u); // the first failure of a name stays for 5 seconds
     TEST_ASSERT_EQUAL_INT(PROTOCORE_DNS_BUSY, resolve("example.com"));
     TEST_ASSERT_EQUAL_size_t(4u, protocore_net_host_udp_count());
 }

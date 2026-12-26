@@ -23,6 +23,38 @@
 #include "freertos/task.h"
 #include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero
 
+#if PROTOCORE_HAS_DRAM2
+#include "heap_memory_layout.h"               // SOC_RESERVE_MEMORY_REGION: the bytes that the heap does not take
+#include "ports/board_profiles/dram2_pools.h" // protocore_dram2_start
+
+// The bounds of the sections, from src/<die>/protocore_names.ld.
+extern uint8_t protocore_dram2_first[];
+extern uint8_t protocore_dram2_last[];
+// Explicit casts carry each bound as the signed word of the vendor table. Each address is below 0x40000000
+SOC_RESERVE_MEMORY_REGION((intptr_t)protocore_dram2_first, (intptr_t)protocore_dram2_last, protocore_dram2)
+#if PROTOCORE_HAS_DRAM3
+extern uint8_t protocore_dram3_first[];
+extern uint8_t protocore_dram3_last[];
+SOC_RESERVE_MEMORY_REGION((intptr_t)protocore_dram3_first, (intptr_t)protocore_dram3_last, protocore_dram3)
+#endif
+
+static embed_bool s_dram2_started;
+
+void protocore_dram2_start(void)
+{
+    if (s_dram2_started)
+    {
+        return;
+    }
+    // Explicit casts give the bytes of each section. The last bound is never before the first one
+    mmgr_buf_zero(protocore_dram2_first, (size_t)(protocore_dram2_last - protocore_dram2_first));
+#if PROTOCORE_HAS_DRAM3
+    mmgr_buf_zero(protocore_dram3_first, (size_t)(protocore_dram3_last - protocore_dram3_first));
+#endif
+    s_dram2_started = EMBED_TRUE;
+}
+#endif // PROTOCORE_HAS_DRAM2
+
 uintptr_t protocore_platform_context_id(void)
 {
     return (uintptr_t)xTaskGetCurrentTaskHandle();

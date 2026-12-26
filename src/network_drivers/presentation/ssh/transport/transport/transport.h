@@ -371,17 +371,20 @@ uint8_t *protocore_ssh_transport_span(void);
 /**
  * @brief Install the server's ssh-ed25519 host key (RFC 8709) from its 32-byte private seed.
  * @param seed the private seed. This derives its public key, and keeps both.
+ * @return EMBED_FALSE when the secure pool has no room for the work. The server then has no such key.
  */
-void protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32]);
+embed_bool protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32]);
 
 /** @brief If this end has an installed ssh-ed25519 host key. */
 embed_bool protocore_ssh_hostkey_ed25519_available(void);
 
 /**
  * @brief Install the server's ecdsa-sha2-nistp256 host key (RFC 5656) from its private scalar.
- * @param priv the 32-byte scalar; an invalid one installs no key.
+ * @param priv the 32-byte scalar.
+ * @return EMBED_FALSE for an invalid scalar, and when the secure pool has no room for the work. The server then has no
+ *         such key.
  */
-void protocore_ssh_hostkey_ecdsa_set(const uint8_t *priv);
+embed_bool protocore_ssh_hostkey_ecdsa_set(const uint8_t *priv);
 
 /** @brief If this end has an installed ecdsa-sha2-nistp256 host key. */
 embed_bool protocore_ssh_hostkey_ecdsa_available(void);

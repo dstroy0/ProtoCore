@@ -241,6 +241,11 @@ EMBED_STATIC_ASSERT(IDEMIP_ML_KEM_WORK_BYTES <= PROTOCORE_SECURE_WORK_SSH_KEY,
                     "PROTOCORE_SECURE_WORK_SSH_KEY is short of ML-KEM: raise it in feature_en_error.h");
 EMBED_STATIC_ASSERT(IDEMIP_SNTRUP761_WORK_BYTES <= PROTOCORE_SECURE_WORK_SSH_KEY,
                     "PROTOCORE_SECURE_WORK_SSH_KEY is short of sntrup761: raise it in feature_en_error.h");
+// A build can pin the size of the pool. A pin with no room for one operation leaves the server with no host key.
+EMBED_STATIC_ASSERT(
+    PROTOCORE_SECURE_ARENA_SIZE >=
+        PROTOCORE_SECURE_WORK_SSH_KEY + PROTOCORE_SECURE_WORK_SSHCONN + PROTOCORE_SECURE_WORK_WIFI,
+    "PROTOCORE_SECURE_ARENA_SIZE has no room for one key operation of SSH: raise the pin or take it out");
 
 uint8_t *protocore_ssh_work_take(size_t size)
 {
@@ -367,13 +372,13 @@ static embed_bool ssh_sntrup_join(uint8_t k_pq[32], uint8_t k_cl[32], uint8_t *k
 }
 #endif
 
-void protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32])
+embed_bool protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32])
 {
     // The public key derives in a cell of its own. The bytes of a connection can hold the state of a packet.
     uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
     if (cell == NULL)
     {
-        return;
+        return EMBED_FALSE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_seed, .src = seed,
                .bytes = 32);
@@ -381,29 +386,31 @@ void protocore_ssh_hostkey_ed25519_set(const uint8_t seed[32])
                        SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_pub);
     protocore_ssh_work_end(cell);
     SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_have = EMBED_TRUE;
+    return EMBED_TRUE;
 }
 embed_bool protocore_ssh_hostkey_ed25519_available(void)
 {
     return SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ed_have;
 }
-void protocore_ssh_hostkey_ecdsa_set(const uint8_t priv[IDEMIP_ECDSA_P256_SECRET_LEN])
+embed_bool protocore_ssh_hostkey_ecdsa_set(const uint8_t priv[IDEMIP_ECDSA_P256_SECRET_LEN])
 {
     // Derive and cache the public point; reject an invalid scalar (leaves ecdsa_have false).
     uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDSA_P256_WORK_BYTES);
     if (cell == NULL)
     {
-        return;
+        return EMBED_FALSE;
     }
     const embed_bool ecdsa_ok =
         ecdsa_p256.public_key(cell, priv, SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ecdsa_pub);
     protocore_ssh_work_end(cell);
     if (!ecdsa_ok)
     {
-        return;
+        return EMBED_FALSE;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ecdsa_priv, .src = priv,
                .bytes = IDEMIP_ECDSA_P256_SECRET_LEN);
     SSH_TRANSPORT_CTX(protocore_ssh_transport_span())->ecdsa_have = EMBED_TRUE;
+    return EMBED_TRUE;
 }
 embed_bool protocore_ssh_hostkey_ecdsa_available(void)
 {

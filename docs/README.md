@@ -940,7 +940,7 @@ src/
 │   │   ├── board_profile.h
 │   │   ├── classic_defaults.h
 │   │   ├── CMakeLists.txt
-│   │   ├── dram2_layout.h
+│   │   ├── dram2_pools.h
 │   │   ├── engine_profile.h
 │   │   ├── pool_placement.h
 │   │   └── stack_profile.h

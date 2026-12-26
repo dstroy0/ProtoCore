@@ -19,11 +19,11 @@
 
 #include "src/idemip.h" // each unit of idemIP, its borrow and its operand block
 
-#include "embed_atomic.h"                      // The done word of a marshaled call, and the grantor of the call ring.
-#include "embed_ticket_ring.h"                 // The call ring and its turnstiles.
-#include "memoria_operor/memoria_operor.h"     // The copies into the send storage and the frame buffers (memor).
-#include "ports/board_profiles/dram2_layout.h" // PROTOCORE_DRAM2_TOP: the end of the run of pools of the stack
-#include "server/core/worker/worker.h"         // mmgr_buf_zero, and the owners of the units.
+#include "embed_atomic.h"                     // The done word of a marshaled call, and the grantor of the call ring.
+#include "embed_ticket_ring.h"                // The call ring and its turnstiles.
+#include "memoria_operor/memoria_operor.h"    // The copies into the send storage and the frame buffers (memor).
+#include "ports/board_profiles/dram2_pools.h" // The zero of the pools of the stack.
+#include "server/core/worker/worker.h"        // mmgr_buf_zero, and the owners of the units.
 
 #include "server/storage/mnt/mnt.h" // Mnt.active: the store that keeps the RFC 7217 secret key.
 #include "shared/ip/ip.h"           // Ip: the text of an address
@@ -364,28 +364,26 @@ struct IdemipNetStorage
 // ESP32-S3: the receive frames take the first segment, and the send cells take the second. These are the two
 // largest pools there. The rows of Output follow the receive frames.
 //
-// Classic ESP32: the six pools take the segment in a row from its base. The two frame pools and the rows of Output come
-// first, and each one is a whole number of cache lines. Thus each pool after them starts on a cache line too. The run
-// ends at or below the pools of other modules at the top of the segment (dram2_layout.h).
+// Classic ESP32: the six pools take the segment. The EdgeCache proxy takes 28 KB of it. In a build with it, the context
+// stays in the static segment.
 #if PROTOCORE_HAS_DRAM2 && PROTOCORE_HAS_DRAM3
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
-PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, PROTOCORE_DRAM3_BASE, PROTOCORE_DRAM3_END);
-PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_END);
-PROTOCORE_POOL_PLACED(net_out_rows, NET_OUT_BYTES, PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_END);
+PROTOCORE_POOL_IN_SEGMENT(dram3, net_send_cells, NET_SEND_CELLS_BYTES);
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_rx_frames, NET_RX_FRAMES_BYTES);
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_out_rows, NET_OUT_BYTES);
 ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);
 #elif PROTOCORE_HAS_DRAM2
-#define NET_TX_FRAMES_AT (PROTOCORE_DRAM2_BASE + NET_RX_FRAMES_BYTES)
-#define NET_OUT_ROWS_AT (NET_TX_FRAMES_AT + NET_TX_FRAMES_BYTES)
-#define NET_SEND_CELLS_AT (NET_OUT_ROWS_AT + NET_OUT_BYTES)
-#define NET_UNIT_CELLS_AT (NET_SEND_CELLS_AT + NET_SEND_CELLS_BYTES)
-#define NET_CTX_CELLS_AT (NET_UNIT_CELLS_AT + NET_UNIT_BYTES)
-PROTOCORE_POOL_PLACED(net_unit_cells, NET_UNIT_BYTES, NET_UNIT_CELLS_AT, PROTOCORE_DRAM2_TOP);
-PROTOCORE_POOL_PLACED(net_ctx_cells, NET_CTX_CELLS_BYTES, NET_CTX_CELLS_AT, PROTOCORE_DRAM2_TOP);
-PROTOCORE_POOL_PLACED(net_send_cells, NET_SEND_CELLS_BYTES, NET_SEND_CELLS_AT, PROTOCORE_DRAM2_TOP);
-PROTOCORE_POOL_PLACED(net_rx_frames, NET_RX_FRAMES_BYTES, PROTOCORE_DRAM2_BASE, PROTOCORE_DRAM2_TOP);
-PROTOCORE_POOL_PLACED(net_tx_frames, NET_TX_FRAMES_BYTES, NET_TX_FRAMES_AT, PROTOCORE_DRAM2_TOP);
-PROTOCORE_POOL_PLACED(net_out_rows, NET_OUT_BYTES, NET_OUT_ROWS_AT, PROTOCORE_DRAM2_TOP);
+#if PROTOCORE_ENABLE_EDGE_CACHE
+PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
+#else
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_ctx_cells, NET_CTX_CELLS_BYTES);
+#endif
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_unit_cells, NET_UNIT_BYTES);
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_send_cells, NET_SEND_CELLS_BYTES);
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_rx_frames, NET_RX_FRAMES_BYTES);
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_tx_frames, NET_TX_FRAMES_BYTES);
+PROTOCORE_POOL_IN_SEGMENT(dram2, net_out_rows, NET_OUT_BYTES);
 #else
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
@@ -403,12 +401,6 @@ EMBED_STATIC_ASSERT(MMGR_CARCER_ALIGN >= IDEMIP_ALIGN,
 
 // The context. The start sets the pointer once, and only the stack task reads through it after that.
 static struct IdemipNetStorage *s_net;
-
-#if PROTOCORE_HAS_DRAM2
-// True after the first start zeroes the pools in the second segment of DRAM. A start that fails comes back with
-// cells out of those pools. Thus the zero runs once.
-static embed_bool s_net_placed_zeroed;
-#endif
 
 // The call ring (embed_ticket_ring.h). Each task that is not the stack task takes a ticket from the grantor. It
 // then grants and pushes the entry of that ticket, each in a pass of the turnstiles. The stack task pops each entry in
@@ -2297,8 +2289,8 @@ static void net6_events(struct IdemipNetStorage *n)
 
 EMBED_STATIC_ASSERT(NET_DHCP_MSG_BYTES >= IDEMIP_DNS_TCP_LEN_FIELD + IDEMIP_DNS_MSG_MAX,
                     "a DNS question must fit NET_DHCP_MSG_BYTES");
-EMBED_STATIC_ASSERT(PROTOCORE_DNS_TRIES >= 1 && PROTOCORE_DNS_TRIES <= 255,
-                    "PROTOCORE_DNS_TRIES must fit the retries member of the DNS unit");
+EMBED_STATIC_ASSERT(PROTOCORE_DNS_TRIES >= 1 && PROTOCORE_DNS_TRIES <= IDEMIP_DNS_TRIES_MAX,
+                    "PROTOCORE_DNS_TRIES must be 1 to IDEMIP_DNS_TRIES_MAX (RFC 9520 sec 3.1)");
 
 // The configuration that Dns.bind takes.
 static const IdemIpDnsCfg s_net_dns_cfg = {.netif = 0u, .retries = PROTOCORE_DNS_TRIES};
@@ -2942,27 +2934,7 @@ embed_bool protocore_net_start(void)
     {
         return s_net->started;
     }
-#if PROTOCORE_HAS_DRAM2
-    // The pools in the second segment hold the bytes that the boot left there. This start runs after the scheduler
-    // starts, and so no start stack is in the segment now. A vendor core whose static data reaches the segment
-    // refuses the start.
-    if (!s_net_placed_zeroed)
-    {
-        if (!PROTOCORE_DRAM2_FREE())
-        {
-            return EMBED_FALSE;
-        }
-        mmgr_buf_zero(mmgr_pars_storage_net_rx_frames, net_rx_frames_bytes);
-        mmgr_buf_zero(mmgr_pars_storage_net_out_rows, net_out_rows_bytes);
-        mmgr_buf_zero(mmgr_pars_storage_net_send_cells, net_send_cells_bytes);
-#if !PROTOCORE_HAS_DRAM3
-        mmgr_buf_zero(mmgr_pars_storage_net_tx_frames, net_tx_frames_bytes);
-        mmgr_buf_zero(mmgr_pars_storage_net_unit_cells, net_unit_cells_bytes);
-        mmgr_buf_zero(mmgr_pars_storage_net_ctx_cells, net_ctx_cells_bytes);
-#endif
-        s_net_placed_zeroed = EMBED_TRUE;
-    }
-#endif
+    protocore_dram2_start();
     struct IdemipNetStorage *const n = (struct IdemipNetStorage *)protocore_plain_persist_from(
         &net_ctx_site.net_ctx_cells, sizeof(struct IdemipNetStorage));
     NetSend *const send =

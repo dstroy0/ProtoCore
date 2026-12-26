@@ -195,16 +195,6 @@
 #endif
 
 /**
- * @brief The destinations that the address selection of idemIP sorts (RFC 6724 sec 6): 1.
- *
- * The adapter selects a source address (sec 5) and sorts no list of destinations. Thus the list keeps its smallest
- * size.
- */
-#ifndef IDEMIP_IP6_SELECT_DESTS
-#define IDEMIP_IP6_SELECT_DESTS 1u
-#endif
-
-/**
  * @brief The rows of the policy table of idemIP (RFC 6724 sec 2.1): 9, the default rows.
  *
  * The adapter adds no row of its own. RFC 10076 sec 3.3 gives the unique local prefix of each address of this host its
