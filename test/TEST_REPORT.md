@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-26 08:41:50
-**Command:** `harness.py run` over 413 native envs
-**Result:** ❌ 8689 passed, 2 failed - 4159s
+**Generated:** 2026-12-26 11:15:12
+**Command:** `harness.py run` over 414 native envs
+**Result:** ✅ 8696 passed, 0 failed - 4097s
 
 ---
 
@@ -15,7 +15,7 @@
 | test_ads                   | native_ads                      |    21 |   ✅   |        - |
 | test_ads1115               | native_ads1115                  |    27 |   ✅   |        - |
 | test_amqp                  | native_amqp                     |    13 |   ✅   |        - |
-| test_application           | native_application              |   102 |   ❌   |        - |
+| test_application           | native_application              |   102 |   ✅   |        - |
 | test_atc                   | native_atc                      |    15 |   ✅   |        - |
 | test_audit_log             | native_audit_log                |    19 |   ✅   |        - |
 | test_auth                  | native_auth                     |    22 |   ✅   |        - |
@@ -185,7 +185,7 @@
 | test_mdns_adaptive         | native_mdns_adaptive            |    17 |   ✅   |        - |
 | test_mdns_service          | native_mdns_service             |    23 |   ✅   |        - |
 | test_melsec                | native_melsec                   |    11 |   ✅   |        - |
-| test_middleware            | native_middleware               |    12 |   ❌   |        - |
+| test_middleware            | native_middleware               |    12 |   ✅   |        - |
 | test_mms                   | native_mms                      |    11 |   ✅   |        - |
 | test_mnt                   | native_mnt                      |    48 |   ✅   |        - |
 | test_modbus                | native_modbus                   |    24 |   ✅   |        - |
@@ -404,6 +404,7 @@
 | test_idemip_net_iid_eui64  | native_idemip_net_iid_eui64     |     3 |   ✅   |        - |
 | test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
 | test_esp_format_words      | native_esp_format_words         |    11 |   ✅   |        - |
+| test_esp_stdlib            | native_esp_stdlib               |     5 |   ✅   |        - |
 | test_channel_switch        | native_channel_switch           |     4 |   ✅   |        - |
 | test_rsn_unwrap            | native_rsn_unwrap               |     4 |   ✅   |        - |
 | test_rsn                   | native_rsn                      |    26 |   ✅   |        - |
@@ -608,7 +609,7 @@
 
 ---
 
-## test_application - native_application - ❌ 1 of 102 failed
+## test_application - native_application - ✅ 102 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -658,7 +659,7 @@
 |  41 | `test_uri_too_long_auto_resets_slot`                       |   ✅   |                                                                  |
 |  42 | `test_transfer_encoding_chunked_is_501`                    |   ✅   |                                                                  |
 |  43 | `test_transfer_encoding_identity_is_501`                   |   ✅   |                                                                  |
-|  44 | `test_redirect_emits_location_and_status`                  |   ❌   |                                                                  |
+|  44 | `test_redirect_emits_location_and_status`                  |   ✅   |                                                                  |
 |  45 | `test_redirect_invalid_code_defaults_to_302`               |   ✅   |                                                                  |
 |  46 | `test_mime_type_detection`                                 |   ✅   |                                                                  |
 |  47 | `test_serve_static_file_and_mime`                          |   ✅   |                                                                  |
@@ -5751,25 +5752,25 @@
 
 ---
 
-## test_middleware - native_middleware - ❌ 1 of 12 failed
+## test_middleware - native_middleware - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                                | Status | Description |
-| --: | :-------------------------------------------------- | :----: | :---------- |
-|   1 | `test_middleware_runs_then_handler`                 |   ✅   |             |
-|   2 | `test_middleware_runs_for_unmatched_route`          |   ✅   |             |
-|   3 | `test_middleware_can_inject_response_header`        |   ✅   |             |
-|   4 | `test_middleware_halt_short_circuits_handler`       |   ✅   |             |
-|   5 | `test_middleware_runs_in_registration_order`        |   ✅   |             |
-|   6 | `test_use_respects_capacity_cap`                    |   ✅   |             |
-|   7 | `test_rate_limit_allows_then_rejects`               |   ✅   |             |
-|   8 | `test_rate_limit_window_resets`                     |   ✅   |             |
-|   9 | `test_rate_limit_disabled_by_default`               |   ✅   |             |
-|  10 | `test_use_rejects_null_middleware`                  |   ✅   |             |
-|  11 | `test_rate_limit_zero_window_disables`              |   ✅   |             |
-|  12 | `test_a_refusal_has_no_header_of_the_client_before` |   ❌   |             |
+|   # | Test                                                | Status | Description                             |
+| --: | :-------------------------------------------------- | :----: | :-------------------------------------- |
+|   1 | `test_middleware_runs_then_handler`                 |   ✅   |                                         |
+|   2 | `test_middleware_runs_for_unmatched_route`          |   ✅   |                                         |
+|   3 | `test_middleware_can_inject_response_header`        |   ✅   |                                         |
+|   4 | `test_middleware_halt_short_circuits_handler`       |   ✅   |                                         |
+|   5 | `test_middleware_runs_in_registration_order`        |   ✅   |                                         |
+|   6 | `test_use_respects_capacity_cap`                    |   ✅   |                                         |
+|   7 | `test_rate_limit_allows_then_rejects`               |   ✅   |                                         |
+|   8 | `test_rate_limit_window_resets`                     |   ✅   |                                         |
+|   9 | `test_rate_limit_disabled_by_default`               |   ✅   |                                         |
+|  10 | `test_use_rejects_null_middleware`                  |   ✅   |                                         |
+|  11 | `test_rate_limit_zero_window_disables`              |   ✅   |                                         |
+|  12 | `test_a_refusal_has_no_header_of_the_client_before` |   ✅   | The client reads the answer and closes. |
 
 </details>
 
@@ -13303,6 +13304,23 @@
 |   9 | `test_a_format_with_no_conversion_copies_nothing`                    |   ✅   |             |
 |  10 | `test_an_argument_past_the_last_word_stays_zero`                     |   ✅   |             |
 |  11 | `test_a_wide_value_with_one_word_left_is_not_copied`                 |   ✅   |             |
+
+</details>
+
+---
+
+## test_esp_stdlib - native_esp_stdlib - ✅ 5 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                             | Status | Description |
+| --: | :----------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_sort_gives_the_result_of_qsort`        |   ✅   |             |
+|   2 | `test_the_sort_writes_nothing_past_the_elements` |   ✅   |             |
+|   3 | `test_the_digits_are_those_of_printf`            |   ✅   |             |
+|   4 | `test_a_base_out_of_the_bounds_gives_no_digits`  |   ✅   |             |
+|   5 | `test_the_floor_is_that_of_the_math_library`     |   ✅   |             |
 
 </details>
 
