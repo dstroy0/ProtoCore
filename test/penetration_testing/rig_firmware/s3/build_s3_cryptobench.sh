@@ -2,7 +2,7 @@
 # Build the S3 crypto microbench (see ../BENCH.md).
 #
 # Same shape as build_s3_poolbench.sh: the bench body is the SHARED ../src/main_cryptobench.cpp,
-# staged next to its sketch anchor before compiling. 
+# staged next to its sketch anchor before compiling.
 set -euo pipefail
 cd "$(dirname "$0")"
 

@@ -302,6 +302,21 @@ void protocore_resp_push(uint8_t slot_id)
     }
 }
 
+// Begins the close of connection @p slot_id: ACTIVE -> CONN_CLOSING, until the peer has the response. A request that
+// the parser did not finish is a refusal, and its client can still send the rest.
+static void resp_conn_close(uint8_t slot_id)
+{
+    ConnPoolV.slot = slot_id;
+    if (http_pool[slot_id].parse_state == PARSE_COMPLETE)
+    {
+        ConnPool.begin_close(protocore_conn_pool_span());
+    }
+    else
+    {
+        ConnPool.begin_refuse(protocore_conn_pool_span());
+    }
+}
+
 void protocore_resp_close(uint8_t slot_id, embed_bool whole)
 {
     const HttpRespSink *const sink = resp_sink(slot_id);
@@ -312,8 +327,7 @@ void protocore_resp_close(uint8_t slot_id, embed_bool whole)
     }
     else
     {
-        ConnPoolV.slot = slot_id;
-        ConnPool.begin_close(protocore_conn_pool_span()); // dwell in CONN_CLOSING until the response drains
+        resp_conn_close(slot_id);
     }
     if (over)
     {
@@ -1125,8 +1139,7 @@ void protocore_resp_end(uint8_t slot_id, int code, int body_len, embed_bool keep
     }
     if (!keep)
     {
-        ConnPoolV.slot = slot_id;
-        ConnPool.begin_close(protocore_conn_pool_span()); // ACTIVE -> CONN_CLOSING; finalizes on ACK
+        resp_conn_close(slot_id);
     }
     note_response(slot_id, code, body_len);
     HttpConnV.slot = slot_id;

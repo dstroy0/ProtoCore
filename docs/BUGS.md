@@ -8,6 +8,27 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## A client gets a 408 at once after a refused upload
+
+- **Status:** FIXED 2026-12-26. A second upload to the ESP32-S3 rig found it.
+- **What happens:** the server refuses a request and closes the connection. The next client on the same pool entry gets
+  `408 Request Timeout` at once. With TLS, its handshake ends with no answer.
+- **Root cause:** the start time of the old request stayed with the pool entry. The deadline of the next request ran
+  from that old time.
+- **Fix:** the accept of a connection sets the start time to zero. The case
+  `test_a_refusal_leaves_no_start_time_for_the_next_client` covers it.
+
+## A client does not get the answer to a refused upload
+
+- **Status:** FIXED 2026-12-26. An upload of 14000 bytes over TLS to the ESP32-S3 rig found it.
+- **What happens:** the server answers an upload that is too large with 413, and closes the connection. The client still
+  sends. It gets a reset and no answer.
+- **Root cause:** TCP sends a reset when data arrives after the close. The reset can erase the answer before the
+  client reads it. RFC 9112 sec 9.6 tells a server to close in stages for this reason.
+- **Fix:** after such an answer, the server reads the rest of the request and drops it, until the client closes. The bound
+  is `PROTOCORE_CLOSING_TIMEOUT_MS`. `test_rfc9112_s9_6_a_refused_request_is_read_to_its_end` and
+  `test_rfc9112_s9_6_a_client_that_stays_open_has_a_bound` cover it.
+
 ## An ESP32-C6 joins a Wi-Fi network and receives no data
 
 - **Status:** FIXED 2026-12-26. The ESP32-C6 rig on a home network found it.
@@ -84,8 +105,9 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 - **What happens:** a build of the library changes the archives of the installed `framework-arduinoespressif32-libs`
   package. Another project of the same computer then does not link, or it links the changed archives.
 - **Root cause:** the package script changed the names of the format calls in the vendor archives in place.
-- **Fix:** no script does that now. `src/ports/esp` defines the names that the vendor archives call, and no archive changes. To get
-  the original archives back, remove the package and install it again.
+- **Fix:** no script does that now. `src/ports/esp` defines the names that the vendor archives call, and no archive changes.
+  A package that has the change still links, because `src/<die>/protocore_names.ld` gives its names too. To get the
+  original archives back, remove the package and install it again.
 
 ## A format call of a vendor object gives a wrong value of 64 bits
 

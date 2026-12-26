@@ -2447,6 +2447,10 @@ void ssh_pkt_init(uint8_t i)
 
 void ssh_conn_wipe(uint8_t i)
 {
+    if (i >= MAX_SSH_CONNS)
+    {
+        return;
+    }
     ssh_keymat_wipe(i); // first: a context of the accelerator needs more than zeros
 #if PROTOCORE_ENABLE_SSH_ZLIB
     Comp.reset(protocore_ssh_comp_span(), i);

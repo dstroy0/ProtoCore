@@ -189,6 +189,9 @@ static inline void dispatch_event(const TcpEvt *evt)
     switch (evt->type)
     {
     case EVT_CONNECT:
+        // This end can close a connection in the middle of a request, and no event tells that. Thus the start time of
+        // that request is still here.
+        http_req_start_ms[evt->slot_id] = 0;
         if (h->on_accept)
         {
             h->on_accept(evt->slot_id);

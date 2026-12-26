@@ -61,6 +61,7 @@ typedef struct TcpConn
     uint32_t serial;           ///< Count of the accepts on this entry; tells a new connection from the last one.
     uint32_t last_activity_ms; ///< `protocore_millis()` timestamp of last TX/RX event.
     uint32_t idle_ms;          ///< Idle limit from the listener at accept; 0 takes conn_timeout_ms of the pool.
+    embed_bool drops;          ///< In CONN_CLOSING: read and drop the data that still comes from the peer.
 
     EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t rx_buffer[RX_BUF_SIZE]; ///< The ring's bytes, owned here.
     mmgr_ring rx;                                                 ///< The receive ring over rx_buffer.

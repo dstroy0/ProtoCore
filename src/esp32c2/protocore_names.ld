@@ -20,3 +20,16 @@ _fclose_r = protocore_esp_fclose_state;
 fflush = protocore_esp_fflush;
 __swbuf_r = protocore_esp_putc_state;
 __swsetup_r = protocore_esp_stream_setup;
+
+/* The release 2.0.3 put these names in the archives of the installed ESP32 package of PlatformIO. An archive that has them
+ * takes the same functions here. PROVIDE gives a name only where an archive calls it.
+ */
+PROVIDE(protocore_blob_printf = protocore_esp_printf);
+PROVIDE(protocore_blob_fprintf = protocore_esp_fprintf);
+PROVIDE(protocore_blob_sprintf = protocore_esp_sprintf);
+PROVIDE(protocore_blob_snprintf = protocore_esp_snprintf);
+PROVIDE(protocore_blob_putchar = putchar);
+PROVIDE(protocore_blob_puts = puts);
+PROVIDE(protocore_blob_fputc = fputc);
+PROVIDE(protocore_blob_fputs = fputs);
+PROVIDE(protocore_blob_fwrite = fwrite);

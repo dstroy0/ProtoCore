@@ -750,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7117 test cases**, in **375** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7121 test cases**, in **375** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -8890,7 +8890,7 @@ A full directory of all **7117 test cases**, in **375** test suite directories. 
     <summary><b>test_sec6_a_request_that_is_near_a_known_one_fails</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, near[k], NULL, 0u));`
+      * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, close_names[k], NULL, 0u));`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, "pty-req", SHORT, sizeof(SHORT)));`
       * `TEST_ASSERT_EQUAL_UINT32(0u, s_pty_calls);`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_SUCCESS, request_reply(local, "pty-req", pty, n));`
@@ -28493,7 +28493,7 @@ A full directory of all **7117 test cases**, in **375** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_https_e2e (13 tests)</b></summary>
+<summary><b>test_https_e2e (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_request_in_one_large_record_gets_its_answer</b> &mdash; <i>The connection stays, and a second request on it gets its answer too</i></summary>
@@ -28524,6 +28524,25 @@ A full directory of all **7117 test cases**, in **375** test suite directories. 
       * `Assert equal uint (1u, g_calls)`
       * `TEST_ASSERT_EQUAL_size_t(sizeof(body), g_body_length);`
       * `Assert true (reply_has("HTTP/1.1 200"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refused_upload_of_many_records_gets_its_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(record), TlsRecordV.n);`
+      * `Assert equal uint (0u, g_calls)`
+      * `Assert true (reply_has("HTTP/1.1 413"))`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, g_alert[1]); // close_notify`
+      * `Assert true (host_peer_fin_seen(g_connection))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_refusal_leaves_no_start_time_for_the_next_client</b></summary>
+
+    * **Assertions**:
+      * `Assert true (reply_has("HTTP/1.1 413"))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_reply_length);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -68713,7 +68732,7 @@ A full directory of all **7117 test cases**, in **375** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tcp_conn (66 tests)</b></summary>
+<summary><b>test_tcp_conn (68 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_recv_does_not_reopen_the_window_on_copy</b></summary>
@@ -68850,6 +68869,29 @@ A full directory of all **7117 test cases**, in **375** test suite directories. 
       * `Assert equal (CONN_FREE, (ConnState)`
       * `Assert null (conn_pool[0].pcb)`
       * `Assert equal int (aborts_before + 1, mock_abort_call_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_s9_6_a_refused_request_is_read_to_its_end</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (CONN_CLOSING, state_of(0))`
+      * `TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn)); // the ring holds no octet now`
+      * `Assert equal (CONN_CLOSING, state_of(0))`
+      * `Assert equal (CONN_FREE, state_of(0))`
+      * `Assert null (conn_pool[0].pcb)`
+      * `Assert true (host_peer_fin_seen(conn))`
+      * `Assert equal int (aborts_before, mock_abort_call_count())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_rfc9112_s9_6_a_client_that_stays_open_has_a_bound</b></summary>
+
+    * **Assertions**:
+      * `Assert equal (CONN_CLOSING, state_of(0))`
+      * `Assert equal (CONN_FREE, state_of(0))`
+      * `Assert true (host_peer_fin_seen(conn))`
+      * `Assert equal int (aborts_before, mock_abort_call_count())`
   </details>
 
   <details style="margin-left: 20px;">

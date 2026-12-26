@@ -517,6 +517,63 @@ void test_dwell_expiry_aborts_the_connection(void)
     TEST_ASSERT_EQUAL_INT(aborts_before + 1, mock_abort_call_count()); // CLOSE turned into ABORT
 }
 
+static ConnState state_of(uint8_t slot)
+{
+    // Explicit cast narrows the word, which holds one ConnState value
+    return (ConnState)EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &conn_pool[slot].state);
+}
+
+// RFC 9112 sec 9.6: a server that refuses a request can close while the client still sends. It then reads on until the
+// client closes, because a reset can erase the answer. The client here sends more than the ring holds.
+void test_rfc9112_s9_6_a_refused_request_is_read_to_its_end(void)
+{
+    const int conn = arm_slot(0);
+    send_from_peer(conn, 0, 600); // the application reads none of it
+    send_unacked(conn, 0, 3);     // the answer
+    const int aborts_before = mock_abort_call_count();
+
+    ConnPoolV.slot = 0;
+    ConnPool.begin_refuse(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL(CONN_CLOSING, state_of(0));
+    TEST_ASSERT_EQUAL_UINT32(RING_USABLE, host_peer_window(conn)); // the ring holds no octet now
+
+    host_peer_hold(conn, EMBED_FALSE); // the answer arrives, and the client still sends
+    for (size_t sent = 0u; sent < 4u * RX_BUF_SIZE; sent += 400u)
+    {
+        send_from_peer(conn, 0, 400);
+        TEST_ASSERT_EQUAL(CONN_CLOSING, state_of(0));
+    }
+    host_peer_close(conn);
+    host_peer_pump();
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of(0));
+    TEST_ASSERT_NULL(conn_pool[0].pcb);
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
+    TEST_ASSERT_EQUAL_INT(aborts_before, mock_abort_call_count()); // no reset
+}
+
+// A client that never closes holds the entry for one bound, and then gets a FIN.
+void test_rfc9112_s9_6_a_client_that_stays_open_has_a_bound(void)
+{
+    const int conn = arm_slot(0);
+    const int aborts_before = mock_abort_call_count();
+    advance_to(1000);
+    ConnPoolV.slot = 0;
+    ConnPool.begin_refuse(protocore_conn_pool_span());
+    advance_to(1000 + PROTOCORE_CLOSING_TIMEOUT_MS - 1);
+    send_from_peer(conn, 0, 100);
+    ConnPoolV.life.worker_id = 0;
+    ConnPool.check_timeouts(protocore_conn_pool_span());
+    TEST_ASSERT_EQUAL(CONN_CLOSING, state_of(0));
+
+    advance_to(1000 + PROTOCORE_CLOSING_TIMEOUT_MS);
+    ConnPoolV.life.worker_id = 0;
+    ConnPool.check_timeouts(protocore_conn_pool_span());
+    host_peer_pump();
+    TEST_ASSERT_EQUAL(CONN_FREE, state_of(0));
+    TEST_ASSERT_TRUE(host_peer_fin_seen(conn));
+    TEST_ASSERT_EQUAL_INT(aborts_before, mock_abort_call_count());
+}
+
 // The dwell is a deadline, and not a grace period that a quiet peer can extend. Before its end, the
 // sweep does not touch the connection.
 void test_dwell_is_not_reaped_before_its_deadline(void)
