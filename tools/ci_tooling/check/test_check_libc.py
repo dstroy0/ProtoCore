@@ -67,7 +67,16 @@ class TheMapOfAnImage(unittest.TestCase):
         self.assertIn("libstdc++(eh_globals.o) COMMON", err)
 
     def test_each_banned_library_counts(self):
-        for name in ("libc", "libc_nano", "libm", "libstdc++", "libsupc++", "libwpa_supplicant", "libmbedcrypto"):
+        for name in (
+            "libc",
+            "libc_nano",
+            "libm",
+            "libstdc++",
+            "libsupc++",
+            "libwpa_supplicant",
+            "libmbedcrypto",
+            "libtfpsacrypto",
+        ):
             line = " .text.x        0x400d1000       0x15 /lib/%s.a(x.o)\n" % name
             self.assertEqual(said([self.write("a.map", START + line)])[0], 1, name)
 

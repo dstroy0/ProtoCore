@@ -178,6 +178,38 @@ time_t protocore_esp_time(time_t *seconds)
     return now.tv_sec;
 }
 
+/** @brief The functions that run before main. The linker files of the vendor give the bounds of the two arrays. */
+typedef void (*EspConstructor)(void);
+extern EspConstructor const esp_runtime_first_start[] __asm__("__preinit_array_start") __attribute__((weak));
+extern EspConstructor const esp_runtime_first_end[] __asm__("__preinit_array_end") __attribute__((weak));
+extern EspConstructor const esp_runtime_constructors_start[] __asm__("__init_array_start") __attribute__((weak));
+extern EspConstructor const esp_runtime_constructors_end[] __asm__("__init_array_end") __attribute__((weak));
+
+/** @brief __libc_init_array: runs the constructors of the image. The start code of ESP-IDF 6 calls it. */
+void protocore_esp_constructors_run(void) PROTOCORE_ESP_VENDOR_NAME("__libc_init_array");
+void protocore_esp_constructors_run(void)
+{
+    for (const EspConstructor *entry = esp_runtime_first_start; entry < esp_runtime_first_end; entry++)
+    {
+        (*entry)();
+    }
+    for (const EspConstructor *entry = esp_runtime_constructors_start; entry < esp_runtime_constructors_end; entry++)
+    {
+        (*entry)();
+    }
+}
+
+/**
+ * @brief mbedtls_psa_crypto_init_include_impl: an empty function with the name that the link flags of ESP-IDF 6 force.
+ *
+ * The flag is -u mbedtls_psa_crypto_init_include_impl. The object of the vendor with this name starts mbedTLS before
+ * main. This definition satisfies the flag, and that object stays out.
+ */
+void protocore_esp_psa_anchor(void) PROTOCORE_ESP_VENDOR_NAME("mbedtls_psa_crypto_init_include_impl");
+void protocore_esp_psa_anchor(void)
+{
+}
+
 /** @brief __cxa_atexit: takes the destructor of a global object. A program of a die never ends, and runs none. */
 int protocore_esp_cxa_atexit(void *function, void *argument, void *library) PROTOCORE_ESP_VENDOR_NAME("__cxa_atexit");
 int protocore_esp_cxa_atexit(void *function, void *argument, void *library)

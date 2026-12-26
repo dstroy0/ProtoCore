@@ -13,8 +13,9 @@
 
 #if PROTOCORE_VENDOR_ESP
 
-#include "ports/esp/esp_time/esp_time.h" // The calendar and the time zone.
-#include "ports/esp/esp_vendor_name.h"   // The names of the C library.
+#include "ports/esp/esp_stdlib/esp_stdlib.h" // The digits of an error number.
+#include "ports/esp/esp_time/esp_time.h"     // The calendar and the time zone.
+#include "ports/esp/esp_vendor_name.h"       // The names of the C library.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The lengths and the runs (cellul.len, cellul.span).
 #include "memoria_operor/memoria_operor.h"       // The copies (memor.cpy).
@@ -184,6 +185,36 @@ size_t protocore_esp_text_add(char *dest, const char *source, size_t size)
         dest[used + part] = '\0';
     }
     return used + more;
+}
+
+/** @brief The octets of the text of an error: "error ", 11 octets of a number, and the terminator. */
+#define ESP_ERROR_TEXT_MAX 18u
+
+/** @brief strerror_r: the text of @p error_number in @p out, as "error 5". A short @p out gets a part of it. */
+char *protocore_esp_error_text(int error_number, char *out, size_t size) PROTOCORE_ESP_VENDOR_NAME("strerror_r");
+char *protocore_esp_error_text(int error_number, char *out, size_t size)
+{
+    char text[ESP_ERROR_TEXT_MAX] = "error ";
+    const embed_bool negative = (embed_bool)(error_number < 0);
+    // Explicit cast gives the 32 bits of the number, and the subtraction gives its magnitude
+    const uint32_t bits = (uint32_t)error_number;
+
+    (void)protocore_esp_digits(negative ? 0u - bits : bits, negative, text + sizeof "error " - 1u, 10);
+    if (size != 0u)
+    {
+        out[0] = '\0';
+        (void)protocore_esp_text_add(out, text, size);
+    }
+    return out;
+}
+
+/** @brief strerror: the text of an error. ISO C 7.24.6.2 lets the next call write over the text. */
+char *protocore_esp_error_name(int error_number) PROTOCORE_ESP_VENDOR_NAME("strerror");
+char *protocore_esp_error_name(int error_number)
+{
+    static char s_text[ESP_ERROR_TEXT_MAX];
+
+    return protocore_esp_error_text(error_number, s_text, sizeof s_text);
 }
 
 #endif // PROTOCORE_VENDOR_ESP

@@ -26,6 +26,7 @@
 #define PROTOCORE_ENABLE_UMATI 1
 
 #include "protocore.h"
+#include "arith/arith.h" // arith_sin and arith_cos
 #include "network_drivers/physical/physical/physical.h"
 #include "services/opcua/models/umati/umati.h"
 
@@ -88,11 +89,11 @@ void loop()
         last = now;
         double t = now / 1000.0;
         mt.power_on_duration_s = t;
-        mt.spindle.rotation_speed = 1200.0 + 50.0 * sin(t);
+        mt.spindle.rotation_speed = 1200.0 + 50.0 * arith_sin(t);
         mt.spindle.override_value = 90.0;
         mt.spindle.is_rotating = true;
-        mt.axis_x.actual_position = 100.0 * sin(t / 2.0);
-        mt.axis_y.actual_position = 100.0 * cos(t / 2.0);
+        mt.axis_x.actual_position = 100.0 * arith_sin(t / 2.0);
+        mt.axis_y.actual_position = 100.0 * arith_cos(t / 2.0);
         mt.axis_z.actual_position = 25.0;
         mt.produced_part_count = (uint32_t)(now / 10000); // a finished part every 10 s
     }

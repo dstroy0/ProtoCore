@@ -27,6 +27,7 @@
 #define PROTOCORE_ENABLE_ROBOTICS 1
 
 #include "protocore.h"
+#include "arith/arith.h" // arith_sin and arith_cos
 #include "network_drivers/physical/physical/physical.h"
 #include "services/opcua/models/robotics/robotics.h"
 
@@ -103,9 +104,9 @@ void loop()
         for (uint32_t k = 0; k < mds.device.axis_count; k++)
         {
             double phase = t + (double)k * 0.5;
-            mds.device.axes[k].actual_position = 90.0 * sin(phase);
-            mds.device.axes[k].actual_speed = 90.0 * cos(phase);
-            mds.device.axes[k].actual_acceleration = -90.0 * sin(phase);
+            mds.device.axes[k].actual_position = 90.0 * arith_sin(phase);
+            mds.device.axes[k].actual_speed = 90.0 * arith_cos(phase);
+            mds.device.axes[k].actual_acceleration = -90.0 * arith_sin(phase);
         }
     }
 }
