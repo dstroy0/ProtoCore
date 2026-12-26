@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_PARTITION_MONITOR=1
+-flto=auto
+-ffat-lto-objects

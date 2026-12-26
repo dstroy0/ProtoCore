@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **463 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **418 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -91,9 +91,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_ad9238` | `PROTOCORE_ENABLE_AD9238=1` | `unit/src/server/peripherals/ad9238/test_ad9238` | AD9238 SPI configuration-port codec (server/peripherals/ad9238). |
 | `native_ads` | `PROTOCORE_ENABLE_ADS=1` | `unit/src/services/fieldbus/ads/test_ads` | Beckhoff ADS / AMS codec (services/fieldbus/ads). |
 | `native_ads1115` | `PROTOCORE_ENABLE_ADS1115=1` | `unit/src/server/peripherals/ads1115/test_ads1115` | ADS1115 16-bit ADC codec and its I2C binding (server/peripherals/ads1115). |
-| `native_aes_block` | default | `unit/src/crypto/cipher/test_aes_block` | The software AES block every software AES mode in the library sits on. |
-| `native_aesgcm_kat` | default | `unit/src/crypto/aead/test_ssh_aesgcm` | AES-256-GCM (crypto/aead/aesgcm.h) against the NIST CAVP AES-256-GCM known-answer vectors from the SP 800-38D validation set (Keylen 256 / IVlen 96 / Taglen 128). |
-| `native_aesgcm_kat_hw` | `PROTOCORE_HAS_HW_AESGCM=1`, `PROTOCORE_HAS_HW_AES=1` | `unit/src/crypto/aead/test_ssh_aesgcm` | The AES-256-GCM CAVP vectors a second time with the accelerator arm selected, answered by the host AES HAL so both arms run natively. |
 | `native_amqp` | `PROTOCORE_ENABLE_AMQP=1` | `unit/src/services/iot/amqp/test_amqp` | AMQP 0-9-1 frame codec (services/iot/amqp): the protocol header, the frame + method builders, the heartbeat, and the frame/method parsers (type/channel/size/payload/0xCE). |
 | `native_application` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/misc/test_application` | test_application against the native_stack_http stack. |
 | `native_atc` | `PROTOCORE_ENABLE_ATC=1` | `unit/src/services/machine_tool/atc/test_atc` | ATC field-I/O interop snapshot (services/machine_tool/atc). |
@@ -103,8 +100,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_auth_lockout` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/security/auth_lockout/test_auth_lockout` | Per-IP brute-force auth lockout (server/security/auth_lockout): exponential-backoff lockout state machine. |
 | `native_bacnet` | `PROTOCORE_ENABLE_BACNET=1` | `unit/src/services/fieldbus/bacnet/test_bacnet` | BACnet/IP BVLC + NPDU codec (services/fieldbus/bacnet). |
 | `native_base64` | default | `unit/src/network_drivers/presentation/codec/base64/test_base64` | test_base64 against the native_stack_l46 stack. |
-| `native_bignum_group14` | default | `unit/src/crypto/asymmetric/test_bignum_group14` | The 2048-bit big-integer layer (crypto/asymmetric/bignum.h) on the portable software Montgomery backend. |
-| `native_bignum_group14_hw` | `PROTOCORE_HAS_HW_BIGNUM=1`, `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_bignum_group14` | The same big-integer layer with the accelerated bignum backend selected (PROTOCORE_HAS_HW_BIGNUM). |
 | `native_binary_asset_blobs` | `PROTOCORE_ENABLE_THEMES=1` | `unit/src/network_drivers/application/binary_asset_blobs/test_binary_asset_blobs` | Embedded theme registry (network_drivers/application/binary_asset_blobs). |
 | `native_ble_gatt_att` | `PROTOCORE_ENABLE_BLE_GATT=1` | `unit/src/services/radio/ble_gatt/test_ble_gatt` | Bluetooth ATT codec and GATT characteristic bridge (services/radio/ble_gatt/ble_gatt.c). |
 | `native_boot` | default | `unit/core_setup/boot/test_boot` | The reset handler's loops (test/core_setup/boot): the .data copy, the .bss zero and the stack paint that protocore_platform_stack_free() reads back. |
@@ -114,7 +109,7 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_canopen` | `PROTOCORE_ENABLE_CANOPEN=1` | `unit/src/services/fieldbus/canopen/test_canopen` | CANopen (CiA 301) message codec (services/fieldbus/canopen). |
 | `native_cc1101` | `PROTOCORE_ENABLE_CC1101=1` | `unit/src/services/radio/cc1101/test_cc1101` | CC1101 sub-GHz radio driver (services/radio/cc1101). |
 | `native_cclink` | `PROTOCORE_ENABLE_CCLINK=1` | `unit/src/services/fieldbus/cclink/test_cclink` | CC-Link cyclic fieldbus frame codec (services/fieldbus/cclink): the frame ([station][command][bit data][word data][sum]) build + parse and the bit/word process-image accessors. |
-| `native_chachapoly_kat` | default | `unit/src/crypto/cipher/test_ssh_chachapoly` | chacha20-poly1305@openssh.com (crypto/aead/chachapoly.h). |
+| `native_channel_switch` | default | `unit/src/network_drivers/datalink/channel_switch/test_channel_switch` | The count of a channel switch announcement: a station moves at the last counts only. |
 | `native_chunked` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/shared/test_chunked` | test_chunked against the native_stack_http stack. |
 | `native_cia402` | `PROTOCORE_ENABLE_CIA402=1`, `PROTOCORE_ENABLE_CANOPEN=1` | `unit/src/services/fieldbus/cia402/test_cia402` | CiA 402 / IEC 61800-7-201 drive profile (services/fieldbus/cia402). |
 | `native_cip` | `PROTOCORE_ENABLE_CIP=1` | `unit/src/services/fieldbus/cip/test_cip` | CIP message codec (services/fieldbus/cip): the EPATH logical-segment builder, the request builders (Get_Attribute_Single), and the response parser (service / status / data). |
@@ -142,10 +137,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_cotp` | `PROTOCORE_ENABLE_COTP=1` | `unit/src/services/fieldbus/cotp/test_cotp` | TPKT (RFC 1006) + COTP X.224 class-0 frame codec (services/fieldbus/cotp): the TPKT envelope, the COTP Data TPDU + Connection Request builders, and the COTP parser. |
 | `native_crc` | default | `unit/src/shared/crc/test_crc` | The parameterized Rocksoft/Williams CRC engine (shared/crc). |
 | `native_csrf` | `PROTOCORE_ENABLE_CSRF=1` | `unit/src/server/security/csrf/test_csrf` | Stateless HMAC-signed CSRF token (server/security/csrf): issue/verify with a fixed secret unit-tests on the host (PROTOCORE_ENABLE_CSRF set). |
-| `native_ct_eq` | default | `unit/src/crypto/test_ct_eq` | protocore_ct_eq (crypto/ct_eq.h): the one comparator every AEAD tag, MAC, digest and signature check goes through. |
-| `native_ct_eq_unit` | default | `unit/src/crypto/test_ct_eq` | The library's one secret-dependent comparator (crypto/ct_eq.h). |
-| `native_curve25519_kat` | default | `unit/src/crypto/asymmetric/test_ssh_ed25519` | Curve25519 and Ed25519 (crypto/asymmetric/curve25519.h, ed25519.h). |
-| `native_curve25519_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_ssh_ed25519`, `unit/src/crypto/asymmetric/test_fe25519` | RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). |
 | `native_dashboard` | `PROTOCORE_ENABLE_DASHBOARD=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/dashboard/test_dashboard` | Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard). |
 | `native_dbm` | `PROTOCORE_ENABLE_WAL=1`, `PROTOCORE_ENABLE_DBM=1` | `unit/src/services/storage/dbm/test_dbm` | Log-structured hash key-value store on the WAL (services/storage/dbm). |
 | `native_dds_rtps` | `PROTOCORE_ENABLE_DDS=1` | `unit/src/services/iot/dds/test_dds` | DDSI-RTPS Message framing codec (services/iot/dds), OMG DDSI-RTPS 2.5 formal/2022-04-01. |
@@ -157,7 +148,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_diag` | `PROTOCORE_ENABLE_DIAG=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_diag` | Build-flag reporter (diag() / PROTOCORE_ENABLE_DIAG). |
 | `native_diffserv` | `PROTOCORE_ENABLE_DIFFSERV=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/transport/diffserv/test_diffserv` | DiffServ QoS marking (PROTOCORE_ENABLE_DIFFSERV). |
 | `native_digest_auth` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/http/test_digest_auth` | test_digest_auth against the native_stack_http stack. |
-| `native_digest_vectors` | `PROTOCORE_ENABLE_AUTH=1` | `unit/src/crypto/hash/test_digest_vectors` | test_digest_vectors against the native_stack_http stack. |
 | `native_directnet` | `PROTOCORE_ENABLE_DIRECTNET=1` | `unit/src/services/fieldbus/directnet/test_directnet` | AutomationDirect DirectNET serial frame codec (services/fieldbus/directnet). |
 | `native_dispatch` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/fieldbus/test_dispatch` | test_dispatch against the native_stack_http stack. |
 | `native_dmx` | `PROTOCORE_ENABLE_DMX=1` | `unit/src/server/peripherals/dmx/test_dmx` | DMX512 + RDM lighting codec (server/peripherals/dmx). |
@@ -173,7 +163,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_dtls_conn` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/security/dtls/dtls_conn/test_dtls_conn` | DTLS 1.3 server handshake state machine (network_drivers/presentation/security/dtls/dtls_conn, RFC 9147 sec 5-6). |
 | `native_dtls_hs` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/security/dtls/dtls_handshake/test_dtls_handshake` | DTLS 1.3 handshake framing + reliability (network_drivers/presentation/security/dtls/dtls_handshake, RFC 9147 sec 5 + 7). |
 | `native_dtls_tls13_rfc` | `PROTOCORE_ENABLE_DTLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/presentation/http/http3/test_dtls_tls13` | The TLS 1.3 messages the DTLS 1.3 handshake adds to tls13_msg, compiled for the DTLS path. |
-| `native_ecdsa_nonce` | default | `unit/src/crypto/asymmetric/ecdsa/test_ecdsa_nonce` | The nonce loop of the ECDSA sign (RFC 6979 sec 3.2 step h) over an HMAC of the suite. |
 | `native_edge_cache` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch` | CDN edge-cache engine (server/web/edge_cache). |
 | `native_edge_cache_core` | `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/web/edge_cache/edge_cache/test_edge_cache` | CDN edge-cache pure engine (server/web/edge_cache/edge_cache) plus the shared single-range `Range: bytes=...` parser it serves 206 windows with (network_drivers/application/http_range). |
 | `native_edge_cache_proxy` | `PROTOCORE_ENABLE_EDGE_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CACHE=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_RANGE=1`, `PROTOCORE_EDGE_CACHE_SLOTS=2` | `unit/src/server/web/edge_cache/test_edge_cache_proxy` |  |
@@ -182,20 +171,15 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_enip` | `PROTOCORE_ENABLE_ENIP=1` | `unit/src/services/fieldbus/enip/test_enip` | EtherNet/IP encapsulation codec (services/fieldbus/enip): the 24-octet header, RegisterSession + SendRRData builders (Common Packet Format), and the SendRRData reply extractor. |
 | `native_enocean` | `PROTOCORE_ENABLE_ENOCEAN=1`, `PROTOCORE_ENOCEAN_MAX_DATA=16` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean), v5 radio plugin. |
 | `native_enocean_esp3` | `PROTOCORE_ENABLE_ENOCEAN=1` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean/enocean.c). |
-| `native_entropy_source` | `PROTOCORE_ENABLE_ENTROPY_SOURCE=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/test_entropy_source` | The SP 800-90B entropy source over the host noise model. |
+| `native_esp_format_words` | default | `unit/src/ports/esp/esp_format_words/test_esp_format_words` | The order of the argument words of a format call on a 32-bit ESP die. |
 | `native_espnow_envelope` | `PROTOCORE_ENABLE_ESPNOW=1` | `unit/src/services/radio/espnow/test_espnow` | ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c). |
 | `native_euromap77` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_EUROMAP77=1` | `unit/src/services/opcua/models/euromap77/test_euromap77` | EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines. |
 | `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_HOST_CRASHDUMP_CAP=2048u` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
 | `native_failsafe` | `PROTOCORE_ENABLE_FAILSAFE=1` | `unit/src/server/core/test_failsafe` | Software watchdog / deadlock detection + safe-state (server/failsafe): the wrap-safe overdue predicate, the lifeline registry, fire-once-per-episode breach callback, and JSON. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_fanuc_j519` | `PROTOCORE_ENABLE_FANUC_J519=1` | `unit/src/services/machine_tool/fanuc_j519/test_fanuc_j519` | FANUC Stream Motion / option J519 UDP codec (services/machine_tool/fanuc_j519): the robot counterpart to FOCAS. |
 | `native_fdc2214` | `PROTOCORE_ENABLE_FDC2214=1` | `unit/src/server/peripherals/fdc2214/test_fdc2214` | FDC2114/2214 capacitance-to-digital field sensor (server/peripherals/fdc2214): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence bui... |
 | `native_file_serving` | `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_ENABLE_RANGE=1` | `unit/src/network_drivers/application/file_serving/test_file_serving` | test_file_serving against the native_stack_http stack. |
 | `native_fins` | `PROTOCORE_ENABLE_FINS=1` | `unit/src/services/fieldbus/fins/test_fins` | Omron FINS frame codec (services/fieldbus/fins). |
-| `native_fips180_vectors` | default | `unit/src/crypto/hash/test_fips180_vectors` | SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds. |
-| `native_fips180_vectors_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_fips180_vectors` | The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL. |
 | `native_flow_export` | `PROTOCORE_ENABLE_FLOW_EXPORT=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/flow_export/test_flow_export` | Flow-record export codec (services/net/flow_export): NetFlow v5 fixed header/record builders + the NetFlow v9 / IPFIX template-then-data cursor (length/count patches, v9 4-octet padding). |
 | `native_focas` | `PROTOCORE_ENABLE_FOCAS=1` | `unit/src/services/machine_tool/focas/test_focas` | FANUC FOCAS Ethernet codec (services/machine_tool/focas). |
 | `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
@@ -203,6 +187,9 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
 | `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
 | `native_ftp_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_FTP_SESSION=1`, `PROTOCORE_ENABLE_FTP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/services/file_transfer/ftp/test_ftp_session` | The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
 | `native_gnss_ntrip_caster` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/ntrip_caster/test_ntrip_caster` | NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). |
@@ -228,11 +215,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_hart` | `PROTOCORE_ENABLE_HART=1` | `unit/src/services/fieldbus/hart/test_hart` | HART / HART-IP codec (services/fieldbus/hart): the HART command frame (longitudinal XOR checksum, short + long address forms) build/parse and the 8-octet HART-IP message header. |
 | `native_hex` | default | `unit/src/shared/hex/test_hex` | Base-16 conversion (shared/hex). |
 | `native_hislip` | `PROTOCORE_ENABLE_HISLIP=1` | `unit/src/services/instrumentation/hislip/test_hislip` | HiSLIP (High-Speed LAN Instrument Protocol, IVI-6.1) message codec (services/instrumentation/hislip). |
-| `native_hkdf_sha384_kat` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_ENABLE_HMAC_SHA384=1`, `PROTOCORE_ENABLE_HKDF_SHA384=1` | `unit/src/crypto/kdf/test_hkdf_sha384` | HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label (crypto/kdf/hkdf_sha384.h) against openssl. |
-| `native_hmac_drbg_error` | `PROTOCORE_ENABLE_HMAC_DRBG=1`, `PROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/test_hmac_drbg_error` | The error state of HMAC_DRBG (SP 800-90A sec 11.4.2). |
-| `native_hmac_drbg_vectors` | `PROTOCORE_ENABLE_HMAC_DRBG=1`, `PROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/test_hmac_drbg_vectors` | HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors. |
-| `native_hmac_sha384_kat` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_ENABLE_HMAC_SHA384=1` | `unit/src/crypto/mac/test_hmac_sha384` | HMAC-SHA-384 (crypto/mac/hmac_sha384.h) against all seven HMAC-SHA-384 rows of RFC 4231 sec 4.2 through 4.8, and that RFC states that three independent implementations agree on them. |
-| `native_hmac_sha384_kat_hw` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_ENABLE_HMAC_SHA384=1`, `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/mac/test_hmac_sha384` | The same RFC 4231 HMAC-SHA-384 vectors with the inner and outer digest compression on the accelerator. |
 | `native_hmmd` | `PROTOCORE_ENABLE_HMMD=1` | `unit/src/server/peripherals/hmmd/test_hmmd` | Waveshare HMMD 24GHz mmWave micro-motion radar codec (server/peripherals/hmmd). |
 | `native_hmmd_nobus` | `PROTOCORE_ENABLE_HMMD=1`, `PROTOCORE_HAS_BUS=0` | `unit/src/server/peripherals/hmmd/test_hmmd` | The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. |
 | `native_hostlink` | `PROTOCORE_ENABLE_HOSTLINK=1` | `unit/src/services/fieldbus/hostlink/test_hostlink` | Omron Host Link (C-mode) frame codec (services/fieldbus/hostlink). |
@@ -287,12 +269,8 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_ldc1614` | `PROTOCORE_ENABLE_LDC1614=1` | `unit/src/server/peripherals/ldc1614/test_ldc1614` | LDC1614 inductance-to-digital field sensor (server/peripherals/ldc1614): the 28-bit data combine + error flags, the frequency scale (data/2^28 * fref), and the single-channel config-sequence builder. |
 | `native_lfs_mock` | `PROTOCORE_ENABLE_MNT=1` | `env/storage/test_lfs_mock` | The littlefs-backed protocore_mnt_backend used by the host tests that need a real tree (test/core_setup/hal/host/lfs_mock.h). |
 | `native_link_manager` | `PROTOCORE_ENABLE_LINK_MANAGER=1` | `unit/src/server/signaling/test_link_manager` | Multi-interface egress selection (`server/signaling/link_manager`). |
-| `native_lms_vectors` | `PROTOCORE_ENABLE_LMS=1` | `unit/src/crypto/pqc/test_lms_vectors` | LMS and HSS verification against the RFC 8554 Appendix F and RFC 9858 Appendix A test cases. |
 | `native_log_frames` | `PROTOCORE_ENABLE_LOGBUF=1`, `PROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_INFO` | `unit/src/shared/log/test_log` | Abstract log macros (shared/log) whose disabled levels the preprocessor discards: built at PROTOCORE_LOG_LEVEL_INFO so DEBUG is below the floor. |
 | `native_logbuf` | `PROTOCORE_ENABLE_LOGBUF=1` | `unit/src/server/core/test_logbuf` | Log ring with rotation + severity trap (server/logbuf): pure, fully host-tested. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_lonworks` | `PROTOCORE_ENABLE_LONWORKS=1`, `UNITY_INCLUDE_DOUBLE` | `unit/src/services/fieldbus/lonworks/test_lonworks` | LonWorks / LON-IP network-variable codec (services/fieldbus/lonworks): the LonTalk NV PDU ([msg-code][14-bit selector][value]) build + parse and the SNVT_temp / SNVT_switch scalar encodings. |
 | `native_lora` | `PROTOCORE_ENABLE_LORA=1` | `unit/src/services/radio/lora/test_lora` | LoRa codec + SX127x driver (services/radio/lora), v5 radio plugin. |
 | `native_lsv2` | `PROTOCORE_ENABLE_LSV2=1` | `unit/src/services/machine_tool/lsv2/test_lsv2` | Heidenhain LSV/2 telegram codec (services/machine_tool/lsv2). |
@@ -300,13 +278,10 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_marine_nmea2000` | `PROTOCORE_ENABLE_NMEA2000=1`, `PROTOCORE_ENABLE_J1939=1` | `unit/src/services/timing_position/nmea2000/test_nmea2000` | NMEA 2000 codec (services/timing_position/nmea2000). |
 | `native_mbplus` | `PROTOCORE_ENABLE_MBPLUS=1` | `unit/src/services/fieldbus/mbplus/test_mbplus` | Modbus Plus HDLC token-bus codec (services/fieldbus/mbplus): the HDLC frame (7E addr ctrl payload CRC-16/X-25 7E) build + validate and the token-rotation ring helper. |
 | `native_mbus` | `PROTOCORE_ENABLE_MBUS=1` | `unit/src/services/fieldbus/mbus/test_mbus` | Wired M-Bus (EN 13757-2/-3) frame + data-record codec (services/fieldbus/mbus). |
-| `native_md_kat` | default | `unit/src/crypto/hash/test_smb_crypto` | MD4, MD5 and HMAC-MD5 (crypto/hash/md.h), the legacy digests NTLM needs. |
 | `native_mdns_adaptive` | `PROTOCORE_ENABLE_MDNS_ADAPTIVE=1`, `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_adaptive/test_mdns_adaptive` | Adaptive mDNS beacon scheduling (network_drivers/application/mdns_adaptive). |
 | `native_mdns_service` | `PROTOCORE_ENABLE_MDNS=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/mdns_service/test_mdns_service` | The portable mDNS / DNS-SD responder (network_drivers/application/mdns_service, RFC 6762 / RFC 6763) on the build where PROTOCORE_HAS_VENDOR_MDNS is 0. |
 | `native_melsec` | `PROTOCORE_ENABLE_MELSEC=1` | `unit/src/services/fieldbus/melsec/test_melsec` | Mitsubishi MELSEC MC protocol binary 3E codec (services/fieldbus/melsec). |
 | `native_middleware` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/io/middleware/test_middleware` | test_middleware against the native_stack_http stack. |
-| `native_mldsa_vectors` | `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/crypto/pqc/test_mldsa_vectors` | ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. |
-| `native_mlkem_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_mlkem` | ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. |
 | `native_mms` | `PROTOCORE_ENABLE_MMS=1` | `unit/src/services/energy/mms/test_mms` | IEC 61850 MMS PDU codec (services/energy/mms): the BER confirmed-request/response Read PDUs (invokeID + read service + named ObjectName), build + parse. |
 | `native_mnt` | `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_MNT_RAM_FILES=16` | `unit/src/server/storage/mnt/test_mnt` | Mounted storage (server/storage/mnt) - the backend vtable and its built-in RAM backend, host-tested through that backend (the Arduino FS backend is board-layer and HW-verified). |
 | `native_modbus` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_MODBUS_COILS=256`, `PROTOCORE_MODBUS_DISCRETE_INPUTS=256`, `PROTOCORE_MODBUS_HOLDING_REGS=256`, `PROTOCORE_MODBUS_INPUT_REGS=256`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/test_modbus` | Modbus TCP slave core + RTU framing (services/fieldbus/modbus). |
@@ -315,6 +290,9 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_mqtt_codec` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/mqtt/test_mqtt` | MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1. |
 | `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
 | `native_mqtt_sn_codec` | `PROTOCORE_ENABLE_MQTT_SN=1` | `unit/src/services/iot/mqtt/test_mqtt_sn` | MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_msgpack_wire` | `PROTOCORE_ENABLE_MSGPACK=1` | `unit/src/network_drivers/presentation/codec/msgpack/test_msgpack` | MessagePack codec (network_drivers/presentation/codec/msgpack). |
 | `native_mtconnect` | `PROTOCORE_ENABLE_MTCONNECT=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/services/machine_tool/mtconnect/test_mtconnect` | MTConnect agent response codec (services/machine_tool/mtconnect, ANSI/MTC1.4). |
 | `native_multipart` | default | `unit/src/network_drivers/presentation/codec/multipart/test_multipart` | test_multipart against the native_stack_http stack. |
@@ -356,7 +334,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_pn532` | `PROTOCORE_ENABLE_PN532=1`, `PROTOCORE_PN532_MAX_DATA=8` | `unit/src/server/peripherals/pn532/test_pn532` | PN532 NFC frame codec (server/peripherals/pn532), v5 radio plugin. |
 | `native_power_mgmt` | `PROTOCORE_ENABLE_POWER_MGMT=1`, `PROTOCORE_HAS_VENDOR_PM=1`, `PROTOCORE_HAS_VENDOR_BT=1` | `unit/src/server/core/power_mgmt/test_power_mgmt` | SoC power governor (server/power_mgmt). |
 | `native_powerlink` | `PROTOCORE_ENABLE_POWERLINK=1` | `unit/src/services/fieldbus/powerlink/test_powerlink` | Ethernet POWERLINK basic frame codec (services/fieldbus/powerlink). |
-| `native_pqc` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_sha3`, `unit/src/crypto/hash/test_pqc_mlkem` | Post-quantum hybrid KEX primitives (network_drivers/presentation/pqc). |
 | `native_preempt_queue` | `PROTOCORE_ENABLE_PREEMPT_QUEUE=1`, `PROTOCORE_PQ_DEPTH=4`, `PROTOCORE_PQ_ITEM_SIZE=16`, `PROTOCORE_ENABLE_DMA=1`, `MMGR_ENABLE_DMA=1`, `MMGR_ACCEPT_DEFAULTS=1`, `PROTOCORE_DMA_BUF_SIZE=8`, `PROTOCORE_DMA_CHANNELS=2` | `unit/src/server/core/test_preempt_queue` | Preempting work queue (server/core/preempt_queue), v5 real-time ingest. |
 | `native_presentation` | default | `unit/src/network_drivers/presentation/test_presentation` | test_presentation against the native_stack_l46 stack. |
 | `native_presentation_ws` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/network_drivers/presentation/test_presentation` | test_presentation with WebSocket and SSE in the build. |
@@ -393,15 +370,13 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_relay` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/relay/test_relay` | TCP port-forward / DNAT byte pump (`server/net/relay`): the bidirectional engine that publishes an internal host:port through the server. |
 | `native_relay_listener` | `PROTOCORE_ENABLE_RELAY=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/net/relay/test_relay_listener` | Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. |
 | `native_response_headers` | `PROTOCORE_ENABLE_NTP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `env/application/test_response_headers` | test_response_headers against the native_stack_http stack. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_response_sink` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/io/response/test_response` | The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. |
 | `native_rfc1951` | `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/codec/deflate/test_rfc1951` | The RFC 1951 sec 3.2.5 length and distance tables and the sec 3.2.6 fixed-Huffman construction over them, in codec/deflate/rfc1951.c. |
 | `native_roaming` | `PROTOCORE_ENABLE_ROAMING=1` | `unit/src/network_drivers/datalink/roaming/test_roaming` | Wi-Fi roaming decision layer (network_drivers/network/roaming). |
 | `native_robotics` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_ROBOTICS=1` | `unit/src/services/opcua/models/robotics/test_robotics` | OPC UA for Robotics (OPC 40010-1) MotionDeviceSystem model (services/machine_tool/robotics). |
 | `native_rsa_kat` | default | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. |
-| `native_rsa_kat_hw` | `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_rsa_kat` | RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). |
+| `native_rsn` | default | `unit/src/network_drivers/datalink/rsn/test_rsn` | The key exchange of a WPA2 network (IEEE 802.11 sec 12.7), against the vectors of the standard and of tools/crypto/gen_rsn_vectors.py. |
+| `native_rsn_unwrap` | default | `unit/src/network_drivers/datalink/rsn_unwrap/test_rsn_unwrap` | The AES key unwrap of RFC 3394 with a key of 128 bits. |
 | `native_rtc` | `PROTOCORE_ENABLE_RTC=1` | `unit/src/server/peripherals/rtc/test_rtc` | DS1307/DS3231 RTC conversions (server/peripherals/rtc). |
 | `native_s7comm` | `PROTOCORE_ENABLE_S7COMM=1` | `unit/src/services/fieldbus/s7comm/test_s7comm` | Siemens S7comm PDU codec (services/fieldbus/s7comm). |
 | `native_safety_scl` | `PROTOCORE_ENABLE_SAFETY_SCL=1` | `unit/src/services/machine_tool/safety_scl/test_safety_scl` | IEC 61784-3 black-channel Safety Communication Layer primitives (services/machine_tool/safety_scl): the monitoring-counter state machine, the receive watchdog, and the fail-safe latch the four safety ... |
@@ -418,30 +393,16 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
 | `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
-| `native_sha256_kat` | default | `unit/src/crypto/hash/test_digest_vectors` | SHA-256 (crypto/hash/sha256.h) against the RFC 6234 sec 8.5 SHA256 known-answer vectors. |
-| `native_sha256_kat_hw` | `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_digest_vectors` | The RFC 6234 SHA-256 vectors a second time with the accelerator arm selected, answered by the host SHA HAL so both arms run natively. |
-| `native_sha384_kat` | `PROTOCORE_ENABLE_SHA384=1` | `unit/src/crypto/hash/test_sha384` | SHA-384 (crypto/hash/sha384.h) against the RFC 6234 sec 8.5 SHA384 known-answer vectors. |
-| `native_sha384_kat_hw` | `PROTOCORE_ENABLE_SHA384=1`, `PROTOCORE_HAS_HW_SHA=1` | `unit/src/crypto/hash/test_sha384` | The same SHA-384 vectors over the accelerator arm: PROTOCORE_HAS_HW_SHA=1 routes the block compression through protocore_sha_hw_block, which the host SHA HAL answers. |
-| `native_sha3_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/hash/test_pqc_sha3` | Keccak-f[1600] (crypto/hash/sha3.h) against the NIST CAVP FIPS 202 byte-oriented known-answer vectors. |
 | `native_sht3x` | `PROTOCORE_ENABLE_SHT3X=1` | `unit/src/server/peripherals/sht3x/test_sht3x` | Sensirion SHT3x temperature/humidity codec (server/peripherals/sht3x). |
 | `native_sigfox_at` | `PROTOCORE_ENABLE_SIGFOX=1` | `unit/src/services/radio/sigfox/test_sigfox` | Sigfox modem AT-command codec (services/radio/sigfox/sigfox.c). |
 | `native_signaling` | default | `unit/src/server/signaling/test_signaling` | Application-layer signals (`server/signaling`): the state bucket. |
 | `native_simatic` | `PROTOCORE_ENABLE_SIMATIC=1` | `unit/src/services/fieldbus/simatic/test_simatic` | Siemens SIMATIC serial (services/fieldbus/simatic). |
 | `native_sleep_sched` | `PROTOCORE_ENABLE_SLEEP_SCHED=1` | `unit/src/server/core/sleep_sched/test_sleep_sched` | Dynamic sleep-cycle scheduler (server/sleep_sched): the wrap-safe idle->sleep-window decision core with a ramp that doubles up to a ceiling. |
-| `native_slhdsa_sha2_128f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=1u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_sha2_128s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=0u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_sha2_192f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=3u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_sha2_192s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=2u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_sha2_256f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=5u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_sha2_256s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=4u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHA2-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_shake_128f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=7u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_shake_128s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=6u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_shake_192f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=9u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_shake_192s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=8u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_shake_256f` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=11u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_slhdsa_shake_256s` | `PROTOCORE_ENABLE_SLHDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1`, `PROTOCORE_TEST_SLHDSA_SET=10u` | `unit/src/crypto/pqc/test_slhdsa_vectors` | SLH-DSA-SHAKE-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. |
-| `native_smb` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_smb2`, `unit/src/crypto/hash/test_smb_crypto`, `unit/src/network_drivers/application/smb/test_ntlm`, `unit/src/network_drivers/application/smb/test_ntlmssp`, `unit/src/network_drivers/application/smb/test_spnego`, `unit/src/network_drivers/application/smb/smb_client/test_smb_client` | SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP). |
+| `native_smb` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_smb2`, `unit/src/network_drivers/application/smb/test_ntlm`, `unit/src/network_drivers/application/smb/test_ntlmssp`, `unit/src/network_drivers/application/smb/test_spnego`, `unit/src/network_drivers/application/smb/smb_client/test_smb_client` | SMB2 client (network_drivers/application/smb, MS-SMB2 / MS-NLMP). |
 | `native_smb2_wire` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_smb2` | SMB2 client wire codec (network_drivers/application/smb/smb2, MS-SMB2). |
 | `native_smb_pentest` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_pentest` | Adversarial harness for the SMB-family parsers that consume untrusted bytes (network_drivers/application/smb: smb2, ntlmssp, spnego) and the bounded string core under them (mmgr/protostr). |
 | `native_smbus` | `PROTOCORE_ENABLE_SMBUS=1` | `unit/src/server/peripherals/test_smbus` | SMBus 3.1 Packet Error Code (server/peripherals/smbus). |
@@ -453,10 +414,8 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_snmp_trap` | `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_ENABLE_SNMP_TRAP=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/snmp/test_snmp_trap` |  |
 | `native_snmp_v3` | `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_ENABLE_SNMP_V3=1`, `PROTOCORE_ENABLE_SNMP_TRAP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/snmp/snmp_v3/test_snmp_v3` | SNMPv3 USM layer: auth (HMAC-SHA-256), privacy (AES-128-CFB), engine discovery, timeliness. |
 | `native_snp` | `PROTOCORE_ENABLE_SNP=1` | `unit/src/services/fieldbus/snp/test_snp` | GE Fanuc SNP serial frame codec (services/fieldbus/snp). |
-| `native_sntrup761_kat` | `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/crypto/pqc/test_pqc_sntrup761` | `Streamlined NTRU Prime` sntrup761 (crypto/pqc/sntrup761.h). |
 | `native_sockpool` | `PROTOCORE_ENABLE_SOCKPOOL=1` | `unit/src/server/net/sockpool/test_sockpool` | Dynamic socket reuse (server/net/sockpool). |
 | `native_southbound` | `PROTOCORE_ENABLE_SOUTHBOUND=1` | `unit/src/services/southbound/southbound/test_southbound` | Southbound protocol-driver framework (services/southbound). |
-| `native_sp800_vectors` | `PROTOCORE_ENABLE_AESCCM=1` | `unit/src/crypto/test_sp800_vectors` | AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors. |
 | `native_spa_router` | `PROTOCORE_ENABLE_SPA_ROUTER=1` | `unit/src/server/web/spa_router/test_spa_router` | Single-page-app route decision (server/web/spa_router): the serve-file / serve-shell / passthrough decision from a request path (extension test + API prefix). |
 | `native_sparkplug` | `PROTOCORE_ENABLE_SPARKPLUG=1`, `PROTOCORE_ENABLE_PROTOBUF=1` | `unit/src/services/iot/sparkplug/test_sparkplug` | Sparkplug B codec (services/iot/sparkplug): the topic builder + the Metric / Payload protobuf serializers (over the protobuf codec). |
 | `native_spnego` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_spnego` | SPNEGO DER wrapping of the NTLMSSP tokens (network_drivers/application/smb/spnego). |
@@ -469,10 +428,7 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_ssh_client_server_zlib` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/client/test_client_server` | The SSH client role against the SSH server role in one process, with the compression of RFC 4253 sec 6.2 in the build. |
 | `native_ssh_comp` | `MAX_SSH_CONNS=2`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_comp` | SSH compression with the full SSH stack built with PROTOCORE_ENABLE_SSH_ZLIB=1. |
 | `native_ssh_conn` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | SSH wired through the real transport/session layers (PROTO_SSH byte-pump) |
-| `native_ssh_ecdsa` | default | `unit/src/crypto/asymmetric/test_ssh_ecdsa` | ECDSA P-256 for ecdsa-sha2-nistp256 (RFC 5656) host-tested on the software path. |
-| `native_ssh_ecdsa_hw` | `PROTOCORE_HAS_HW_ECC=1`, `PROTOCORE_RSA_MODMUL_HW=1` | `unit/src/crypto/asymmetric/test_ssh_ecdsa` | RFC 6979 and RFC 5903 a second time with the accelerated curve backend selected (PROTOCORE_HAS_HW_ECC + the MODMULT field layer). |
-| `native_ssh_flow` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_HAS_HW_BIGNUM=1`, `PROTOCORE_RSA_MODMUL_HW=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 5.2 channel window (ssh/connection/connection.c). |
-| `native_ssh_flow_sw` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_HAS_HW_BIGNUM=0`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | native_ssh_flow's suite against the software bignum. |
+| `native_ssh_flow` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 5.2 channel window (ssh/connection/connection.c). |
 | `native_ssh_forward` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/connection/test_connection` | The RFC 4254 sec 7 remote-forward owner (ssh/connection/connection.c, ssh -R). |
 | `native_ssh_hardened` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_ALLOW_PASSWORD=0`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/auth/test_publickey_only` | SSH built with password auth disabled (publickey-only hardening) |
 | `native_ssh_inflate` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_inflate_golden` | SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet Z_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. |
@@ -484,7 +440,7 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_ssh_random_fault` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_random_fault` | The SSH transport with a random source that fails. |
 | `native_ssh_recv` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol (RFC 4253 sec 6, sec 6.1, sec 6.4; RFC 5647 sec 7) in each cipher and MAC mode. |
 | `native_ssh_recv_zlib` | `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_SSH_SCP=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_recv` | The receive side of the SSH binary packet protocol in each cipher and MAC mode (RFC 4253 sec 6, sec 6.4). |
-| `native_ssh_rsa` | default | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
+| `native_ssh_rsa` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa` | The RSA host key of SSH (ssh_rsa.h) over the host NVS table. |
 | `native_ssh_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/network_drivers/presentation/ssh/server/test_server` | The SSH server that listens, with the port forward: the handlers, and the listeners of a binding (RFC 4254 sec 7.1). |
 | `native_ssh_sftp` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MNT=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP protocol v3 wire codec (network_drivers/application/sftp). |
 | `native_ssh_transport_refusals` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_CLIENT=1`, `PROTOCORE_SSH_MAX_CHANNELS=4`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `MAX_SSH_CONNS=2`, `PROTOCORE_SSH_PORT_FORWARD=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_SSH_ZLIB=1`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1` | `unit/src/network_drivers/presentation/ssh/transport/test_transport_refusals` | The input that the SSH transport refuses. |
@@ -496,9 +452,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_storage_sqlite` | `PROTOCORE_ENABLE_SQLITE=1` | `unit/src/services/storage/sqlite/test_sqlite` | SQLite3 on-disk file-format reader/writer (services/storage/sqlite). |
 | `native_sunspec` | `PROTOCORE_ENABLE_SUNSPEC=1` | `unit/src/services/energy/sunspec/test_sunspec` | SunSpec Modbus model codec (services/energy/sunspec). |
 | `native_syslog` | `PROTOCORE_ENABLE_SYSLOG=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/syslog/test_syslog` | Syslog client (RFC 5424) line formatter. |
-
-| Environment | Feature flag(s) | Test suite(s) | Purpose |
-| :--- | :--- | :--- | :--- |
 | `native_system_control` | `PROTOCORE_ENABLE_CONTROL=1` | `unit/src/services/system/control/test_control` | PID control law (services/system/control). |
 | `native_system_esp` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_esp` | ESP packet transform with AES-256-GCM (services/system/esp). |
 | `native_system_ipsec_db` | `PROTOCORE_ENABLE_IKEV2=1` | `unit/src/services/system/esp/test_ipsec_db` | IPsec SPD + SAD (services/system/esp/ipsec_db). |
@@ -525,7 +478,7 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_tls_record` | `PROTOCORE_ENABLE_TLS=1` | `unit/src/network_drivers/tls/record/test_tls_record` | TLS 1.3 stream record layer (network_drivers/tls/record, RFC 8446 sec 5). |
 | `native_tls_resumption` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_resumption` | TLS 1.3 session resumption (RFC 8446 sec 2.2, 4.2.11, 4.6.1) in the stream handshake driver (network_drivers/tls/handshake): the test drives a client and a server against each other. |
 | `native_tls_seam` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TCP=1`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `MAX_TLS_CONNS=2` | `unit/src/network_drivers/tls/test_tls_seam` | The connection-indexed TLS surface (network_drivers/tls/tls.c). |
-| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_ENABLE_MLDSA=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
+| `native_tpm` | `PROTOCORE_ENABLE_TPM=1`, `PROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1` | `unit/src/server/peripherals/tpm/test_tpm` | TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). |
 | `native_trace_capture` | `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_TC_MAX_WINDOW_SAMPLES=32` | `unit/src/server/signaling/test_trace_capture` | Pre/post-trigger sample-window assembler (`server/signaling/trace_capture`), v5 high-rate acquisition. |
 | `native_transport` | default | `unit/src/network_drivers/presentation/ssh/transport/transport/test_transport` | test_transport against the native_stack_l46 stack. |
 | `native_tsan` | `g`, `O1`, `fsanitize=thread`, `pthread` | `env/transport/test_concurrency` | Same harness under ThreadSanitizer. |
@@ -543,6 +496,9 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
+
+| Environment | Feature flag(s) | Test suite(s) | Purpose |
+| :--- | :--- | :--- | :--- |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
 | `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE) |
 | `native_webdav_wire` | `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1` | `unit/src/network_drivers/application/webdav/test_webdav` | WebDAV wire core (network_drivers/application/webdav, RFC 4918). |
@@ -556,7 +512,6 @@ The native test matrix has **463 environments**, one for each feature. [`harness
 | `native_ws_client_session` | `PROTOCORE_ENABLE_WS_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | - | WebSocket client with a net stack: the connection arm and its three rings, which the codec env compiles away |
 | `native_ws_deflate` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/http/websocket/test_websocket` | WebSocket permessage-deflate (RFC 7692) inbound path wired through the real WS stack. |
 | `native_wycheproof_kat` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/crypto/mac/test_crypto_kat` | Data-driven external known-answer tests for the shared crypto primitives. |
-| `native_wycheproof_kat_hw` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_HAS_HW_SHA=1`, `PROTOCORE_HAS_HW_AES=1`, `PROTOCORE_HAS_HW_AESGCM=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/ports/host/test_host_sha_hal`, `unit/ports/host/test_host_aes_hal`, `unit/src/crypto/mac/test_crypto_kat`, `unit/ports/host/test_host_hw_reg` | The crypto KATs a second time with the accelerator arms selected, answered by the host HALs so both arms run natively. |
 | `native_x509` | `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509` | RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509). |
 | `native_x509_verify` | `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509_verify` | RFC 5280 sec 6.1 path validation (crypto/x509_verify). |
 | `native_xmpp` | `PROTOCORE_ENABLE_XMPP=1` | `unit/src/services/iot/xmpp/test_xmpp` | XMPP stanza codec (services/iot/xmpp, RFC 6120): XML-escaped stream/message/presence/iq builders and the stanza-name + attribute readers. |
@@ -795,7 +750,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7356 test cases**, in **399** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7117 test cases**, in **375** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -1726,72 +1681,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert false (Ads1115V.ok)`
       * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_bus_host_log_len);`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_aes_block (7 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips197_c1_aes128</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips197_c3_aes256</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips197_a1_key_schedule</b> &mdash; <i>w0..w3 are the key itself, big-endian per word.</i></summary>
-
-    * **Objective**: w0..w3 are the key itself, big-endian per word.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x2b7e1516u, rk[0]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0x28aed2a6u, rk[1]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0xabf71588u, rk[2]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0x09cf4f3cu, rk[3]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0xd014f9a8u, rk[40]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0xc9ee2589u, rk[41]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0xe13f0cc8u, rk[42]);`
-      * `TEST_ASSERT_EQUAL_HEX32(0xb6630ca6u, rk[43]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_in_and_out_may_alias</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_schedule_is_a_function_of_the_key</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(a, b, 44);`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (c), .bytes = (sizeof(a)))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_inline_and_namespace_agree</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(rk_inline, rk_ns, 44);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(via_inline, via_ns, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_null_operands_are_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (aes_block_ok)`
-      * `Assert false (aes_block_ok)`
-      * `TEST_ASSERT_EQUAL_HEX8(0x5A, out[i]);`
   </details>
 
 </details>
@@ -4091,120 +3980,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_bignum_group14 (11 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_group14_prime_and_generator_match_rfc3526</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (BN_BYTES, (unsigned)unhex(RFC3526_GROUP14_P, want))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, got[i]);`
-      * `TEST_ASSERT_EQUAL_HEX8(0x02, got[BN_BYTES - 1u]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_from_bytes_and_to_bytes_are_inverses</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, BN_BYTES, KAT_GROUP14[i].comment);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_from_bytes_handles_a_short_and_a_long_source</b></summary>
-
-    * **Assertions**:
-      * `Assert true (BignumV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, got[i]);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(four, got + BN_BYTES - 4u, 4);`
-      * `Assert true (BignumV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8(0x5A, got[i]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_cmp_orders_two_values_and_cmp_raw_spans_the_stated_limbs</b> &mdash; <i>over one limb the two agree, because they differ only above it</i></summary>
-
-    * **Objective**: over one limb the two agree, because they differ only above it
-    * **Assertions**:
-      * `Assert true (BignumV.ok)`
-      * `Assert equal int (-1, BignumV.sign)`
-      * `Assert equal int (1, BignumV.sign)`
-      * `Assert equal int (0, BignumV.sign)`
-      * `Assert equal int (-1, BignumV.sign)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_is_zero_finds_every_limb_zero</b> &mdash; <i>one bit anywhere in the width is enough to make it non-zero</i></summary>
-
-    * **Objective**: one bit anywhere in the width is enough to make it non-zero
-    * **Assertions**:
-      * `Assert true (BignumV.ok)`
-      * `Assert true (BignumV.zero)`
-      * `Assert true (BignumV.ok)`
-      * `Assert false (BignumV.zero)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_dh_validate_accepts_only_values_strictly_between_one_and_p_minus_one</b></summary>
-
-    * **Assertions**:
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert true (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert true (BignumV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_expmod_group14_matches_the_vectors</b></summary>
-
-    * **Assertions**:
-      * `Assert true message (BignumV.ok, v->comment)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, BN_BYTES, v->comment);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_expmod_group14_of_the_inverse_of_r</b></summary>
-
-    * **Assertions**:
-      * `Assert true (BignumV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);`
-      * `Assert true (BignumV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, BN_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_two_diffie_hellman_halves_agree</b></summary>
-
-    * **Assertions**:
-      * `Assert greater or equal uint (2u, (unsigned)n)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(a, b, BN_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_every_entry_refuses_a_null_operand</b></summary>
-
-    * **Assertions**:
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-      * `Assert false (BignumV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_vector_table_is_populated</b></summary>
-
-    * **Assertions**:
-      * `Assert greater than uint (0u, (unsigned)ROWS(KAT_GROUP14))`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_binary_asset_blobs (6 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -5945,6 +5720,44 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert true (CclinkV.ok)`
       * `Assert true (CclinkV.ok)`
       * `Assert false (CclinkV.ok)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_channel_switch (4 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_count_of_ten_is_no_move</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_channel_switch_due(SWITCH))`
+      * `Assert false (protocore_channel_switch_due(EXTENDED))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_last_counts_are_a_move</b> &mdash; <i>Explicit casts: the loop holds the count below 256</i></summary>
+
+    * **Objective**: Explicit casts: the loop holds the count below 256
+    * **Assertions**:
+      * `Assert equal (count <= 2u, protocore_channel_switch_due(announcement))`
+      * `Assert equal (count <= 2u, protocore_channel_switch_due(extended))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_element_with_no_count_is_no_move</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_channel_switch_due(SWITCH))`
+      * `Assert false (protocore_channel_switch_due(EXTENDED))`
+      * `Assert false (protocore_channel_switch_due(EMPTY))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_another_element_is_no_move</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_channel_switch_due(RATES))`
   </details>
 
 </details>
@@ -7699,6 +7512,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_aes256_key_expand_kat</b></summary>
 
     * **Assertions**:
+      * `Assert true (aes.key(aes_work, key, sizeof(key)))`
       * `Assert equal memory (expect_ct, ct, 16)`
   </details>
 
@@ -10472,7 +10286,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_crypto_kat (19 tests)</b></summary>
+<summary><b>test_crypto_kat (13 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_hmac_sha256</b></summary>
@@ -10510,6 +10324,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert equal uint message (32u, (unsigned)unhex(v->shared, want), v->shared)`
+      * `Assert equal message (some, x25519.shared(g_work, priv, pub, got), v->shared)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 32, v->shared);`
   </details>
 
@@ -10532,6 +10347,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_hkdf_extract</b></summary>
 
     * **Assertions**:
+      * `Assert true (hkdf.extract(g_work, IDEMIP_SHA256_LEN, slen ? salt : NULL, slen, ikm, ilen, got))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 32, v->prk);`
   </details>
 
@@ -10540,6 +10356,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->okm);`
+      * `Assert true (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, ilen ? info : NULL, ilen, got, wlen))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, wlen, v->okm);`
   </details>
 
@@ -10547,14 +10364,18 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_hkdf_expand_length_bound</b></summary>
 
     * **Assertions**:
+      * `Assert true (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32))`
       * `Assert not equal (0xAA, out[0])`
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, out[i]);`
+      * `Assert false (hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32 + 1))`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, out, sizeof(out));`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_chacha20_block</b></summary>
 
     * **Assertions**:
+      * `Assert true (chacha20.key(g_work, key, nonce, sizeof(nonce)))`
+      * `Assert true (chacha20.crypt(g_work, v->counter, got, got, sizeof(got)))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 64, v->keystream);`
   </details>
 
@@ -10562,58 +10383,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_poly1305</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 16, v->tag);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_poly1305_whole_blocks</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, sizeof(want));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_poly1305_in_parts_gives_the_tag_of_the_whole</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Poly1305.mac(s_poly, key, s_msg, len, whole))`
-      * `Assert equal memory (whole, parts, sizeof(whole))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_poly1305_refuses_a_null_key_or_tag</b></summary>
-
-    * **Assertions**:
-      * `Assert false (Poly1305.mac(g_work, NULL, msg, sizeof(msg), got))`
-      * `Assert false (Poly1305.mac(g_work, key, msg, sizeof(msg), NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_hmac_sha256_refuses_a_null_output</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacSha256.final(g_work, NULL))`
-      * `Assert false (HmacSha256.mac(g_work, key, sizeof(key), msg, sizeof(msg), NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_ghash_refuses_a_null_operand</b></summary>
-
-    * **Assertions**:
-      * `Assert false (GhashV.ok)`
-      * `Assert false (GhashV.ok)`
-      * `Assert false (GhashV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_wiped_gcm_context_keeps_no_key_material</b> &mdash; <i>Key it and seal once.</i></summary>
-
-    * **Objective**: Key it and seal once.
-    * **Assertions**:
-      * `Assert true (Aes128GcmV.ok)`
-      * `Assert false message (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&g_gcm_ws[i]), .other = (KEY)`
-      * `TEST_ASSERT_FALSE_MESSAGE(`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, poly1305.finish(g_work), 16, v->tag);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -10786,73 +10556,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert true (CsrfV.valid)`
       * `Assert false (CsrfV.valid)`
       * `Assert true (CsrfV.valid)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_ct_eq (8 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_identical_buffers_are_equal</b></summary>
-
-    * **Assertions**:
-      * `Assert true (eq(A, b, sizeof(A)))`
-      * `Assert true (CtEqV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_difference_at_every_position_is_caught</b></summary>
-
-    * **Assertions**:
-      * `Assert false message (eq(a, b, sizeof(a)), "a one-bit change was not caught")`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_difference_in_the_last_byte</b></summary>
-
-    * **Assertions**:
-      * `Assert false (eq(a, b, sizeof(a)))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_embedded_zero_bytes_do_not_terminate_the_compare</b></summary>
-
-    * **Assertions**:
-      * `Assert false (eq(a, b, sizeof(a)))`
-      * `Assert true (eq(a, b, sizeof(a)))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_zero_length_is_equal</b></summary>
-
-    * **Assertions**:
-      * `Assert true (eq(A, B, 0))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_same_pointer_is_equal</b></summary>
-
-    * **Assertions**:
-      * `Assert true (eq(A, A, sizeof(A)))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_null_operands_are_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (CtEqV.ok)`
-      * `Assert false (CtEqV.equal)`
-      * `Assert false (CtEqV.ok)`
-      * `Assert false (CtEqV.equal)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_inline_and_namespace_agree</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (protocore_ct_eq(a, b, sizeof(a)) ? 1 : 0, eq(a, b, sizeof(a)) ? 1 : 0)`
-      * `Assert equal int (protocore_ct_eq(a, b, sizeof(a)) ? 1 : 0, eq(a, b, sizeof(a)) ? 1 : 0)`
   </details>
 
 </details>
@@ -12937,84 +12640,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert false (answer_has("nonce="))`
       * `Assert false (g_called)`
       * `Assert true (answer_has(" 401 "))`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_digest_vectors (9 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6234_published_vectors</b> &mdash; <i>TEST4 is 64 octets and is fed 10 times: 640 octets, an exact multiple of the 512-bit block.</i></summary>
-
-    * **Objective**: TEST4 is 64 octets and is fed 10 times: 640 octets, an exact multiple of the 512-bit block.
-    * **Assertions**:
-      * `Assert equal string ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", got)`
-      * `Assert equal string ("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", got)`
-      * `Assert equal string ("594847328451bdfa85056225462cc1d867d877fb388df0ce35f25ab5562bfbb5", got)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6234_one_million_a</b></summary>
-
-    * **Assertions**:
-      * `Assert equal string ("cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0", got)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_empty_message</b></summary>
-
-    * **Assertions**:
-      * `Assert equal string ("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", got)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_chunk_boundaries_do_not_change_the_digest</b></summary>
-
-    * **Assertions**:
-      * `Assert equal string message ("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", got, MSG)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_empty_update_is_a_no_op</b></summary>
-
-    * **Assertions**:
-      * `Assert equal string ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", got)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_final_leaves_the_context_running</b> &mdash; <i>Reading it twice in a row must give the same answer.</i></summary>
-
-    * **Objective**: Reading it twice in a row must give the same answer.
-    * **Assertions**:
-      * `Assert equal string ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", got)`
-      * `Assert equal string ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", got)`
-      * `Assert equal string ("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", got)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_one_shot_matches_streaming</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(one, streamed, PROTOCORE_SHA256_DIGEST_LEN);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_distinct_messages_hash_differently</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_block_length_constants</b> &mdash; <i>64 octets of TEST4 is one whole block; its digest must differ from the 63-octet prefix.</i></summary>
-
-    * **Objective**: 64 octets of TEST4 is one whole block; its digest must differ from the 63-octet prefix.
-    * **Assertions**:
-      * `Assert equal uint (64u, (unsigned)PROTOCORE_SHA256_BLOCK_LEN)`
-      * `Assert equal uint (32u, (unsigned)PROTOCORE_SHA256_DIGEST_LEN)`
-      * `TEST_ASSERT_TRUE(`
   </details>
 
 </details>
@@ -16155,7 +15780,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_cookie_empty_payload_roundtrip</b></summary>
 
     * **Assertions**:
-      * `TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + PROTOCORE_HMAC_SHA256_LEN, n);`
+      * `TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + IDEMIP_SHA256_LEN, n);`
       * `Assert true (dtls_handshake_ok)`
       * `TEST_ASSERT_EQUAL_size_t(0, plen);`
       * `TEST_ASSERT_EQUAL_UINT8(0xEE, payload[0]);`
@@ -16509,37 +16134,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert equal uint (0u, Tls13MsgV.n)`
       * `Assert equal uint (0u, Tls13MsgV.n)`
       * `Assert equal uint (0u, tls13_rpk_n)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_ecdsa_nonce (3 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_candidate_out_of_the_range_is_passed_over</b></summary>
-
-    * **Assertions**:
-      * `Assert true (sign_x(s_one, sig))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, sig, sizeof(sig));`
-      * `Assert equal uint (NONCE_SETUP_CALLS + 2u * NONCE_ROUND_CALLS + 1u, s_calls)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_candidate_with_an_s_of_zero_is_passed_over</b></summary>
-
-    * **Assertions**:
-      * `Assert true (sign_x(priv, sig))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, sig, sizeof(sig));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_no_valid_candidate_gives_no_signature</b></summary>
-
-    * **Assertions**:
-      * `Assert false (sign_x(s_one, sig))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(none, sig, sizeof(sig));`
-      * `Assert equal uint (NONCE_SETUP_CALLS + NONCE_TRIES * NONCE_ROUND_CALLS, s_calls)`
   </details>
 
 </details>
@@ -18634,109 +18228,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_entropy_source (9 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_method_against_table_2</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT16(410u, binomial_cutoff(0.5, 20.0));`
-      * `TEST_ASSERT_EQUAL_UINT16(311u, binomial_cutoff(1.0, 20.0));`
-      * `TEST_ASSERT_EQUAL_UINT16(177u, binomial_cutoff(2.0, 20.0));`
-      * `TEST_ASSERT_EQUAL_UINT16(62u, binomial_cutoff(4.0, 20.0));`
-      * `TEST_ASSERT_EQUAL_UINT16(13u, binomial_cutoff(8.0, 20.0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_apt_cutoffs</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT16_MESSAGE(binomial_cutoff((double)eighths / 8.0, 40.0),`
-      * `TEST_ASSERT_EQUAL_UINT16(0u, EntropySource.apt_cutoff(0u));`
-      * `TEST_ASSERT_EQUAL_UINT16(0u, EntropySource.apt_cutoff(65u));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rct_cutoff</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(1u + (uint32_t)ceil(40.0 / ((double)PROTOCORE_NOISE_SOURCE_MIN_ENTROPY / 8.0)),`
-      * `TEST_ASSERT_EQUAL_UINT32(6u, PROTOCORE_ENTROPY_RCT_CUTOFF);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_startup_before_first_output</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_UNTESTED, EntropySource.state());`
-      * `Assert true (EntropySource.get(g_out, 384u))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_READY, EntropySource.state());`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_STARTUP_SAMPLES + PROTOCORE_ENTROPY_SAMPLES(384u),`
-      * `Assert true (EntropySource.get(g_out, 256u))`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_STARTUP_SAMPLES + PROTOCORE_ENTROPY_SAMPLES(384u) +`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_bad_requests</b></summary>
-
-    * **Assertions**:
-      * `Assert false (EntropySource.get(g_out, 0u))`
-      * `Assert false (EntropySource.get(g_out, PROTOCORE_ENTROPY_BITS_MAX + 1u))`
-      * `Assert false (EntropySource.get(NULL, 256u))`
-      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_noise_samples());`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_stuck_source</b></summary>
-
-    * **Assertions**:
-      * `Assert false (EntropySource.get(g_out, 384u))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_zero, g_out, PROTOCORE_ENTROPY_SAMPLES(384u));`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_FAILED, EntropySource.state());`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
-      * `Assert false (EntropySource.get(g_out, 256u))`
-      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_noise_samples());`
-      * `Assert true (EntropySource.test())`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_READY, EntropySource.state());`
-      * `Assert true (EntropySource.get(g_out, 256u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_biased_source</b></summary>
-
-    * **Assertions**:
-      * `Assert false (EntropySource.test())`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_FAILED, EntropySource.state());`
-      * `TEST_ASSERT_LESS_THAN_UINT32(PROTOCORE_ENTROPY_APT_WINDOW, protocore_host_noise_samples());`
-      * `Assert false (EntropySource.get(g_out, 256u))`
-      * `Assert true (EntropySource.test())`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_silent_source</b></summary>
-
-    * **Assertions**:
-      * `Assert false (EntropySource.get(g_out, 256u))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_zero, g_out, PROTOCORE_ENTROPY_SAMPLES(256u));`
-      * `Assert false (EntropySource.test())`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_ENTROPY_UNTESTED, EntropySource.state());`
-      * `Assert true (EntropySource.get(g_out, 256u))`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_STARTUP_SAMPLES + PROTOCORE_ENTROPY_SAMPLES(256u),`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_largest_request</b></summary>
-
-    * **Assertions**:
-      * `Assert true (EntropySource.get(s_large, PROTOCORE_ENTROPY_BITS_MAX))`
-      * `TEST_ASSERT_EQUAL_UINT32(sizeof(s_large), protocore_host_noise_samples());`
-      * `Assert true (EntropySource.get(g_out, 256u))`
-      * `TEST_ASSERT_NOT_EQUAL(`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_esp (15 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -18908,6 +18399,93 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert null (out)`
       * `Assert true (reopened)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(PAYLOAD, out, sizeof(PAYLOAD));`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_esp_format_words (11 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_words_of_32_bits_stay_in_order</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 5);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wide_value_skips_the_odd_register</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 4);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wide_value_at_an_even_register_stays</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 4);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wide_value_after_an_int_starts_at_an_even_entry</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 5);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_wide_size_and_each_double_takes_two_words</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY_MESSAGE(expected, s_aligned, 3, formats[index]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_other_size_takes_one_word</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY_MESSAGE(expected, s_aligned, 3, formats[index]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_star_takes_one_word_for_the_width_and_one_for_the_precision</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 5);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_percent_sign_takes_no_word</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, 2);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_format_with_no_conversion_copies_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32_ARRAY(expected, s_aligned, PROTOCORE_ESP_ALIGNED_WORDS);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_argument_past_the_last_word_stays_zero</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(14u, s_aligned[13]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_aligned[14]);`
+      * `TEST_ASSERT_EQUAL_UINT32(14u, s_aligned[13]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_aligned[14]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wide_value_with_one_word_left_is_not_copied</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT32(13u, s_aligned[12]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_aligned[14]);`
+      * `TEST_ASSERT_EQUAL_UINT32(0u, s_aligned[15]);`
   </details>
 
 </details>
@@ -20278,111 +19856,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_fe25519 (9 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_d_times_121666_plus_121665_is_zero</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(product, zero))`
-      * `Assert equal int (-1, neq(d, zero))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_square_of_the_root_of_minus_one_is_minus_one</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(square, minus))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_inverse_of_d_times_d_is_one</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(product, one))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_pow2523_keeps_minus_one_and_the_root_of_minus_one</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(power, minus))`
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(power, root))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_encoding_is_canonical_and_ignores_bit_255</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, out, sizeof(out));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, out, sizeof(out));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(D_BYTES, out, sizeof(out));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_parity_is_the_low_bit_of_the_encoding</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (1, Fe25519V.parity)`
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, Fe25519V.parity)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_conditional_swap_exchanges_only_on_one</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(d, d_copy))`
-      * `Assert true (Fe25519V.ok)`
-      * `Assert equal int (0, neq(root, d_copy))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_one_reduction_takes_p_away</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Fe25519V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(zero, element, 8);`
-      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(five, element, 8);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_each_entry_refuses_a_null_operand</b></summary>
-
-    * **Assertions**:
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert equal int (0, Fe25519V.parity)`
-      * `Assert false (Fe25519V.ok)`
-      * `Assert equal int (-1, Fe25519V.neq)`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_file_serving (37 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -20852,115 +20325,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
       * `TEST_ASSERT_EQUAL_size_t(0u, FinsV.n);`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_fips180_vectors (18 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha1_empty_message</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha1_rfc6234_test1</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha1_rfc6234_test2</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha1_rfc6234_test3_one_million_a</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha1_rfc6234_test4</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_empty_message</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_rfc6234_test1</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_rfc6234_test2</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_rfc6234_test3_one_million_a</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_rfc6234_test4</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_rfc6234_streaming_parts</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Sha512.init(g_sha512_work))`
-      * `Assert true (Sha512.update(g_sha512_work, as, 1000u))`
-      * `Assert true (Sha512.final(g_sha512_work, digest))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHA512_TEST3, digest, sizeof(digest));`
-      * `Assert true (Sha512.init(g_sha512_work))`
-      * `Assert true (Sha512.update(g_sha512_work, (const uint8_t *)TEST4_PART, 64u))`
-      * `Assert true (Sha512.final(g_sha512_work, digest))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SHA512_TEST4, digest, sizeof(digest));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha224_fips180_vectors</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha224_streaming_parts</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_224_fips180_vectors</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_224_streaming_parts</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_256_fips180_vectors</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_256_streaming_parts</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_variant_digests_are_not_truncations</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Sha512.hash(g_sha512_work, (const uint8_t *)TEST1, 3u, full))`
-      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = full, .other = SHA512_256_TEST1, .bytes = 32u))`
-      * `Assert true (Sha256.hash(g_sha256_work, (const uint8_t *)TEST1, 3u, full))`
-      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = full, .other = SHA224_TEST1, .bytes = 28u))`
   </details>
 
 </details>
@@ -26683,311 +26047,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_hkdf_sha384 (7 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_extract</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint message (PROTOCORE_HKDF_SHA384_HASH_LEN, (unsigned)unhex(v->prk, want), v->prk)`
-      * `Assert true (HkdfSha384V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, PROTOCORE_HKDF_SHA384_HASH_LEN, v->prk);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_expand</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->okm);`
-      * `Assert true (HkdfSha384V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, wlen, v->okm);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_expand_label</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->out);`
-      * `Assert true (HkdfSha384V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, wlen, v->out);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_two_label_forms_agree_on_an_empty_context</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(plain, with_ctx, sizeof(plain));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_label_and_prefix_are_bound_in</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (c), .bytes = (sizeof(a)))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_expand_cap_is_at_the_sha384_block</b> &mdash; <i>One octet past the cap: refused, and the buffer is left zeroed and not half-filled.</i></summary>
-
-    * **Objective**: One octet past the cap: refused, and the buffer is left zeroed and not half-filled.
-    * **Assertions**:
-      * `Assert equal uint (48u, (unsigned)PROTOCORE_HKDF_SHA384_HASH_LEN)`
-      * `Assert false (HkdfSha384V.ok)`
-      * `TEST_ASSERT_EQUAL_UINT8(0u, out[i]);`
-      * `Assert true (HkdfSha384V.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_null_operands_are_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HkdfSha384V.ok)`
-      * `Assert false (HkdfSha384V.ok)`
-      * `Assert false (HkdfSha384V.ok)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_hmac_drbg_error (2 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_failed_known_answer_test_stops_the_generator</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacDrbg.draw(g_work, g_out, sizeof(g_out)))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_ERROR, HmacDrbg.state(g_work));`
-      * `Assert false (HmacDrbg.self_test(g_work))`
-      * `TEST_ASSERT_FALSE(`
-      * `Assert false (HmacDrbg.draw(g_work, g_out, 1u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_error_ends_a_state_with_a_seed</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_TRUE(`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_SEEDED, HmacDrbg.state(g_work));`
-      * `Assert false (HmacDrbg.self_test(g_work))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_ERROR, HmacDrbg.state(g_work));`
-      * `Assert false (HmacDrbg.reseed(g_work, INPUT, sizeof(INPUT), NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_hmac_drbg_vectors (12 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_vectors</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(DRBG_ACVP_CASES, run_source(DRBG_SOURCE_ACVP));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_cavp_vectors</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(DRBG_CAVP_CASES, run_source(DRBG_SOURCE_CAVP));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_bad_inputs_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-      * `Assert false (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u))`
-      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN - 1u, g_input,`
-      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
-      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, NULL, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
-      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-      * `Assert false (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN - 1u, NULL, 0u))`
-      * `Assert false (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 1u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 0u, NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_REQUEST_MAX + 1u, NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(g_work, NULL, 1u, NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 1u))`
-      * `Assert true (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_reseed_interval</b></summary>
-
-    * **Assertions**:
-      * `Assert true (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN, NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN, NULL, 0u))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_other, g_out, PROTOCORE_HMAC_DRBG_OUTLEN);`
-      * `Assert true (HmacDrbg.reseed(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u))`
-      * `Assert true (HmacDrbg.generate(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN, NULL, 0u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_uninstantiate_wipes</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8(0u, g_work[at]);`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_draw_seeds_and_reseeds</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacDrbg.draw(g_work, g_out, 0u))`
-      * `Assert false (HmacDrbg.draw(g_work, NULL, 1u))`
-      * `Assert false (HmacDrbg.draw(NULL, g_out, 1u))`
-      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_REQUEST_MAX + 1u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(g_work));`
-      * `Assert true (HmacDrbg.draw(g_work, g_other, PROTOCORE_HMAC_DRBG_OUTLEN))`
-      * `TEST_ASSERT_NOT_EQUAL(`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_SEEDED, HmacDrbg.state(g_work));`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u) + PROTOCORE_ENTROPY_SAMPLES(256u),`
-      * `Assert true (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_draw_reseeds_after_output_bound</b></summary>
-
-    * **Assertions**:
-      * `Assert true (HmacDrbg.draw(g_work, g_big, DRBG_BIG / 2u - 1u))`
-      * `Assert true (HmacDrbg.draw(g_work, g_big, DRBG_BIG / 2u))`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
-      * `Assert true (HmacDrbg.draw(g_work, g_big, 1u))`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u), protocore_host_noise_samples());`
-      * `Assert true (HmacDrbg.draw(g_work, g_big, 1u))`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ENTROPY_SAMPLES(384u) + PROTOCORE_ENTROPY_SAMPLES(256u),`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_draw_without_entropy</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_other, g_out, PROTOCORE_HMAC_DRBG_OUTLEN);`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(g_work));`
-      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_SEEDED, HmacDrbg.state(g_work));`
-      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_draw_after_source_failure</b></summary>
-
-    * **Assertions**:
-      * `Assert false (EntropySource.test())`
-      * `Assert false (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-      * `TEST_ASSERT_EQUAL_UINT32(0u, protocore_host_noise_samples());`
-      * `Assert true (EntropySource.test())`
-      * `Assert true (HmacDrbg.draw(g_work, g_out, PROTOCORE_HMAC_DRBG_OUTLEN))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_self_test</b></summary>
-
-    * **Assertions**:
-      * `Assert true (HmacDrbg.self_test(g_work))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(g_work));`
-      * `TEST_ASSERT_EQUAL_HEX8(0u, g_work[at]);`
-      * `Assert false (HmacDrbg.self_test(NULL))`
-      * `TEST_ASSERT_EQUAL_UINT8(PROTOCORE_HMAC_DRBG_EMPTY, HmacDrbg.state(NULL));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_program_span</b></summary>
-
-    * **Assertions**:
-      * `Assert not null (span)`
-      * `Assert equal ptr (span, protocore_hmac_drbg_span())`
-      * `Assert true (HmacDrbg.draw(span, g_big, PROTOCORE_HMAC_DRBG_REQUEST_MAX))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_an_input_out_of_range_is_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacDrbg.instantiate(g_work, g_input, past, g_input, PROTOCORE_HMAC_DRBG_NONCE_MIN, NULL, 0u))`
-      * `Assert false (HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input, past, NULL, 0u))`
-      * `Assert false (HmacDrbg.reseed(g_work, g_input, past, NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(g_work, g_out, 1u, g_input, past))`
-      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(g_work, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL,`
-      * `TEST_ASSERT_FALSE(HmacDrbg.instantiate(NULL, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, g_input,`
-      * `Assert false (HmacDrbg.reseed(NULL, g_input, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u))`
-      * `Assert false (HmacDrbg.reseed(g_work, NULL, PROTOCORE_HMAC_DRBG_ENTROPY_MIN, NULL, 0u))`
-      * `Assert false (HmacDrbg.generate(NULL, g_out, 1u, NULL, 0u))`
-      * `Assert true (HmacDrbg.generate(g_work, g_out, 1u, NULL, 0u))`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_hmac_sha384 (6 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc4231_published_vectors</b> &mdash; <i>Case 1: a 20-octet key, an 8-octet message.</i></summary>
-
-    * **Objective**: Case 1: a 20-octet key, an 8-octet message.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_STRING("afd03944d84895626b0825f4ab46907f"`
-      * `TEST_ASSERT_EQUAL_STRING("af45d2e376484031617f78d2b58a6b1b"`
-      * `TEST_ASSERT_EQUAL_STRING("88062608d3e6ad8a0aa2ace014c8a86f"`
-      * `TEST_ASSERT_EQUAL_STRING("3e8a69b7783c25851933ab6290af6ca7"`
-      * `Assert equal string ("3abf34c3503b2a23a46efc619baef897", got)`
-      * `TEST_ASSERT_EQUAL_STRING("4ece084485813e9088d2c63a041bc5b4"`
-      * `TEST_ASSERT_EQUAL_STRING("6617178e941f020d351e2f254e8fd32c"`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_block_is_the_sha512_block</b> &mdash; <i>The construction pads a 128-octet key, and hashes a 129-octet key first.</i></summary>
-
-    * **Objective**: The construction pads a 128-octet key, and hashes a 129-octet key first.
-    * **Assertions**:
-      * `Assert equal uint (128u, (unsigned)PROTOCORE_SHA384_BLOCK_LEN)`
-      * `Assert equal uint (48u, (unsigned)PROTOCORE_HMAC_SHA384_LEN)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (at), .other = (over), .bytes = (sizeof(at))))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_not_a_truncated_hmac_sha512</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d384), .other = (d512)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_streaming_matches_one_shot</b></summary>
-
-    * **Assertions**:
-      * `Assert equal memory (one, streamed, sizeof(one))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_changed_key_or_message_changes_the_mac</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_TRUE(`
-      * `TEST_ASSERT_TRUE(`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_null_output_is_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (HmacSha384.final(g_work, NULL))`
-      * `Assert false (HmacSha384.mac(g_work, fill_key(0x0bu, 20u), 20u, (const uint8_t *)"Hi There", 8u, NULL))`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_hmmd (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -27212,208 +26271,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert false (Hmmd.ok)`
       * `Assert false (uart_poll())`
       * `Assert null (uart_last())`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_host_aes_hal (7 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_aes128_fips197_c1</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_aes192_fips197_c2</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_aes256_fips197_c3</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_key_persists_across_blocks</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(a, b, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_setkey_replaces_the_bank</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT128, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_in_and_out_may_alias</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, buf, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_bad_key_length_leaves_the_bank_unkeyed</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8(0x00, got[i]);`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_host_hw_reg (11 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_unseen_address_reads_zero</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0u, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_32_le_is_the_identity</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x11223344u, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_round_trip_at_every_setting</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0xdeadbeefu, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_order_is_observable_at_32</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x44332211u, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_narrow_bus_reverses_within_its_unit</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x22114433u, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_wide_bus_matches_32</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(protocore_hw_reg_host_read(A0), wide);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_double_reversal_is_identity</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x0f1e2d3cu, protocore_hw_reg_host_read(A1));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_addresses_do_not_alias</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0xaaaaaaaau, protocore_hw_reg_host_read(A0));`
-      * `TEST_ASSERT_EQUAL_HEX32(0xbbbbbbbbu, protocore_hw_reg_host_read(A1));`
-      * `TEST_ASSERT_EQUAL_HEX32(0xccccccccu, protocore_hw_reg_host_read(A2));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_reset_drops_every_slot</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0u, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_bad_width_leaves_the_setting_standing</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x11223344u, protocore_hw_reg_host_read(A0));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_macros_reach_the_same_window</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x12345678u, protocore_hw_reg_host_read(A0));`
-      * `TEST_ASSERT_EQUAL_HEX32(0x87654321u, PROTOCORE_HW_RD(A1));`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_host_sha_hal (8 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha1_abc_one_block</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 20);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha256_abc_one_block</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha224_abc_one_block</b> &mdash; <i>SHA-224 is SHA-256 under a different IV, truncated to 28 octets.</i></summary>
-
-    * **Objective**: SHA-224 is SHA-256 under a different IV, truncated to 28 octets.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 28);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha512_abc_one_block</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 64);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sha384_abc_one_block</b> &mdash; <i>SHA-384 is SHA-512 under a different IV, truncated to 48 octets.</i></summary>
-
-    * **Objective**: SHA-384 is SHA-512 under a different IV, truncated to 48 octets.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT, got, 48);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_continue_matches_supplied_iv</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32_ARRAY(a, b, 8);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_block_outside_an_acquire_gives_the_zero_state</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0u, state[word]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_null_operands_are_refused</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX32(0x5A5A5A5Au, h[i]);`
   </details>
 
 </details>
@@ -33074,7 +31931,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_rfc5282_a_full_secure_pool_fails_the_aead_closed</b></summary>
 
     * **Assertions**:
-      * `Assert true (room >= PROTOCORE_AESGCM_BORROW)`
+      * `Assert true (room >= IDEMIP_AES_GCM_WORK_BYTES)`
       * `Assert not null (hog)`
       * `Assert false (sealed)`
       * `Assert false (opened)`
@@ -36157,7 +35014,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, server_replies("mlkem768x25519-sha256", len))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);`
-      * `Assert true (SshTransportV.out_args.out_len > MLKEM768_CT_BYTES + 32u)`
+      * `Assert true (SshTransportV.out_args.out_len > IDEMIP_ML_KEM_CIPHER_LEN + 32u)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -36178,7 +35035,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, server_replies("sntrup761x25519-sha512@openssh.com", len))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);`
-      * `Assert true (SshTransportV.out_args.out_len > PROTOCORE_SNTRUP761_CT_BYTES + 32u)`
+      * `Assert true (SshTransportV.out_args.out_len > IDEMIP_SNTRUP761_CIPHER_LEN + 32u)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -36216,11 +35073,11 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Objective**: byte(31) \\|\\| string(K_S) \\|\\| string(Q_S)
     * **Assertions**:
       * `Assert equal int (-1, server_parses("ecdh-sha2-nistp256"))`
-      * `Assert true (Ecdsa.pubkey(ssh_pkt[0].crypto_work, ONE, s_init + 5u))`
-      * `Assert equal int (0, server_replies("ecdh-sha2-nistp256", 5u + PROTOCORE_ECDSA_P256_PUB_LEN))`
+      * `Assert true (ecdsa_p256.public_key(g_key_work, ONE, s_init + 5u))`
+      * `Assert equal int (0, server_replies("ecdh-sha2-nistp256", 5u + IDEMIP_ECDSA_P256_PUBLIC_LEN))`
       * `TEST_ASSERT_EQUAL_UINT8(SSH_MSG_KEXDH_REPLY, s_reply[0]);`
-      * `TEST_ASSERT_EQUAL_UINT32(PROTOCORE_ECDSA_P256_PUB_LEN, get_u32(s_reply + 5u + ks_len));`
-      * `Assert true (ssh_kex_shared_secret(&end, s_reply + 9u + ks_len, PROTOCORE_ECDSA_P256_PUB_LEN, s_k))`
+      * `TEST_ASSERT_EQUAL_UINT32(IDEMIP_ECDSA_P256_PUBLIC_LEN, get_u32(s_reply + 5u + ks_len));`
+      * `Assert true (ssh_kex_shared_secret(&end, s_reply + 9u + ks_len, IDEMIP_ECDSA_P256_PUBLIC_LEN, s_k))`
       * `Assert equal memory (s_reply + 10u + ks_len, s_k + 224u, 32u)`
   </details>
 
@@ -36281,8 +35138,9 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert true (ssh_kex_shared_secret(&e, F_TWO, sizeof(F_TWO), s_k))`
       * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 255);`
-      * `TEST_ASSERT_EQUAL_HEX8(2u, s_k[255]);`
+      * `TEST_ASSERT_EQUAL_HEX8(4u, s_k[255]);`
       * `Assert false (ssh_kex_shared_secret(&e, F_ONE, sizeof(F_ONE), s_k))`
+      * `Assert false (ssh_kex_shared_secret(&e, F_LONG, sizeof(F_LONG), s_k))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -37277,90 +36135,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert false (set_up(NULL, 0, EMBED_TRUE))`
       * `Assert equal int (-1, LinkV.from)`
       * `Assert equal int (-1, LinkV.to)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_lms_vectors (9 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc_hss_test_cases_verify</b></summary>
-
-    * **Assertions**:
-      * `Assert true message (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_lms_sigver_cases</b></summary>
-
-    * **Assertions**:
-      * `Assert equal message (kat->valid, got, kat->name)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_lms_entry_verifies_the_one_level_hss_case</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_TRUE(Lms.lms_verify(g_work, kat->pub + 4u, kat->pub_len - 4u, kat->msg, kat->msg_len, kat->sig + 4u,`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_changed_signature_bit_fails</b></summary>
-
-    * **Assertions**:
-      * `Assert false message (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_changed_message_or_key_fails</b></summary>
-
-    * **Assertions**:
-      * `Assert true (kat->msg_len <= sizeof(msg))`
-      * `Assert false message (hss(kat->pub, kat->pub_len, msg, kat->msg_len, kat->sig, kat->sig_len), kat->name)`
-      * `Assert false message (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len - 1u, kat->sig, kat->sig_len)`
-      * `Assert false message (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len), kat->name)`
-      * `Assert false message (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len), kat->name)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_wrong_length_or_level_count_fails</b></summary>
-
-    * **Assertions**:
-      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len - 1u))`
-      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len + 1u))`
-      * `Assert false (hss(kat->pub, kat->pub_len - 1u, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
-      * `Assert false (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
-      * `Assert false (hss(kat->pub, 3u, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
-      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, 3u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_unknown_or_mixed_type_codes_fail</b> &mdash; <i>pub: u32str(L) \\|\\| u32str(lms type) \\|\\| u32str(ots type) \\|\\| I \\|\\| T[1].</i></summary>
-
-    * **Objective**: pub: u32str(L) \\|\\| u32str(lms type) \\|\\| u32str(ots type) \\|\\| I \\|\\| T[1].
-    * **Assertions**:
-      * `Assert false (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
-      * `Assert false (hss(g_pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_leaf_index_past_the_tree_fails</b></summary>
-
-    * **Assertions**:
-      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
-      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, g_sig, kat->sig_len))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_missing_pointers_fail</b></summary>
-
-    * **Assertions**:
-      * `Assert false (Lms.hss_verify(NULL, kat->pub, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
-      * `Assert false (hss(NULL, kat->pub_len, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
-      * `Assert false (hss(kat->pub, kat->pub_len, NULL, kat->msg_len, kat->sig, kat->sig_len))`
-      * `Assert false (hss(kat->pub, kat->pub_len, kat->msg, kat->msg_len, NULL, kat->sig_len))`
-      * `Assert false (Lms.lms_verify(g_work, NULL, 0u, kat->msg, kat->msg_len, kat->sig, kat->sig_len))`
   </details>
 
 </details>
@@ -39521,227 +38295,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert true (answer_has("Set-Cookie: session=of-the-first-client\r\n"))`
       * `Assert true message (answer_has(REFUSED[row]), REFUSED[row])`
       * `Assert false message (answer_has("Set-Cookie"), REFUSED[row])`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_mldsa_vectors (16 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_keygen</b></summary>
-
-    * **Assertions**:
-      * `Assert true message (MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));`
-      * `TEST_ASSERT_EQUAL_UINT32(MLDSA_KEYGEN_CASES, count);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_siggen</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint message (sig_len, record.len[ACVP_SIG], name_of(&record))`
-      * `TEST_ASSERT_FALSE_MESSAGE(`
-      * `Assert false message (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig)`
-      * `TEST_ASSERT_TRUE_MESSAGE(`
-      * `Assert true message (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &by_mu, rnd, g_sig)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));`
-      * `Assert true message (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, rnd, g_sig)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SIG], g_sig, sig_len, name_of(&record));`
-      * `TEST_ASSERT_EQUAL_UINT32(MLDSA_SIGGEN_CASES, count);`
-      * `Assert true (weak > 0u)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_sigver</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_FALSE_MESSAGE(MlDsa.verify(g_work, record.set, record.field[ACVP_PK], record.len[ACVP_PK],`
-      * `Assert equal message (record.expect, valid, name_of(&record))`
-      * `TEST_ASSERT_EQUAL_UINT32(MLDSA_SIGVER_CASES, count);`
-      * `Assert true (weak > 0u)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc9881_examples</b></summary>
-
-    * **Assertions**:
-      * `Assert null message (refusal, refusal)`
-      * `Assert null message (bad, bad)`
-      * `Assert true (record.kind < 5u)`
-      * `Assert true (MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK], name_of(&record));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_SK], g_sk, record.len[ACVP_SK], name_of(&record));`
-      * `TEST_ASSERT_TRUE_MESSAGE(MlDsa.verify(g_work, record.set, record.field[ACVP_PK], record.len[ACVP_PK],`
-      * `Assert true (MlDsa.sizes(record.set, NULL, &sk_len, NULL))`
-      * `Assert equal uint (sk_len, record.len[ACVP_SK])`
-      * `Assert true (MlDsa.keygen_internal(g_work, record.set, record.field[ACVP_SEED], g_pk, g_sk))`
-      * `Assert equal message (record.expect, differs == 0, name_of(&record))`
-      * `Assert equal message (record.expect, agree, name_of(&record))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[ACVP_PK], g_pk, record.len[ACVP_PK],`
-      * `TEST_ASSERT_EQUAL_UINT32(3u, kinds[ACVP_KIND_KEYGEN]);`
-      * `TEST_ASSERT_EQUAL_UINT32(3u, kinds[ACVP_KIND_SIGVER]);`
-      * `TEST_ASSERT_EQUAL_UINT32(6u, kinds[ACVP_KIND_KEYCHECK]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_other_lengths</b></summary>
-
-    * **Assertions**:
-      * `Assert true (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG]))`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK] - 1u, record.len[ACVP_SIG]))`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK] + 1u, record.len[ACVP_SIG]))`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG] - 1u))`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG] + 1u))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_malformed_hints</b> &mdash; <i>A count above omega.</i></summary>
-
-    * **Objective**: A count above omega.
-    * **Assertions**:
-      * `Assert true message (total >= 2u, "the case needs two hints")`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK], sig_len))`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK], sig_len))`
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK], sig_len))`
-      * `Assert true (verify_copy(&record, record.len[ACVP_PK], sig_len))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_long_context_refused</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_FALSE(`
-      * `Assert false (MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu))`
-      * `Assert false (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_prehash_strengths</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT16(STRENGTH[hash], PqcPrehash.strength(hash));`
-      * `TEST_ASSERT_EQUAL_UINT16(0u, PqcPrehash.strength(PROTOCORE_PQC_HASH_COUNT));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_unknown_inputs_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (MlDsa.verify(g_work, 3u, g_pk, record.len[ACVP_PK], &message, g_sig, record.len[ACVP_SIG]))`
-      * `TEST_ASSERT_FALSE(`
-      * `Assert false (MlDsa.sign_internal(g_work, record.set, record.field[ACVP_SK], &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign(g_work, record.set, record.field[ACVP_SK], &message, g_sig))`
-      * `Assert false (MlDsa.sign(g_work, 3u, record.field[ACVP_SK], &message, g_sig))`
-      * `Assert false (MlDsa.mu(g_work, record.set, g_pk, record.len[ACVP_PK], &message, g_mu))`
-      * `Assert false (MlDsa.keygen_internal(g_work, 3u, g_mu, g_pk, g_sk))`
-      * `Assert false (MlDsa.keygen(g_work, 3u, g_pk, g_sk, NULL))`
-      * `Assert false (MlDsa.sizes(3u, NULL, NULL, NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_generator_keys_and_signatures</b></summary>
-
-    * **Assertions**:
-      * `Assert true (MlDsa.sizes(set, &pk_len, &sk_len, &sig_len))`
-      * `Assert true (MlDsa.keygen(g_work, set, g_pk, g_sk, seed))`
-      * `Assert true (MlDsa.keygen_internal(g_work, set, seed, again_pk, again_sk))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_pk, again_pk, pk_len);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sk, again_sk, sk_len);`
-      * `Assert true (MlDsa.sign(g_work, set, g_sk, &message, first_sig))`
-      * `Assert true (MlDsa.verify(g_work, set, g_pk, pk_len, &message, first_sig, sig_len))`
-      * `Assert true (MlDsa.sign(g_work, set, g_sk, &message, g_sig))`
-      * `Assert true (MlDsa.verify(g_work, set, g_pk, pk_len, &message, g_sig, sig_len))`
-      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = first_sig, .other = g_sig, .bytes = sig_len))`
-      * `Assert true (MlDsa.keygen(g_work, PROTOCORE_MLDSA_44, g_pk, g_sk, NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_absent_buffers_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (MlDsa.keygen_internal(NULL, set, seed, g_pk, g_sk))`
-      * `Assert false (MlDsa.keygen_internal(g_work, set, NULL, g_pk, g_sk))`
-      * `Assert false (MlDsa.keygen_internal(g_work, set, seed, NULL, g_sk))`
-      * `Assert false (MlDsa.keygen_internal(g_work, set, seed, g_pk, NULL))`
-      * `Assert false (MlDsa.keygen(NULL, set, g_pk, g_sk, NULL))`
-      * `Assert false (MlDsa.keygen(g_work, set, NULL, g_sk, NULL))`
-      * `Assert false (MlDsa.keygen(g_work, set, g_pk, NULL, NULL))`
-      * `Assert false (MlDsa.key_check(NULL, set, g_sk, g_pk))`
-      * `Assert false (MlDsa.key_check(g_work, set, NULL, g_pk))`
-      * `Assert false (MlDsa.key_check(g_work, set, g_sk, NULL))`
-      * `Assert false (MlDsa.key_check(g_work, 3u, g_sk, g_pk))`
-      * `Assert false (MlDsa.sign_internal(NULL, set, g_sk, &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign_internal(g_work, set, NULL, &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign_internal(g_work, set, g_sk, NULL, NULL, g_sig))`
-      * `Assert false (MlDsa.sign_internal(g_work, set, g_sk, &message, NULL, NULL))`
-      * `Assert false (MlDsa.sign_internal(g_work, 3u, g_sk, &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign(NULL, set, g_sk, &message, g_sig))`
-      * `Assert false (MlDsa.sign(g_work, set, NULL, &message, g_sig))`
-      * `Assert false (MlDsa.sign(g_work, set, g_sk, NULL, g_sig))`
-      * `Assert false (MlDsa.sign(g_work, set, g_sk, &message, NULL))`
-      * `Assert false (MlDsa.mu(NULL, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_mu))`
-      * `Assert false (MlDsa.mu(g_work, set, NULL, PROTOCORE_MLDSA44_PK_BYTES, &message, g_mu))`
-      * `Assert false (MlDsa.mu(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, NULL, g_mu))`
-      * `Assert false (MlDsa.mu(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, NULL))`
-      * `Assert false (MlDsa.mu(g_work, 3u, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_mu))`
-      * `Assert false (MlDsa.mu(g_work, set, g_pk, PROTOCORE_MLDSA44_PK_BYTES - 1u, &message, g_mu))`
-      * `TEST_ASSERT_FALSE(`
-      * `TEST_ASSERT_FALSE(`
-      * `TEST_ASSERT_FALSE(`
-      * `TEST_ASSERT_FALSE(`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_length_with_no_buffer_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert true (MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk))`
-      * `Assert false (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
-      * `Assert true (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
-      * `TEST_ASSERT_TRUE(MlDsa.verify(g_work, PROTOCORE_MLDSA_44, g_pk, PROTOCORE_MLDSA44_PK_BYTES, &message, g_sig,`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_a_large_z</b></summary>
-
-    * **Assertions**:
-      * `Assert false (verify_copy(&record, record.len[ACVP_PK], record.len[ACVP_SIG]))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_key_check_refuses_a_large_secret</b></summary>
-
-    * **Assertions**:
-      * `Assert true (MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk))`
-      * `Assert true (MlDsa.key_check(g_work, PROTOCORE_MLDSA_44, g_sk, again))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_pk, again, PROTOCORE_MLDSA44_PK_BYTES);`
-      * `Assert false (MlDsa.key_check(g_work, PROTOCORE_MLDSA_44, g_sk, again))`
-      * `Assert false (MlDsa.key_check(g_work, PROTOCORE_MLDSA_44, g_sk, again))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_no_entropy_gives_no_key</b></summary>
-
-    * **Assertions**:
-      * `Assert true (MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk))`
-      * `Assert false (key)`
-      * `Assert false (signature)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_key_with_extreme_coefficients_gives_no_signature</b> &mdash; <i>Explicit cast narrows one bit in its place of an octet</i></summary>
-
-    * **Objective**: Explicit cast narrows one bit in its place of an octet
-    * **Assertions**:
-      * `Assert true (MlDsa.keygen_internal(g_work, PROTOCORE_MLDSA_44, SEED, g_pk, g_sk))`
-      * `Assert true (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
-      * `Assert false (MlDsa.sign_internal(g_work, PROTOCORE_MLDSA_44, g_sk, &message, NULL, g_sig))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(none, g_sig, sizeof(none));`
   </details>
 
 </details>
@@ -45456,7 +44009,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert true (Ntlm.nt_hash(ntlm_work, "\xC3\xBC\xE2\x82\xAC", nt_hash))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, nt_hash, sizeof(want));`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(md4.finish(digest), nt_hash, sizeof(nt_hash));`
       * `Assert false (Ntlm.nt_hash(ntlm_work, "\xFC", nt_hash))`
   </details>
 
@@ -51143,307 +49696,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_pqc_mlkem (10 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips203_encoding_sizes</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (1184u, (unsigned)MLKEM768_EK_BYTES)`
-      * `Assert equal uint (2400u, (unsigned)MLKEM768_DK_BYTES)`
-      * `Assert equal uint (1088u, (unsigned)MLKEM768_CT_BYTES)`
-      * `Assert equal uint (32u, (unsigned)MLKEM768_SS_BYTES)`
-      * `Assert equal uint (32u, (unsigned)MLKEM768_MSG_BYTES)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_keygen</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint ((size_t)MLKEM768_EK_BYTES, unhex(ACVP_KEYGEN_EK, g_want_ek))`
-      * `Assert equal uint ((size_t)MLKEM768_DK_BYTES, unhex(ACVP_KEYGEN_DK, g_want_dk))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_ek, g_ek, MLKEM768_EK_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_dk, g_dk, MLKEM768_DK_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_decapsulation_key_embeds_the_encapsulation_key</b> &mdash; <i>dk = dk_PKE (384k = 1152) \\|\\| ek (1184) \\|\\| H(ek) (32) \\|\\| z (32)</i></summary>
-
-    * **Objective**: dk = dk_PKE (384k = 1152) \\|\\| ek (1184) \\|\\| H(ek) (32) \\|\\| z (32)
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_ek, g_dk + 1152, MLKEM768_EK_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(z, g_dk + MLKEM768_DK_BYTES - 32, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_encaps</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint ((size_t)MLKEM768_EK_BYTES, unhex(ACVP_ENCAPS_EK, g_ek))`
-      * `Assert equal uint ((size_t)MLKEM768_CT_BYTES, unhex(ACVP_ENCAPS_C, g_want_ct))`
-      * `Assert true (mlkem_encaps(g_ek, m, g_ct, g_ss))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_ct, g_ct, MLKEM768_CT_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_ss, g_ss, MLKEM768_SS_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_decaps</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint ((size_t)MLKEM768_DK_BYTES, unhex(ACVP_DECAPS_DK, g_dk))`
-      * `Assert equal uint ((size_t)MLKEM768_CT_BYTES, unhex(ACVP_DECAPS_C, g_ct))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want_ss, g_ss, MLKEM768_SS_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_kyber_py_vector</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ek, g_ek, MLKEM768_EK_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_dk, g_dk, MLKEM768_DK_BYTES);`
-      * `Assert true (mlkem_encaps(kat_ek, kat_m, g_ct, g_ss))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ct, g_ct, MLKEM768_CT_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ss, g_ss, MLKEM768_SS_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(kat_ss, g_ss, MLKEM768_SS_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_encaps_decaps_agree</b></summary>
-
-    * **Assertions**:
-      * `Assert true (mlkem_encaps(g_ek, m, g_ct, g_ss))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_ss, back, MLKEM768_SS_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_tampered_ciphertext_implicitly_rejects</b></summary>
-
-    * **Assertions**:
-      * `Assert true (mlkem_encaps(g_ek, m, g_ct, real))`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej1), .bytes = (32)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(rej1, rej2, 32); // deterministic`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (real), .other = (rej3), .bytes = (32))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (rej1), .other = (rej3), .bytes = (32)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(real, rej1, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_encaps_refuses_a_malformed_encapsulation_key</b></summary>
-
-    * **Assertions**:
-      * `Assert true (mlkem_encaps(g_ek, m, g_ct, g_ss))`
-      * `Assert false (mlkem_encaps(g_ek, m, g_ct, g_ss))`
-      * `TEST_ASSERT_EQUAL_HEX8(0xCC, g_ss[i]); // nothing written on refusal`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_seeds_determine_the_key_pair</b> &mdash; <i>z only feeds the implicit-reject value.</i></summary>
-
-    * **Objective**: z only feeds the implicit-reject value.
-    * **Assertions**:
-      * `TEST_ASSERT_TRUE(`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_ek, ek2, MLKEM768_EK_BYTES);`
-      * `TEST_ASSERT_TRUE(`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_pqc_sha3 (14 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_sha3_256</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 32, S256_MD[i]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_sha3_256_three_blocks</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (273u, n)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_sha3_512</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 64, S512_MD[i]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_shake128</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 16, K128_OUT[i]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_shake256</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 32, K256_OUT[i]);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_rates</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (136u, (unsigned)KECCAK_RATE_SHA3_256)`
-      * `Assert equal uint (72u, (unsigned)KECCAK_RATE_SHA3_512)`
-      * `Assert equal uint (168u, (unsigned)KECCAK_RATE_SHAKE128)`
-      * `Assert equal uint (136u, (unsigned)KECCAK_RATE_SHAKE256)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_domain_separation_splits_sha3_from_shake</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (sha3), .other = (shake), .bytes = (32))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_incremental_squeeze_matches_one_shot</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(whole, split, sizeof(whole));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(whole, split, sizeof(whole));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_shake_output_is_a_prefix_stream</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(shortr, longr, sizeof(shortr));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(shortr, longr, sizeof(shortr));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_every_message_octet_reaches_the_digest</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (base), .other = (moved), .bytes = (32))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_fips202_sha3_224_and_384</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Sha3V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 28, S224_MD[i]);`
-      * `Assert true (Sha3V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(g_want, g_got, 48, S384_MD[i]);`
-      * `Assert equal uint (144u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_224)`
-      * `Assert equal uint (104u, (unsigned)PROTOCORE_KECCAK_RATE_SHA3_384)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_stream_in_parts_matches_the_cavp_digest</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Sha3V.ok)`
-      * `Assert true (Sha3V.ok)`
-      * `Assert equal uint (n, at)`
-      * `Assert true (Sha3V.ok)`
-      * `Assert true (Sha3V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_stream_one_octet_at_a_time_matches_shake256</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_want, g_got, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_stream_refuses_a_bad_rate_and_a_late_part</b> &mdash; <i>The refused calls left the stream as it was.</i></summary>
-
-    * **Objective**: The refused calls left the stream as it was.
-    * **Assertions**:
-      * `Assert false (Sha3V.ok)`
-      * `Assert false (Sha3V.ok)`
-      * `Assert false (Sha3V.ok)`
-      * `Assert true (Sha3V.ok)`
-      * `Assert false (Sha3V.ok)`
-      * `Assert false (Sha3V.ok)`
-      * `Assert true (Sha3V.ok)`
-      * `Assert false (Sha3V.ok)`
-      * `Assert false (Sha3V.ok)`
-      * `Assert true (Sha3V.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(whole, g_got, 32);`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_pqc_sntrup761 (7 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_openssh_interop_decaps_vector</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KAT_SS, ss, PROTOCORE_SNTRUP761_SS_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_encoding_sizes_match_the_vector</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint ((unsigned)PROTOCORE_SNTRUP761_SK_BYTES, (unsigned)sizeof(KAT_SK))`
-      * `Assert equal uint ((unsigned)PROTOCORE_SNTRUP761_CT_BYTES, (unsigned)sizeof(KAT_CT))`
-      * `Assert equal uint ((unsigned)PROTOCORE_SNTRUP761_SS_BYTES, (unsigned)sizeof(KAT_SS))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_round_trip_agrees_over_many_keypairs</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ss_enc, ss_dec, PROTOCORE_SNTRUP761_SS_BYTES);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_encaps_is_randomized</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c1), .other = (c2), .bytes = (sizeof(c1)))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (s1), .other = (s2), .bytes = (sizeof(s1)))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_secret_key_embeds_the_public_key</b> &mdash; <i>...and encapsulating against the embedded copy is the same operation as against pk itself.</i></summary>
-
-    * **Objective**: ...and encapsulating against the embedded copy is the same operation as against pk itself.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(pk, sk + PROTOCORE_SNTRUP761_SK_PK_OFFSET, PROTOCORE_SNTRUP761_PK_BYTES);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(c1, c2, sizeof(c1));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(s1, s2, sizeof(s1));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_tampered_ciphertext_implicitly_rejects</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r1), .bytes = (sizeof(good))))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(r1, r2, sizeof(r1)); // deterministic, not random`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (good), .other = (r2), .bytes = (sizeof(good))))`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (r1), .other = (r2), .bytes = (sizeof(r1)))) != 0)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(good, r1, sizeof(good));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_keygen_retries_a_noninvertible_g</b></summary>
-
-    * **Assertions**:
-      * `Assert equal int (0, s_force_zero_calls)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(ss_enc, ss_dec, PROTOCORE_SNTRUP761_SS_BYTES);`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_preempt_queue (16 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -55241,10 +53493,10 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert equal memory (want_ct, sealed, 60)`
       * `Assert equal memory (want_tag, sealed + 60, 16)`
-      * `Assert true (Aes128GcmV.ok)`
+      * `Assert true (g_aead_ok)`
       * `Assert equal memory (pt, opened, 60)`
-      * `Assert false (Aes128GcmV.ok)`
-      * `Assert false (Aes128GcmV.ok)`
+      * `Assert false (g_aead_ok)`
+      * `Assert false (g_aead_ok)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -55252,6 +53504,8 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert equal memory (want_initial, initial, 32)`
+      * `TEST_ASSERT_TRUE(hkdf.expand_label(g_work, IDEMIP_SHA256_LEN,`
+      * `TEST_ASSERT_TRUE(hkdf.expand_label(g_work, IDEMIP_SHA256_LEN,`
       * `Assert equal memory (want_client, client, 32)`
       * `Assert equal memory (want_server, server, 32)`
   </details>
@@ -56171,7 +54425,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert true (at + 32u < g_ch_len)`
       * `Assert equal int (QTLS_FAILED, g_qt.state)`
-      * `TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure`
+      * `TEST_ASSERT_EQUAL_UINT8(47, g_qt.alert); // illegal_parameter`
       * `Assert equal int (QTLS_WAIT_FINISHED, g_qt.state)`
   </details>
 
@@ -56663,7 +54917,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_random_fault (4 tests)</b></summary>
+<summary><b>test_random_fault (5 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_a_source_of_zeros_gives_no_p256_key</b></summary>
@@ -56671,7 +54925,15 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, SshTransportV.i32)`
       * `Assert equal int (-1, SshTransportV.i32)`
-      * `TEST_ASSERT_EQUAL_UINT32(8u, s_draws);`
+      * `TEST_ASSERT_EQUAL_UINT32(1u, s_draws);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_broken_source_gives_no_key</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, SshTransportV.i32)`
+      * `Assert equal int (-1, SshTransportV.i32)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -59246,7 +57508,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_rsa_kat (15 tests)</b></summary>
+<summary><b>test_rsa_kat (11 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rsa_verify_sha256_wycheproof</b></summary>
@@ -59259,6 +57521,13 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_the_tables_have_a_small_exponent</b></summary>
+
+    * **Assertions**:
+      * `Assert greater than uint (0u, (unsigned)small)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_rsa_verify_pss_sha256_openssl</b></summary>
 
   </details>
@@ -59267,16 +57536,16 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_the_two_padding_modes_do_not_accept_each_other</b></summary>
 
     * **Assertions**:
-      * `Assert false message (verify_row(v, PROTOCORE_RSA_HASH_SHA256, msg, msg_len)`
-      * `Assert false message (verify_row(v, PROTOCORE_RSA_HASH_PSS_SHA256, msg, msg_len)`
+      * `Assert false message (verify_row(v, RSA_PKCS1_SHA256, msg, msg_len)`
+      * `Assert false message (verify_row(v, RSA_PSS_SHA256, msg, msg_len)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rsa_verify_rejects_the_wrong_digest</b></summary>
 
     * **Assertions**:
-      * `Assert true (verify_row(v, PROTOCORE_RSA_HASH_SHA256, msg, msg_len))`
-      * `Assert false (verify_row(v, PROTOCORE_RSA_HASH_SHA512, msg, msg_len))`
+      * `Assert true (verify_row(v, RSA_PKCS1_SHA256, msg, msg_len))`
+      * `Assert false (verify_row(v, RSA_PKCS1_SHA512, msg, msg_len))`
       * `Assert greater than uint (0u, (unsigned)checked)`
   </details>
 
@@ -59284,7 +57553,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_rsa_verify_rejects_a_tampered_message</b></summary>
 
     * **Assertions**:
-      * `Assert false message (verify_row(v, PROTOCORE_RSA_HASH_SHA256, msg, msg_len), v->sig)`
+      * `Assert false message (verify_row(v, RSA_PKCS1_SHA256, msg, msg_len), v->sig)`
       * `Assert greater than uint (0u, (unsigned)checked)`
   </details>
 
@@ -59293,46 +57562,26 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Objective**: sig += n, big-endian.
     * **Assertions**:
-      * `Assert false message (RsaV.ok, v->sig)`
+      * `Assert false message (verify_with(v, n, RSA_PKCS1_SHA256, msg, msg_len, sig, IDEMIP_RSA_LEN_MIN), v->sig)`
       * `Assert greater than uint (0u, (unsigned)checked)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_rsa_verify_refuses_a_short_signature_and_null_operands</b></summary>
+    <summary><b>test_rsa_verify_refuses_a_signature_of_another_length</b></summary>
 
     * **Assertions**:
-      * `Assert false (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
+      * `Assert false (verify_with(v, n, RSA_PKCS1_SHA256, msg, 1u, sig, IDEMIP_RSA_LEN_MIN - 1u))`
+      * `Assert false (verify_with(v, n, RSA_PKCS1_SHA256, msg, 1u, sig, IDEMIP_RSA_LEN_MIN + 1u))`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_rsa_sign_matches_openssl</b></summary>
 
     * **Assertions**:
-      * `Assert true message (RsaV.ok, v->hash)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, PROTOCORE_RSA_KEY_BYTES, v->sig);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rsa_sign_then_verify_round_trips</b> &mdash; <i>and one flipped signature octet must break it</i></summary>
-
-    * **Objective**: and one flipped signature octet must break it
-    * **Assertions**:
-      * `Assert true (RsaV.ok)`
-      * `Assert true (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rsa_sign_refuses_null_operands</b></summary>
-
-    * **Assertions**:
-      * `Assert false (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
-      * `Assert false (RsaV.ok)`
+      * `Assert true message (rsa.pkcs1_sign(g_work, &key, &message, got), v->hash)`
+      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, IDEMIP_RSA_LEN_MIN, v->sig);`
+      * `Assert true (rsa.pkcs1_verify(g_work, &public_key, &message, got, IDEMIP_RSA_LEN_MIN))`
+      * `Assert false (rsa.pkcs1_verify(g_work, &public_key, &message, got, IDEMIP_RSA_LEN_MIN))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -59347,30 +57596,306 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert greater than uint (0u, (unsigned)invalid)`
   </details>
 
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_pss_block_with_one_wrong_octet_is_inconsistent</b> &mdash; <i>Step 4 reads the trailer, and step 6 the first bit.</i></summary>
+</details>
 
-    * **Objective**: Step 4 reads the trailer, and step 6 the first bit.
+<details>
+<summary><b>test_rsn (26 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_published_passwords_give_their_keys</b></summary>
+
     * **Assertions**:
-      * `Assert true (verify_block(em, 1u, PROTOCORE_RSA_HASH_PSS_SHA256))`
-      * `Assert false (verify_block(em, 1u, PROTOCORE_RSA_HASH_PSS_SHA256))`
-      * `Assert true (verify_block(em, 1u, PROTOCORE_RSA_HASH_PSS_SHA256))`
+      * `Assert true (Rsn.password(&s_link, "password", (const uint8_t *)"IEEE", 4u, s_pmk))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(first, s_pmk, PROTOCORE_RSN_PMK_LEN);`
+      * `Assert true (Rsn.password(&s_link, "ThisIsAPassword", (const uint8_t *)"ThisIsASSID", 11u, s_pmk))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(second, s_pmk, PROTOCORE_RSN_PMK_LEN);`
+      * `TEST_ASSERT_TRUE(Rsn.password(&s_link, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(third, s_pmk, PROTOCORE_RSN_PMK_LEN);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_the_exponent_zero_verifies_nothing</b></summary>
+    <summary><b>test_the_password_of_the_access_point_gives_its_key</b></summary>
 
     * **Assertions**:
-      * `Assert false (verify_block(em, 0u, PROTOCORE_RSA_HASH_PSS_SHA256))`
-      * `Assert false (verify_block(em, 0u, PROTOCORE_RSA_HASH_SHA256))`
+      * `Assert true (Rsn.password(&s_link, RSN_V_PASSWORD, RSN_V_NAME, sizeof RSN_V_NAME, s_pmk))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_PMK, s_pmk, PROTOCORE_RSN_PMK_LEN);`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_modulus_below_the_block_gives_no_signature</b></summary>
+    <summary><b>test_64_hexadecimal_digits_are_the_key</b></summary>
 
     * **Assertions**:
-      * `Assert false (RsaV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(none, sig, sizeof(sig));`
+      * `TEST_ASSERT_TRUE(Rsn.password(&s_link, "00112233445566778899aabbccddeeffFFEEDDCCBBAA99887766554433221100",`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, s_pmk[0]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xAA, s_pmk[10]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0xFF, s_pmk[16]);`
+      * `TEST_ASSERT_EQUAL_HEX8(0x00, s_pmk[31]);`
+      * `TEST_ASSERT_FALSE(Rsn.password(&s_link, "00112233445566778899aabbccddeeffFFEEDDCCBBAA9988776655443322110g",`
+      * `TEST_ASSERT_FALSE(Rsn.password(&s_link, "/0112233445566778899aabbccddeeffFFEEDDCCBBAA99887766554433221100",`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_password_out_of_its_bounds_is_a_refusal</b></summary>
+
+    * **Assertions**:
+      * `Assert false (Rsn.password(&s_link, "", RSN_V_NAME, sizeof RSN_V_NAME, s_pmk))`
+      * `Assert false (Rsn.password(&s_link, "1234567", RSN_V_NAME, sizeof RSN_V_NAME, s_pmk))`
+      * `Assert true (Rsn.password(&s_link, "12345678", RSN_V_NAME, sizeof RSN_V_NAME, s_pmk))`
+      * `TEST_ASSERT_TRUE(Rsn.password(&s_link, "123456789012345678901234567890123456789012345678901234567890123",`
+      * `TEST_ASSERT_FALSE(Rsn.password(&s_link, "12345678901234567890123456789012345678901234567890123456789012345",`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_element_of_the_station</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_STATION_ELEMENT, element, PROTOCORE_RSN_ELEMENT_LEN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_offer_of_an_access_point</b></summary>
+
+    * **Assertions**:
+      * `Assert true (Rsn.offer(RSN_V_POINT_ELEMENT, sizeof RSN_V_POINT_ELEMENT, &offer))`
+      * `Assert true (offer.group_ccmp)`
+      * `Assert true (offer.pairwise_ccmp)`
+      * `Assert true (offer.psk)`
+      * `Assert false (offer.pmf_required)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_element_in_a_beacon</b></summary>
+
+    * **Assertions**:
+      * `Assert equal ptr (beacon, Rsn.find(beacon, sizeof beacon, 0u))`
+      * `Assert equal ptr (beacon + 5, Rsn.find(beacon, sizeof beacon, PROTOCORE_RSN_ELEMENT_ID))`
+      * `Assert null (Rsn.find(beacon, sizeof beacon, 0xDDu))`
+      * `Assert null (Rsn.find(beacon, sizeof beacon, 7u))`
+      * `Assert null (Rsn.find(beacon, 1u, 0u))`
+      * `Assert null (Rsn.find(beacon, 0u, 0u))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_element_with_no_capabilities_is_good</b></summary>
+
+    * **Assertions**:
+      * `Assert true (begin_with(element, sizeof element))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_element_with_a_fault_is_a_refusal</b> &mdash; <i>The length octet says the full length, and the element is shorter</i></summary>
+
+    * **Objective**: The length octet says the full length, and the element is shorter
+    * **Assertions**:
+      * `Assert false (Rsn.offer(s_frame, len, &offer))`
+      * `Assert false (Rsn.offer(s_frame, len, &offer))`
+      * `Assert false (Rsn.offer(s_frame, sizeof RSN_V_POINT_ELEMENT, &offer))`
+      * `Assert false (Rsn.offer(s_frame, sizeof RSN_V_POINT_ELEMENT, &offer))`
+      * `Assert false (Rsn.offer(s_frame, sizeof RSN_V_POINT_ELEMENT, &offer))`
+      * `Assert false (Rsn.offer(s_frame, sizeof RSN_V_POINT_ELEMENT, &offer))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_network_that_the_station_cannot_join_is_a_refusal</b></summary>
+
+    * **Assertions**:
+      * `Assert false (begin_with(s_frame, sizeof RSN_V_POINT_ELEMENT))`
+      * `Assert false (begin_with(s_frame, sizeof RSN_V_POINT_ELEMENT))`
+      * `Assert false (begin_with(s_frame, sizeof RSN_V_POINT_ELEMENT))`
+      * `Assert false (begin_with(s_frame, sizeof RSN_V_POINT_ELEMENT))`
+      * `Assert false (begin_with(s_frame, PROTOCORE_RSN_ELEMENT_MAX + 1u))`
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(RSN_NOTHING, TAKE(RSN_V_MESSAGE_1), "a link that did not start took a frame");`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_exchange_gives_the_answers_and_the_keys</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_MESSAGE_1));`
+      * `TEST_ASSERT_EQUAL_UINT8(sizeof RSN_V_MESSAGE_2, s_link.reply_len);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_MESSAGE_2, s_link.reply, sizeof RSN_V_MESSAGE_2);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.sent(&s_link, EMBED_TRUE));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_MESSAGE_3));`
+      * `TEST_ASSERT_EQUAL_UINT8(sizeof RSN_V_MESSAGE_4, s_link.reply_len);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_MESSAGE_4, s_link.reply, sizeof RSN_V_MESSAGE_4);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SET_PAIRWISE | RSN_SET_GROUP | RSN_READY, Rsn.sent(&s_link, EMBED_TRUE));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_KEYS, s_link.pairwise.confirm, PROTOCORE_RSN_KEY_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_KEYS + 16, s_link.pairwise.encrypt, PROTOCORE_RSN_KEY_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_KEYS + 32, s_link.pairwise.frames, PROTOCORE_RSN_KEY_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_GROUP_KEY, s_link.group.key, PROTOCORE_RSN_KEY_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_RECEIVE_COUNT, s_link.group.sequence, PROTOCORE_RSN_SEQUENCE_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8(1u, s_link.group.index);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_octets_after_the_frame_change_nothing</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, Rsn.take(&s_link, s_frame, sizeof RSN_V_MESSAGE_1 + 20u, s_other_nonce));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_MESSAGE_2, s_link.reply, sizeof RSN_V_MESSAGE_2);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_repeated_message_3_installs_no_key</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_MESSAGE_3_AGAIN));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_MESSAGE_4_AGAIN, s_link.reply, sizeof RSN_V_MESSAGE_4_AGAIN);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.sent(&s_link, EMBED_TRUE));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_that_did_not_go_out_installs_no_key</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_MESSAGE_3));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.sent(&s_link, EMBED_FALSE));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_MESSAGE_3_AGAIN));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SET_PAIRWISE | RSN_SET_GROUP | RSN_READY, Rsn.sent(&s_link, EMBED_TRUE));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_frame_that_came_before_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, TAKE(RSN_V_MESSAGE_3));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, TAKE(RSN_V_MESSAGE_1));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_message_3_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.take(&s_link, s_frame, sizeof RSN_V_MESSAGE_3, s_other_nonce));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_MESSAGE_3));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_cut_frame_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.take(&s_link, RSN_V_MESSAGE_3, len, s_other_nonce));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_3_before_message_1_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, TAKE(RSN_V_MESSAGE_3));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, TAKE(RSN_V_GROUP_1));`
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(RSN_NOTHING, TAKE(RSN_V_GROUP_1), "a group key came before the pairwise key");`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_another_element_than_the_beacon_ends_the_link</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_LEAVE, TAKE(RSN_V_WEAKER_ELEMENT));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.sent(&s_link, EMBED_FALSE));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_key_data_with_a_fault_ends_the_link</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8_MESSAGE(`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_3_of_another_exchange_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, TAKE(RSN_V_OTHER_NONCE));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, TAKE(RSN_V_OTHER_LENGTH));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_group_exchange_gives_the_next_key_one_time</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_GROUP_1));`
+      * `TEST_ASSERT_EQUAL_UINT8(sizeof RSN_V_GROUP_2, s_link.reply_len);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_GROUP_2, s_link.reply, sizeof RSN_V_GROUP_2);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SET_GROUP, Rsn.sent(&s_link, EMBED_TRUE));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_NEXT_GROUP_KEY, s_link.group.key, PROTOCORE_RSN_KEY_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8(2u, s_link.group.index);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_GROUP_1_AGAIN));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.sent(&s_link, EMBED_TRUE));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_group_key_with_a_fault_ends_the_link</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_LEAVE, TAKE(RSN_V_GROUP_WRONG_WRAP));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_new_exchange_on_a_ready_link_changes_no_key_before_its_end</b> &mdash; <i>The group exchange of the link goes on under the key that the radio has</i></summary>
+
+    * **Objective**: The group exchange of the link goes on under the key that the radio has
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, Rsn.take(&s_link, s_frame, sizeof RSN_V_MESSAGE_1, s_other_nonce));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s_other_nonce, s_link.reply + 17, PROTOCORE_RSN_NONCE_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.sent(&s_link, EMBED_TRUE));`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(RSN_V_KEYS + 32, s_link.pairwise.frames, PROTOCORE_RSN_KEY_LEN);`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SEND, TAKE(RSN_V_GROUP_1));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_SET_GROUP, Rsn.sent(&s_link, EMBED_TRUE));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_another_frame_gets_no_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.take(&s_link, s_frame, sizeof RSN_V_MESSAGE_1, s_other_nonce));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.take(&s_link, s_frame, sizeof RSN_V_MESSAGE_1, s_other_nonce));`
+      * `TEST_ASSERT_EQUAL_UINT8(RSN_NOTHING, Rsn.take(&s_link, s_frame, sizeof RSN_V_MESSAGE_1, s_other_nonce));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_end_of_a_link_leaves_no_octet_of_it</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(0u, octets[at]);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_rsn_unwrap (4 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_vector_of_rfc_3394_sec_4_1</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_rsn_unwrap(&s_work, KEY, WRAPPED, sizeof WRAPPED, s_out))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(PLAIN, s_out, sizeof PLAIN);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_changed_octet_is_a_refusal_with_no_output</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_rsn_unwrap(&s_work, KEY, s_wrapped, sizeof WRAPPED, s_out))`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(zeros, s_out, sizeof zeros);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_length_that_no_wrap_has_is_a_refusal</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_rsn_unwrap(&s_work, KEY, s_wrapped, 0u, s_out))`
+      * `Assert false (protocore_rsn_unwrap(&s_work, KEY, s_wrapped, 8u, s_out))`
+      * `Assert false (protocore_rsn_unwrap(&s_work, KEY, s_wrapped, 16u, s_out))`
+      * `Assert false (protocore_rsn_unwrap(&s_work, KEY, s_wrapped, 25u, s_out))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_working_set_holds_no_key_after_the_call</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_rsn_unwrap(&s_work, KEY, WRAPPED, sizeof WRAPPED, s_out))`
+      * `TEST_ASSERT_EQUAL_HEX8(0u, octets[at]);`
   </details>
 
 </details>
@@ -62232,91 +60757,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sha384 (10 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6234_published_vectors</b> &mdash; <i>Row 1: one block with room for the mark and the length.</i></summary>
-
-    * **Objective**: Row 1: one block with room for the mark and the length.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_STRING("cb00753f45a35e8bb5a03d699ac65007272c32ab0eded163"`
-      * `TEST_ASSERT_EQUAL_STRING("09330c33f71147e83d192fc782cd1b4753111b173b3b05d2"`
-      * `TEST_ASSERT_EQUAL_STRING("bc8089a19007c0b14195f4ecc74094fec64f01f90929282c"`
-      * `TEST_ASSERT_EQUAL_STRING("c9a68443a005812256b8ec76b00516f0dbb74fab26d66591"`
-      * `TEST_ASSERT_EQUAL_STRING("4f440db1e6edd2899fa335f09515aa025ee177a79f4b4aaf"`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6234_exact_block_multiple</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_STRING("2fc64a4f500ddb6828f6a3430b8dd72a368eb7f3a8322a70"`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6234_one_million_a</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_STRING("9d0e1809716474cb086e834e310a4a1ced149e9c00f24852"`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_not_a_truncated_sha512</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d384), .other = (d512)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_chunk_split_invariance</b></summary>
-
-    * **Assertions**:
-      * `Assert equal memory (whole, split, sizeof(whole))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_final_leaves_the_context_running</b></summary>
-
-    * **Assertions**:
-      * `Assert equal memory (direct, second, sizeof(direct))`
-      * `TEST_ASSERT_TRUE(`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_one_shot_matches_streaming</b></summary>
-
-    * **Assertions**:
-      * `Assert equal memory (a, b, sizeof(a))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_distinct_messages_distinct_digests</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (sizeof(a)))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (e), .other = (a), .bytes = (sizeof(a)))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_block_length_constants</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint (128u, (unsigned)PROTOCORE_SHA384_BLOCK_LEN)`
-      * `Assert equal uint (48u, (unsigned)PROTOCORE_SHA384_DIGEST_LEN)`
-      * `TEST_ASSERT_TRUE(`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_null_digest_is_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (Sha384.final(g_work, NULL))`
-      * `Assert false (Sha384.hash(g_work, (const uint8_t *)"abc", 3u, NULL))`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_sht3x (7 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -63072,94 +61512,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(zero_min.max_ms, ms);`
       * `TEST_ASSERT_GREATER_OR_EQUAL_UINT32(prev, ms);`
       * `TEST_ASSERT_LESS_OR_EQUAL_UINT32(zero_min.max_ms, window(&zero_min, 0xFFFFFF00u, 0u));`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_slhdsa_vectors (6 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_keygen</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_TRUE_MESSAGE(SlhDsa.keygen_internal(g_work, record.set, record.field[SLHDSA_SK_SEED],`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[SLHDSA_PK], g_pk, record.len[SLHDSA_PK], name_of(&record));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[SLHDSA_SK], g_sk, record.len[SLHDSA_SK], name_of(&record));`
-      * `TEST_ASSERT_EQUAL_UINT32(SLHDSA_KEYGEN_CASES, count);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_siggen</b></summary>
-
-    * **Assertions**:
-      * `Assert equal uint message (sig_len, record.len[SLHDSA_SIG], name_of(&record))`
-      * `TEST_ASSERT_FALSE_MESSAGE(`
-      * `Assert false message (SlhDsa.sign(g_work, record.set, record.field[SLHDSA_SK], &message, g_sig)`
-      * `TEST_ASSERT_TRUE_MESSAGE(`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(record.field[SLHDSA_SIG], g_sig, sig_len, name_of(&record));`
-      * `TEST_ASSERT_EQUAL_UINT32(SLHDSA_SIGGEN_CASES, count);`
-      * `Assert true (weak > 0u)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_acvp_sigver</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_FALSE_MESSAGE(SlhDsa.verify(g_work, record.set, record.field[SLHDSA_PK], record.len[SLHDSA_PK],`
-      * `Assert equal message (record.expect, valid, name_of(&record))`
-      * `TEST_ASSERT_EQUAL_UINT32(SLHDSA_SIGVER_CASES, count);`
-      * `Assert true (weak > 0u)`
-      * `Assert true (refused > 0u)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_bad_inputs_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert true (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_sig))`
-      * `Assert true (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.sign_internal(g_work, PROTOCORE_SLHDSA_SET_COUNT, g_sk, &message, NULL, g_sig))`
-      * `Assert false (SlhDsa.sign_internal(g_work, set, NULL, &message, NULL, g_sig))`
-      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, NULL, NULL, g_sig))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 31u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len - 1u))`
-      * `Assert false (SlhDsa.verify(g_work, PROTOCORE_SLHDSA_SET_COUNT, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.keygen_internal(g_work, set, NULL, g_other, g_other, g_pk, g_sk))`
-      * `Assert false (SlhDsa.sizes(PROTOCORE_SLHDSA_SET_COUNT, NULL, NULL, NULL))`
-      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert false (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sizes</b></summary>
-
-    * **Assertions**:
-      * `Assert true (SlhDsa.sizes(set, &pk_len, &sk_len, &sig_len))`
-      * `Assert equal uint (2u * sk_len, 4u * pk_len)`
-      * `Assert equal uint (SIG_BYTES[set % 6u], sig_len)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_generator_keys_and_signatures</b></summary>
-
-    * **Assertions**:
-      * `Assert true (SlhDsa.keygen(g_work, set, g_pk, g_sk))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sk + 32u, g_pk, 32u);`
-      * `Assert true (SlhDsa.sign(g_work, set, g_sk, &message, g_sig))`
-      * `Assert true (SlhDsa.sign(g_work, set, g_sk, &message, g_other))`
-      * `Assert not equal (0, EMBED_CALL(memor.cmp, MemoriaCfg, .src = g_sig, .other = g_other, .bytes = sig_len))`
-      * `Assert true (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_sig, sig_len))`
-      * `Assert true (SlhDsa.verify(g_work, set, g_pk, 32u, &message, g_other, sig_len))`
-      * `Assert true (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_sig))`
-      * `Assert true (SlhDsa.sign_internal(g_work, set, g_sk, &message, NULL, g_other))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(g_sig, g_other, sig_len);`
   </details>
 
 </details>
@@ -64410,72 +62762,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert equal int (2, m.req_count)`
       * `Assert not equal (0u, opened)`
       * `Assert not equal (0u, refused)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_smb_crypto (7 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc1321_md5_suite</b></summary>
-
-    * **Assertions**:
-      * `Assert equal string message (WANT[i], got, SUITE[i])`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc1320_md4_suite</b></summary>
-
-    * **Assertions**:
-      * `Assert equal string message (WANT[i], got, SUITE[i])`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc2202_hmac_md5_cases</b> &mdash; <i>case 1: key 0x0b x16, data "Hi There"</i></summary>
-
-    * **Objective**: case 1: key 0x0b x16, data "Hi There"
-    * **Assertions**:
-      * `Assert equal string ("9294727a3638bb1c13f48ef8158bfc9d", got)`
-      * `Assert equal string ("750c783e6ab0b503eaa86e310a5db738", got)`
-      * `Assert equal string ("56be34521d144c88dbb8c733f0e8b3f6", got)`
-      * `Assert equal string ("697eaf0aca3a3aea3a75164746ffaa79", got)`
-      * `Assert equal string ("56461ef2342edc00f9bab995690efd4c", got)`
-      * `Assert equal string ("6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd", got)`
-      * `Assert equal uint (73u, (unsigned)(sizeof(MSG7) - 1))`
-      * `Assert equal string ("6f630fad67cda0ee1fb1f562db3aa53e", got)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_long_key_is_its_own_digest</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(a, b, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_streaming_matches_one_shot</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want5, got, 16);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want4, got, 16);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_md4_and_md5_are_distinct</b></summary>
-
-    * **Assertions**:
-      * `Assert true message (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a), .other = (b), .bytes = (16)))`
-      * `Assert equal string ("900150983cd24fb0d6963f7d28e17f72", hex)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_block_boundary_lengths</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d55), .other = (d56), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d63), .other = (d64), .bytes = (16))) != 0)`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d56), .other = (d64), .bytes = (16))) != 0)`
   </details>
 
 </details>
@@ -66823,148 +65109,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_sp800_vectors (18 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38a_f55_ctr_aes256_encrypt</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ctr_run(counter, SP800_38A_PT, out, sizeof(out)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_CT, out, sizeof(out));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_END, counter, sizeof(counter));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38a_f56_ctr_aes256_decrypt_in_place</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ctr_run(counter, buf, buf, sizeof(buf)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SP800_38A_PT, buf, sizeof(buf));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38a_ctr_two_calls_continue_the_stream</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ctr_run(counter, SP800_38A_PT, out, 32u))`
-      * `Assert true (ctr_run(counter, SP800_38A_PT + 32, out + 32, 32u))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_CT, out, sizeof(out));`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_END, counter, sizeof(counter));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38a_ctr_length_peek_keeps_the_counter</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Aes256CtrV.ok)`
-      * `TEST_ASSERT_EQUAL_HEX32(0x6bc1bee2u, Aes256CtrV.length);`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CTR_IV, counter, sizeof(counter));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc4493_example1_empty_message</b></summary>
-
-    * **Assertions**:
-      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, NULL, 0u, mac))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_EMPTY, mac, sizeof(mac));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc4493_example2_one_block</b></summary>
-
-    * **Assertions**:
-      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, SP800_38A_PT, 16u, mac))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_16, mac, sizeof(mac));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc4493_example3_partial_last_block</b></summary>
-
-    * **Assertions**:
-      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, SP800_38A_PT, 40u, mac))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_40, mac, sizeof(mac));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc4493_example4_four_blocks</b></summary>
-
-    * **Assertions**:
-      * `Assert true (AesCmac.mac(g_cmac_work, CMAC_KEY, SP800_38A_PT, 64u, mac))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(CMAC_64, mac, sizeof(mac));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_cavp_aes128_tag_only</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_cavp_aes128_13_byte_nonce</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_cavp_aes128_associated_data</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_cavp_aes256</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_cavp_refuses_the_invalid_tag</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_FALSE(`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_open_refuses_each_tampered_field</b></summary>
-
-    * **Assertions**:
-      * `Assert false (AesCcm.open(g_ccm_work, CCM3_KEY, 16u, CCM3_NONCE, 13u, aad, 1u, ct, 24u, tag, out))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, out, sizeof(out));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_38c_refuses_a_nonce_outside_7_to_13</b></summary>
-
-    * **Assertions**:
-      * `Assert false (AesCcm.seal(g_ccm_work, CCM2_KEY, 16u, CCM2_NONCE, 6u, NULL, 0u, CCM2_PT, 24u, ct, tag))`
-      * `Assert false (AesCcm.seal(g_ccm_work, CCM2_KEY, 16u, long_nonce, 14u, NULL, 0u, CCM2_PT, 24u, ct, tag))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_108_cavp_one_block</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF0_KI, 32u, KDF0_FIXED, 60u, ko, sizeof(ko)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF0_KO, ko, sizeof(ko));`
-      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF1_KI, 32u, KDF1_FIXED, 60u, ko, sizeof(ko)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF1_KO, ko, sizeof(ko));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_108_cavp_two_blocks</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF30_KI, 32u, KDF30_FIXED, 60u, ko, sizeof(ko)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF30_KO, ko, sizeof(ko));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sp800_108_shorter_output_is_a_prefix</b></summary>
-
-    * **Assertions**:
-      * `Assert true (Kdf.ctr_hmac_sha256(g_kdf_work, KDF30_KI, 32u, KDF30_FIXED, 60u, ko, sizeof(ko)))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(KDF30_KO, ko, sizeof(ko));`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_spa_router (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -68489,8 +66633,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert true (SSH_OFF_KEXINIT < SSH_OFF_CPUB)`
       * `Assert true (SSH_OFF_CPUB < SSH_OFF_DH_Y)`
       * `Assert true (SSH_OFF_DH_Y < SSH_OFF_DH_F)`
-      * `Assert true (SSH_OFF_DH_F < SSH_OFF_DH_K)`
-      * `Assert true (SSH_OFF_DH_K < SSH_OFF_ECDH_SK)`
+      * `Assert true (SSH_OFF_DH_F < SSH_OFF_ECDH_SK)`
       * `Assert true (SSH_OFF_ECDH_SK < SSH_OFF_ECDH_PK)`
       * `Assert true (SSH_OFF_ECDH_PK < SSH_OFF_CRYPTO_WORK)`
       * `Assert true (SSH_OFF_CRYPTO_WORK < SSH_OFF_MAC_WORK)`
@@ -68556,498 +66699,6 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ssh_aesgcm (12 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_cavp_empty_plaintext_and_aad</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_cavp_aad_only_gmac</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_cavp_one_block</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_cavp_partial_final_block</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_open_refuses_every_tampered_input</b></summary>
-
-    * **Assertions**:
-      * `Assert false (gcm_open(key, iv, aad, aadn, ct, ptn, bad_tag, got))`
-      * `Assert false (gcm_open(key, iv, aad, aadn, bad_ct, ptn, tag, got))`
-      * `Assert false (gcm_open(key, iv, bad_aad, aadn, ct, ptn, tag, got))`
-      * `Assert false (gcm_open(key, bad_iv, aad, aadn, ct, ptn, tag, got))`
-      * `Assert true (gcm_open(key, iv, aad, aadn, ct, ptn, tag, got))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, got, ptn);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_aad_and_plaintext_are_not_interchangeable</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (got_tag), .bytes = (16))) != 0)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc5647_invocation_counter_carries</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, iv, 12);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc5647_invocation_counter_steps</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, iv, 12);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_stepped_nonce_changes_the_record</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (p0), .other = (p1), .bytes = (32))) != 0)`
-      * `Assert true (gcm_open(key, dec_iv, aad, 4, p0, 16, p0 + 16, r))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(msg, r, 16);`
-      * `Assert true (gcm_open(key, dec_iv, aad, 4, p1, 16, p1 + 16, r))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(msg, r, 16);`
-      * `Assert false (gcm_open(key, iv, aad, 4, p1, 16, p1 + 16, r))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_gctr_counter_byte_carry</b></summary>
-
-    * **Assertions**:
-      * `Assert true (gcm_open(key, iv, NULL, 0, out, sizeof(pt), out + sizeof(pt), rt))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, rt, sizeof(pt));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_seal_in_place</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(ct, inplace, ptn);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(tag, inplace_tag, 16);`
-      * `Assert true (gcm_open(key, iv, aad, aadn, inplace, ptn, inplace_tag, inplace))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, inplace, ptn);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_record_in_parts_opens_as_the_whole_one</b></summary>
-
-    * **Assertions**:
-      * `Assert equal (bad == 0u, AesGcmV.ok)`
-      * `Assert equal memory (s_plain, s_part, sizeof(s_plain))`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_ssh_chachapoly (9 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc8439_keystream_is_applied_as_openssh_splits_it</b> &mdash; <i>The same keystream read back the other way: the length field decodes on its own.</i></summary>
-
-    * **Objective**: The same keystream read back the other way: the length field decodes on its own.
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, ct, 9);`
-      * `TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 0, ct));`
-      * `Assert true (cp_decrypt(key, 0, rt, ct, 5))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, rt, sizeof(pt));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_the_two_keys_are_not_interchangeable</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, ct, 9);`
-      * `TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 0, ct));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sequence_number_is_the_nonce</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (c0), .other = (c1), .bytes = (sizeof(c0)))) != 0)`
-      * `TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 0, c0));`
-      * `TEST_ASSERT_EQUAL_UINT32(5u, cp_get_length(key, 1, c1));`
-      * `Assert true (cp_get_length(key, 1, c0) != 5u)`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_multi_block_payload_round_trip</b></summary>
-
-    * **Assertions**:
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ct + 4), .other = (pt + 4), .bytes = (n))) != 0)`
-      * `TEST_ASSERT_EQUAL_UINT32(n, cp_get_length(key, 42, ct));`
-      * `Assert true (cp_decrypt(key, 42, rt, ct, n))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, rt, 4 + n);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_decrypt_refuses_every_tampered_field</b></summary>
-
-    * **Assertions**:
-      * `Assert false (cp_decrypt(key, 0, rt, ct, n))`
-      * `Assert false (cp_decrypt(key, 0, rt, ct, n))`
-      * `Assert false (cp_decrypt(key, 0, rt, ct, n))`
-      * `Assert false (cp_decrypt(key, 1, rt, ct, n))`
-      * `TEST_ASSERT_EQUAL_UINT8(0xCC, rt[i]); // no refusal wrote plaintext`
-      * `Assert true (cp_decrypt(key, 0, rt, ct, n))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, rt, sizeof(pt));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_empty_payload</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(0u, cp_get_length(key, 7, ct));`
-      * `Assert true (cp_decrypt(key, 7, rt, ct, 0))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, rt, 4);`
-      * `Assert false (cp_decrypt(key, 7, rt, ct, 0))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_in_place_encrypt_and_decrypt</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(sep, buf, 4 + n + 16);`
-      * `Assert true (cp_decrypt(key, 9, buf, buf, n))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(pt, buf, 4 + n);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_length_is_readable_before_the_body</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT32(LENGTHS[i], cp_get_length(key, 5, enc_len));`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_packet_in_parts_opens_as_the_whole_one</b></summary>
-
-    * **Assertions**:
-      * `Assert equal (bad == 0u, ChachaPolyV.ok)`
-      * `Assert equal memory (s_plain + 4, s_part + 4, 300u)`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_ssh_ecdsa (17 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6979_public_point</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `TEST_ASSERT_EQUAL_UINT8(0x04, pub[0]);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, pub + 1, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, pub + 33, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6979_deterministic_signatures</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_sign(sig, g_work, (const uint8_t *)"sample", 6, priv))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, sig, 64);`
-      * `Assert true (ec_sign(sig, g_work, (const uint8_t *)"test", 4, priv))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, sig, 64);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc6979_signatures_verify</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert true (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig))`
-      * `Assert true (ec_verify(pub, g_work, (const uint8_t *)"test", 4, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_binds_signature_to_message</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"test", 4, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_tampering</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad))`
-      * `Assert false (ec_verify(badpub, g_work, (const uint8_t *)"sample", 6, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_a_non_uncompressed_point</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_an_out_of_field_coordinate</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert false (ec_verify(bad, g_work, (const uint8_t *)"sample", 6, sig))`
-      * `Assert false (ec_verify(bad, g_work, (const uint8_t *)"sample", 6, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_r_or_s_outside_one_to_n_minus_one</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, bad))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_private_scalar_bounds_are_enforced</b></summary>
-
-    * **Assertions**:
-      * `Assert false (ec_pubkey(pub, priv))`
-      * `Assert false (ec_sign(sig, g_work, (const uint8_t *)"x", 1, priv))`
-      * `Assert false (ec_ecdh(shared, peer, priv))`
-      * `Assert false (ec_pubkey(pub, priv))`
-      * `Assert false (ec_sign(sig, g_work, (const uint8_t *)"x", 1, priv))`
-      * `Assert false (ec_ecdh(shared, peer, priv))`
-      * `Assert false (ec_pubkey(pub, priv))`
-      * `Assert false (ec_sign(sig, g_work, (const uint8_t *)"x", 1, priv))`
-      * `Assert false (ec_ecdh(shared, peer, priv))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc5903_public_points</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, pub + 1, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, pub + 33, 32);`
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, pub + 1, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, pub + 33, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc5903_shared_secret</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_ecdh(got, rpub, ipriv))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, got, 32);`
-      * `Assert true (ec_ecdh(got, ipub, rpriv))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, got, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_ecdh_refuses_an_invalid_peer_point</b></summary>
-
-    * **Assertions**:
-      * `Assert false (ec_ecdh(out, bad, priv))`
-      * `Assert false (ec_ecdh(out, bad, priv))`
-      * `Assert false (ec_ecdh(out, bad, priv))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_sign_verify_round_trip_over_many_keys</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert true (ec_sign(sig, g_work, msg, mlen, priv))`
-      * `Assert true (ec_verify(pub, g_work, msg, mlen, sig))`
-      * `Assert false (ec_verify(pub, g_work, msg, mlen, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_ecdh_agrees_for_derived_keys</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(apub, a))`
-      * `Assert true (ec_pubkey(bpub, b))`
-      * `Assert true (ec_ecdh(s1, bpub, a))`
-      * `Assert true (ec_ecdh(s2, apub, b))`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s1, s2, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_absent_buffers_are_refused</b></summary>
-
-    * **Assertions**:
-      * `Assert false (ec_pubkey(NULL, priv))`
-      * `Assert false (ec_pubkey(pub, NULL))`
-      * `Assert false (ec_sign(NULL, g_work, MESSAGE, 1, priv))`
-      * `Assert false (ec_sign(sig, g_work, MESSAGE, 1, NULL))`
-      * `Assert false (ec_verify(NULL, g_work, MESSAGE, 1, sig))`
-      * `Assert false (ec_verify(pub, g_work, MESSAGE, 1, NULL))`
-      * `Assert false (ec_ecdh(NULL, pub, priv))`
-      * `Assert false (ec_ecdh(shared, NULL, priv))`
-      * `Assert false (ec_ecdh(shared, pub, NULL))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_an_identity_point</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_pubkey(pub, priv))`
-      * `Assert false (ec_verify(pub, g_work, (const uint8_t *)"sample", 6, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_a_square_that_meets_the_modulus</b></summary>
-
-    * **Assertions**:
-      * `Assert true (ec_ecdh(got, pub, priv))`
-      * `TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, 32);`
-  </details>
-
-</details>
-
-<details>
-<summary><b>test_ssh_ed25519 (14 tests)</b></summary>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc7748_scalar_multiplication</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, k, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, k, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc7748_diffie_hellman_vector</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, apub, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, bpub, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, got, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, got, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc7748_high_bit_of_u_is_masked</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(from_clear, from_set, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_small_order_points_yield_zero</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, out, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(ZERO, out, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_rfc8032_signature_vectors</b></summary>
-
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_tampering</b> &mdash; <i>The empty message is a different message from a one-octet one, even for the same key.</i></summary>
-
-    * **Objective**: The empty message is a different message from a one-octet one, even for the same key.
-    * **Assertions**:
-      * `Assert true (ed_verify(g_work, pub, msg, 2, sig))`
-      * `Assert false (ed_verify(g_work, pub, msg, 2, bad))`
-      * `Assert false (ed_verify(g_work, pub, msg, 2, bad))`
-      * `Assert false (ed_verify(g_work, pub, badmsg, 2, sig))`
-      * `Assert false (ed_verify(g_work, badpub, msg, 2, sig))`
-      * `Assert false (ed_verify(g_work, pub, msg, 1, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_non_canonical_s</b> &mdash; <i>L = 2^252 + 27742317777372353535851937790883648493, little-endian, from RFC 8032 sec 5.1.</i></summary>
-
-    * **Objective**: L = 2^252 + 27742317777372353535851937790883648493, little-endian, from RFC 8032 sec 5.1.
-    * **Assertions**:
-      * `Assert false (ed_verify(g_work, pub, msg, 2, bad))`
-      * `Assert false (ed_verify(g_work, pub, msg, 2, bad))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_verify_refuses_an_undecodable_public_key</b></summary>
-
-    * **Assertions**:
-      * `Assert false (ed_verify(g_work, cand, msg, 2, sig))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_signing_is_deterministic_and_round_trips</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(s1, s2, 64);`
-      * `Assert true (ed_verify(g_work, pub, msg, sizeof(msg), s1))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_gf_pack_unpack_round_trip</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(in, out, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(in, out, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_gf_multiplication_identities</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(p2, p1, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(enc, p1, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(p2, p1, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_gf_add_sub_and_inverse</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, p, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, p, 32);`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_gf_cswap</b></summary>
-
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(a0, pa, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(b0, pb, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(b0, pa, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(a0, pb, 32);`
-      * `Assert true (((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (a0), .other = (b0), .bytes = (32)))`
-  </details>
-
-  <details style="margin-left: 20px;">
-    <summary><b>test_gf_pack_reduces_to_canonical</b> &mdash; <i>p = 2^255 - 19, little-endian: ed ff ...</i></summary>
-
-    * **Objective**: p = 2^255 - 19, little-endian: ed ff ...
-    * **Assertions**:
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(want, out, 32);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(p_le, out, 32);`
-  </details>
-
-</details>
-
-<details>
 <summary><b>test_ssh_rsa (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -69057,7 +66708,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert equal int (-1, SshRsaV.n)`
       * `Assert false (ssh_host_pubkey.loaded)`
       * `Assert equal int (-1, encode_blob(blob, sizeof(blob), &blob_len))`
-      * `Assert equal int (-1, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig))`
+      * `Assert equal int (-1, sign_test_message(IDEMIP_SHA256_LEN, sig))`
   </details>
 
   <details style="margin-left: 20px;">
@@ -69102,7 +66753,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)))`
-      * `Assert equal int (0, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig))`
+      * `Assert equal int (0, sign_test_message(IDEMIP_SHA256_LEN, sig))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));`
   </details>
 
@@ -69111,7 +66762,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Assertions**:
       * `Assert equal int (0, load_key(SSH_RSA_PKCS1_DER, sizeof(SSH_RSA_PKCS1_DER)))`
-      * `Assert equal int (0, sign_test_message(PROTOCORE_RSA_HASH_SHA512, sig))`
+      * `Assert equal int (0, sign_test_message(IDEMIP_SHA512_LEN, sig))`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA512_TEST, sig, sizeof(sig));`
   </details>
 
@@ -69121,7 +66772,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     * **Assertions**:
       * `TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS8_DER,`
       * `Assert false (ssh_host_pubkey.loaded)`
-      * `Assert equal int (0, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig))`
+      * `Assert equal int (0, sign_test_message(IDEMIP_SHA256_LEN, sig))`
       * `Assert true (ssh_host_pubkey.loaded)`
       * `TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));`
   </details>
@@ -73606,11 +71257,11 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 
     * **Objective**: The signature covers only that content: a different transcript hash does not verify under the same signature.
     * **Assertions**:
-      * `Assert equal uint (4u + 2u + 2u + (size_t)PROTOCORE_ED25519_SIG_LEN, n)`
+      * `Assert equal uint (4u + 2u + 2u + (size_t)IDEMIP_ED25519_SIG_LEN, n)`
       * `TEST_ASSERT_EQUAL_HEX8(TLS_HS_CERTIFICATE_VERIFY, msg[0]);`
       * `TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), hs_len);`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, (uint16_t)((msg[4] << 8) | msg[5]));`
-      * `TEST_ASSERT_EQUAL_HEX16(PROTOCORE_ED25519_SIG_LEN, (uint16_t)((msg[6] << 8) | msg[7]));`
+      * `TEST_ASSERT_EQUAL_HEX16(IDEMIP_ED25519_SIG_LEN, (uint16_t)((msg[6] << 8) | msg[7]));`
       * `Assert true (ed25519_ok)`
       * `Assert false (ed25519_ok)`
   </details>
@@ -73939,7 +71590,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert not equal (0u, n)`
       * `Assert true (Tls13MsgV.ok)`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, scheme);`
-      * `Assert equal uint (PROTOCORE_ED25519_SIG_LEN, sig_len)`
+      * `Assert equal uint (IDEMIP_ED25519_SIG_LEN, sig_len)`
       * `Assert true (ed25519_ok)`
   </details>
 
@@ -74357,7 +72008,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_ED_PUB, peer_pub, 32);`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, be16(msg + 4));`
       * `Assert equal uint (64u, (size_t)be16(msg + 6))`
-      * `Assert equal uint ((size_t)PROTOCORE_ED25519_SIG_LEN, (size_t)be16(msg + 6))`
+      * `Assert equal uint ((size_t)IDEMIP_ED25519_SIG_LEN, (size_t)be16(msg + 6))`
       * `Assert equal uint (32u, body_len)`
       * `TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, msg + 4, 32);`
       * `Assert equal uint (sizeof(FLIGHT), seen)`
@@ -75037,7 +72688,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `Assert false (sh.is_hrr)`
       * `TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519, sh.group);`
       * `Assert equal uint (32u, sh.share_len)`
-      * `Assert true (Curve25519V.ok)`
+      * `Assert true (x25519.shared(g_curve_work, g_classical_priv, sh.share, ecdhe))`
       * `Assert true message (TlsRecordV.ok, "the two ends hold other handshake keys")`
       * `TEST_ASSERT_EQUAL_HEX8(TLS_HS_ENCRYPTED_EXTENSIONS, g_pt[0]);`
   </details>
@@ -75661,7 +73312,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_tls_seam (29 tests)</b></summary>
+<summary><b>test_tls_seam (30 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_credential_is_a_raw_ed25519_keypair</b></summary>
@@ -75755,6 +73406,19 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_the_largest_record_of_a_client_opens</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (1, protocore_tls_handshake(0))`
+      * `Assert equal uint (sizeof(record), TlsConnectionV.n)`
+      * `Assert true message (n >= 0, "the server refused a legal record")`
+      * `Assert equal memory (data + taken, got, (size_t)n)`
+      * `Assert equal uint (sizeof(data), taken)`
+      * `Assert equal int (-1, protocore_tls_read(0, got, sizeof(got)))`
+      * `TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_the_finished_and_the_first_request_arrive_together</b></summary>
 
     * **Assertions**:
@@ -75797,24 +73461,31 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_partial_record_is_left_in_the_ring</b> &mdash; <i>A header that claims 64 octets, with only 8 of them delivered.</i></summary>
+    <summary><b>test_a_record_comes_in_parts_of_any_size</b></summary>
 
-    * **Objective**: A header that claims 64 octets, with only 8 of them delivered.
     * **Assertions**:
       * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert not null (pcb)`
       * `Assert true (protocore_tls_conn_begin(0))`
       * `Assert equal int (0, protocore_tls_handshake(0))`
-      * `Assert equal uint (13, ConnPoolV.n)`
+      * `Assert equal int (TLS_CONN_START, connection->state)`
+      * `Assert equal uint (0, ConnPoolV.n)`
+      * `Assert equal int (0, protocore_tls_handshake(0))`
+      * `Assert not equal (TLS_CONN_START, connection->state)`
+      * `Assert not equal (TLS_CONN_FAILED, connection->state)`
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_less_than_a_header_consumes_nothing</b></summary>
+    <summary><b>test_a_client_hello_of_a_browser_draws_a_server_hello</b> &mdash; <i>An extension of type 0xFA00 (RFC 8701) with 1400 octets goes behind the last extension of the ClientHello.</i></summary>
 
+    * **Objective**: An extension of type 0xFA00 (RFC 8701) with 1400 octets goes behind the last extension of the ClientHello.
     * **Assertions**:
       * `Assert true (protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32))`
+      * `Assert not null (pcb)`
       * `Assert true (protocore_tls_conn_begin(0))`
       * `Assert equal int (0, protocore_tls_handshake(0))`
-      * `Assert equal uint (2, ConnPoolV.n)`
+      * `TEST_ASSERT_EQUAL_UINT8(0u, protocore_tls_conn_at(0)->alert);`
+      * `Assert true (protocore_tls_conn_at(0)->hs_keys_ready)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -77544,7 +75215,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT8(1u - before, ssh_sess[SERVER_SLOT].in.epoch);`
       * `Assert true (ssh_keys[SERVER_SLOT][1u - before].active)`
       * `Assert false (ssh_keys[SERVER_SLOT][before].active)`
-      * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, ssh_keys[SERVER_SLOT][before].gcm_ctx_c2s, SSH_EPOCH_STRIDE);`
+      * `TEST_ASSERT_EACH_EQUAL_HEX8(0u, ssh_keys[SERVER_SLOT][before].chacha_key_c2s, SSH_EPOCH_STRIDE);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -77736,7 +75407,7 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_a_p256_exchange_with_no_private_key_fails</b></summary>
 
     * **Assertions**:
-      * `Assert true (Ecdsa.pubkey(ssh_pkt[SERVER_SLOT].crypto_work, one, point))`
+      * `Assert true (ecdsa_p256.public_key(key_work, one, point))`
       * `Assert equal int (0, kexdh_gives(SSH_KEX_ECDH_NISTP256, point, sizeof(point), sizeof(point), 0u))`
       * `Assert equal int (-1, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT))`
   </details>
@@ -82184,21 +79855,21 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_sha1_empty_string</b></summary>
 
     * **Assertions**:
-      * `Assert equal memory (expected, digest, PROTOCORE_SHA1_DIGEST_LEN)`
+      * `Assert equal memory (expected, digest, IDEMIP_SHA1_LEN)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sha1_abc</b></summary>
 
     * **Assertions**:
-      * `Assert equal memory (expected, digest, PROTOCORE_SHA1_DIGEST_LEN)`
+      * `Assert equal memory (expected, digest, IDEMIP_SHA1_LEN)`
   </details>
 
   <details style="margin-left: 20px;">
     <summary><b>test_sha1_rfc6455_handshake_key</b></summary>
 
     * **Assertions**:
-      * `Assert equal memory (expected, digest, PROTOCORE_SHA1_DIGEST_LEN)`
+      * `Assert equal memory (expected, digest, IDEMIP_SHA1_LEN)`
   </details>
 
   <details style="margin-left: 20px;">
@@ -82267,8 +79938,8 @@ A full directory of all **7356 test cases**, in **399** test suite directories. 
     <summary><b>test_base64_decode_ws_accept_key</b></summary>
 
     * **Assertions**:
-      * `Assert equal (PROTOCORE_SHA1_DIGEST_LEN, (int)n)`
-      * `Assert equal memory (expected, dst, PROTOCORE_SHA1_DIGEST_LEN)`
+      * `Assert equal (IDEMIP_SHA1_LEN, (int)n)`
+      * `Assert equal memory (expected, dst, IDEMIP_SHA1_LEN)`
   </details>
 
   <details style="margin-left: 20px;">

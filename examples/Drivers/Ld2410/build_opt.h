@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_LD2410=1
+-flto=auto
+-ffat-lto-objects

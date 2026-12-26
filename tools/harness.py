@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """harness.py - the one entry point for tools/.
 
@@ -369,18 +369,6 @@ CRYPTO = {
         "Pulls vectors out of pinned Wycheproof checkouts into test/vectors/. With no argument it "
         "fetches the commit of each file into build/. A checkout path takes the place of every pin.",
     ),
-    "ed25519": tool_entry(
-        "tools/crypto/gen_ed25519_comb.py",
-        "ed25519 [--check]",
-        "Generates AND verifies the fixed-base comb table for the Ed25519 fe layer against an "
-        "affine reference. Python is the oracle before any C is written.",
-    ),
-    "mlkem": tool_entry(
-        "tools/crypto/gen_mlkem_kat.py",
-        "mlkem [--check]",
-        "A deterministic ML-KEM-768 known-answer vector from kyber-py, written to the mlkem_kat.h that "
-        "test_pqc_mlkem reads. --check writes nothing and fails when the header is stale. Needs kyber-py.",
-    ),
     "pss": tool_entry(
         "tools/crypto/gen_rsa_pss_vectors.py",
         "pss",
@@ -392,9 +380,8 @@ CRYPTO = {
     "hkdf384": tool_entry(
         "tools/crypto/gen_hkdf_sha384_vectors.py",
         "hkdf384 [--check]",
-        "HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label answers from openssl, over the RFC 5869 Appendix A "
-        "inputs. RFC 5869 tabulates HKDF only for SHA-256 and SHA-1 and RFC 8448's trace is SHA-256 "
-        "throughout, so there is no published SHA-384 vector to read. It calibrates first: --check "
+        "One TLS 1.3 key schedule at SHA-384 from openssl. The trace of RFC 8448 is SHA-256 throughout, so there "
+        "is no published SHA-384 schedule to read. It calibrates first: --check "
         "re-runs the SHA-256 forms against RFC 5869 A.1 and the RFC 8448 sec 3 'derived' secret and "
         "writes nothing if either disagrees. Needs openssl on PATH. Run `crypto kat` after it to "
         "recompile the .inc the suite reads.",

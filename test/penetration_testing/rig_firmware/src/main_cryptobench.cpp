@@ -1,396 +1,472 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// On-device CCOUNT microbenchmark for EVERY cryptographic primitive the library implements itself
-// (its own software / HW-accelerated crypto, not the mbedtls TLS record path). No WiFi, no server -
-// it boots, pins a bench task to core 1 at high priority, times each primitive with the Xtensa cycle
-// counter (ESP.getCycleCount() reads CCOUNT @ 240 MHz), and prints "CB <op> ..." lines over USB-CDC.
+// The cryptography of idemIP on the chip: a check and a benchmark. No WiFi, and no server.
 //
-// Build/flash (JTAG-capable S3 over its USB-Serial/JTAG port):
+// The check runs each operation that an engine of src/ports/esp/esp_crypto_engines.c does, against a published answer:
+// the SHA block, the AES block and the product of the RSA block. A line "CB KAT <name> PASS" or "FAIL" gives each
+// verdict, and "CB KAT ALL PASS" ends a run with no fault. The benchmark then gives the cycles of each primitive.
+//
+// Build and flash an S3 over its USB serial port:
 //
 // ```
 //   pio run -e rig_s3_cryptobench -t upload --upload-port COM7
 // ```
-//
-// then capture the "CB " lines (open the port with RTS/DTR de-asserted so the JTAG side is not wedged;
-// pulse RTS once to reset and re-run the one-shot bench under capture).
+
 #include "memoria_operor/memoria_operor.h"
 #include <Arduino.h>
-#include <Preferences.h>
 
-// --- self-implemented crypto (no PROTOCORE_ENABLE_* guard: part of src/) ---
-#include "crypto/aead/aesgcm/aesgcm.h"
-#include "crypto/aead/chachapoly/chachapoly.h"
-#include "crypto/asymmetric/bignum/bignum.h"
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ecdsa/ecdsa.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/asymmetric/fe25519/fe25519.h"
-#include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/cipher/chacha20/chacha20.h"
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/hash/sha512/sha512.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
-#include "crypto/mac/hmac_sha512/hmac_sha512.h"
-#include "crypto/mac/poly1305/poly1305.h"
-#include "mmgr/secure/secure.h"
-#include "network_drivers/tls/ssh_rsa.h"
-
-// --- QUIC / DTLS 1.3 record + KDF crypto (guarded) ---
-#if PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS
-#include "crypto/aead/aes128gcm/aes128gcm.h"
-#include "crypto/kdf/hkdf/hkdf.h"
-#include "network_drivers/tls/tls13_kdf.h"
-#endif
-#if PROTOCORE_ENABLE_DTLS
-#include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
-#endif
-#if PROTOCORE_ENABLE_PQC_KEX
-#include "crypto/pqc/mlkem/mlkem.h"
-#endif
-
-// RSA host-key fixture (PKCS#8 DER, RSA-2048) - provisioned into NVS so ssh_rsa_sign() can read it.
-// Found via an -I on the fixture dir (pio: rig_s3_cryptobench build_flags; arduino-cli: build_p4_cryptobench.sh)
-// so the one bench source builds unchanged from either toolchain's staging layout.
-#include "ssh_test_host_key.h"
-
-#ifdef ARDUINO
-#include "mbedtls/gcm.h" // reference AES-GCM (HW AES + mbedtls table GHASH) to set the optimization target
-#endif
 #include "device_bench.h" // DBENCH_CYCLES
+#include "ports/esp/esp_aes_hal.h"
+#include "ports/esp/esp_sha_hal.h"
+#include "protocore_config.h"
+#include "src/aes_cmac.h"
+#include "src/aes_engine.h"
+#include "src/crypto/aead/aes_gcm.h"
+#include "src/crypto/aead/chacha20_poly1305_ssh.h"
+#include "src/crypto/asymmetric/dh_group14.h"
+#include "src/crypto/asymmetric/ecdh_p256.h"
+#include "src/crypto/asymmetric/ecdsa_p256.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/rsa.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/crypto/cipher/aes_ctr.h"
+#include "src/crypto/cipher/chacha20.h"
+#include "src/crypto/hash/sha512.h"
+#include "src/crypto/kdf/hkdf.h"
+#include "src/crypto/mac/poly1305.h"
+#include "src/crypto/pqc/ml_kem.h"
+#include "src/sha1.h"
+#include "src/sha256.h"
+#include "src/sha_engine.h"
 
-static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
+// RSASSA-PKCS1-v1_5 with SHA-256 over "Test": the modulus, d and the signature of OpenSSL, from
+// test/vectors/openssl_rsa_2048_sign.json.
+static const uint8_t RSA_N[256] = {
+    0xbc, 0xbd, 0xb6, 0x20, 0xf2, 0x3c, 0x86, 0x25, 0xb5, 0x7a, 0x6b, 0xc4, 0x24, 0x1d, 0xb9, 0x1e, 0x68, 0x8d, 0x77,
+    0x3b, 0x6a, 0x71, 0xbd, 0x90, 0x90, 0xdb, 0x1e, 0x4a, 0xde, 0x7d, 0x97, 0xfe, 0x64, 0x4e, 0x99, 0x8f, 0x78, 0x29,
+    0xd1, 0x35, 0xbd, 0xa3, 0x73, 0x20, 0x41, 0x19, 0x02, 0x26, 0xe2, 0x8c, 0xf7, 0x2e, 0x3f, 0x38, 0xa0, 0x7d, 0x5c,
+    0x6e, 0x63, 0xee, 0x07, 0xdb, 0xca, 0x29, 0x22, 0xa6, 0xed, 0x52, 0x81, 0xdd, 0x88, 0x7d, 0xec, 0x5a, 0xa9, 0xd5,
+    0x13, 0xb3, 0x40, 0x98, 0xf2, 0x63, 0x07, 0x55, 0x1e, 0x76, 0x7c, 0xa4, 0x09, 0x92, 0x8e, 0xa4, 0x41, 0xbd, 0x06,
+    0x54, 0x50, 0x40, 0x4c, 0x77, 0xe4, 0x13, 0x74, 0xd4, 0xd9, 0xdf, 0x07, 0xde, 0xd1, 0x59, 0xdf, 0x83, 0xbf, 0x06,
+    0x16, 0x9c, 0x73, 0xdf, 0xa6, 0x6e, 0x5a, 0x24, 0xdd, 0x75, 0x92, 0x0c, 0xf5, 0xbb, 0x47, 0x33, 0x89, 0x40, 0xeb,
+    0xc7, 0x39, 0xf1, 0xfa, 0x4d, 0x1a, 0xd4, 0x77, 0x70, 0x40, 0x39, 0x21, 0xa4, 0xff, 0xa8, 0x82, 0x0c, 0xad, 0x26,
+    0x47, 0x7b, 0xd2, 0x5d, 0x12, 0x9c, 0xa6, 0x1f, 0x62, 0xb5, 0x45, 0x82, 0x4d, 0xc4, 0x8b, 0x93, 0xcc, 0x6d, 0x5b,
+    0xdd, 0x84, 0x92, 0xe2, 0x7e, 0xba, 0xd4, 0xab, 0xbb, 0x0a, 0xbe, 0xd9, 0x02, 0x43, 0x01, 0x5a, 0xc5, 0x08, 0xe9,
+    0xcd, 0x0e, 0xff, 0x8d, 0x1e, 0x24, 0x88, 0x27, 0x5f, 0x0e, 0x7c, 0xa1, 0xb5, 0xab, 0x98, 0x4a, 0xee, 0xca, 0x3a,
+    0xed, 0x36, 0xa4, 0x09, 0xe2, 0x46, 0x21, 0xf1, 0x75, 0x0d, 0x96, 0xa5, 0x3e, 0x99, 0xcb, 0x3f, 0xf4, 0x7e, 0xb2,
+    0x51, 0xea, 0xb8, 0x32, 0xc4, 0x9c, 0xdf, 0x25, 0x1a, 0x31, 0xd5, 0x1a, 0xd9, 0xc7, 0x44, 0x4d, 0x58, 0x9a, 0x9d,
+    0xcb, 0x4b, 0x0d, 0x6f, 0xdd, 0x11, 0x0f, 0x21, 0x15,
+};
 
-// CCOUNT ticks at the CPU clock, which differs per die (S3 240 MHz, P4 360 MHz). Thus the cycle->time
-// conversion must read the live frequency - a hardcoded 240 inflates every P4 us/ns/MB/s by 1.5x. Set from
-// getCpuFrequencyMhz() at the top of the bench task; the raw cycle counts are frequency-independent.
-static double g_mhz = 240.0;
+static const uint8_t RSA_D[256] = {
+    0x71, 0xb6, 0xa7, 0x0d, 0x90, 0x84, 0x90, 0x9a, 0x15, 0x8d, 0xcd, 0x71, 0xde, 0x04, 0x9e, 0x6c, 0xc8, 0xb7, 0x3a,
+    0xb7, 0xec, 0x78, 0xdc, 0xaa, 0x45, 0xec, 0x0e, 0x83, 0x33, 0x2b, 0x5e, 0x30, 0xe1, 0xc4, 0x4d, 0x56, 0x98, 0x22,
+    0x31, 0xae, 0xfc, 0x33, 0x87, 0x00, 0x4e, 0xd8, 0x3f, 0x68, 0xa8, 0x24, 0x20, 0x24, 0x97, 0xe8, 0x89, 0x21, 0x1e,
+    0x58, 0x50, 0x12, 0xb0, 0x5f, 0x66, 0x9c, 0x84, 0x09, 0x28, 0x81, 0x06, 0x47, 0x2f, 0x9e, 0x16, 0x91, 0xc5, 0x32,
+    0xe0, 0x6c, 0xa6, 0x25, 0xc0, 0x1b, 0x93, 0xe6, 0x5f, 0xb5, 0x29, 0x81, 0x37, 0x57, 0x3a, 0x63, 0x92, 0x4b, 0xcd,
+    0x8d, 0x6c, 0xd0, 0x60, 0x81, 0xf7, 0x43, 0x15, 0xa7, 0xcc, 0x20, 0x48, 0xc0, 0xa1, 0x47, 0x51, 0x98, 0x31, 0xb5,
+    0xfc, 0x57, 0x84, 0xa4, 0xa1, 0xc4, 0x68, 0xc1, 0x3f, 0x40, 0x3f, 0x9f, 0x59, 0x48, 0xd4, 0x4c, 0x7e, 0x35, 0xf9,
+    0xb0, 0xed, 0x24, 0x3d, 0x71, 0x08, 0xf1, 0x21, 0x99, 0x8b, 0x59, 0x28, 0x1f, 0xe3, 0x05, 0xa2, 0x0b, 0x74, 0x7f,
+    0xb7, 0x8b, 0x67, 0x2c, 0xeb, 0x22, 0xe8, 0xf4, 0xf3, 0x6d, 0x48, 0xec, 0x70, 0x2b, 0x13, 0x03, 0xb1, 0xd2, 0xb5,
+    0x51, 0xcd, 0xc9, 0xd1, 0xf2, 0x93, 0x5c, 0x8b, 0xa0, 0xec, 0x7f, 0xe2, 0x8e, 0xa5, 0xc8, 0xf4, 0x4c, 0x23, 0x7d,
+    0x2e, 0xc8, 0xab, 0x00, 0x23, 0x3d, 0xf3, 0xc5, 0xdc, 0x1a, 0x75, 0xb5, 0xc7, 0x7d, 0xc5, 0x6e, 0x08, 0x99, 0x5e,
+    0xb3, 0xbf, 0xf8, 0x44, 0x26, 0x30, 0x0a, 0x00, 0x82, 0x0f, 0x38, 0xf9, 0x54, 0x1b, 0xd5, 0xde, 0x1c, 0x51, 0xbc,
+    0x5e, 0xa7, 0x3d, 0x64, 0x19, 0x3e, 0xe2, 0x52, 0x86, 0x48, 0x22, 0x35, 0x6e, 0x35, 0x7b, 0x75, 0xa1, 0x3f, 0x8d,
+    0xff, 0x1d, 0x22, 0x0f, 0xd5, 0x00, 0xf0, 0xc1, 0xdd,
+};
 
-// One-shot op (asymmetric: KEX scalarmult, sign, verify, modexp). Warm once, then N iters, avg cycles.
+static const uint8_t RSA_SIG[256] = {
+    0x4e, 0x39, 0xf9, 0xb4, 0xbe, 0x6b, 0xe4, 0x9b, 0x6e, 0x6c, 0xfe, 0xf6, 0xc3, 0x52, 0x30, 0x92, 0xdb, 0x04, 0x4e,
+    0xf4, 0xe2, 0x41, 0x27, 0xf9, 0x16, 0xce, 0x57, 0x9d, 0x59, 0xf1, 0xa3, 0xcf, 0x39, 0xa5, 0x14, 0x32, 0x50, 0xe0,
+    0x9f, 0x61, 0x3e, 0x6d, 0x6d, 0xca, 0xf2, 0x2f, 0xfe, 0x52, 0x69, 0x12, 0x4c, 0x47, 0x82, 0x8f, 0x7f, 0xd1, 0xf5,
+    0xdc, 0x61, 0xb5, 0xa0, 0x95, 0xd4, 0xdd, 0x5c, 0xcf, 0xa2, 0x3c, 0x2d, 0xe4, 0xa6, 0x64, 0xad, 0xe1, 0x56, 0x7c,
+    0x91, 0xbf, 0xaa, 0xcd, 0xfb, 0x05, 0x7c, 0xf7, 0xd4, 0x70, 0x05, 0x34, 0xc5, 0xdf, 0x13, 0x70, 0x56, 0xdc, 0x7f,
+    0x33, 0x68, 0xc2, 0x5d, 0x55, 0x35, 0x52, 0x3d, 0xb1, 0x3b, 0x10, 0xe5, 0x71, 0x25, 0xa7, 0x57, 0xfa, 0xc7, 0x64,
+    0xb7, 0xe0, 0xba, 0x68, 0x58, 0x61, 0x4a, 0x8e, 0xcc, 0xc2, 0xb3, 0x40, 0xdc, 0xae, 0xe5, 0xfb, 0x58, 0xe9, 0xbb,
+    0x6d, 0x7d, 0x52, 0x5e, 0x53, 0xdc, 0xa3, 0xdd, 0x65, 0x85, 0xcd, 0xdf, 0xaa, 0x85, 0x9d, 0x01, 0x47, 0x11, 0xd8,
+    0xab, 0xfe, 0x2e, 0xf1, 0x44, 0x5f, 0x29, 0x7d, 0x8d, 0x79, 0xcb, 0xce, 0xdb, 0xfc, 0x70, 0x71, 0xae, 0xcd, 0x1c,
+    0x72, 0xad, 0xa2, 0xad, 0xa9, 0x3b, 0xf9, 0xed, 0xc4, 0x62, 0xbf, 0xe2, 0xe8, 0x12, 0x66, 0x6d, 0x78, 0x04, 0x0a,
+    0xc8, 0x8b, 0xd1, 0xc2, 0x17, 0xe7, 0x0c, 0x53, 0x5d, 0x20, 0xeb, 0x73, 0xe4, 0x06, 0x68, 0xa5, 0xbd, 0xc2, 0x5d,
+    0xf7, 0x74, 0x52, 0x0a, 0xd2, 0xcd, 0x32, 0x44, 0x3e, 0x57, 0xd2, 0x63, 0xb8, 0x95, 0x61, 0x46, 0x70, 0xb0, 0xd7,
+    0x16, 0x5d, 0x2a, 0x4c, 0x77, 0xad, 0x59, 0x4e, 0x4d, 0x6a, 0x2a, 0xfb, 0xb5, 0x09, 0x0f, 0xbd, 0x2e, 0x47, 0x01,
+    0xe6, 0x03, 0x43, 0x8d, 0x82, 0xb0, 0x2e, 0x82, 0x10,
+};
+
+// Group 14 of RFC 3526 with the last 32 octets of RSA_D as the secret x: SHA-256 of 2^x and of (2^x)^x, from Python.
+static const uint8_t DH_PUBLIC_SHA256[32] = {
+    0xb9, 0x40, 0x01, 0xd7, 0x2f, 0x99, 0xf7, 0x2d, 0x3f, 0xb7, 0xe8, 0xba, 0x55, 0x8a, 0x0b, 0xda,
+    0x17, 0x92, 0x25, 0x0f, 0xc6, 0x93, 0xa3, 0x0f, 0xe4, 0x3b, 0x9b, 0xae, 0x57, 0x1c, 0x30, 0x6a,
+};
+
+static const uint8_t DH_SHARED_SHA256[32] = {
+    0xaf, 0x97, 0x9e, 0x7a, 0x15, 0x5c, 0x02, 0xe4, 0xea, 0x0d, 0x23, 0xa3, 0xf5, 0x3c, 0xbf, 0xd3,
+    0x91, 0x36, 0x68, 0x34, 0x37, 0x70, 0x60, 0x4b, 0x6e, 0xe0, 0xb9, 0x7b, 0xce, 0x8f, 0x66, 0xaf,
+};
+
+// FIPS 180-4: the digests of "abc".
+static const uint8_t SHA1_ABC[20] = {
+    0xa9, 0x99, 0x3e, 0x36, 0x47, 0x06, 0x81, 0x6a, 0xba, 0x3e,
+    0x25, 0x71, 0x78, 0x50, 0xc2, 0x6c, 0x9c, 0xd0, 0xd8, 0x9d,
+};
+
+static const uint8_t SHA256_ABC[32] = {
+    0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
+    0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
+};
+
+static const uint8_t SHA384_ABC[48] = {
+    0xcb, 0x00, 0x75, 0x3f, 0x45, 0xa3, 0x5e, 0x8b, 0xb5, 0xa0, 0x3d, 0x69, 0x9a, 0xc6, 0x50, 0x07,
+    0x27, 0x2c, 0x32, 0xab, 0x0e, 0xde, 0xd1, 0x63, 0x1a, 0x8b, 0x60, 0x5a, 0x43, 0xff, 0x5b, 0xed,
+    0x80, 0x86, 0x07, 0x2b, 0xa1, 0xe7, 0xcc, 0x23, 0x58, 0xba, 0xec, 0xa1, 0x34, 0xc8, 0x25, 0xa7,
+};
+
+static const uint8_t SHA512_ABC[64] = {
+    0xdd, 0xaf, 0x35, 0xa1, 0x93, 0x61, 0x7a, 0xba, 0xcc, 0x41, 0x73, 0x49, 0xae, 0x20, 0x41, 0x31,
+    0x12, 0xe6, 0xfa, 0x4e, 0x89, 0xa9, 0x7e, 0xa2, 0x0a, 0x9e, 0xee, 0xe6, 0x4b, 0x55, 0xd3, 0x9a,
+    0x21, 0x92, 0x99, 0x2a, 0x27, 0x4f, 0xc1, 0xa8, 0x36, 0xba, 0x3c, 0x23, 0xa3, 0xfe, 0xeb, 0xbd,
+    0x45, 0x4d, 0x44, 0x23, 0x64, 0x3c, 0xe8, 0x0e, 0x2a, 0x9a, 0xc9, 0x4f, 0xa5, 0x4c, 0xa4, 0x9f,
+};
+
+// FIPS 197 appendix C.1 and C.3.
+static const uint8_t AES_KEY[32] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+};
+
+static const uint8_t AES_IN[16] = {
+    0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+};
+
+static const uint8_t AES128_OUT[16] = {
+    0x69, 0xc4, 0xe0, 0xd8, 0x6a, 0x7b, 0x04, 0x30, 0xd8, 0xcd, 0xb7, 0x80, 0x70, 0xb4, 0xc5, 0x5a,
+};
+
+static const uint8_t AES256_OUT[16] = {
+    0x8e, 0xa2, 0xb7, 0xca, 0x51, 0x67, 0x45, 0xbf, 0xea, 0xfc, 0x49, 0x90, 0x4b, 0x49, 0x60, 0x89,
+};
+
+// RFC 8032 sec 7.1, TEST 2.
+static const uint8_t ED_SEED[32] = {
+    0x4c, 0xcd, 0x08, 0x9b, 0x28, 0xff, 0x96, 0xda, 0x9d, 0xb6, 0xc3, 0x46, 0xec, 0x11, 0x4e, 0x0f,
+    0x5b, 0x8a, 0x31, 0x9f, 0x35, 0xab, 0xa6, 0x24, 0xda, 0x8c, 0xf6, 0xed, 0x4f, 0xb8, 0xa6, 0xfb,
+};
+
+static const uint8_t ED_PUBLIC[32] = {
+    0x3d, 0x40, 0x17, 0xc3, 0xe8, 0x43, 0x89, 0x5a, 0x92, 0xb7, 0x0a, 0xa7, 0x4d, 0x1b, 0x7e, 0xbc,
+    0x9c, 0x98, 0x2c, 0xcf, 0x2e, 0xc4, 0x96, 0x8c, 0xc0, 0xcd, 0x55, 0xf1, 0x2a, 0xf4, 0x66, 0x0c,
+};
+
+static const uint8_t ED_SIG[64] = {
+    0x92, 0xa0, 0x09, 0xa9, 0xf0, 0xd4, 0xca, 0xb8, 0x72, 0x0e, 0x82, 0x0b, 0x5f, 0x64, 0x25, 0x40,
+    0xa2, 0xb2, 0x7b, 0x54, 0x16, 0x50, 0x3f, 0x8f, 0xb3, 0x76, 0x22, 0x23, 0xeb, 0xdb, 0x69, 0xda,
+    0x08, 0x5a, 0xc1, 0xe4, 0x3e, 0x15, 0x99, 0x6e, 0x45, 0x8f, 0x36, 0x13, 0xd0, 0xf1, 0x1d, 0x8c,
+    0x38, 0x7b, 0x2e, 0xae, 0xb4, 0x30, 0x2a, 0xee, 0xb0, 0x0d, 0x29, 0x16, 0x12, 0xbb, 0x0c, 0x00,
+};
+
+// RFC 6979 sec A.2.5, SHA-256 over "sample".
+static const uint8_t P256_SECRET[32] = {
+    0xc9, 0xaf, 0xa9, 0xd8, 0x45, 0xba, 0x75, 0x16, 0x6b, 0x5c, 0x21, 0x57, 0x67, 0xb1, 0xd6, 0x93,
+    0x4e, 0x50, 0xc3, 0xdb, 0x36, 0xe8, 0x9b, 0x12, 0x7b, 0x8a, 0x62, 0x2b, 0x12, 0x0f, 0x67, 0x21,
+};
+
+static const uint8_t P256_SIG[64] = {
+    0xef, 0xd4, 0x8b, 0x2a, 0xac, 0xb6, 0xa8, 0xfd, 0x11, 0x40, 0xdd, 0x9c, 0xd4, 0x5e, 0x81, 0xd6,
+    0x9d, 0x2c, 0x87, 0x7b, 0x56, 0xaa, 0xf9, 0x91, 0xc3, 0x4d, 0x0e, 0xa8, 0x4e, 0xaf, 0x37, 0x16,
+    0xf7, 0xcb, 0x1c, 0x94, 0x2d, 0x65, 0x7c, 0x41, 0xd4, 0x36, 0xc7, 0xa1, 0xb6, 0xe2, 0x9f, 0x65,
+    0xf3, 0xe9, 0x00, 0xdb, 0xb9, 0xaf, 0xf4, 0x06, 0x4d, 0xc4, 0xab, 0x2f, 0x84, 0x3a, 0xcd, 0xa8,
+};
+
+// RFC 5903 sec 8.1.
+static const uint8_t ECDH_SECRET[32] = {
+    0xc8, 0x8f, 0x01, 0xf5, 0x10, 0xd9, 0xac, 0x3f, 0x70, 0xa2, 0x92, 0xda, 0xa2, 0x31, 0x6d, 0xe5,
+    0x44, 0xe9, 0xaa, 0xb8, 0xaf, 0xe8, 0x40, 0x49, 0xc6, 0x2a, 0x9c, 0x57, 0x86, 0x2d, 0x14, 0x33,
+};
+
+static const uint8_t ECDH_PEER[65] = {
+    0x04, 0xd1, 0x2d, 0xfb, 0x52, 0x89, 0xc8, 0xd4, 0xf8, 0x12, 0x08, 0xb7, 0x02, 0x70, 0x39, 0x8c, 0x34,
+    0x22, 0x96, 0x97, 0x0a, 0x0b, 0xcc, 0xb7, 0x4c, 0x73, 0x6f, 0xc7, 0x55, 0x44, 0x94, 0xbf, 0x63, 0x56,
+    0xfb, 0xf3, 0xca, 0x36, 0x6c, 0xc2, 0x3e, 0x81, 0x57, 0x85, 0x4c, 0x13, 0xc5, 0x8d, 0x6a, 0xac, 0x23,
+    0xf0, 0x46, 0xad, 0xa3, 0x0f, 0x83, 0x53, 0xe7, 0x4f, 0x33, 0x03, 0x98, 0x72, 0xab,
+};
+
+static const uint8_t ECDH_SHARED[32] = {
+    0xd6, 0x84, 0x0f, 0x6b, 0x42, 0xf6, 0xed, 0xaf, 0xd1, 0x31, 0x16, 0xe0, 0xe1, 0x25, 0x65, 0x20,
+    0x2f, 0xef, 0x8e, 0x9e, 0xce, 0x7d, 0xce, 0x03, 0x81, 0x24, 0x64, 0xd0, 0x4b, 0x94, 0x42, 0xde,
+};
+
+static const uint8_t RSA_E[3] = {0x01, 0x00, 0x01};
+
+// The working set of each call, one at a time. The RSA signature takes the most.
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[24u * 1024u];
+EMBED_STATIC_ASSERT(IDEMIP_RSA_SIGN_BYTES <= sizeof(g_work), "the working set must hold an RSA signature");
+EMBED_STATIC_ASSERT(IDEMIP_DH_GROUP14_WORK_BYTES <= sizeof(g_work), "the working set must hold a group 14 power");
+EMBED_STATIC_ASSERT(IDEMIP_ML_KEM_WORK_BYTES <= sizeof(g_work), "the working set must hold ML-KEM");
+
+static uint8_t g_octets[1024u + 64u]; // the message of a bulk operation, with room for a length and a tag
+static const uint32_t BULK = 1024u;   // its octets
+static double g_mhz = 240.0;          // the clock of the CPU: it is not the same on each die
+static bool g_good = true;
+
+static void check(const char *name, bool good)
+{
+    Serial.printf("CB KAT %-24s %s\n", name, good ? "PASS" : "FAIL");
+    g_good = g_good && good;
+}
+
+static bool same(const uint8_t *left, const uint8_t *right, size_t len)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = len) == 0;
+}
+
+static bool digest_is(const uint8_t *msg, size_t len, const uint8_t *want)
+{
+    sha256.begin(g_work);
+    sha256.take(g_work, msg, len);
+    return same(sha256.finish(g_work), want, IDEMIP_SHA256_LEN);
+}
+
+// The random octets of the benchmark: a count, because the time does not depend on them
+static embed_bool count_octets(uint8_t *out, size_t len)
+{
+    static uint32_t s_next = 1u;
+    for (size_t at = 0u; at < len; at++)
+    {
+        s_next = s_next * 1664525u + 1013904223u;
+        out[at] = (uint8_t)(s_next >> 24); // the high octet, which changes the most
+    }
+    return EMBED_TRUE;
+}
+
+static void check_hashes()
+{
+    static const uint8_t ABC[3] = {'a', 'b', 'c'};
+    sha1.begin(g_work);
+    sha1.take(g_work, ABC, sizeof(ABC));
+    check("sha1", same(sha1.finish(g_work), SHA1_ABC, sizeof(SHA1_ABC)));
+    check("sha256", digest_is(ABC, sizeof(ABC), SHA256_ABC));
+    sha512.begin384(g_work);
+    sha512.take(g_work, ABC, sizeof(ABC));
+    check("sha384", same(sha512.finish(g_work), SHA384_ABC, sizeof(SHA384_ABC)));
+    sha512.begin(g_work);
+    sha512.take(g_work, ABC, sizeof(ABC));
+    check("sha512", same(sha512.finish(g_work), SHA512_ABC, sizeof(SHA512_ABC)));
+
+    // A block at each alignment, and a message of several blocks. The digest must not depend on either.
+    uint8_t first[IDEMIP_SHA256_LEN];
+    uint8_t first512[IDEMIP_SHA512_LEN];
+    bool good = true;
+    for (size_t shift = 0u; shift < 4u; shift++)
+    {
+        for (size_t at = 0u; at < 300u; at++)
+        {
+            g_octets[shift + at] = (uint8_t)(at * 7u); // the low octet of a pattern
+        }
+        sha256.begin(g_work);
+        sha256.take(g_work, g_octets + shift, 300u);
+        const uint8_t *const digest = sha256.finish(g_work);
+        if (shift == 0u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = digest, .bytes = sizeof(first));
+        }
+        good = good && same(digest, first, sizeof(first));
+        sha512.begin(g_work);
+        sha512.take(g_work, g_octets + shift, 300u);
+        const uint8_t *const digest512 = sha512.finish(g_work);
+        if (shift == 0u)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first512, .src = digest512, .bytes = sizeof(first512));
+        }
+        good = good && same(digest512, first512, sizeof(first512));
+    }
+    check("sha alignment", good);
+}
+
+static void check_aes()
+{
+    uint8_t out[16];
+    bool made = aes_ctr.key(g_work, AES_KEY, 16u);
+    aes_ctr.encrypt(g_work, AES_IN, out);
+    check("aes128", made && same(out, AES128_OUT, sizeof(out)));
+    made = aes_ctr.key(g_work, AES_KEY, 32u);
+    aes_ctr.encrypt(g_work, AES_IN, out);
+    check("aes256", made && same(out, AES256_OUT, sizeof(out)));
+}
+
+static void check_products()
+{
+    static const uint8_t TEXT[4] = {'T', 'e', 's', 't'};
+    static uint8_t number[IDEMIP_DH_GROUP14_LEN];
+    static uint8_t shared[IDEMIP_DH_GROUP14_LEN];
+    const RsaKey secret_key = {
+        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_D, .exponent_len = sizeof(RSA_D)};
+    const RsaKey public_key = {
+        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_E, .exponent_len = sizeof(RSA_E)};
+    const RsaMessage message = {.text = TEXT, .len = sizeof(TEXT), .digest = IDEMIP_SHA256_LEN};
+    check("rsa verify", rsa.pkcs1_verify(g_work, &public_key, &message, RSA_SIG, sizeof(RSA_SIG)));
+    check("rsa sign", rsa.pkcs1_sign(g_work, &secret_key, &message, number) && same(number, RSA_SIG, sizeof(RSA_SIG)));
+
+    const uint8_t *const secret = RSA_D + sizeof(RSA_D) - 32u;
+    bool made = dh_group14.public_key(g_work, secret, 32u, number);
+    check("group14 public", made && digest_is(number, sizeof(number), DH_PUBLIC_SHA256));
+    made = dh_group14.shared(g_work, secret, 32u, number, shared);
+    check("group14 shared", made && digest_is(shared, sizeof(shared), DH_SHARED_SHA256));
+
+    static const uint8_t SAMPLE[6] = {'s', 'a', 'm', 'p', 'l', 'e'};
+    uint8_t key[IDEMIP_ECDSA_P256_PUBLIC_LEN];
+    uint8_t sig[IDEMIP_ECDSA_P256_SIG_LEN];
+    made = ecdsa_p256.public_key(g_work, P256_SECRET, key) &&
+           ecdsa_p256.sign(g_work, P256_SECRET, SAMPLE, sizeof(SAMPLE), sig);
+    check("ecdsa sign", made && same(sig, P256_SIG, sizeof(sig)));
+    check("ecdsa verify", ecdsa_p256.verify(g_work, key, SAMPLE, sizeof(SAMPLE), P256_SIG));
+    sig[40] ^= 1u;
+    check("ecdsa refusal", !ecdsa_p256.verify(g_work, key, SAMPLE, sizeof(SAMPLE), sig));
+    uint8_t x[IDEMIP_ECDH_P256_LEN];
+    check("ecdh", ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, x) && same(x, ECDH_SHARED, sizeof(x)));
+}
+
+static void check_ed25519()
+{
+    static const uint8_t TEXT[1] = {0x72};
+    uint8_t key[IDEMIP_ED25519_KEY_LEN];
+    uint8_t sig[IDEMIP_ED25519_SIG_LEN];
+    ed25519.public_key(g_work, ED_SEED, key);
+    ed25519.sign(g_work, ED_SEED, TEXT, sizeof(TEXT), sig);
+    check("ed25519", same(key, ED_PUBLIC, sizeof(key)) && same(sig, ED_SIG, sizeof(sig)) &&
+                         ed25519.verify(g_work, ED_PUBLIC, TEXT, sizeof(TEXT), ED_SIG));
+}
+
+// One operation: the mean of N turns, in cycles and in microseconds
 #define BENCH_OP(label, N, expr)                                                                                       \
     do                                                                                                                 \
     {                                                                                                                  \
-        double _cy = 0.0;                                                                                              \
-        DBENCH_CYCLES(N, expr, _cy);                                                                                   \
-        Serial.printf("CB %-30s cyc=%-11.0f us=%-9.2f ns=%.0f\n", label, _cy, _cy / g_mhz, _cy * 1000.0 / g_mhz);      \
+        double cycles_ = 0.0;                                                                                          \
+        DBENCH_CYCLES(N, expr, cycles_);                                                                               \
+        Serial.printf("CB %-24s cyc=%-11.0f us=%.2f\n", label, cycles_, cycles_ / g_mhz);                              \
         vTaskDelay(1);                                                                                                 \
     } while (0)
 
-// Bulk op over `bytes` (ciphers, hashes, MACs, AEADs). Reports cyc/op, ns/byte, MB/s.
-#define BENCH_BULK(label, N, bytes, expr)                                                                              \
+// One operation over BULK octets: the rate too
+#define BENCH_BULK(label, N, expr)                                                                                     \
     do                                                                                                                 \
     {                                                                                                                  \
-        double _cy = 0.0;                                                                                              \
-        DBENCH_CYCLES(N, expr, _cy);                                                                                   \
-        double _nspb = (_cy * 1000.0 / g_mhz) / (double)(bytes);                                                       \
-        double _mbs = (_nspb > 0.0) ? (1000.0 / _nspb) : 0.0;                                                          \
-        Serial.printf("CB %-30s cyc=%-11.0f ns/B=%-8.2f MB/s=%-8.1f (%uB)\n", label, _cy, _nspb, _mbs,                 \
-                      (unsigned)(bytes));                                                                              \
+        double cycles_ = 0.0;                                                                                          \
+        DBENCH_CYCLES(N, expr, cycles_);                                                                               \
+        Serial.printf("CB %-24s cyc=%-11.0f MB/s=%.2f\n", label, cycles_, (double)BULK * g_mhz / cycles_);             \
         vTaskDelay(1);                                                                                                 \
     } while (0)
 
-static const uint32_t BULK = 1024; // bulk-op payload for MB/s figures
-
-static void crypto_bench_task(void *)
+// The engine tables by themselves: the lock and one step, then a run of steps under one lock.
+static void bench_engines()
 {
-    // RSA host key: provision the test key into NVS ONCE (putBytes wears flash - not in the loop).
+#if IDEMIP_SHA_ENGINE
+    uint32_t state[16] = {0};
+    BENCH_OP("sha lock", 200, (protocore_sha_hw_acquire(), protocore_sha_hw_release()));
+    BENCH_OP("sha256 block", 200, idemip_sha_engine.block256(state, g_octets, 1u));
+    BENCH_OP("sha512 block", 200, idemip_sha_engine.block512((embed_stored_u64 *)(void *)state, g_octets, 1u));
+#endif
+#if IDEMIP_AES_ENGINE
+    static const uint8_t KEY[32] = {1, 2, 3};
+    BENCH_OP("aes lock", 200, (protocore_aes_hw_acquire(), protocore_aes_hw_release()));
+    BENCH_OP("aes256 1 block", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 1u));
+    BENCH_OP("aes256 2 blocks", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 2u));
+    BENCH_OP("aes256 32 blocks", 200, idemip_aes_engine.encrypt(KEY, sizeof(KEY), g_octets, g_octets, 32u));
+#endif
+}
+
+static void bench_bulk()
+{
+    static const uint8_t KEY[64] = {1, 2, 3};
+    static const uint8_t NONCE[12] = {4, 5, 6};
+    uint8_t counter[16] = {0};
+    uint8_t tag[16];
+    BENCH_BULK("sha1", 200, (sha1.begin(g_work), sha1.take(g_work, g_octets, BULK), (void)sha1.finish(g_work)));
+    BENCH_BULK("sha256", 200, (sha256.begin(g_work), sha256.take(g_work, g_octets, BULK), (void)sha256.finish(g_work)));
+    BENCH_BULK("sha512", 200, (sha512.begin(g_work), sha512.take(g_work, g_octets, BULK), (void)sha512.finish(g_work)));
+    BENCH_BULK(
+        "hmac-sha256", 200,
+        (sha256.hmac_begin(g_work, KEY, 32u), sha256.take(g_work, g_octets, BULK), (void)sha256.hmac_finish(g_work)));
+    BENCH_BULK("poly1305", 200,
+               (poly1305.begin(g_work, KEY), poly1305.take(g_work, g_octets, BULK), (void)poly1305.finish(g_work)));
+    (void)aes_ctr.key(g_work, KEY, 32u);
+    BENCH_BULK("aes256-ctr", 200, (void)aes_ctr.crypt(g_work, counter, 16u, g_octets, g_octets, BULK));
+    const AeadRecord record = {.nonce = NONCE,
+                               .nonce_len = sizeof(NONCE),
+                               .aad = NONCE,
+                               .aad_len = 5u,
+                               .in = g_octets,
+                               .len = BULK,
+                               .out = g_octets};
+    (void)aes_gcm.key(g_work, KEY, 16u);
+    BENCH_BULK("aes128-gcm", 200, (void)aes_gcm.seal(g_work, &record, tag));
+    (void)aes_gcm.key(g_work, KEY, 32u);
+    BENCH_BULK("aes256-gcm", 200, (void)aes_gcm.seal(g_work, &record, tag));
+    (void)chacha20.key(g_work, KEY, NONCE, sizeof(NONCE));
+    BENCH_BULK("chacha20", 200, (void)chacha20.crypt(g_work, 1u, g_octets, g_octets, BULK));
+    BENCH_BULK("chacha20-poly1305@ssh", 200, chacha20_poly1305_ssh.seal(g_work, KEY, 7u, g_octets, g_octets, BULK));
+}
+
+static void bench_keys()
+{
+    static uint8_t number[IDEMIP_DH_GROUP14_LEN];
+    static uint8_t shared[IDEMIP_DH_GROUP14_LEN];
+    static uint8_t kem_key[IDEMIP_ML_KEM_PUBLIC_LEN];
+    static uint8_t kem_secret[IDEMIP_ML_KEM_SECRET_LEN];
+    static uint8_t kem_cipher[IDEMIP_ML_KEM_CIPHER_LEN];
+    uint8_t out[64];
+    BENCH_OP("hkdf-sha256 extract", 100, (void)hkdf.extract(g_work, IDEMIP_SHA256_LEN, AES_IN, 16u, AES_KEY, 32u, out));
+    BENCH_OP("x25519 public", 8, x25519.public_key(g_work, ED_SEED, out));
+    BENCH_OP("x25519 shared", 8, (void)x25519.shared(g_work, P256_SECRET, out, number));
+    BENCH_OP("ed25519 sign", 8, ed25519.sign(g_work, ED_SEED, g_octets, 32u, out));
+    BENCH_OP("ed25519 verify", 8, (void)ed25519.verify(g_work, ED_PUBLIC, g_octets, 32u, out));
+    BENCH_OP("ecdsa-p256 sign", 4, (void)ecdsa_p256.sign(g_work, P256_SECRET, g_octets, 32u, out));
+    (void)ecdsa_p256.public_key(g_work, P256_SECRET, number);
+    BENCH_OP("ecdsa-p256 verify", 4, (void)ecdsa_p256.verify(g_work, number, g_octets, 32u, out));
+    BENCH_OP("ecdh-p256 shared", 4, (void)ecdh_p256.shared(g_work, ECDH_SECRET, ECDH_PEER, out));
+    const uint8_t *const secret = RSA_D + sizeof(RSA_D) - 32u;
+    BENCH_OP("group14 public", 2, (void)dh_group14.public_key(g_work, secret, 32u, number));
+    BENCH_OP("group14 shared", 2, (void)dh_group14.shared(g_work, secret, 32u, number, shared));
+    const RsaKey secret_key = {
+        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_D, .exponent_len = sizeof(RSA_D)};
+    const RsaKey public_key = {
+        .modulus = RSA_N, .modulus_len = sizeof(RSA_N), .exponent = RSA_E, .exponent_len = sizeof(RSA_E)};
+    const RsaMessage message = {.text = g_octets, .len = 32u, .digest = IDEMIP_SHA256_LEN};
+    BENCH_OP("rsa-2048 sign", 2, (void)rsa.pkcs1_sign(g_work, &secret_key, &message, number));
+    BENCH_OP("rsa-2048 verify", 4, (void)rsa.pkcs1_verify(g_work, &public_key, &message, number, sizeof(number)));
+    BENCH_OP("ml-kem-768 generate", 4, (void)ml_kem.generate(g_work, count_octets, kem_key, kem_secret));
+    BENCH_OP("ml-kem-768 encaps", 4,
+             (void)ml_kem.encaps(g_work, count_octets, kem_key, sizeof(kem_key), kem_cipher, out));
+    BENCH_OP("ml-kem-768 decaps", 4,
+             (void)ml_kem.decaps(g_work, kem_secret, sizeof(kem_secret), kem_cipher, sizeof(kem_cipher), out));
+}
+
+static void crypto_task(void *)
+{
+    g_mhz = (double)getCpuFrequencyMhz();
+    for (;;) // each capture of the port gets a whole run
     {
-        Preferences p;
-        p.begin("ssh_host_key", false);
-        p.putBytes("priv_der", PROTOCORE_SSH_TEST_HOST_KEY_DER, PROTOCORE_SSH_TEST_HOST_KEY_DER_LEN);
-        p.end();
-    }
-    bool rsa_loaded = (protocore_ssh_rsa_load_pubkey() == 0);
-
-    static uint8_t buf[2048];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .bytes = (sizeof buf), .val = (uint8_t)(0xA5));
-    g_mhz = (double)getCpuFrequencyMhz(); // real CPU clock for the cycle->time conversion (240 S3, 360 P4)
-
-    // Loop the timing so a serial capture opened at any time catches a full start..DONE cycle.
-    for (;;)
-    {
-        Serial.println("CB ==== crypto microbench start (CCOUNT, 1 KiB bulk) ====");
-        // The crypto -O level is the build's now - each module states OPT in its
-        // CMakeLists - so there is no macro here to report it.
-        Serial.printf("CB cpu_mhz=%u\n", (unsigned)getCpuFrequencyMhz());
-
-        // ================= HASHES (BULK, HW SHA on S3) =================
-        {
-            uint8_t d256[32], d512[64];
-            BENCH_BULK("protocore_sha256", 2000, BULK, protocore_sha256(tw, buf, BULK, d256));
-            BENCH_BULK("protocore_sha512", 2000, BULK, protocore_sha512(tw, buf, BULK, d512));
-        }
-
-        // ================= MACs (BULK) =================
-        {
-            uint8_t k32[32] = {0}, k64[64] = {0}, mac[64], pkey[32] = {0}, tag[16];
-            BENCH_BULK("protocore_hmac_sha256", 2000, BULK, protocore_hmac_sha256(tw, k32, 32, buf, BULK, mac));
-            BENCH_BULK("protocore_hmac_sha512", 2000, BULK, protocore_hmac_sha512(tw, k64, 64, buf, BULK, mac));
-            BENCH_BULK("protocore_poly1305", 2000, BULK, protocore_poly1305(tag, buf, BULK, pkey));
-        }
-
-        // ================= CIPHERS / AEADs (BULK) =================
-        {
-            uint8_t key32[32] = {0}, ctr16[16] = {0};
-            BENCH_BULK("protocore_aes256ctr (HW AES)", 2000, BULK,
-                       protocore_aes256ctr_crypt(key32, ctr16, buf, buf, BULK));
-        }
-        {
-            // Keyed context: built once from the key, sealed per record - what a consumer does now that
-            // the raw-key entry point is gone. The context lifecycle this avoids measured 9,221 cycles.
-            uint8_t key32[32] = {0}, iv12[12] = {0}, aad[4] = {0};
-            static uint8_t gout[BULK + PROTOCORE_AESGCM_TAG_LEN];
-            static uint8_t gws[PROTOCORE_WORK_AESGCM] __attribute__((aligned(8)));
-            protocore_aesgcm_key *gk = protocore_aesgcm_key_init(gws, key32);
-            BENCH_BULK("protocore_aesgcm seal (AES-256-GCM)", 300, BULK,
-                       protocore_aesgcm_seal(gk, iv12, aad, 4, buf, BULK, gout, gout + BULK));
-            protocore_aesgcm_key_wipe(gk);
-        }
-#ifdef ARDUINO
-        { // reference: mbedtls AES-256-GCM (HW AES block + mbedtls 4-bit-table GHASH) - the toolchain ceiling
-            mbedtls_gcm_context g;
-            mbedtls_gcm_init(&g);
-            uint8_t key32[32] = {0}, iv12[12] = {0}, aad[4] = {0}, tag[16];
-            static uint8_t mout[BULK];
-            mbedtls_gcm_setkey(&g, MBEDTLS_CIPHER_ID_AES, key32, 256);
-            BENCH_BULK("mbedtls_gcm AES256 (ref)", 300, BULK,
-                       mbedtls_gcm_crypt_and_tag(&g, MBEDTLS_GCM_ENCRYPT, BULK, iv12, 12, aad, 4, buf, mout, 16, tag));
-            mbedtls_gcm_free(&g);
-        }
-#endif
-        {
-            uint8_t key32[32] = {0}, iv8[8] = {0};
-            BENCH_BULK("protocore_chacha20 (SW)", 1000, BULK, protocore_chacha20_xor(key32, iv8, 1, buf, buf, BULK));
-        }
-        {
-            uint8_t key64[64] = {0};
-            static uint8_t src[4 + BULK], dst[4 + BULK + 16];
-            src[0] = (uint8_t)(BULK >> 24);
-            src[1] = (uint8_t)(BULK >> 16);
-            src[2] = (uint8_t)(BULK >> 8);
-            src[3] = (uint8_t)BULK;
-            BENCH_BULK("protocore_chachapoly enc (SW AEAD)", 1000, BULK,
-                       protocore_chachapoly_encrypt(key64, 1, dst, src, BULK));
-        }
-#if PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS
-        {
-            // Keyed context, built once - what QUIC and DTLS do now that the key lives in their per-level
-            // key material and not being handed in raw on every record.
-            uint8_t key16[16] = {0}, nonce12[12] = {0}, aad16[16] = {0};
-            static uint8_t qout[BULK + PROTOCORE_AES128GCM_TAG_LEN];
-            static uint8_t qws[PROTOCORE_WORK_AES128GCM] __attribute__((aligned(8)));
-            protocore_aes128gcm_key *qk = protocore_aes128gcm_key_init(qws, key16);
-            BENCH_BULK("quic_aes128_gcm seal (QUIC/DTLS)", 300, BULK,
-                       protocore_aes128gcm_seal(qk, nonce12, aad16, 16, buf, BULK, qout, qout + BULK));
-            protocore_aes128gcm_key_wipe(qk);
-        }
-#endif
-#if PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS
-        { // the OTHER per-record context: header/sequence-number protection builds a protocore_aes128 each time
-            uint8_t hp16[16] = {0}, blk[16] = {0}, mask[16];
-            BENCH_BULK(
-                "  ^ hp ctx+block per record", 300, BULK, do {
-                    size_t _m = protocore_secure_mark();
-                    protocore_aes128 *h = protocore_aes128_wants();
-                    protocore_aes128_init(h, hp16);
-                    protocore_aes128_encrypt_block(h, blk, mask);
-                    protocore_aes128_wipe(h);
-                    protocore_secure_release(_m);
-                } while (0));
-            // The block alone, against a context already keyed - what the code does now. The difference
-            // between these two is what keeping the context actually buys. The block itself is required
-            // work and a single HW-AES ECB carries real per-call setup.
-            static uint8_t hpws[PROTOCORE_WORK_AES128] __attribute__((aligned(8)));
-            protocore_aes128_init(reinterpret_cast<protocore_aes128 *>(hpws), hp16);
-            BENCH_BULK("  ^ hp block only (keyed)", 300, BULK,
-                       protocore_aes128_encrypt_block(reinterpret_cast<protocore_aes128 *>(hpws), blk, mask));
-        }
-#endif
-#if PROTOCORE_ENABLE_DTLS
-        {
-            DtlsRecordKeys keys;
-            uint8_t secret[32] = {0};
-            protocore_dtls_record_keys_derive(&keys, DTLS_CIPHER_AES_128_GCM_SHA256, 1, secret);
-            static uint8_t rec[BULK + 64];
-            BENCH_BULK("dtls_record protect (DTLS1.3)", 300, BULK,
-                       protocore_dtls_ciphertext_protect(&keys, 0, PROTOCORE_DTLS_CT_APPLICATION_DATA, buf, BULK, rec,
-                                                         sizeof rec, NULL, 0));
-        }
-#endif
-
-        // ================= KDFs (one-shot, HMAC-SHA256 bound) =================
-#if PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS
-        {
-            uint8_t salt[20] = {0}, ikm[32] = {0}, prk[32], okm[32], secret[32] = {0};
-            protocore_hkdf_extract(tw, salt, 20, ikm, 32, prk);
-            BENCH_OP("quic_hkdf_extract", 2000, protocore_hkdf_extract(tw, salt, 20, ikm, 32, prk));
-            BENCH_OP("quic_hkdf_expand_label(16)", 2000,
-                     protocore_hkdf_expand_label(tw, prk, "quic key", okm, 16, PROTOCORE_HKDF_LABEL_PREFIX));
-            BENCH_OP("tls13_kdf_expand_label(16)", 2000,
-                     protocore_tls13_kdf_expand_label(&TLS13_KDF, tw, secret, "key", okm, 16));
-        }
-#endif
-
-        // ================= KEX / scalar-mult (one-shot) =================
-        {
-            uint8_t sk[32], pk[32], peer[32] = {9}, shared[32];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (sk), .bytes = (32), .val = (uint8_t)(0x11));
-            BENCH_OP("protocore_x25519_base (KEX ephem)", 32, protocore_x25519_base(pk, sk));
-            BENCH_OP("protocore_x25519 (KEX shared)", 32, protocore_x25519(shared, sk, peer));
-        }
-#ifdef PROTOCORE_FE25519_MPI_HW
-        {
-            fe x = {1, 0, 0, 0, 0, 0, 0, 0}, y = {2, 0, 0, 0, 0, 0, 0, 0}, z;
-            protocore_fe_hw_enable();
-            BENCH_OP("fe_mul (256b HW MODMULT)", 4000, fe_mul(z, x, y));
-            protocore_fe_hw_disable();
-            (void)z;
-        }
-#endif
-        {
-            protocore_gf a = {1}, b = {2}, r;
-            BENCH_OP("protocore_gf_mul (SW field mul)", 4000, protocore_gf_mul(r, a, b));
-        }
-        {
-            protocore_bignum base, exp, out;
-            uint8_t base_be[256] = {0}, exp_be[256];
-            base_be[255] = 2; // g = 2
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (exp_be), .bytes = (256), .val = (uint8_t)(0x5A));
-            exp_be[0] = 0x5A; // < p
-            bn_from_bytes(&base, base_be, 256);
-            bn_from_bytes(&exp, exp_be, 256);
-            BENCH_OP("bn_expmod_group14 (DH-2048)", 8, bn_expmod_group14(&out, &base, &exp));
-        }
-#if PROTOCORE_ENABLE_PQC_KEX
-        {
-            static uint8_t ek[1184] = {0}, m[32] = {0}, ct[1088], ss[32];
-            volatile bool ok = protocore_mlkem768_encaps(ek, m, ct, ss);
-            Serial.printf("CB mlkem768_encaps warm ok=%d\n", (int)ok);
-            BENCH_OP("mlkem768_encaps (PQC, SW)", 16, ok = protocore_mlkem768_encaps(ek, m, ct, ss));
-            (void)ok;
-        }
-#endif
-
-        // ================= SIGNATURES (one-shot) =================
-        {
-            // On-device KAT: RFC 8032 sec 7.1 TEST 2. pubkey = a*B and the signature's R = r*B both go
-            // through the fixed-base comb. Thus a byte-exact match proves the comb sign is correct on the HW.
-            static const uint8_t K_SEED[32] = {0x4c, 0xcd, 0x08, 0x9b, 0x28, 0xff, 0x96, 0xda, 0x9d, 0xb6, 0xc3,
-                                               0x46, 0xec, 0x11, 0x4e, 0x0f, 0x5b, 0x8a, 0x31, 0x9f, 0x35, 0xab,
-                                               0xa6, 0x24, 0xda, 0x8c, 0xf6, 0xed, 0x4f, 0xb8, 0xa6, 0xfb};
-            static const uint8_t K_MSG[1] = {0x72};
-            static const uint8_t K_PUB[32] = {0x3d, 0x40, 0x17, 0xc3, 0xe8, 0x43, 0x89, 0x5a, 0x92, 0xb7, 0x0a,
-                                              0xa7, 0x4d, 0x1b, 0x7e, 0xbc, 0x9c, 0x98, 0x2c, 0xcf, 0x2e, 0xc4,
-                                              0x96, 0x8c, 0xc0, 0xcd, 0x55, 0xf1, 0x2a, 0xf4, 0x66, 0x0c};
-            static const uint8_t K_SIG[64] = {
-                0x92, 0xa0, 0x09, 0xa9, 0xf0, 0xd4, 0xca, 0xb8, 0x72, 0x0e, 0x82, 0x0b, 0x5f, 0x64, 0x25, 0x40,
-                0xa2, 0xb2, 0x7b, 0x54, 0x16, 0x50, 0x3f, 0x8f, 0xb3, 0x76, 0x22, 0x23, 0xeb, 0xdb, 0x69, 0xda,
-                0x08, 0x5a, 0xc1, 0xe4, 0x3e, 0x15, 0x99, 0x6e, 0x45, 0x8f, 0x36, 0x13, 0xd0, 0xf1, 0x1d, 0x8c,
-                0x38, 0x7b, 0x2e, 0xae, 0xb4, 0x30, 0x2a, 0xee, 0xb0, 0x0d, 0x29, 0x16, 0x12, 0xbb, 0x0c, 0x00};
-            uint8_t kp[32], ks[64];
-            protocore_ed25519_pubkey(tw, kp, K_SEED);
-            protocore_ed25519_sign(tw, ks, K_MSG, 1, K_SEED);
-            bool pok = ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (kp), .other = (K_PUB), .bytes = (32))) == 0;
-            bool sok = ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (ks), .other = (K_SIG), .bytes = (64))) == 0;
-            bool vok = protocore_ed25519_verify(tw, K_PUB, K_MSG, 1, K_SIG); // comb drives the S*B half of verify
-            bool selfver = protocore_ed25519_verify(tw, kp, K_MSG, 1, ks);   // the comb-signed sig verifies too
-            Serial.printf("CB ed25519 KAT: pubkey=%d sign=%d verify=%d selfver=%d %s\n", (int)pok, (int)sok, (int)vok,
-                          (int)selfver, (pok && sok && vok && selfver) ? "PASS" : "*** FAIL ***");
-        }
-        {
-            uint8_t seed[32], pub[32], msg[32], sig[64];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (seed), .bytes = (32), .val = (uint8_t)(0x33));
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = (msg), .bytes = (32), .val = (uint8_t)(0x44));
-            protocore_ed25519_pubkey(tw, pub, seed);
-            protocore_ed25519_sign(tw, sig, msg, 32, seed);
-            volatile bool ok = false;
-            BENCH_OP("protocore_ed25519_sign", 8, protocore_ed25519_sign(tw, sig, msg, 32, seed));
-            BENCH_OP("protocore_ed25519_verify", 8, ok = protocore_ed25519_verify(tw, pub, msg, 32, sig));
-            (void)ok;
-        }
-        {
-            // On-device KAT: proves the S3 HW-MODMULT P-256 path is byte-exact, not just fast.
-            // RFC 6979 A.2.5 (P-256/SHA-256), message "sample", + RFC 5903 sec 8.1 ECDH shared secret.
-            static const uint8_t KAT_PRIV[32] = {0xC9, 0xAF, 0xA9, 0xD8, 0x45, 0xBA, 0x75, 0x16, 0x6B, 0x5C, 0x21,
-                                                 0x57, 0x67, 0xB1, 0xD6, 0x93, 0x4E, 0x50, 0xC3, 0xDB, 0x36, 0xE8,
-                                                 0x9B, 0x12, 0x7B, 0x8A, 0x62, 0x2B, 0x12, 0x0F, 0x67, 0x21};
-            static const uint8_t KAT_SIG[64] = {
-                0xEF, 0xD4, 0x8B, 0x2A, 0xAC, 0xB6, 0xA8, 0xFD, 0x11, 0x40, 0xDD, 0x9C, 0xD4, 0x5E, 0x81, 0xD6,
-                0x9D, 0x2C, 0x87, 0x7B, 0x56, 0xAA, 0xF9, 0x91, 0xC3, 0x4D, 0x0E, 0xA8, 0x4E, 0xAF, 0x37, 0x16,
-                0xF7, 0xCB, 0x1C, 0x94, 0x2D, 0x65, 0x7C, 0x41, 0xD4, 0x36, 0xC7, 0xA1, 0xB6, 0xE2, 0x9F, 0x65,
-                0xF3, 0xE9, 0x00, 0xDB, 0xB9, 0xAF, 0xF4, 0x06, 0x4D, 0xC4, 0xAB, 0x2F, 0x84, 0x3A, 0xCD, 0xA8};
-            // RFC 5903 sec 8.1: i's private key, r's public point, and the agreed shared X.
-            static const uint8_t ECDH_I_PRIV[32] = {0xC8, 0x8F, 0x01, 0xF5, 0x10, 0xD9, 0xAC, 0x3F, 0x70, 0xA2, 0x92,
-                                                    0xDA, 0xA2, 0x31, 0x6D, 0xE5, 0x44, 0xE9, 0xAA, 0xB8, 0xAF, 0xE8,
-                                                    0x40, 0x49, 0xC6, 0x2A, 0x9C, 0x57, 0x86, 0x2D, 0x14, 0x33};
-            static const uint8_t ECDH_R_PUB[65] = {
-                0x04, 0xD1, 0x2D, 0xFB, 0x52, 0x89, 0xC8, 0xD4, 0xF8, 0x12, 0x08, 0xB7, 0x02, 0x70, 0x39, 0x8C, 0x34,
-                0x22, 0x96, 0x97, 0x0A, 0x0B, 0xCC, 0xB7, 0x4C, 0x73, 0x6F, 0xC7, 0x55, 0x44, 0x94, 0xBF, 0x63, 0x56,
-                0xFB, 0xF3, 0xCA, 0x36, 0x6C, 0xC2, 0x3E, 0x81, 0x57, 0x85, 0x4C, 0x13, 0xC5, 0x8D, 0x6A, 0xAC, 0x23,
-                0xF0, 0x46, 0xAD, 0xA3, 0x0F, 0x83, 0x53, 0xE7, 0x4F, 0x33, 0x03, 0x98, 0x72, 0xAB};
-            static const uint8_t ECDH_SHARED[32] = {0xD6, 0x84, 0x0F, 0x6B, 0x42, 0xF6, 0xED, 0xAF, 0xD1, 0x31, 0x16,
-                                                    0xE0, 0xE1, 0x25, 0x65, 0x20, 0x2F, 0xEF, 0x8E, 0x9E, 0xCE, 0x7D,
-                                                    0xCE, 0x03, 0x81, 0x24, 0x64, 0xD0, 0x4B, 0x94, 0x42, 0xDE};
-            uint8_t katsig[64], katpub[65], katshared[32];
-            bool haspub = protocore_ecdsa_p256_pubkey(katpub, KAT_PRIV);
-            bool ks = protocore_ecdsa_p256_sign(katsig, tw, (const uint8_t *)"sample", 6, KAT_PRIV);
-            // The mbedtls signing path (a non-S3 die without PROTOCORE_ECDSA_MPI_HW, e.g. the P4) uses a random k. Thus
-            // it emits a VALID signature that intentionally will not match the RFC 6979 deterministic vector.
-            // Gate PASS on validity (verify the sig we just made); report the deterministic byte-match separately
-            // (it holds only on the RFC-6979 MODMULT path - the S3).
-            bool ksok = ks && haspub && protocore_ecdsa_p256_verify(katpub, tw, (const uint8_t *)"sample", 6, katsig);
-            bool det =
-                ks && ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katsig), .other = (KAT_SIG), .bytes = (64))) == 0;
-            bool kpok = haspub && protocore_ecdsa_p256_verify(katpub, tw, (const uint8_t *)"sample", 6, KAT_SIG);
-            bool keok = protocore_ecdsa_p256_ecdh(katshared, ECDH_R_PUB, ECDH_I_PRIV) &&
-                        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (katshared), .other = (ECDH_SHARED),
-                                         .bytes = (32))) == 0;
-            Serial.printf("CB ecdsa_p256 KAT: sign_valid=%d rfc6979_exact=%d verify=%d ecdh=%d %s\n", (int)ksok,
-                          (int)det, (int)kpok, (int)keok, (ksok && kpok && keok) ? "PASS" : "*** FAIL ***");
-        }
-        {
-            uint8_t priv[32] = {0}, pub[65], msg[32] = {0}, sig[64], shared[32];
-            priv[31] = 0x42;
-            protocore_ecdsa_p256_pubkey(pub, priv);
-            protocore_ecdsa_p256_sign(sig, tw, msg, 32, priv);
-            volatile bool ok = false;
-            BENCH_OP("protocore_ecdsa_p256_sign", 8, protocore_ecdsa_p256_sign(sig, tw, msg, 32, priv));
-            BENCH_OP("protocore_ecdsa_p256_verify", 8, ok = protocore_ecdsa_p256_verify(pub, tw, msg, 32, sig));
-            BENCH_OP("protocore_ecdsa_p256_ecdh (KEX)", 8, protocore_ecdsa_p256_ecdh(shared, pub, priv));
-            (void)ok;
-        }
-        if (rsa_loaded)
-        {
-            uint8_t msg[32] = {0}, sig[256];
-            int sr = ssh_rsa_sign(tw, msg, 32, PROTOCORE_RSA_HASH_SHA256, sig);
-            if (sr == 0)
-            {
-                BENCH_OP("ssh_rsa_2048_sign (SHA256)", 4, ssh_rsa_sign(tw, msg, 32, PROTOCORE_RSA_HASH_SHA256, sig));
-                volatile int vr = 0;
-                BENCH_OP("ssh_rsa_2048_verify (SHA256)", 8,
-                         vr = protocore_rsa_verify(ssh_host_pubkey.n, ssh_host_pubkey.e_bytes, tw, msg, 32, sig, 256,
-                                                   PROTOCORE_RSA_HASH_SHA256));
-                (void)vr;
-            }
-            else
-            {
-                Serial.printf("CB rsa sign FAILED sr=%d\n", sr);
-            }
-        }
-
-        Serial.println("CB ==== crypto microbench DONE ====");
-        vTaskDelay(5000 / portTICK_PERIOD_MS);
+        Serial.printf("CB ==== start: cpu_mhz=%u engines sha=%d aes=%d modn=%d ====\n", (unsigned)getCpuFrequencyMhz(),
+                      IDEMIP_SHA_ENGINE, IDEMIP_AES_ENGINE, IDEMIP_MODN_ENGINE);
+        g_good = true;
+        check_hashes();
+        check_aes();
+        check_products();
+        check_ed25519();
+        Serial.printf("CB KAT ALL %s\n", g_good ? "PASS" : "FAIL");
+        bench_engines();
+        bench_bulk();
+        bench_keys();
+        Serial.println("CB ==== done ====");
+        vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }
 
 void setup()
 {
     Serial.begin(115200);
-    delay(2500); // let USB-CDC enumerate so the banner is captured
-    Serial.println("\nCB boot: crypto microbench firmware");
-    // Pin off the protocol/WiFi core on dual-core dies; single-core dies (C6/C3/H2/C5) only have core 0.
-    const BaseType_t bench_core = (portNUM_PROCESSORS > 1) ? 1 : 0;
-    xTaskCreatePinnedToCore(crypto_bench_task, "cbench", 32768, nullptr, 24, nullptr, bench_core);
+    delay(2500); // the USB serial port needs this time to appear at the host
+    // The last core has no WiFi task. A die with one core has core 0 alone.
+    xTaskCreatePinnedToCore(crypto_task, "crypto", 32768, nullptr, 1, nullptr, portNUM_PROCESSORS - 1);
 }
 
 void loop()

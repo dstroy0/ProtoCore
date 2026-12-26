@@ -13,8 +13,7 @@
 // condition RFC 5280 sec 6.1.3 and sec 6.1.4 states gets a case that violates exactly it, with
 // everything else about the certificate left correct.
 
-#include "crypto/asymmetric/ecdsa/ecdsa.h" // PROTOCORE_ECDSA_P256_PUB_LEN
-#include "crypto/x509/x509/x509.h"         // X509.parse: the fixtures are built by parsing real DER
+#include "crypto/x509/x509/x509.h" // X509.parse: the fixtures are built by parsing real DER
 #include "crypto/x509/x509_verify/x509_verify.h"
 #include "memoria_operor/memoria_operor.h"
 #include "x509_fixture.h"
@@ -422,7 +421,7 @@ void test_an_ecdsa_signature_that_is_malformed_is_refused(void)
         {8u, {0x30, 0x06, 0x02, 0x01, 0x00, 0x02, 0x01, 0x01}},
         {37u, {0x30, 0x23, 0x02, 0x21, 0x01}},
     };
-    uint8_t key[PROTOCORE_ECDSA_P256_PUB_LEN] = {0x04};
+    uint8_t key[IDEMIP_ECDSA_P256_PUBLIC_LEN] = {0x04};
     for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL(PROTOCORE_X509_ERR_SIG_MALFORMED,
@@ -453,7 +452,7 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
         {8u, {0x30, 0x06, 0x02, 0x01, 0x07, 0x02, 0x01, 0x00}},
         {12u, {0x30, 0x0A, 0x02, 0x01, 0x07, 0x02, 0x05, 0x01, 0x00, 0x00, 0x00, 0x01}},
     };
-    static uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
+    static uint8_t sig[IDEMIP_RSA_LEN_MIN];
     for (size_t k = 0u; k < sizeof(BAD) / sizeof(BAD[0]); k++)
     {
         TEST_ASSERT_EQUAL(
@@ -461,8 +460,8 @@ void test_an_rsa_key_or_signature_that_is_malformed_is_refused(void)
             judged(PROTOCORE_X509_SIG_RSA_SHA256, PROTOCORE_X509_KEY_RSA, BAD[k].octets, BAD[k].len, sig, sizeof(sig)));
     }
     // A modulus that is one octet wider than the verifier takes
-    static uint8_t wide[PROTOCORE_RSA_KEY_BYTES + 12u];
-    const size_t modulus = PROTOCORE_RSA_KEY_BYTES + 1u;
+    static uint8_t wide[IDEMIP_RSA_LEN_MIN + 12u];
+    const size_t modulus = IDEMIP_RSA_LEN_MIN + 1u;
     // Explicit casts take the two lengths one octet at a time
     const uint8_t head[9] = {0x30, 0x82, (uint8_t)((modulus + 7u) >> 8), (uint8_t)(modulus + 7u),
                              0x02, 0x82, (uint8_t)(modulus >> 8),        (uint8_t)modulus,

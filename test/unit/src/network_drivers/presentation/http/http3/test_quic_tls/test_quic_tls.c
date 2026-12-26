@@ -13,14 +13,14 @@
 //
 // The flight order is RFC 8446 sec 4.4 and sec 2 Figure 1. Each failure case below cites its sentence.
 
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/sha256.h"
 #if PROTOCORE_ENABLE_PQC_KEX
-#include "crypto/pqc/mlkem/mlkem.h" // the ML-KEM-768 half of the X25519MLKEM768 share of the client
+#include "src/crypto/pqc/ml_kem.h"
 #endif
 
 #include <unity.h>
@@ -32,6 +32,13 @@ static uint8_t quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto ne
 static uint8_t quic_tp_work[16]; // the borrow an entry takes; QuicTp never reads it
 
 static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+
+// The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
+static embed_bool fixed_octets(uint8_t *out, size_t len)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
+    return EMBED_TRUE;
+}
 
 void setUp(void)
 {
@@ -100,9 +107,9 @@ typedef struct
 
 #if PROTOCORE_ENABLE_PQC_KEX
 // The ML-KEM-768 pair of the client, from fixed seeds. Thus a run is reproducible (FIPS 203 sec 7.1).
-static uint8_t g_mlkem_ek[MLKEM768_EK_BYTES];
-static uint8_t g_mlkem_dk[MLKEM768_DK_BYTES];
-static uint8_t g_mlkem_work[PROTOCORE_MLKEM_BORROW];
+static uint8_t g_mlkem_ek[IDEMIP_ML_KEM_PUBLIC_LEN];
+static uint8_t g_mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
+static uint8_t g_mlkem_work[IDEMIP_ML_KEM_WORK_BYTES];
 
 static void pqc_client_keys(void)
 {
@@ -110,7 +117,7 @@ static void pqc_client_keys(void)
     uint8_t z[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = sizeof(d));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = sizeof(z));
-    TEST_ASSERT_TRUE(MlKem.keygen(g_mlkem_work, d, z, g_mlkem_ek, g_mlkem_dk));
+    TEST_ASSERT_TRUE(ml_kem.generate(g_mlkem_work, fixed_octets, g_mlkem_ek, g_mlkem_dk));
 }
 #endif
 
@@ -193,8 +200,8 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
     {
         pqc_client_keys();
         w16(&w, TLS_GROUP_X25519MLKEM768);
-        w16(&w, MLKEM768_EK_BYTES + 32u);
-        wn(&w, g_mlkem_ek, MLKEM768_EK_BYTES);
+        w16(&w, IDEMIP_ML_KEM_PUBLIC_LEN + 32u);
+        wn(&w, g_mlkem_ek, IDEMIP_ML_KEM_PUBLIC_LEN);
         wn(&w, g_client_pub, 32);
     }
 #endif
@@ -208,9 +215,7 @@ static size_t build_client_hello(uint8_t *out, const ChOpts *o)
         {
             uint8_t other_priv[32];
             EMBED_CALL(memor.set, MemoriaCfg, .dst = other_priv, .val = 0x44u, .bytes = sizeof(other_priv));
-            Curve25519V.x25519_base_args.out = other_pub;
-            Curve25519V.x25519_base_args.scalar = other_priv;
-            Curve25519.x25519_base(tw);
+            x25519.public_key(tw, other_priv, other_pub);
             x25519_pub = other_pub;
         }
 #endif
@@ -248,6 +253,9 @@ static void server_start(void)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&g_cfg), .val = (uint8_t)(0), .bytes = (sizeof(g_cfg)));
     g_cfg.cert_der = CERT_DER;
+#if PROTOCORE_ENABLE_PQC_KEX
+    g_cfg.draw = fixed_octets;
+#endif
     g_cfg.cert_len = sizeof(CERT_DER);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_cfg.ed25519_seed), .val = (uint8_t)(0x42),
                .bytes = (sizeof(g_cfg.ed25519_seed)));
@@ -263,9 +271,7 @@ static void server_start(void)
     QuicTlsServer.server_init(quic_tls_work);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (g_client_priv), .val = (uint8_t)(0x33), .bytes = (sizeof(g_client_priv)));
-    Curve25519V.x25519_base_args.out = g_client_pub;
-    Curve25519V.x25519_base_args.scalar = g_client_priv;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, g_client_priv, g_client_pub);
 }
 
 // Give the ClientHello in g_ch to the server.
@@ -388,9 +394,7 @@ void test_rfc8446_server_hello_fields(void)
 
     // the share is the public half of the configured ephemeral private key
     uint8_t want_pub[32];
-    Curve25519V.x25519_base_args.out = want_pub;
-    Curve25519V.x25519_base_args.scalar = g_cfg.ephemeral_priv;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, g_cfg.ephemeral_priv, want_pub);
     TEST_ASSERT_EQUAL_MEMORY(want_pub, sh + SH_SHARE_OFFSET, 32);
 }
 
@@ -404,7 +408,7 @@ void test_rfc8446_server_hello_fields(void)
 void test_handshake_interop_round_trip(void)
 {
     static uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW];
-    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    static uint8_t hash_work[IDEMIP_SHA256_STREAM_BYTES];
     static uint8_t keys_work[PROTOCORE_QUIC_KEYS_BORROW];
     Tls13KeySchedule ks;
     uint8_t *tr;
@@ -428,18 +432,15 @@ void test_handshake_interop_round_trip(void)
 
     // the client's (EC)DHE secret, from its own private key and the server's share
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = g_client_priv;
-    Curve25519V.x25519_args.point = sh + SH_SHARE_OFFSET;
-    Curve25519.x25519(tw);
+    (void)x25519.shared(tw, g_client_priv, sh + SH_SHARE_OFFSET, ecdhe);
 
     // Transcript-Hash(ClientHello .. ServerHello)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (ks_store), .val = (uint8_t)(0), .bytes = (sizeof(ks_store)));
     tr = hash_work;
-    Sha256.init(tr);
-    Sha256.update(tr, g_ch, g_ch_len);
-    Sha256.update(tr, sh, sh_len);
-    Sha256.final(tr, hash);
+    sha256.begin(tr);
+    sha256.take(tr, g_ch, g_ch_len);
+    sha256.take(tr, sh, sh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
 
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &ks;
@@ -471,10 +472,10 @@ void test_handshake_interop_round_trip(void)
     size_t fin_at = 0;
     for (size_t i = 0; i < 3; i++)
     {
-        Sha256.update(tr, hs + fin_at, msg_len(hs + fin_at));
+        sha256.take(tr, hs + fin_at, msg_len(hs + fin_at));
         fin_at += msg_len(hs + fin_at);
     }
-    Sha256.final(tr, hash);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     uint8_t verify[32];
     Tls13KsV.bind.ks = &ks;
     Tls13KsV.bind.s = ks_store;
@@ -487,8 +488,8 @@ void test_handshake_interop_round_trip(void)
     TEST_ASSERT_EQUAL_MEMORY(verify, hs + fin_at + 4, 32);
 
     // Transcript-Hash(ClientHello .. server Finished) keys the application secrets
-    Sha256.update(tr, hs + fin_at, msg_len(hs + fin_at));
-    Sha256.final(tr, hash);
+    sha256.take(tr, hs + fin_at, msg_len(hs + fin_at));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &ks;
     Tls13KsV.bind.s = ks_store;
     Tls13KsV.step.ch_sfin_hash = hash;
@@ -732,14 +733,11 @@ static void hybrid_keys_agree(const Tls13ServerHello *sh, const uint8_t *hash)
     static uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW];
     static uint8_t keys_work[PROTOCORE_QUIC_KEYS_BORROW];
     TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, sh->group);
-    TEST_ASSERT_EQUAL_UINT(MLKEM768_CT_BYTES + 32u, sh->share_len);
+    TEST_ASSERT_EQUAL_UINT(IDEMIP_ML_KEM_CIPHER_LEN + 32u, sh->share_len);
     uint8_t ecdhe[64];
-    TEST_ASSERT_TRUE(MlKem.decaps(g_mlkem_work, g_mlkem_dk, sh->share, ecdhe));
-    Curve25519V.x25519_args.out = ecdhe + 32;
-    Curve25519V.x25519_args.scalar = g_client_priv;
-    Curve25519V.x25519_args.point = sh->share + MLKEM768_CT_BYTES;
-    Curve25519.x25519(tw);
-    TEST_ASSERT_TRUE(Curve25519V.ok);
+    TEST_ASSERT_TRUE(
+        ml_kem.decaps(g_mlkem_work, g_mlkem_dk, IDEMIP_ML_KEM_SECRET_LEN, sh->share, IDEMIP_ML_KEM_CIPHER_LEN, ecdhe));
+    TEST_ASSERT_TRUE(x25519.shared(tw, g_client_priv, sh->share + IDEMIP_ML_KEM_CIPHER_LEN, ecdhe + 32));
 
     Tls13KeySchedule ks;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ks_store, .val = 0u, .bytes = sizeof(ks_store));
@@ -781,12 +779,13 @@ void test_pqc_the_hybrid_share_gives_the_same_keys_on_both_ends(void)
     parse_server_hello(sh, sh_len, &parsed);
     TEST_ASSERT_FALSE(parsed.is_hrr);
 
-    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    static uint8_t hash_work[IDEMIP_SHA256_STREAM_BYTES];
     uint8_t hash[32];
-    Sha256.init(hash_work);
-    Sha256.update(hash_work, g_ch, g_ch_len);
-    Sha256.update(hash_work, sh, sh_len);
-    Sha256.final(hash_work, hash);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, g_ch, g_ch_len);
+    sha256.take(hash_work, sh, sh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     hybrid_keys_agree(&parsed, hash);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -810,12 +809,13 @@ void test_pqc_the_hybrid_takes_its_own_x25519_key(void)
     parse_server_hello(sh, sh_len, &parsed);
     TEST_ASSERT_FALSE(parsed.is_hrr);
 
-    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    static uint8_t hash_work[IDEMIP_SHA256_STREAM_BYTES];
     uint8_t hash[32];
-    Sha256.init(hash_work);
-    Sha256.update(hash_work, g_ch, g_ch_len);
-    Sha256.update(hash_work, sh, sh_len);
-    Sha256.final(hash_work, hash);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, g_ch, g_ch_len);
+    sha256.take(hash_work, sh, sh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     hybrid_keys_agree(&parsed, hash);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -866,18 +866,20 @@ void test_pqc_a_hello_retry_request_asks_for_the_hybrid_share(void)
     TEST_ASSERT_FALSE(parsed.is_hrr);
 
     // message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).
-    static uint8_t hash_work[PROTOCORE_SHA256_BORROW];
+    static uint8_t hash_work[IDEMIP_SHA256_STREAM_BYTES];
     uint8_t mh[4u + 32u] = {254u, 0u, 0u, 32u};
-    Sha256.init(hash_work);
-    Sha256.update(hash_work, ch1, ch1_len);
-    Sha256.final(hash_work, mh + 4);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, ch1, ch1_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = mh + 4, .at = sha256.finish(hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     uint8_t hash[32];
-    Sha256.init(hash_work);
-    Sha256.update(hash_work, mh, sizeof(mh));
-    Sha256.update(hash_work, hrr, hrr_len);
-    Sha256.update(hash_work, g_ch, g_ch_len);
-    Sha256.update(hash_work, sh, sh_len);
-    Sha256.final(hash_work, hash);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, mh, sizeof(mh));
+    sha256.take(hash_work, hrr, hrr_len);
+    sha256.take(hash_work, g_ch, g_ch_len);
+    sha256.take(hash_work, sh, sh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     hybrid_keys_agree(&parsed, hash);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -986,7 +988,7 @@ void test_pqc_a_wrong_hybrid_share(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_ch + at, .val = 0xFFu, .bytes = 3u);
     (void)feed_built();
     TEST_ASSERT_EQUAL_INT(QTLS_FAILED, g_qt.state);
-    TEST_ASSERT_EQUAL_UINT8(40, g_qt.alert); // handshake_failure
+    TEST_ASSERT_EQUAL_UINT8(47, g_qt.alert); // illegal_parameter
 
     o.pqc_group = EMBED_FALSE;
     (void)feed_client_hello(&o);

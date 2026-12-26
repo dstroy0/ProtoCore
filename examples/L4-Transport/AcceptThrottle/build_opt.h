@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_ACCEPT_THROTTLE=1
+-flto=auto
+-ffat-lto-objects

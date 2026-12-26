@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -10,7 +10,7 @@
  * handshake driver lays whole messages down. A shared cursor would collide.
  */
 
-#include "protocore_config.h" // the entry point: the enable gate below, and the widths
+#include "protocore_config.h" // The entry point: the enable gate below, and the widths.
 #include "spatium/spatium.h"
 
 #if PROTOCORE_ENABLE_IKEV2
@@ -18,14 +18,14 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/security/ikev2/ikev2/ikev2.h"
 
-#include "crypto/aead/aesgcm/aesgcm.h"               // The AEAD of the Encrypted payload (RFC 5282).
-#include "crypto/asymmetric/curve25519/curve25519.h" // Diffie-Hellman Group Num 31 (RFC 8031).
-#include "crypto/asymmetric/ecdsa/ecdsa.h"           // ECDSA-P256 AUTH (RFC 7427 sec 3).
-#include "crypto/asymmetric/rsa/rsa.h"               // The RSA AUTH verify (RFC 7296 sec 3.8).
+#include "src/crypto/aead/aes_gcm.h"          // The AEAD of the Encrypted payload (RFC 5282) (aes_gcm).
+#include "src/crypto/asymmetric/ecdsa_p256.h" // The ECDSA AUTH (RFC 7427 sec 3) (ecdsa_p256).
+#include "src/crypto/asymmetric/rsa.h"        // The RSA AUTH (RFC 7296 sec 3.8) (rsa).
+#include "src/crypto/asymmetric/x25519.h"     // The key exchange of group 31 (x25519).
 
-#include "crypto/hash/sha256/sha256.h"          // The COOKIE hash (RFC 7296 sec 2.6).
-#include "crypto/mac/hmac_sha256/hmac_sha256.h" // The PRF: PRF_HMAC_SHA2_256 (RFC 4868 sec 4).
-#include "server/core/worker/worker.h"          // The borrow of the AEAD context of each call.
+#include "server/core/worker/worker.h" // The borrow of the AEAD context of each call.
+#include "src/common.h"                // The compare in constant time (span.eq).
+#include "src/sha256.h" // The COOKIE hash (RFC 7296 sec 2.6), and the PRF_HMAC_SHA2_256 (RFC 4868 sec 4) (sha256).
 
 // ---------------------------------------------------------------------------
 // Literals
@@ -871,22 +871,22 @@ static size_t ike_cookie_compute(uint8_t *work, uint8_t version, const uint8_t *
     {
         return 0;
     }
-    Sha256.init(work);
+    sha256.begin(work);
     if (ni_len)
     {
-        Sha256.update(work, ni, ni_len);
+        sha256.take(work, ni, ni_len);
     }
     if (ipi_len)
     {
-        Sha256.update(work, ipi, ipi_len);
+        sha256.take(work, ipi, ipi_len);
     }
-    Sha256.update(work, spii, PROTOCORE_IKE_SPI_LEN);
+    sha256.take(work, spii, PROTOCORE_IKE_SPI_LEN);
     if (secret_len)
     {
-        Sha256.update(work, secret, secret_len);
+        sha256.take(work, secret, secret_len);
     }
     out[0] = version;
-    Sha256.final(work, out + 1);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out + 1, .at = sha256.finish(work), .size = (size_t)IDEMIP_SHA256_LEN);
     return PROTOCORE_IKE_COOKIE_LEN;
 }
 
@@ -1300,32 +1300,33 @@ static embed_bool ike_prf_plus(uint8_t *work, const uint8_t *key, size_t key_len
         return EMBED_FALSE;
     }
     // The counter is a single octet. Thus prf+ has no definition past 255 blocks (sec 2.13).
-    if (out_len > (size_t)255 * PROTOCORE_HMAC_SHA256_LEN)
+    if (out_len > (size_t)255 * IDEMIP_SHA256_LEN)
     {
         return EMBED_FALSE;
     }
 
-    uint8_t t[PROTOCORE_HMAC_SHA256_LEN];
+    uint8_t t[IDEMIP_SHA256_LEN];
     size_t t_len = 0; // T0 is empty. Thus the first block omits it
     size_t produced = 0;
     uint8_t counter = 0;
     while (produced < out_len)
     {
         counter++;
-        HmacSha256.init(work, key, key_len);
+        sha256.hmac_begin(work, key, key_len);
         if (t_len)
         {
-            HmacSha256.update(work, t, t_len);
+            sha256.take(work, t, t_len);
         }
-        HmacSha256.update(work, seed, seed_len);
-        HmacSha256.update(work, &counter, 1);
-        HmacSha256.final(work, t);
-        t_len = PROTOCORE_HMAC_SHA256_LEN;
+        sha256.take(work, seed, seed_len);
+        sha256.take(work, &counter, 1);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = t, .at = sha256.hmac_finish(work),
+                   .size = (size_t)IDEMIP_SHA256_LEN);
+        t_len = IDEMIP_SHA256_LEN;
 
         size_t take = out_len - produced;
-        if (take > PROTOCORE_HMAC_SHA256_LEN)
+        if (take > IDEMIP_SHA256_LEN)
         {
-            take = PROTOCORE_HMAC_SHA256_LEN;
+            take = IDEMIP_SHA256_LEN;
         }
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + produced, .src = t, .bytes = take);
         produced += take;
@@ -1371,7 +1372,7 @@ static embed_bool sk_split_from_skeyseed(uint8_t *work, const uint8_t skeyseed[P
     size_t total = lens->sk_d + 2 * lens->sk_a + 2 * lens->sk_e + 2 * lens->sk_p;
     uint8_t ks[7 * PROTOCORE_IKE_SK_MAX];
     // The seven keys fit in 255 blocks, and each pointer here holds an address. Thus prf+ always succeeds.
-    _Static_assert(7u * PROTOCORE_IKE_SK_MAX <= 255u * PROTOCORE_HMAC_SHA256_LEN,
+    _Static_assert(7u * PROTOCORE_IKE_SK_MAX <= 255u * IDEMIP_SHA256_LEN,
                    "the seven keys of sec 2.14 pass the 255 blocks of prf+");
     (void)ike_prf_plus(work, skeyseed, PROTOCORE_IKE_PRF_LEN, s, s_len, ks, total);
 
@@ -1413,7 +1414,10 @@ static embed_bool ike_derive_keys(uint8_t *work, const uint8_t *dh_secret, size_
         return EMBED_FALSE;
     }
     uint8_t skeyseed[PROTOCORE_IKE_PRF_LEN];
-    HmacSha256.mac(work, s, ni_len + nr_len, dh_secret, dh_len, skeyseed);
+    sha256.hmac_begin(work, s, ni_len + nr_len);
+    sha256.take(work, dh_secret, dh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     return sk_split_from_skeyseed(work, skeyseed, s, s_len, lens, out);
 }
 
@@ -1456,7 +1460,10 @@ void protocore_ike_rekey_derive_keys(const uint8_t *work)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + sl, .src = nr, .bytes = nr_len);
     sl += nr_len;
     uint8_t skeyseed[PROTOCORE_IKE_PRF_LEN];
-    HmacSha256.mac(IkeV.work, sk_d_old, IkeV.keymat.sk_d_len, seed, sl, skeyseed);
+    sha256.hmac_begin(IkeV.work, sk_d_old, IkeV.keymat.sk_d_len);
+    sha256.take(IkeV.work, seed, sl);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(IkeV.work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 
     uint8_t s[2 * PROTOCORE_IKE_NONCE_MAX + 2 * PROTOCORE_IKE_SPI_LEN];
     size_t s_len = build_ni_nr_spi(s, ni, ni_len, nr, nr_len, IkeV.keymat.spi_i, IkeV.keymat.spi_r);
@@ -1559,7 +1566,7 @@ void protocore_ike_suite_keylengths(const uint8_t *work)
 // ---------------------------------------------------------------------------
 
 // The nonce is the salt concatenated with the IV, in that order (RFC 5282 sec 4).
-static void ike_gcm_nonce(uint8_t nonce[PROTOCORE_AESGCM_IV_LEN], const uint8_t *salt, const uint8_t *iv)
+static void ike_gcm_nonce(uint8_t nonce[IDEMIP_AEAD_NONCE_LEN], const uint8_t *salt, const uint8_t *iv)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce, .src = salt, .bytes = PROTOCORE_IKE_GCM_SALT_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce + PROTOCORE_IKE_GCM_SALT_LEN, .src = iv,
@@ -1574,29 +1581,26 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
     {
         return EMBED_FALSE;
     }
-    uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
+    uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
     ike_gcm_nonce(nonce, salt, iv);
     // A fresh IV per message makes the context single use: init, seal once, wipe. A full secure pool or a key that
     // does not load gives FALSE.
     uint8_t *gcm =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
     if (gcm == NULL)
     {
         return EMBED_FALSE;
     }
-    // The key setup fails only on a NULL key, and the check above refuses one.
-    AesGcmV.key_args.key = key;
-    AesGcm.key_init(gcm);
-    AesGcmV.seal_args.nonce = nonce;
-    AesGcmV.seal_args.aad = aad;
-    AesGcmV.seal_args.aad_len = aad_len;
-    AesGcmV.seal_args.pt = pt;
-    AesGcmV.seal_args.pt_len = pt_len;
-    AesGcmV.seal_args.ct_out = out;
-    AesGcmV.seal_args.tag_out = out + pt_len;
-    AesGcm.seal(gcm);
-    const embed_bool ok = AesGcmV.ok;
-    AesGcm.key_wipe(gcm);
+    (void)aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN); // the key length is right
+    const AeadRecord record = {.nonce = nonce,
+                               .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                               .aad = aad,
+                               .aad_len = aad_len,
+                               .in = pt,
+                               .len = pt_len,
+                               .out = out};
+    const embed_bool ok = aes_gcm.seal(gcm, &record, out + pt_len);
+    aes_gcm.wipe(gcm);
     protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
 }
@@ -1608,28 +1612,25 @@ static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, cons
     {
         return EMBED_FALSE;
     }
-    uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
+    uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
     ike_gcm_nonce(nonce, salt, iv);
     // A full secure pool or a key that does not load gives FALSE, as a tag that does not match does.
     uint8_t *gcm =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
     if (gcm == NULL)
     {
         return EMBED_FALSE;
     }
-    // The key setup fails only on a NULL key, and the check above refuses one.
-    AesGcmV.key_args.key = key;
-    AesGcm.key_init(gcm);
-    AesGcmV.open_args.nonce = nonce;
-    AesGcmV.open_args.aad = aad;
-    AesGcmV.open_args.aad_len = aad_len;
-    AesGcmV.open_args.ct = ct;
-    AesGcmV.open_args.ct_len = ct_len;
-    AesGcmV.open_args.tag = icv;
-    AesGcmV.open_args.out = out;
-    AesGcm.open(gcm);
-    const embed_bool ok = AesGcmV.ok;
-    AesGcm.key_wipe(gcm);
+    (void)aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN); // the key length is right
+    const AeadRecord record = {.nonce = nonce,
+                               .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                               .aad = aad,
+                               .aad_len = aad_len,
+                               .in = ct,
+                               .len = ct_len,
+                               .out = out};
+    const embed_bool ok = aes_gcm.open(gcm, &record, icv);
+    aes_gcm.wipe(gcm);
     protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
 }
@@ -1656,29 +1657,22 @@ void protocore_ike_sk_aead_open(const uint8_t *work)
 // only their operands. Thus the bytes the curve runs in are this file's.
 static embed_bool ike_x25519(embed_bool base, const uint8_t *scalar, const uint8_t *point, uint8_t *out)
 {
-    mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
-                                 PROTOCORE_CURVE25519_BORROW, protocore_secure_owner()),
-                             .cap = PROTOCORE_CURVE25519_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
+    uint8_t *const curve_work =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_X25519_WORK_BYTES, protocore_secure_owner());
+    if (curve_work == NULL)
     {
         return EMBED_FALSE;
     }
+    embed_bool ok = EMBED_TRUE;
     if (base)
     {
-        Curve25519V.x25519_base_args.scalar = scalar;
-        Curve25519V.x25519_base_args.out = out;
-        Curve25519.x25519_base(w.buf);
+        x25519.public_key(curve_work, scalar, out);
     }
     else
     {
-        Curve25519V.x25519_args.scalar = scalar;
-        Curve25519V.x25519_args.point = point;
-        Curve25519V.x25519_args.out = out;
-        Curve25519.x25519(w.buf);
+        ok = x25519.shared(curve_work, scalar, point, out);
     }
-    const embed_bool ok = Curve25519V.ok;
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
+    protocore_secure_guard()->buf_release(curve_work, protocore_secure_owner());
     return ok;
 }
 
@@ -1751,18 +1745,24 @@ static void ike_auth_psk(uint8_t *work, const uint8_t *psk, size_t psk_len, cons
                          const uint8_t *id_body, size_t id_body_len, uint8_t *out)
 {
     uint8_t macid[PROTOCORE_IKE_AUTH_LEN];
-    HmacSha256.mac(work, sk_p, sk_p_len, id_body, id_body_len, macid);
+    sha256.hmac_begin(work, sk_p, sk_p_len);
+    sha256.take(work, id_body, id_body_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = macid, .at = sha256.hmac_finish(work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 
     uint8_t keypad[PROTOCORE_IKE_AUTH_LEN];
     static const char pad[] = PROTOCORE_IKE_PSK_PAD; // 17 characters: the MAC does not take the NUL
-    HmacSha256.mac(work, psk, psk_len, (const uint8_t *)pad, sizeof(pad) - 1, keypad);
+    sha256.hmac_begin(work, psk, psk_len);
+    sha256.take(work, (const uint8_t *)pad, sizeof(pad) - 1);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = keypad, .at = sha256.hmac_finish(work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 
     // Streamed. Thus RealMessage is never copied again.
-    HmacSha256.init(work, keypad, sizeof(keypad));
-    HmacSha256.update(work, real_msg, real_len);
-    HmacSha256.update(work, peer_nonce, nonce_len);
-    HmacSha256.update(work, macid, sizeof(macid));
-    HmacSha256.final(work, out);
+    sha256.hmac_begin(work, keypad, sizeof(keypad));
+    sha256.take(work, real_msg, real_len);
+    sha256.take(work, peer_nonce, nonce_len);
+    sha256.take(work, macid, sizeof(macid));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.hmac_finish(work), .size = (size_t)IDEMIP_SHA256_LEN);
 }
 
 void protocore_ike_auth_psk(const uint8_t *work)
@@ -1794,7 +1794,10 @@ static size_t ike_signed_octets(uint8_t *work, uint8_t *scratch, size_t cap, con
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch, .src = real, .bytes = real_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = scratch + real_len, .src = nonce, .bytes = nonce_len);
-    HmacSha256.mac(work, sk_p, sk_p_len, id_body, id_body_len, scratch + real_len + nonce_len);
+    sha256.hmac_begin(work, sk_p, sk_p_len);
+    sha256.take(work, id_body, id_body_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = scratch + real_len + nonce_len, .at = sha256.hmac_finish(work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     return total;
 }
 
@@ -1804,6 +1807,21 @@ void protocore_ike_signed_octets(const uint8_t *work)
     IkeV.n = ike_signed_octets(IkeV.work, IkeV.auth.scratch, IkeV.auth.scratch_cap, IkeV.auth.real_msg,
                                IkeV.auth.real_len, IkeV.auth.peer_nonce, IkeV.auth.peer_nonce_len, IkeV.auth.sk_p,
                                IkeV.auth.sk_p_len, IkeV.id.id_body, IkeV.id.id_body_len);
+}
+
+EMBED_STATIC_ASSERT(PROTOCORE_RSA_KEY_BYTES * 8u <= IDEMIP_RSA_BITS_MAX,
+                    "IDEMIP_RSA_BITS_MAX must cover PROTOCORE_RSA_KEY_BYTES: raise it in idemip_capabilities.h");
+
+// The working set of one signature or of one check of a signature, from the secure pool. A full pool gives NULL.
+static uint8_t *ike_signature_cell(size_t size)
+{
+    return (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(size, protocore_secure_owner());
+}
+
+// Zero the working set and give it back.
+static void ike_signature_end(uint8_t *cell)
+{
+    protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
 }
 
 // The signer hashes the assembled octets with SHA-256 itself (RFC 7427 sec 3).
@@ -1822,8 +1840,13 @@ void protocore_ike_auth_sign_ecdsa_p256(const uint8_t *work)
     {
         return;
     }
-    embed_bool ecdsa_ok = Ecdsa.sign(IkeV.work, IkeV.auth.scratch, n, IkeV.auth.priv, IkeV.out.buf);
-    IkeV.ok = ecdsa_ok;
+    uint8_t *const cell = ike_signature_cell(IDEMIP_ECDSA_P256_WORK_BYTES);
+    if (cell == NULL)
+    {
+        return;
+    }
+    IkeV.ok = ecdsa_p256.sign(cell, IkeV.auth.priv, IkeV.auth.scratch, n, IkeV.out.buf);
+    ike_signature_end(cell);
 }
 
 void protocore_ike_auth_verify_ecdsa_p256(const uint8_t *work)
@@ -1841,8 +1864,13 @@ void protocore_ike_auth_verify_ecdsa_p256(const uint8_t *work)
     {
         return;
     }
-    embed_bool ecdsa_ok = Ecdsa.verify(IkeV.work, IkeV.auth.pub, IkeV.auth.scratch, n, IkeV.auth.sig);
-    IkeV.ok = ecdsa_ok;
+    uint8_t *const cell = ike_signature_cell(IDEMIP_ECDSA_P256_WORK_BYTES);
+    if (cell == NULL)
+    {
+        return;
+    }
+    IkeV.ok = ecdsa_p256.verify(cell, IkeV.auth.pub, IkeV.auth.scratch, n, IkeV.auth.sig);
+    ike_signature_end(cell);
 }
 
 // Auth Method 1, RSA Digital Signature: RSASSA-PKCS1-v1_5 over the same octets (RFC 7296 sec 3.8).
@@ -1861,15 +1889,19 @@ void protocore_ike_auth_verify_rsa_sha256(const uint8_t *work)
     {
         return;
     }
-    RsaV.verify_args.n = IkeV.auth.rsa_n;
-    RsaV.verify_args.e = IkeV.auth.rsa_e;
-    RsaV.verify_args.msg = IkeV.auth.scratch;
-    RsaV.verify_args.msg_len = n;
-    RsaV.verify_args.sig = IkeV.auth.sig;
-    RsaV.verify_args.sig_len = IkeV.auth.sig_len;
-    RsaV.verify_args.hash = PROTOCORE_RSA_HASH_SHA256;
-    Rsa.verify(IkeV.work);
-    IkeV.ok = RsaV.ok;
+    uint8_t *const cell = ike_signature_cell(IDEMIP_RSA_VERIFY_BYTES);
+    if (cell == NULL)
+    {
+        return;
+    }
+    // The key has the form that ikev2.h states: a modulus of PROTOCORE_RSA_KEY_BYTES and an exponent of 4 octets.
+    const RsaKey key = {.modulus = IkeV.auth.rsa_n,
+                        .modulus_len = PROTOCORE_RSA_KEY_BYTES,
+                        .exponent = IkeV.auth.rsa_e,
+                        .exponent_len = 4u};
+    const RsaMessage message = {.text = IkeV.auth.scratch, .len = n, .digest = IDEMIP_SHA256_LEN};
+    IkeV.ok = rsa.pkcs1_verify(cell, &key, &message, IkeV.auth.sig, IkeV.auth.sig_len);
+    ike_signature_end(cell);
 }
 
 // ---------------------------------------------------------------------------
@@ -2277,17 +2309,6 @@ void protocore_ike_initiator_on_sa_init(const uint8_t *work)
     IkeV.ok = EMBED_TRUE;
 }
 
-// Compare an AUTH value without an early out.
-static embed_bool ike_ct_eq32(const uint8_t *a, const uint8_t *b)
-{
-    uint8_t diff = 0;
-    for (size_t i = 0; i < PROTOCORE_IKE_AUTH_LEN; i++)
-    {
-        diff |= (uint8_t)(a[i] ^ b[i]);
-    }
-    return diff == 0;
-}
-
 // Find the ID payload that the caller names and the AUTH payload in a decrypted chain. The Auth Method must equal
 // Shared Key Message Integrity Code, with a MAC of full length (sec 2.15, sec 3.8).
 static embed_bool ike_find_id_auth(IkePayloadType first, const uint8_t *inner, size_t inner_len, IkePayloadType id_type,
@@ -2413,7 +2434,7 @@ void protocore_ike_initiator_on_auth_psk(const uint8_t *work)
     uint8_t expect[PROTOCORE_IKE_AUTH_LEN];
     ike_auth_psk(hs->sa.work, psk, IkeV.auth.psk_len, hs->resp_msg, hs->resp_msg_len, hs->our_nonce, hs->our_nonce_len,
                  hs->sa.keys.sk_pr, hs->sa.keys.sk_p_len, idr_body, idr_body_len, expect);
-    if (!ike_ct_eq32(expect, authdata))
+    if (!span.eq(expect, authdata, PROTOCORE_IKE_AUTH_LEN))
     {
         hs->state = IKE_ST_FAILED;
         return;
@@ -2545,7 +2566,7 @@ void protocore_ike_responder_on_auth_psk(const uint8_t *work)
     uint8_t expect[PROTOCORE_IKE_AUTH_LEN];
     ike_auth_psk(hs->sa.work, psk, psk_len, hs->init_msg, hs->init_msg_len, hs->our_nonce, hs->our_nonce_len,
                  hs->sa.keys.sk_pi, hs->sa.keys.sk_p_len, idi_body, idi_body_len, expect);
-    if (!ike_ct_eq32(expect, authdata))
+    if (!span.eq(expect, authdata, PROTOCORE_IKE_AUTH_LEN))
     {
         hs->state = IKE_ST_FAILED;
         return;

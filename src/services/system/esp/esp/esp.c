@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -13,8 +13,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/system/esp/esp/esp.h"
 
-#include "crypto/aead/aesgcm/aesgcm.h"
 #include "server/core/worker/worker.h" // the per-call GCM context borrow
+#include "src/crypto/aead/aes_gcm.h"   // aes_gcm: the AEAD of the records
 
 static void put32be(uint8_t *p, uint32_t v)
 {
@@ -27,7 +27,7 @@ static uint32_t get32be(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
 }
-static void esp_nonce(uint8_t nonce[PROTOCORE_AESGCM_IV_LEN], const uint8_t *salt, const uint8_t *iv)
+static void esp_nonce(uint8_t nonce[IDEMIP_AEAD_NONCE_LEN], const uint8_t *salt, const uint8_t *iv)
 {
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce, .src = salt, .bytes = PROTOCORE_ESP_SALT_LEN);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonce + PROTOCORE_ESP_SALT_LEN, .src = iv, .bytes = PROTOCORE_ESP_IV_LEN);
@@ -78,31 +78,29 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
     pt[payload_len + padn + 1] = next_header; // Next Header
 
     // Encrypt in place: AAD = SPI | Seq (the first 8 octets), plaintext -> ciphertext || ICV at PROTOCORE_ESP_CT_OFF.
-    uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
+    uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
     esp_nonce(nonce, salt, iv);
-    // The context comes from the secure pool for this one call. The cost is the lifecycle of about 9,200 cycles that
-    // aesgcm.h gives. A full pool, a key that does not load or a seal that fails gives 0, with no plaintext in @p out.
+    // The context comes from the secure pool for this one call. A full pool, a key that does not load or a seal that
+    // fails gives 0, with no plaintext in @p out.
     embed_bool ok = EMBED_FALSE;
     uint8_t *const gcm =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
     if (gcm != NULL)
     {
-        AesGcmV.key_args.key = key;
-        AesGcm.key_init(gcm);
-        ok = AesGcmV.ok;
+        ok = (embed_bool)(key != NULL && aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN));
         if (ok)
         {
-            AesGcmV.seal_args.nonce = nonce;
-            AesGcmV.seal_args.aad = out;
-            AesGcmV.seal_args.aad_len = PROTOCORE_ESP_HDR_LEN;
-            AesGcmV.seal_args.pt = pt;
-            AesGcmV.seal_args.pt_len = pt_len;
-            AesGcmV.seal_args.ct_out = pt;
-            AesGcmV.seal_args.tag_out = pt + pt_len;
-            AesGcm.seal(gcm);
-            ok = AesGcmV.ok;
+            ok = aes_gcm.seal(gcm,
+                              &(AeadRecord){.nonce = nonce,
+                                            .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                            .aad = out,
+                                            .aad_len = PROTOCORE_ESP_HDR_LEN,
+                                            .in = pt,
+                                            .len = pt_len,
+                                            .out = pt},
+                              pt + pt_len);
         }
-        AesGcm.key_wipe(gcm);
+        aes_gcm.wipe(gcm);
         protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     if (!ok)
@@ -134,31 +132,29 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
     size_t ct_len = len - PROTOCORE_ESP_CT_OFF - PROTOCORE_ESP_ICV_LEN;
     const uint8_t *tag = ct + ct_len;
 
-    uint8_t nonce[PROTOCORE_AESGCM_IV_LEN];
+    uint8_t nonce[IDEMIP_AEAD_NONCE_LEN];
     esp_nonce(nonce, salt, iv);
     // The context comes from the secure pool for this one call. A full pool, a key that does not load or a tag that
     // does not match leaves ok FALSE.
     embed_bool ok = EMBED_FALSE;
     uint8_t *const gcm =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES, protocore_secure_owner());
     if (gcm != NULL)
     {
-        AesGcmV.key_args.key = key;
-        AesGcm.key_init(gcm);
-        ok = AesGcmV.ok;
+        ok = (embed_bool)(key != NULL && aes_gcm.key(gcm, key, IDEMIP_AES256_KEY_LEN));
         if (ok)
         {
-            AesGcmV.open_args.nonce = nonce;
-            AesGcmV.open_args.aad = packet; // AAD = SPI | Seq
-            AesGcmV.open_args.aad_len = PROTOCORE_ESP_HDR_LEN;
-            AesGcmV.open_args.ct = ct;
-            AesGcmV.open_args.ct_len = ct_len;
-            AesGcmV.open_args.tag = tag;
-            AesGcmV.open_args.out = ct;
-            AesGcm.open(gcm);
-            ok = AesGcmV.ok;
+            ok = aes_gcm.open(gcm,
+                              &(AeadRecord){.nonce = nonce,
+                                            .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                            .aad = packet,
+                                            .aad_len = PROTOCORE_ESP_HDR_LEN,
+                                            .in = ct,
+                                            .len = ct_len,
+                                            .out = ct},
+                              tag);
         }
-        AesGcm.key_wipe(gcm);
+        aes_gcm.wipe(gcm);
         protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     if (!ok)

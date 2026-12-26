@@ -23,9 +23,9 @@
 
 #if PROTOCORE_ENABLE_AUDIT_LOG
 
-#include "crypto/hash/sha256/sha256.h"
 #include "server/clock/clock.h"
 #include "server/core/worker/worker.h" // the chain hash's working set, wiped on release
+#include "src/sha256.h"                // sha256: the digest of a record
 
 EMBED_BEGIN_DECLS
 
@@ -83,20 +83,19 @@ static void put_le32(uint8_t out[4], uint32_t v)
 static void chain_hash(uint8_t *work, const uint8_t prev[PROTOCORE_AUDIT_HASH_LEN], const protocore_audit_entry *e,
                        uint8_t out[PROTOCORE_AUDIT_HASH_LEN])
 {
-    uint8_t *c;
-    c = work;
-    Sha256.init(c);
-    Sha256.update(c, prev, PROTOCORE_AUDIT_HASH_LEN);
+    uint8_t *const c = work;
+    sha256.begin(c);
+    sha256.take(c, prev, PROTOCORE_AUDIT_HASH_LEN);
     uint8_t le[4];
     put_le32(le, e->seq);
-    Sha256.update(c, le, 4);
+    sha256.take(c, le, 4);
     put_le32(le, e->ts);
-    Sha256.update(c, le, 4);
-    Sha256.update(c, (const uint8_t *)&e->category, 1); // hash the raw category byte
+    sha256.take(c, le, 4);
+    sha256.take(c, (const uint8_t *)&e->category, 1); // hash the raw category byte
     uint8_t mlen = (uint8_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = e->msg, .cap = PROTOCORE_AUDIT_MSG_LEN - 1);
-    Sha256.update(c, &mlen, 1);
-    Sha256.update(c, (const uint8_t *)e->msg, mlen);
-    Sha256.final(c, out);
+    sha256.take(c, &mlen, 1);
+    sha256.take(c, (const uint8_t *)e->msg, mlen);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(c), .size = (size_t)PROTOCORE_AUDIT_HASH_LEN);
 }
 
 // The lowercase hex character for one nibble.
@@ -283,8 +282,8 @@ void protocore_audit_log_append(uint8_t *work)
         // One borrow for this entry's chain hash, returned before the sink runs.
         mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
                                   .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
-                                      PROTOCORE_SHA256_BORROW, protocore_secure_owner()),
-                                  .cap = PROTOCORE_SHA256_BORROW);
+                                      IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner()),
+                                  .cap = IDEMIP_SHA256_STREAM_BYTES);
         if (EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
         {
             chain_hash(ws.buf, prev, e, e->hash);
@@ -332,9 +331,9 @@ void protocore_audit_log_verify(uint8_t *work)
 
     // One borrow for the whole walk: the chain hash re-runs per entry out of the same bytes.
     mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                              .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_SHA256_BORROW,
-                                                                                              protocore_secure_owner()),
-                              .cap = PROTOCORE_SHA256_BORROW);
+                              .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
+                                  IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner()),
+                              .cap = IDEMIP_SHA256_STREAM_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = ws))
     {
         AuditLogV.ok = EMBED_FALSE;

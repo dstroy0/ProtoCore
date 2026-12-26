@@ -1,0 +1,2 @@
+-flto=auto
+-ffat-lto-objects

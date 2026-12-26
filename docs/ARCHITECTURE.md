@@ -450,8 +450,8 @@ a fix goes into one place, and each codec gets it.
   `spat.ok` tells whether a span has storage and has no overflow.
 - **`memor`** (`memoria_operor`): the span walks `cpy`, `move_down`, `move_up`, `cmp`, `chr`
   and `set`. They move whole words first, then the rest of the bytes one at a time.
-  `memor.cmp` is not constant time. Thus a secret comparison uses `protocore_ct_eq`
-  (`src/crypto/ct_eq/ct_eq.h`).
+  `memor.cmp` is not constant time. Thus a secret comparison uses `span.eq` of idemIP
+  (`src/span.h`).
 - **`cellul`** (`cellularum_laboro`): the bounded string walks, such as `len`, `diff`, `eq`,
   `starts`, `find`, `copy` and the `to_*` number parse. A cap from the caller bounds each walk.
 - **`lane` / `mask` / `word`** (`verbum_scrutor`): the SWAR byte tests under the walks. One
@@ -491,13 +491,12 @@ src/ports/board_profiles/
   rp/  { rp2350_defaults.h, ... }
   ti/  { ... }
 ports/                         # the accelerator HAL - it is ONLY a HAL, partitioned by vendor
-  esp/ { esp_crypto_hal.h/.c }   # move existing here (RSA/MPI direct-register, 7 dies)
-  stm/ { stm_crypto_hal.* }        # STM32 PKA / CRYP / HASH, direct-register
-  rp/  { ... }                     # RP2350 SHA-256 block etc, else the crypto/ software path
+  esp/ { esp_crypto_engines.c }  # the SHA, AES and modular product engines, direct-register
+  stm/ { stm_crypto_engines.c }  # STM32 PKA / CRYP / HASH, direct-register
+  rp/  { ... }                   # RP2350 SHA-256 block, and idemIP in software for the rest
   ti/  { ... }
-src/crypto/                  # stays vendor-AGNOSTIC: portable algorithms only, no move. The HW field/modmul
-  <chacha20, poly1305, sha*, ed25519, x25519, rsa/bignum>   # win is pulled in via the HAL's PROTOCORE_RSA_MODMUL_HW
-                                                            # capability macro (already how it works today)
+include/idemIP/                # the crypto: vendor-AGNOSTIC, portable algorithms in software. A port gives it a
+                               # table of functions for each block that the die has (IDEMIP_*_ENGINE)
 src/network_drivers/physical/
   physical.h                 # common PHY/link API
   esp/ { emac + eth_phy + idemIP link glue }                   # move existing here
@@ -518,15 +517,15 @@ A **common selector point** then resolves the backend once for each layer:
 and else the portable software path. `board_profile.h` uses this method to select the die
 profile.
 
-The crypto layer already stays neutral to the vendor without a dispatch layer. `crypto/` is
-portable C, and each TU reads the capability macro of the HAL (`PROTOCORE_RSA_MODMUL_HW`). The
-selected `ports/<port>/` backend defines that macro. So `crypto/` never moves
-and never names a vendor. Common code sees an API or a macro, not a vendor directory.
+The crypto stays neutral to the vendor without a dispatch layer. idemIP holds each algorithm in portable C. It
+takes three engines from a port, each a const table of functions: `idemip_sha_engine`,
+`idemip_aes_engine` and `idemip_modn_engine`. `engine_profile.h` states which of them a die has. With
+no engine, idemIP runs the same operation in software. Thus the crypto never names a vendor.
 
 **Principles (the ESP crypto HAL already proved them):**
 
 - **The HAL API is total.** Each backend maps each operation to hardware, or to the portable
-  software code in `crypto/`. A new vendor with no accelerator still links and runs from the
+  software code of idemIP. A new vendor with no accelerator still links and runs from the
   first day. The accelerator code comes in steps.
 - **No vendor SDK symbol in a HAL backend.** A backend uses direct register access and our own
   `PROTOCORE_` register map, with no `HAL_*` / `esp_*` / vendor structure. This is the
@@ -557,34 +556,35 @@ and never names a vendor. Common code sees an API or a macro, not a vendor direc
 - The RP2350 backend and the TI backend, as boards arrive. The software crypto fallback lets them boot
   before an accelerator backend exists. (L each)
 
-### Polled hardware modexp - CRT RSA / DH on our own HAL (L, performance + portability)
+### The libraries of an ESP image
 
-The big integer `modexp` (DH-2048, RSA sign/verify) already goes through mbedTLS with
-`CONFIG_MBEDTLS_HARDWARE_MPI=y` on each die. So the firmware takes **no software fallback in
-error**. But the mbedTLS path uses `CONFIG_MBEDTLS_MPI_USE_INTERRUPT=y`. It waits on the
-interrupt at the end of the RSA operation for **each** modular multiply. That round trip for
-each operation, not the accelerator, sets the time.
+An ESP image of this library has no code from the C library, the C++ library, mbedTLS or the WPA library. The objects
+of Espressif call names of those libraries. `src/ports/esp/` defines each name, and the linker takes a member of an
+archive only for a name that no object defines. `src/<die>/protocore_names.ld` binds the names that the linker files of
+Espressif give to the ROM.
 
-Our own HAL `fe_mul` makes one polled `protocore_rsa_modmul` call. Its time is similar on
-each die: S3 1403, P4 1896 and C6 1695 cycles for a 256-bit MODMULT. But the
-2048-bit DH `modexp` of mbedTLS spreads by ~7.5x. On P4, it takes ~20.7k cycles for each 2048-bit
-modular multiply, but a raw modular multiply costs only a few thousand. So the overhead is the
-interrupt and driver layer, not the silicon.
+| File                | The names                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `esp_format.c`      | `printf` and its group, on the line writer of MMgr. No function has a variable argument list |
+| `esp_file.c`        | `fopen` and its group, on the virtual file system of Espressif                               |
+| `esp_runtime.c`     | the descriptor calls, the clock, the state of a task, `operator new` and `std::shared_ptr`   |
+| `esp_wifi_start.c`  | the key exchange of `rsn.c` on the radio, and the check of an application image              |
+| `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr, with seven of them in RAM              |
+| `esp_format_words/` | the order of the argument words, which a host test covers                                    |
 
-**Opportunity:** build a polled `modexp` on the `protocore_rsa_modmul` call of the crypto HAL. It
-uses Montgomery multiplication, CRT for the RSA sign and an exponent loop in constant time. Then
-RSA/DH run at the real throughput of the accelerator, and not at the rate of the interrupt round
-trip. This is _also_ a portability gain. It gives the library a **hardware `modexp` that is
-neutral to the vendor**, on the same HAL API as the STM PKA and others. Then RSA/DH do not depend
-on the mbedTLS port of each vendor.
+- **The key exchange of a Wi-Fi network is `network_drivers/datalink/rsn`.** It joins a network with a pre-shared key and
+  CCMP (WPA2), or a network with no encryption. It refuses WEP, TKIP, a network with WPA3 alone, and one with a server
+  for the login. The radio library of Espressif does the authentication and the association of IEEE 802.11.
+- **The link option `--wrap=ieee80211_parse_beacon` puts a function of `esp_wifi_start.c` in front of the radio
+  library.** The function holds back a channel switch announcement until its count is 2 or less. An access point can
+  announce a switch and never move, and the radio library leaves such an access point.
+- **A sketch can call the C library.** The linker then takes the members that the sketch needs. `sscanf`, `localtime`
+  and `strtod` are examples.
+- **Some calls stop the link** with a second definition. These are the wide characters of a file stream, `fopencookie`,
+  `std::cout`, and a sketch that throws a C++ exception. Each of them needs its own stream or exception state.
+- `PROTOCORE_ESP_OPEN_FILES` is the maximum number of open streams. The default is 13, and the console takes 3.
 
-**Measure the tradeoff, and do not assume it** (run the experiment). A poll holds the worker busy
-for the full `modexp`, but the interrupt mode yields the processor. For the deterministic model
-with one owner, a bounded block of some tens of milliseconds is probably acceptable. But check it
-against the `PROTOCORE_WORKER_COUNT` scheduling before the default changes. Keep mbedTLS as the
-fallback where the HAL has no MODMULT (classic ESP32), or where its interrupt path is faster
-(measure C6). Legacy DH over a finite field has a lower priority than the RSA sign, and
-modern KEX is already curve25519/ECDH.
+`rig_s3_shim` and `rig_c6_shim` in `test/penetration_testing/rig_firmware` test the names on a board.
 
 ## Architecture-agnostic core
 

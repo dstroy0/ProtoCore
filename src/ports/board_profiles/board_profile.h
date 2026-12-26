@@ -148,37 +148,6 @@
 #include "esp/esp32_defaults.h"
 #endif
 
-// The SHA and AES HALs drive the unified accelerator by its register window. Thus a die carries the
-// block exactly when its profile states that window. The classic die's engines are an older design
-// the HALs do not drive, and a die with no map yet is the same case: both take the software paths.
-//
-// The SHA capability is one for the family (hw_caps_en_error.h): a build that falls back for one digest falls back for
-// all of them. Thus the die carries the SHA block only where its block runs SHA-384 and SHA-512 too, as IDF states with
-// SOC_SHA_SUPPORT_SHA512. The C3, the C6 and the H2 run SHA-1, SHA-224 and SHA-256 alone, and take the software paths.
-#if defined(__has_include)
-#if __has_include("soc/soc_caps.h")
-#include "soc/soc_caps.h" // SOC_SHA_SUPPORT_SHA512: the 64-bit modes of the accelerator
-#endif
-#endif
-#ifndef PROTOCORE_HAS_HW_SHA
-#if defined(PROTOCORE_SHA_BASE) && defined(SOC_SHA_SUPPORT_SHA512) && SOC_SHA_SUPPORT_SHA512
-#define PROTOCORE_HAS_HW_SHA 1
-#else
-#define PROTOCORE_HAS_HW_SHA 0
-#endif
-#endif
-#ifndef PROTOCORE_HAS_HW_AES
-#ifdef PROTOCORE_AES_BASE
-#define PROTOCORE_HAS_HW_AES 1
-#else
-#define PROTOCORE_HAS_HW_AES 0
-#endif
-#endif
-// The accelerated GCM arm is the AES HAL's block encrypt under a software GHASH. Thus it has the AES
-// block exactly when the die does.
-#ifndef PROTOCORE_HAS_HW_AESGCM
-#define PROTOCORE_HAS_HW_AESGCM PROTOCORE_HAS_HW_AES
-#endif
 #else
 // Non-ESP vendors (STM / RP / TI) and host/native builds: the universal sizing floor until per-vendor
 // profiles land (the multi-vendor portability track). Behavior-identical to the pre-selector path, which

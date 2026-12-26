@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Writes the primitive defaults of the classic ESP32 profile, in src/ports/board_profiles/esp/esp32_defaults.h.
 
-The classic profile turns each feature off. A primitive, such as a hash, a cipher or Base64, is on exactly when a
+The classic profile turns each feature off. A primitive, such as Base64, is on exactly when a
 feature that uses it is on. This tool finds those features in src/ and writes one default for each primitive:
 
-    #ifndef PROTOCORE_ENABLE_SHA1
-    #define PROTOCORE_ENABLE_SHA1 (PROTOCORE_ENABLE_WEBSOCKET || PROTOCORE_ENABLE_TOTP || ...)
+    #ifndef PROTOCORE_ENABLE_BASE64
+    #define PROTOCORE_ENABLE_BASE64 (PROTOCORE_ENABLE_AUTH || PROTOCORE_ENABLE_WEBSOCKET || ...)
     #endif
 
 A use is a token in src/ that equals a name from a header of the module of the primitive. That name is a macro,
@@ -40,32 +40,8 @@ END = "// END GENERATED primitive_defaults"
 
 # The primitives that protocore_config.h turns on and that this profile derives, in the order they print.
 PRIMITIVES = (
-    "SHA1",
-    "SHA256",
-    "SHA512",
-    "MD",
-    "HMAC_SHA256",
-    "HMAC_SHA512",
-    "POLY1305",
-    "AES_CMAC",
-    "GHASH",
-    "CT_EQ",
-    "RAWMEMCPY",
     "SSH_RSA",
     "BASE64",
-    "KDF",
-    "AESGCM",
-    "CHACHAPOLY",
-    "CHACHA20",
-    "AES256CTR",
-    "AES_BLOCK",
-    "AES_SBOX",
-    "BIGNUM",
-    "CURVE25519",
-    "FE25519",
-    "ECDSA",
-    "ED25519",
-    "RSA",
     "RNG",
 )
 FLAGS = tuple("PROTOCORE_ENABLE_" + p for p in PRIMITIVES)

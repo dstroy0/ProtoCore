@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the stateless HMAC-signed CSRF token (server/security/csrf/csrf.h).
@@ -13,9 +13,9 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/security/csrf/csrf.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -26,7 +26,7 @@ static const uint8_t SECRET[20] = {0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0
                                    0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b};
 
 // HMAC-SHA-256 borrows its working set from the caller; the test owns one, aligned for uint32_t.
-static uint32_t g_work[(PROTOCORE_HMAC_SHA256_BORROW + 4) / 4];
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[IDEMIP_SHA256_STREAM_BYTES];
 
 void setUp(void)
 {
@@ -69,8 +69,9 @@ void test_token_is_the_documented_hmac_over_the_nonce(void)
     TEST_ASSERT_EQUAL_STRING_LEN(want_nonce, token, CSRF_NONCE_BYTES * 2);
     TEST_ASSERT_EQUAL_CHAR('.', token[CSRF_NONCE_BYTES * 2]);
 
-    uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.mac((uint8_t *)g_work, SECRET, sizeof(SECRET), nonce, sizeof(nonce), mac);
+    sha256.hmac_begin(g_work, SECRET, sizeof(SECRET));
+    sha256.take(g_work, nonce, sizeof(nonce));
+    const uint8_t *const mac = sha256.hmac_finish(g_work);
     char want_sig[CSRF_SIG_BYTES * 2 + 1];
     hex_of(mac, CSRF_SIG_BYTES, want_sig);
     TEST_ASSERT_EQUAL_STRING(want_sig, &token[CSRF_NONCE_BYTES * 2 + 1]);

@@ -3,9 +3,6 @@
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
@@ -16,6 +13,9 @@
 #include "server/clock/clock.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps_server/coaps_server.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -215,7 +215,7 @@ void setUp()
     g_rng_ctr = 0;
     out_reset();
 
-    Ed25519.pubkey(tw, SERVER_ED_SEED, g_server_cert);
+    ed25519.public_key(tw, SERVER_ED_SEED, g_server_cert);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&CoapsServerV.identity), .val = (uint8_t)(0),
                .bytes = (sizeof CoapsServerV.identity));
     CoapsServerV.identity.cert_der = g_server_cert;
@@ -415,16 +415,14 @@ static void client_handshake(const char *ip, uint16_t port, DtlsRecordKeys *cli_
                              const uint8_t *client_cid, size_t client_cid_len, uint8_t *scid_out, size_t *scid_len_out)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
 
     uint8_t ch[256];
     size_t ch_len = build_client_hello(ch, client_pub, client_cid, client_cid_len);
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
-    Sha256.update(tr, ch, ch_len);
+    sha256.begin(tr);
+    sha256.take(tr, ch, ch_len);
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
                                                        (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
@@ -450,7 +448,7 @@ static void client_handshake(const char *ip, uint16_t port, DtlsRecordKeys *cli_
     uint8_t sh[512];
     size_t sh_len = frag_to_tls(pt.fragment, pt.frag_len, sh);
     TEST_ASSERT_TRUE(sh_len > 0);
-    Sha256.update(tr, sh, sh_len);
+    sha256.take(tr, sh, sh_len);
     uint8_t server_pub[32];
     TEST_ASSERT_TRUE(sh_keyshare(sh, sh_len, server_pub));
 
@@ -467,13 +465,10 @@ static void client_handshake(const char *ip, uint16_t port, DtlsRecordKeys *cli_
     }
 
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
     uint8_t hh[32];
-    Sha256.final(tr, hh);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = hh, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     static uint8_t ks_store_372[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.ks = &cks;
@@ -502,11 +497,11 @@ static void client_handshake(const char *ip, uint16_t port, DtlsRecordKeys *cli_
         uint8_t msg[512];
         size_t mlen = frag_to_tls(inner, info.pt_len, msg);
         TEST_ASSERT_TRUE(mlen > 0);
-        Sha256.update(tr, msg, mlen);
+        sha256.take(tr, msg, mlen);
     }
 
     uint8_t h_sfin[32];
-    Sha256.final(tr, h_sfin);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = h_sfin;
     Tls13Ks.master(NULL);
@@ -625,9 +620,7 @@ static void test_idle_reap(void)
 static void test_pto_retransmit_driven_by_poll(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t ch[256];
     size_t ch_len = build_client_hello(ch, client_pub, NULL, 0);
     uint8_t ch_frag[300];
@@ -687,9 +680,7 @@ static void test_cid_address_migration(void)
 static void ingest_client_hello(const char *ip, uint16_t port, embed_bool share)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t ch[256];
     size_t ch_len = build_client_hello(ch, client_pub, NULL, 0);
     if (!share)

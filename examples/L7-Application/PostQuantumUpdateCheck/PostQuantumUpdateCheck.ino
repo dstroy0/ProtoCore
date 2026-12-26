@@ -12,7 +12,7 @@
  * vectors of RFC 8554 Appendix F and of the XMSS KAT files give answers that a reader can check. A product puts the
  * public key of its vendor at the same place.
  *
- * The build flags are in build_opt.h. They turn on the two verifiers, and make the body buffer large enough for a
+ * The build flags are in build_opt.h. They turn on the XMSS verifier, and make the body buffer large enough for a
  * signature and an image.
  */
 
@@ -20,8 +20,8 @@
 #include "network_drivers/physical/physical/physical.h"
 #include "update_check.h"
 
-#if !PROTOCORE_ENABLE_LMS || !PROTOCORE_ENABLE_XMSS
-#error "PostQuantumUpdateCheck needs the flags of its build_opt.h: PROTOCORE_ENABLE_LMS and PROTOCORE_ENABLE_XMSS"
+#if !PROTOCORE_ENABLE_XMSS
+#error "PostQuantumUpdateCheck needs the flag of its build_opt.h: PROTOCORE_ENABLE_XMSS"
 #endif
 
 static const char *SSID = "YOUR_SSID";

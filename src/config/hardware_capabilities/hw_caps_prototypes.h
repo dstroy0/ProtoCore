@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -166,8 +166,8 @@ uint64_t protocore_platform_xmss_remaining(uint32_t key);
 /**
  * @brief @p count raw samples of the physical noise source, one octet each, before any conditioning.
  *
- * The entropy source of crypto/entropy_source runs the health tests of SP 800-90B sec 4.4 on these samples. Thus the
- * seam must not whiten, hash or mix them.
+ * Give this function to entropy_source.begin of idemIP. That module runs the health tests of SP 800-90B sec 4.4 on
+ * these samples. Thus the seam must not whiten, hash or mix them.
  * @return EMBED_FALSE when the source cannot give the samples now. The octets of @p samples are then not samples.
  */
 embed_bool protocore_platform_noise_fill(uint8_t *samples, size_t count);

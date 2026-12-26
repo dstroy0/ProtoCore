@@ -16,53 +16,6 @@
 #ifndef PROTOCORE_VENDOR_ESP_ANSWERS_H
 #define PROTOCORE_VENDOR_ESP_ANSWERS_H
 
-#include "sdkconfig.h" // CONFIG_IDF_TARGET_*: the die, which the two answers below read
-
-// Every die whose RSA/MPI block src/ports/esp/esp_crypto_hal.h drives by register. The newer block has a single-shot
-// MODMULT and a MODEXP. HW-verified on-device (main_cryptobench RFC KATs): S3, P4, C6. Register-map-complete and
-// compile-verified until an on-device KAT on their rigs: S2, C3, C5, H2. The classic ESP32 block has a Montgomery
-// multiply, and the group-14 modexp runs a ladder over it. The builds outside Arduino leave both undefined.
-#if defined(ARDUINO) && ((defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3) ||                          \
-                         (defined(CONFIG_IDF_TARGET_ESP32S2) && CONFIG_IDF_TARGET_ESP32S2) ||                          \
-                         (defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3) ||                          \
-                         (defined(CONFIG_IDF_TARGET_ESP32C5) && CONFIG_IDF_TARGET_ESP32C5) ||                          \
-                         (defined(CONFIG_IDF_TARGET_ESP32C6) && CONFIG_IDF_TARGET_ESP32C6) ||                          \
-                         (defined(CONFIG_IDF_TARGET_ESP32H2) && CONFIG_IDF_TARGET_ESP32H2) ||                          \
-                         (defined(CONFIG_IDF_TARGET_ESP32P4) && CONFIG_IDF_TARGET_ESP32P4))
-#ifndef PROTOCORE_RSA_HW
-#define PROTOCORE_RSA_HW 1
-#endif
-// The field layers (fe25519, ecdsa, rsa) take the single-shot MODMULT of the newer block.
-#ifndef PROTOCORE_RSA_MODMUL_HW
-#define PROTOCORE_RSA_MODMUL_HW 1
-#endif
-#elif defined(ARDUINO) && defined(CONFIG_IDF_TARGET_ESP32) && CONFIG_IDF_TARGET_ESP32
-#ifndef PROTOCORE_RSA_HW
-#define PROTOCORE_RSA_HW 1
-#endif
-#define PROTOCORE_RSA_CLASSIC 1
-#endif
-
-// The accelerated bignum backend, src/ports/esp/esp_bignum.c, runs on that block. Thus a die carries it exactly where
-// the HAL drives the block. Every other build takes the constant-time software backend,
-// src/ports/portable/portable_bignum.c.
-#ifndef PROTOCORE_HAS_HW_BIGNUM
-#ifdef PROTOCORE_RSA_HW
-#define PROTOCORE_HAS_HW_BIGNUM 1
-#else
-#define PROTOCORE_HAS_HW_BIGNUM 0
-#endif
-#endif
-
-// PROTOCORE_HAS_HW_SHA, PROTOCORE_HAS_HW_AES and PROTOCORE_HAS_HW_AESGCM (whose arm drives the same
-// AES block) are not answered here: whether the die carries the block those HALs drive is stated by
-// its board profile, which src/ports/board_profiles/board_profile.h turns into the answer once the die
-// is selected.
-
-#ifndef PROTOCORE_HAS_HW_ECC
-#define PROTOCORE_HAS_HW_ECC 1
-#endif
-
 #ifndef PROTOCORE_HAS_VENDOR_MDNS
 #define PROTOCORE_HAS_VENDOR_MDNS 0
 #endif

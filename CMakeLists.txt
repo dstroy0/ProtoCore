@@ -25,7 +25,7 @@
 #
 # The two differ only in whether arduino-esp32 is required; the IDF components below are needed
 # either way, because the library #includes them directly across its feature set (the station
-# link -> esp_wifi, TLS/crypto -> mbedtls, OTA -> app_update, config -> nvs_flash, sensors ->
+# link -> esp_wifi, OTA -> app_update, config -> nvs_flash, sensors ->
 # esp_driver_*).
 # arduino-esp32 re-exports most of them, but declaring the direct dependencies is IDF best
 # practice and keeps a feature build from missing an include path.
@@ -52,7 +52,6 @@ list(TRANSFORM PROTOCORE_DEP_INCLUDE_DIRS PREPEND "include/" OUTPUT_VARIABLE PRO
 list(APPEND PROTOCORE_SRCS ${PROTOCORE_MMGR_FILES} ${PROTOCORE_IDEMIP_FILES})
 
 set(PROTOCORE_REQUIRES
-    mbedtls
     esp_wifi
     nvs_flash
     app_update
@@ -77,11 +76,31 @@ if(PROTOCORE_WITH_ARDUINO)
     list(APPEND PROTOCORE_REQUIRES arduino-esp32)
 endif()
 
+# WHOLE_ARCHIVE puts each object of the component into the link. Thus the names of src/ports/esp come before the same
+# names in another archive.
 idf_component_register(
     SRCS ${PROTOCORE_SRCS}
     INCLUDE_DIRS "src" "." ${PROTOCORE_DEP_INCLUDES}
     REQUIRES ${PROTOCORE_REQUIRES}
+    WHOLE_ARCHIVE
 )
+
+# The names of the C library that the image takes from src/ports/esp.
+target_linker_script(${COMPONENT_LIB} INTERFACE "src/${IDF_TARGET}/protocore_names.ld")
+
+# The radio library reads each beacon through src/ports/esp/esp_wifi_start.c.
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ieee80211_parse_beacon")
+
+# Link-time optimization of ProtoCore, idemIP and MMgr. MMgr has its word access in functions of one source file, and
+# only the linker can put them into the loops of the other files.
+#
+# ESP-IDF adds -fno-lto to each link, and a -flto after it has no effect. Thus the flag goes out, and -flto goes in.
+# Only the objects of this component carry the code that the linker optimizes. Each component of ESP-IDF stays as it is.
+target_compile_options(${COMPONENT_LIB} PRIVATE -flto=auto -ffat-lto-objects)
+idf_build_get_property(_pc_link_options LINK_OPTIONS)
+list(REMOVE_ITEM _pc_link_options "-fno-lto")
+list(APPEND _pc_link_options "-flto=auto")
+idf_build_set_property(LINK_OPTIONS "${_pc_link_options}")
 
 if(PROTOCORE_WITH_ARDUINO)
     # arduino-esp32 sets -Werror=all as a global build property, which the library is never built

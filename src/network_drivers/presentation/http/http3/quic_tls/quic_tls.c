@@ -13,13 +13,13 @@
 EMBED_BEGIN_DECLS
 
 #if PROTOCORE_ENABLE_PQC_KEX
-#include "crypto/pqc/mlkem/mlkem.h" // MlKem (X25519MLKEM768 hybrid)
+#include "src/crypto/pqc/ml_kem.h"
 #endif
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/ct_eq/ct_eq.h" // protocore_ct_eq: the Finished compare
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "src/common.h" // span.eq: the compare in constant time
+#include "src/crypto/asymmetric/x25519.h"
 
 /// Capacity of the buffer of encoded transport parameters that goes to the EncryptedExtensions build.
 #define PROTOCORE_QUIC_TLS_TP_ENC_CAP 512
@@ -44,7 +44,7 @@ EMBED_STATIC_ASSERT(PROTOCORE_H3_CRYPTO_BUF >= PROTOCORE_QUIC_TLS_EE_MAX,
 
 #if PROTOCORE_ENABLE_PQC_KEX
 EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >=
-                        PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + MLKEM768_CT_BYTES + 32,
+                        PROTOCORE_QUIC_TLS_HRR_MAX + PROTOCORE_QUIC_TLS_SH_FIXED + IDEMIP_ML_KEM_CIPHER_LEN + 32,
                     "QuicTls.flight_initial must hold a HelloRetryRequest and a ServerHello with the hybrid share");
 #else
 EMBED_STATIC_ASSERT(sizeof(((QuicTls *)0)->flight_initial) >= PROTOCORE_QUIC_TLS_SH_FIXED + 32,
@@ -253,36 +253,33 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     uint16_t group;
     size_t share_len;
 #if PROTOCORE_ENABLE_PQC_KEX
-    uint8_t server_share[MLKEM768_CT_BYTES + 32]; // S_CT2(1088) || Q_S(32) for the hybrid
+    uint8_t server_share[IDEMIP_ML_KEM_CIPHER_LEN + 32]; // S_CT2(1088) || Q_S(32) for the hybrid
     if (use_hybrid)
     {
         uint8_t ml_ss[32];
-        if (!MlKem.encaps(qt->sign_work, ch.client_mlkem_ek, qt->cfg.mlkem_m, server_share, ml_ss))
+        if (!ml_kem.encaps(qt->sign_work, qt->cfg.draw, ch.client_mlkem_ek, IDEMIP_ML_KEM_PUBLIC_LEN, server_share,
+                           ml_ss))
         {
-            fail(qt, TLS_ALERT_HANDSHAKE_FAILURE); // malformed ML-KEM key
+            // draft-ietf-tls-ecdhe-mlkem sec 4.2: a key that fails the check of FIPS 203 sec 7.2
+            fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
         }
         uint8_t x_ss[32];
         uint8_t server_pub[32];
-        Curve25519V.x25519_args.scalar = qt->cfg.ephemeral_priv;
-        Curve25519V.x25519_args.point = ch.client_hybrid_x25519;
-        Curve25519V.x25519_args.out = x_ss;
-        Curve25519.x25519(qt->sign_work);
-        if (!Curve25519V.ok)
+        if (!x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_hybrid_x25519, x_ss))
         {
             // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
             // a point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
             fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
         }
-        Curve25519V.x25519_base_args.scalar = qt->cfg.ephemeral_priv;
-        Curve25519V.x25519_base_args.out = server_pub;
-        Curve25519.x25519_base(qt->sign_work);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server_share + MLKEM768_CT_BYTES, .src = server_pub, .bytes = 32);
+        x25519.public_key(qt->sign_work, qt->cfg.ephemeral_priv, server_pub);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server_share + IDEMIP_ML_KEM_CIPHER_LEN, .src = server_pub,
+                   .bytes = 32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ecdhe, .src = ml_ss, .bytes = 32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ecdhe + 32, .src = x_ss, .bytes = 32);
         ecdhe_len = 64;
-        share_len = MLKEM768_CT_BYTES + 32;
+        share_len = IDEMIP_ML_KEM_CIPHER_LEN + 32;
         group = TLS_GROUP_X25519MLKEM768;
     }
     else
@@ -290,20 +287,14 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     uint8_t server_share[32];
 #endif
     {
-        Curve25519V.x25519_args.scalar = qt->cfg.ephemeral_priv;
-        Curve25519V.x25519_args.point = ch.client_x25519;
-        Curve25519V.x25519_args.out = ecdhe;
-        Curve25519.x25519(qt->sign_work);
-        if (!Curve25519V.ok)
+        if (!x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_x25519, ecdhe))
         {
             // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
             // a point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
             fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
         }
-        Curve25519V.x25519_base_args.scalar = qt->cfg.ephemeral_priv;
-        Curve25519V.x25519_base_args.out = server_share;
-        Curve25519.x25519_base(qt->sign_work);
+        x25519.public_key(qt->sign_work, qt->cfg.ephemeral_priv, server_share);
         ecdhe_len = 32;
         share_len = 32;
         group = TLS_GROUP_X25519;
@@ -422,7 +413,7 @@ static embed_bool process_client_finished(const uint8_t *work, QuicTls *qt, cons
         return EMBED_FALSE;
     }
     ks_finished(work, qt, qt->ks.s + TLS13_KS_CLIENT_HS, qt->hs_finished_hash, qt->ks.s + TLS13_KS_VERIFY);
-    if (!protocore_ct_eq(qt->ks.s + TLS13_KS_VERIFY, msg + 4, qt->ks.len))
+    if (!span.eq(qt->ks.s + TLS13_KS_VERIFY, msg + 4, qt->ks.len))
     {
         fail(qt, TLS_ALERT_DECRYPT_ERROR);
         return EMBED_FALSE;

@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_ZWAVE=1
 -DPROTOCORE_ENABLE_GATEWAY=1
+-flto=auto
+-ffat-lto-objects

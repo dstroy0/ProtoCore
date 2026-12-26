@@ -147,8 +147,8 @@ void protocore_rtc_epoch_to_regs(const uint8_t *work, uint32_t epoch, uint8_t *r
     r[2] = int2bcd(rem / 3600);                   // 24-hour mode (bit 6 clear)
     r[3] = (uint8_t)((((days % 7) + 3) % 7) + 1); // 1 = Mon .. 7 = Sun
     r[4] = int2bcd(d);
-    r[5] = int2bcd(m); // century bit clear
-    r[6] = int2bcd(y - 2000);
+    r[5] = int2bcd(m);       // century bit clear
+    r[6] = int2bcd(y % 100); // the part holds the last two digits of the year
 }
 
 // ---------------------------------------------------------------------------

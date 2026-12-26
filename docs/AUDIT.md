@@ -22,7 +22,6 @@ and a regression test. No gap is open, apart from the scope boundaries in [ROADM
 - ✅ conformant: the implementation meets the MUSTs, and the evidence is in the table.
 - 🔷 conformant in a documented scope boundary: the part that exists meets its MUSTs. The part that
   does not exist is in `ROADMAP.md`, and it is not a violation.
-- 🔗 mbedTLS has the conformance: the platform crypto/TLS stack owns it.
 - 📎 reference only: notation, or a standard that a later one replaces, with nothing to conform to.
 
 **Evidence sources:**
@@ -136,29 +135,29 @@ and a regression test. No gap is open, apart from the scope boundaries in [ROADM
 
 ## Cryptographic primitives
 
-| Standard                   | Verdict | Key MUSTs checked                                       | Evidence                            |
-| -------------------------- | ------- | ------------------------------------------------------- | ----------------------------------- |
-| FIPS 180-4 SHA-2           | ✅      | SHA-256/512 digests                                     | `native_ssh` (NIST vectors)         |
-| RFC 3174 SHA-1             | ✅      | WebSocket accept-key only                               | `native`                            |
-| FIPS 197 AES               | ✅ / 🔗 | AES-128 block + QUIC header protection; TLS via mbedTLS | `native_quic_crypto`, `native_snmp` |
-| SP 800-38D GCM             | ✅      | AEAD_AES_128_GCM, software GHASH                        | `native_quic_crypto`                |
-| FIPS 198-1 / RFC 2104 HMAC | ✅      | HMAC construction                                       | `native_ssh`                        |
-| RFC 5869 HKDF              | ✅      | Extract/Expand, HKDF-Expand-Label                       | `native_quic_tls`, `vec:RFC 8448`   |
-| RFC 8017 PKCS#1            | ✅ / 🔗 | RS256 verify (EMSA-PKCS1-v1_5); mbedTLS for TLS         | `native_oidc`, `native_ssh`         |
-| RFC 7748 X25519            | ✅      | Curve25519 scalar mult, MPI-accel inversion on ESP32    | `native_ssh_ed25519`, HW            |
-| RFC 8032 Ed25519           | ✅      | EdDSA sign/verify                                       | `native_ssh_ed25519`                |
-| RFC 5754                   | 📎      | RS256 DigestInfo identifiers (referenced)               | -                                   |
-| RFC 6238 TOTP / 4226 HOTP  | ✅      | HMAC-based OTP, time-step                               | `native_totp`                       |
-| RFC 4122 UUID              | ✅      | v4 layout, variant/version bits                         | `native_device_id`                  |
+| Standard                   | Verdict | Key MUSTs checked                                      | Evidence                            |
+| -------------------------- | ------- | ------------------------------------------------------ | ----------------------------------- |
+| FIPS 180-4 SHA-2           | ✅      | SHA-256/512 digests                                    | `native_ssh` (NIST vectors)         |
+| RFC 3174 SHA-1             | ✅      | WebSocket accept-key only                              | `native`                            |
+| FIPS 197 AES               | ✅      | AES-128 and AES-256 block, QUIC header protection, TLS | `native_quic_crypto`, `native_snmp` |
+| SP 800-38D GCM             | ✅      | AEAD_AES_128_GCM, software GHASH                       | `native_quic_crypto`                |
+| FIPS 198-1 / RFC 2104 HMAC | ✅      | HMAC construction                                      | `native_ssh`                        |
+| RFC 5869 HKDF              | ✅      | Extract/Expand, HKDF-Expand-Label                      | `native_quic_tls`, `vec:RFC 8448`   |
+| RFC 8017 PKCS#1            | ✅      | RS256 verify (EMSA-PKCS1-v1_5)                         | `native_oidc`, `native_ssh`         |
+| RFC 7748 X25519            | ✅      | Curve25519 scalar mult, MPI-accel inversion on ESP32   | `native_ssh_ed25519`, HW            |
+| RFC 8032 Ed25519           | ✅      | EdDSA sign/verify                                      | `native_ssh_ed25519`                |
+| RFC 5754                   | 📎      | RS256 DigestInfo identifiers (referenced)              | -                                   |
+| RFC 6238 TOTP / 4226 HOTP  | ✅      | HMAC-based OTP, time-step                              | `native_totp`                       |
+| RFC 4122 UUID              | ✅      | v4 layout, variant/version bits                        | `native_device_id`                  |
 
 ## Files, logging, naming, transport
 
-| Standard        | Verdict | Key MUSTs checked                                                                | Evidence                  |
-| --------------- | ------- | -------------------------------------------------------------------------------- | ------------------------- |
-| RFC 4918 WebDAV | ✅      | PROPFIND/PROPPATCH/MKCOL/COPY/MOVE, `Depth`, multistatus                         | `native_webdav`           |
-| RFC 5424 Syslog | ✅      | PRI/version/timestamp/structured-data framing                                    | `native_syslog`           |
-| RFC 1035 DNS    | ✅      | Question/answer encoding, name compression, resolver + captive responder         | `native_dns_resolver`, HW |
-| IEEE 802.11     | 🔷      | Wi-Fi link (SDK-owned); raw-L2 TX + the 802.11 MAC-header decode for the sniffer | `native_wifi_sniffer`, HW |
+| Standard        | Verdict | Key MUSTs checked                                                                                                                                 | Evidence                                                         |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| RFC 4918 WebDAV | ✅      | PROPFIND/PROPPATCH/MKCOL/COPY/MOVE, `Depth`, multistatus                                                                                          | `native_webdav`                                                  |
+| RFC 5424 Syslog | ✅      | PRI/version/timestamp/structured-data framing                                                                                                     | `native_syslog`                                                  |
+| RFC 1035 DNS    | ✅      | Question/answer encoding, name compression, resolver + captive responder                                                                          | `native_dns_resolver`, HW                                        |
+| IEEE 802.11     | 🔷      | Wi-Fi link (SDK-owned); the WPA2 key exchange (sec 12.7); the count of a channel switch; raw-L2 TX + the 802.11 MAC-header decode for the sniffer | `native_rsn`, `native_channel_switch`, `native_wifi_sniffer`, HW |
 
 ## TLS (over TCP)
 
@@ -181,8 +180,7 @@ monotonic clock.
 
 An item with 🔷 is a documented **scope boundary**, not a violation. The subset that exists meets its
 MUSTs. [ROADMAP.md](ROADMAP.md) has the rest: QUIC loss recovery and congestion control, the HTTP/3
-UDP server connection and the bounded GraphQL subset. An item with 🔗 gives the conformance to mbedTLS,
-the audited platform TLS/crypto stack.
+UDP server connection and the bounded GraphQL subset.
 
 _Run this audit again when a subsystem changes. Keep the result and evidence columns current when a
 protocol comes in or a specification changes._

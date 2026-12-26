@@ -5,7 +5,7 @@
 #
 # A suite directory says WHAT IT IS, and nothing about how it is built:
 #
-#   protocore_add_suite(unit/src/crypto/test_ct_eq SOURCES test_ct_eq.c)
+#   protocore_add_suite(unit/src/crypto/x509/test_x509 SOURCES test_x509.c)
 #   protocore_add_suite(env/misc/test_bench OWN_MAIN SOURCES test_bench.c)
 #
 # WHY A SUITE IS AN INTERFACE LIBRARY AND NOT AN OBJECT ONE. The matrix compiles the same suite

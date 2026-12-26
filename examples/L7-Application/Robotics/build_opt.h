@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_OPCUA=1
 -DPROTOCORE_ENABLE_ROBOTICS=1
+-flto=auto
+-ffat-lto-objects

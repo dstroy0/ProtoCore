@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_IKEV2=1
+-flto=auto
+-ffat-lto-objects

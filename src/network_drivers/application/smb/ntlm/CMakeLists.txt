@@ -6,7 +6,7 @@ protocore_add_module(network_drivers/application/smb/ntlm
   SOURCES ntlm.c
   PRIVATE_DEPS
     server/core/worker
-    crypto/hash/md
+    idemip
     mmgr
     shared/utf8
 )

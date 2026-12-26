@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the tamper-evident hash-chained audit log (server/security/audit_log/audit_log.h).
@@ -15,15 +15,15 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/clock/clock.h" // Clock.millis(): refresh the stamp a record carries
 #include "server/security/audit_log/audit_log.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
 // SHA-256 borrows its working set from the caller; the test owns one, aligned for uint32_t.
-static uint32_t g_work[(PROTOCORE_SHA256_BORROW + 4) / 4];
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[IDEMIP_SHA256_STREAM_BYTES];
 
 void setUp(void)
 {
@@ -57,21 +57,20 @@ static void put_le32(uint8_t out[4], uint32_t v)
 static void chain_hash(const uint8_t prev[PROTOCORE_AUDIT_HASH_LEN], const protocore_audit_entry *e,
                        uint8_t out[PROTOCORE_AUDIT_HASH_LEN])
 {
-    uint8_t *c;
+    uint8_t *const c = g_work;
     uint8_t le[4];
-    c = (uint8_t *)g_work;
-    Sha256.init(c);
-    Sha256.update(c, prev, PROTOCORE_AUDIT_HASH_LEN);
+    sha256.begin(c);
+    sha256.take(c, prev, PROTOCORE_AUDIT_HASH_LEN);
     put_le32(le, e->seq);
-    Sha256.update(c, le, 4);
+    sha256.take(c, le, 4);
     put_le32(le, e->ts);
-    Sha256.update(c, le, 4);
+    sha256.take(c, le, 4);
     const uint8_t cat = (uint8_t)e->category;
-    Sha256.update(c, &cat, 1);
+    sha256.take(c, &cat, 1);
     const uint8_t mlen = (uint8_t)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (e->msg), .cap = MMGR_CARCER_MAX);
-    Sha256.update(c, &mlen, 1);
-    Sha256.update(c, (const uint8_t *)e->msg, mlen);
-    Sha256.final(c, out);
+    sha256.take(c, &mlen, 1);
+    sha256.take(c, (const uint8_t *)e->msg, mlen);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha256.finish(c), .bytes = PROTOCORE_AUDIT_HASH_LEN);
 }
 
 // The chain starts from a genesis anchor of 32 zero octets. The stored hash of the first record is the SHA-256 of that

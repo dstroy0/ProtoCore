@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_FILE_SERVING=1
 -DPROTOCORE_ENABLE_MNT=1
+-flto=auto
+-ffat-lto-objects

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the RFC 7250 RawPublicKey credential
@@ -9,10 +9,10 @@
 // octet. The rest drive the credential through the Certificate message it rides in: build one, parse
 // it back with Tls13Msg, and read the key out again.
 
-#include "crypto/asymmetric/ed25519/ed25519.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "src/crypto/asymmetric/ed25519.h"
 
 #include <unity.h>
 
@@ -20,8 +20,8 @@ static uint8_t tls13_rpk_work[16]; // the borrow an entry takes; Tls13Rpk never 
 
 static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
-// Ed25519.pubkey is what this suite calls. Thus the span is its.
-static uint8_t g_work[PROTOCORE_ED25519_BORROW] __attribute__((aligned(8)));
+// ed25519.public_key is what this suite calls. Thus the span is its.
+static uint8_t g_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(8)));
 
 static uint8_t g_out[128];
 
@@ -61,8 +61,8 @@ void test_rfc8410_ed25519_spki(void)
 // same 32 octets.
 void test_rpk_certificate_round_trip(void)
 {
-    uint8_t pub[PROTOCORE_ED25519_PUBKEY_LEN];
-    Ed25519.pubkey(g_work, RFC8032_SEED, pub);
+    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    ed25519.public_key(g_work, RFC8032_SEED, pub);
 
     uint8_t msg[128];
     size_t tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, msg, sizeof(msg), pub);

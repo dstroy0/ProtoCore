@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_AUDIT_LOG=1
+-flto=auto
+-ffat-lto-objects

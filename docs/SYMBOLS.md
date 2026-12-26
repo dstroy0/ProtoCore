@@ -21,17 +21,17 @@ Each compiler in that list ships C11. Three of its features are very important:
 
 ## The contract
 
-| Thing                      | Form                                                  | Example                                               |
-| -------------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
-| Function (API, primitive)  | `protocore_snake_case`, flat                          | `protocore_begin_ws`, `protocore_sha256_init`         |
-| Type (struct, enum, union) | `StructName`, flat                                    | `HttpReq`, `AuthNs`, `TcpConn`, `ConnState`           |
-| Struct member, local       | `snake_case`                                          | `rx_head`, `auth_id`                                  |
-| Macro / compile-time flag  | `PROTOCORE_UPPER_SNAKE`, flat                         | `PROTOCORE_ENABLE_SSH`, `PROTOCORE_SHA256_DIGEST_LEN` |
-| Sizing / capacity bound    | `PROTOCORE_MAX_*`, flat                               | `PROTOCORE_MAX_CONNS`, `PROTOCORE_MAX_HANDLERS`       |
-| Enum member                | `PROTOCORE_UPPER_SNAKE`, keeps its descriptive prefix | `PROTOCORE_IP_V4`                                     |
-| Include guard              | `PROTOCORE_<FILE>_H`, max 31                          | `PROTOCORE_SHA256_H`                                  |
-| File and directory         | `snake_case`                                          | `src/crypto/mac/hmac_sha256/hmac_sha256.h`            |
-| Test env / suite           | `native_<topic>` / `test_<topic>`                     | `native_ip`, `test_ip`                                |
+| Thing                      | Form                                                  | Example                                              |
+| -------------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| Function (API, primitive)  | `protocore_snake_case`, flat                          | `protocore_begin_ws`, `protocore_base64_encode`      |
+| Type (struct, enum, union) | `StructName`, flat                                    | `HttpReq`, `AuthNs`, `TcpConn`, `ConnState`          |
+| Struct member, local       | `snake_case`                                          | `rx_head`, `auth_id`                                 |
+| Macro / compile-time flag  | `PROTOCORE_UPPER_SNAKE`, flat                         | `PROTOCORE_ENABLE_SSH`, `PROTOCORE_TLS13_SECRET_MAX` |
+| Sizing / capacity bound    | `PROTOCORE_MAX_*`, flat                               | `PROTOCORE_MAX_CONNS`, `PROTOCORE_MAX_HANDLERS`      |
+| Enum member                | `PROTOCORE_UPPER_SNAKE`, keeps its descriptive prefix | `PROTOCORE_IP_V4`                                    |
+| Include guard              | `PROTOCORE_<FILE>_H`, max 31                          | `PROTOCORE_XMSS_H`                                   |
+| File and directory         | `snake_case`                                          | `src/crypto/pqc/hbs_hash/hbs_hash.h`                 |
+| Test env / suite           | `native_<topic>` / `test_<topic>`                     | `native_ip`, `test_ip`                               |
 
 No `namespace`, and no `using namespace`. The table is the rule, and the sections below give the reasons.
 
@@ -155,7 +155,7 @@ A rule that you cannot apply in the same way each time is not a rule.
 ## 4. Guards, files, and test targets
 
 **Include guards are `PROTOCORE_<FILE>_H`**, made from the name of the file itself.
-`src/crypto/hash/sha256/sha256.h` uses the guard `PROTOCORE_SHA256_H`.
+`src/crypto/pqc/xmss/xmss.h` uses the guard `PROTOCORE_XMSS_H`.
 
 A guard has the full library name, because it is the only macro that must be unique across the build of
 _another person_. `PC_HTTP_PARSER_H` is a possible name for the guard of another library, but

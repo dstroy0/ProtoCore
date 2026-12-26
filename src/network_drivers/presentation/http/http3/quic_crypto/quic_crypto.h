@@ -4,8 +4,8 @@
 #ifndef PROTOCORE_QUIC_CRYPTO_H
 #define PROTOCORE_QUIC_CRYPTO_H
 
-#include "crypto/kdf/hkdf/hkdf.h" // the complete type a public struct below holds by value
-#include "protocore_config.h"     // the entry point: embed_types.h for the widths
+#include "protocore_config.h"        // the entry point: embed_types.h for the widths
+#include "src/crypto/aead/aes_gcm.h" // IDEMIP_AES_GCM_WORK_BYTES
 
 EMBED_BEGIN_DECLS
 
@@ -44,11 +44,11 @@ and the Retry integrity tag (RFC 9001).
 /** @brief The client/server packet-protection secrets for one QUIC encryption level. */
 typedef struct
 {
-    uint8_t gcm[PROTOCORE_AES128GCM_BORROW]; ///< this direction's AEAD borrow. Carries both keyed
-                                             ///< contexts: the record AEAD and the header-protection
-                                             ///< block. Replaces the raw keys. Thus neither stays
-                                             ///< resident, and both are keyed once.
-    uint8_t iv[12];                          ///< AEAD nonce base (XOR'd with the padded packet number).
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the packet AEAD, with the key of this direction
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t header_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded header protection key (RFC 9001 sec 5.4)
+    uint8_t iv[12];                               ///< AEAD nonce base (XOR'd with the padded packet number).
 } QuicPacketKeys;
 
 /** @brief Both directions' Initial secrets derived from the client's Destination Connection ID. */
@@ -86,7 +86,7 @@ void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *
  * @brief Expand one traffic secret into a {key, iv, hp} triple (RFC 9001 sec .
  * @param work PROTOCORE_QUIC_CRYPTO_BORROW bytes the caller took. The call does not keep it after it returns.
  * @param keys_work Keys work
- * @param secret PROTOCORE_HKDF_HASH_LEN bytes
+ * @param secret IDEMIP_SHA256_LEN bytes
  * @param out Out
  */
 void protocore_quic_crypto_keys_from_secret(const uint8_t *work, uint8_t *keys_work, const uint8_t *secret,

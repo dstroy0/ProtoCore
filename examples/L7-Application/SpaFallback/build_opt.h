@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_SPA_ROUTER=1
+-flto=auto
+-ffat-lto-objects

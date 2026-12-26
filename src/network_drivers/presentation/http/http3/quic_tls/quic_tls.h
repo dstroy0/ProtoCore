@@ -62,7 +62,7 @@ typedef struct QuicTlsConfig
     uint8_t ephemeral_priv[32]; ///< server X25519 private key
     uint8_t random[32];         ///< ServerHello random
 #if PROTOCORE_ENABLE_PQC_KEX
-    uint8_t mlkem_m[32]; ///< ML-KEM Encaps randomness (X25519MLKEM768 hybrid); fresh per handshake
+    RandomOctets draw; ///< the generator that ML-KEM-768 Encaps takes its message from (FIPS 203 sec 7.2)
 #endif
 } QuicTlsConfig;
 
@@ -78,14 +78,17 @@ EMBED_ENUM_BYTE(QtlsState,
 typedef struct
 {
     QuicTlsConfig cfg;
-    uint8_t *transcript;                         ///< running Transcript-Hash over the handshake messages
-    Tls13KeySchedule ks;                         ///< TLS 1.3 key schedule, over @ref ks_store
+    uint8_t *transcript; ///< running Transcript-Hash over the handshake messages
+    Tls13KeySchedule ks; ///< TLS 1.3 key schedule, over @ref ks_store
+    EMBED_ALIGN(IDEMIP_ALIGN)
     uint8_t ks_store[PROTOCORE_TLS13_KS_BORROW]; ///< the schedule's terms and its HKDF's bytes
     // The transcript hash and the one-off hashes taken beside it work out of these. Live and die with
     // this connection. Thus no hash on the handshake path touches a pool.
-    uint8_t hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
-    uint8_t hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
-    uint8_t sign_work[PROTOCORE_SHA512_BORROW];    ///< the CertificateVerify signature's SHA-512
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t hash_work[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t hash_work2[PROTOCORE_TLS13_TRANSCRIPT_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t sign_work[PROTOCORE_TLS_SIGN_BORROW]; ///< the CertificateVerify signature, and each X25519
+    EMBED_ALIGN(IDEMIP_ALIGN)
     uint8_t keys_work[PROTOCORE_QUIC_KEYS_BORROW]; ///< the packet-key expansion at each encryption level
 
     QtlsState state;

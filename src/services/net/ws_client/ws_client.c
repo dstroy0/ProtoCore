@@ -17,13 +17,13 @@
 #if PROTOCORE_ENABLE_WS_CLIENT
 
 #include "cellularum_laboro/cellularum_laboro.h"              // cellul.len / cellul.starts
-#include "crypto/hash/sha1/sha1.h"                            // Sha1: the accept computation
 #include "crypto/rng/rng.h"                                   // Rng: the key and the Masking-key
 #include "memoria_operor/memoria_operor.h"                    // memor.cpy / memor.cmp / memor.chr
 #include "network_drivers/presentation/codec/base64/base64.h" // Base64.encode (RFC 4648)
 #include "server/clock/clock.h"                               // protocore_millis, pcdelay
 #include "server/core/worker/worker.h"                        // the pool the digest borrow comes from
 #include "spatium/spatium.h"                                  // mmgr_span, spat.ok
+#include "src/sha1.h"                                         // sha1: the digest of the accept value
 #include "verba_scribo/verba_scribo.h"                        // verba_scribo: the request-line and its field lines
 
 EMBED_BEGIN_DECLS
@@ -179,21 +179,21 @@ void protocore_ws_client_accept_for_key(const uint8_t *work)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = key, .bytes = klen);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + klen, .src = WS_ACCEPT_GUID, .bytes = glen);
-    uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_SHA1_BORROW,
+                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
                                                                                              protocore_secure_owner()),
-                             .cap = PROTOCORE_SHA1_BORROW);
+                             .cap = IDEMIP_SHA1_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
         return;
     }
-    Sha1.hash(w.buf, (const uint8_t *)concat, klen + glen, digest);
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
-    Base64V.encode_args.src = digest;
-    Base64V.encode_args.src_len = PROTOCORE_SHA1_DIGEST_LEN;
+    sha1.begin(w.buf);
+    sha1.take(w.buf, (const uint8_t *)concat, klen + glen); // the octets of the text
+    Base64V.encode_args.src = sha1.finish(w.buf);
+    Base64V.encode_args.src_len = IDEMIP_SHA1_LEN;
     Base64V.encode_args.dst = accept;
     Base64.encode(work);
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
 }
 
 // The client's opening handshake: a GET request-line (RFC 9112 sec 3) and the field lines RFC 6455

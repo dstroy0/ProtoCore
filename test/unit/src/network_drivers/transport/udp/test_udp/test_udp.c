@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/transport/udp/client/client.h"
@@ -598,6 +598,9 @@ void test_dad_waits_the_retrans_timer_of_the_advertisement(void)
 
 // A reset takes the stack back to the defaults of RFC 4861 sec 10. Thus the RetransTimer of an earlier advertisement
 // does not outlast the reset, and a later advertisement with an unspecified Retrans Timer keeps RETRANS_TIMER.
+//
+// RFC 4862 sec 5.4.2: the first solicitation has a random delay of at max MAX_RTR_SOLICITATION_DELAY, 1000 ms. Thus the
+// address becomes preferred after 2000 ms at the latest. With the RetransTimer of 4000 ms it is still tentative then.
 void test_a_reset_returns_retrans_timer_to_the_default(void)
 {
     host_peer_begin();
@@ -607,7 +610,7 @@ void test_a_reset_returns_retrans_timer_to_the_default(void)
     uint8_t address[16];
     TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_TENTATIVE, address),
                              "the advertised prefix gave no tentative address");
-    host_peer_advance(1500u);
+    host_peer_advance(2200u);
     TEST_ASSERT_TRUE_MESSAGE(stack_addr6(EMBED_FALSE, PROTOCORE_NET_ADDR6_PREFERRED, address),
                              "Duplicate Address Detection kept the RetransTimer from before the reset");
 }

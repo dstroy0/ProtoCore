@@ -12,7 +12,6 @@
 
 #if PROTOCORE_ENABLE_HTTP3
 
-#include "crypto/aead/aes128gcm/aes128gcm.h" // PROTOCORE_AES128GCM_TAG_LEN
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_conn/quic_conn.h"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
@@ -21,6 +20,7 @@
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/presentation/http/http3/quic_varint/quic_varint.h"
 #include "server/core/worker/worker.h" // the context span is key material
+#include "src/crypto/aead/aead.h"      // IDEMIP_AEAD_TAG_LEN
 
 static uint8_t quic_tls_work[16];    // the borrow an entry takes; QuicTlsServer never reads it
 static uint8_t quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
@@ -1412,7 +1412,7 @@ static uint8_t level_lp_type(int level)
 // Bytes a protected packet needs on top of its payload: AEAD tag + packet number, plus the header.
 static size_t packet_overhead(const QuicConnCtx *qc, embed_bool is_long, uint8_t pn_len)
 {
-    size_t overhead = (size_t)PROTOCORE_AES128GCM_TAG_LEN + pn_len;
+    size_t overhead = (size_t)IDEMIP_AEAD_TAG_LEN + pn_len;
     if (is_long)
     {
         // type(1) + version(4) + dcid_len(1) + dcid + scid_len(1) + scid, then the Initial token
@@ -1497,7 +1497,7 @@ static size_t build_packet(const uint8_t *work, QuicConnCtx *qc, int level, uint
             size_t quic_varint_n = QuicVarint.encode(work, out + p, cap - p, 0);
             p += quic_varint_n; // empty token
         }
-        uint64_t length = (uint64_t)pn_len + frame_len + PROTOCORE_AES128GCM_TAG_LEN;
+        uint64_t length = (uint64_t)pn_len + frame_len + IDEMIP_AEAD_TAG_LEN;
         size_t quic_varint_n = QuicVarint.encode(work, out + p, cap - p, length);
         p += quic_varint_n;
     }

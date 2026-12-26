@@ -18,7 +18,7 @@
 #include "server/web/edge_cache/edge_cache/edge_cache.h"
 #include "shared/http_date/http_date.h"
 
-#include "crypto/hash/sha256/sha256.h"
+#include "src/sha256.h" // sha256: the digest of a key
 
 EMBED_BEGIN_DECLS
 
@@ -430,8 +430,10 @@ void protocore_edge_cache_key_digest(const uint8_t *work)
     size_t len = EdgeCacheV.key_digest_args.len;
     uint8_t *digest = EdgeCacheV.key_digest_args.digest;
 
-    Sha256.hash(digest_work, (const uint8_t *)canon, len,
-                digest); // the caller's SHA-256 borrow, PROTOCORE_SHA256_BORROW bytes
+    sha256.begin(digest_work);
+    sha256.take(digest_work, (const uint8_t *)canon, len); // the octets of the text
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = digest, .at = sha256.finish(digest_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 }
 
 // Parse the Vary field-name token at *pp, which has one byte or more, and step past it. Emit its "name\x1e value"

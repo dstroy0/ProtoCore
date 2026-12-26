@@ -73,7 +73,7 @@
   "build": {
     "srcDir": ".",
     "srcFilter": ["-<*>", "+<src/>", "-<src/ports/arduino/>"],
-    "extraScript": "tools/core_package/pio_bind_blob_format_calls.py",
+    "extraScript": "tools/core_package/pio_library_build.py",
     "unflags": ["-std=gnu99"],
     "flags": ["-std=gnu11", "-I src"]
   }

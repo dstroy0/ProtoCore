@@ -78,13 +78,13 @@ EMBED_ENUM_BYTE(DtlsCipher, DTLS_CIPHER_AES_128_GCM_SHA256 = 0);
  */
 typedef struct
 {
-    DtlsCipher cipher;                       ///< negotiated AEAD (phase 1: AES-128-GCM)
-    uint16_t epoch;                          ///< this epoch number; its low 2 bits appear in the unified header
-    uint8_t gcm[PROTOCORE_AES128GCM_BORROW]; ///< this epoch's AEAD borrow. Carries both keyed
-                                             ///< contexts: the record AEAD and the
-                                             ///< sequence-number-protection block. Replaces the raw
-                                             ///< keys. Thus neither stays resident.
-    uint8_t iv[12];                          ///< AEAD write IV (per-record nonce = iv XOR sequence_number)
+    DtlsCipher cipher; ///< negotiated AEAD (phase 1: AES-128-GCM)
+    uint16_t epoch;    ///< this epoch number; its low 2 bits appear in the unified header
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t gcm[IDEMIP_AES_GCM_WORK_BYTES]; ///< the working set of the record AEAD, with the key of this epoch
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t sequence_key[IDEMIP_AES128_WORK_BYTES]; ///< the expanded key that encrypts the sequence number (sec 4.2.3)
+    uint8_t iv[12];                                 ///< AEAD write IV (per-record nonce = iv XOR sequence_number)
 } DtlsRecordKeys;
 
 /** @brief Parsed view of a DTLSPlaintext record (fields point into the caller's buffer). */

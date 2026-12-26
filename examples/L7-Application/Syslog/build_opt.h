@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_SYSLOG=1
 -DPROTOCORE_ENABLE_UDP=1
+-flto=auto
+-ffat-lto-objects

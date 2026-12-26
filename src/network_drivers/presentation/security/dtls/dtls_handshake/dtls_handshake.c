@@ -13,8 +13,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
 
-#include "crypto/ct_eq/ct_eq.h" // protocore_ct_eq
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
+#include "src/common.h" // span.eq: the compare in constant time
+#include "src/sha256.h" // sha256: HMAC-SHA-256
 
 static void put_u64(uint8_t *p, uint64_t v)
 {
@@ -331,7 +331,7 @@ size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_wo
         return 0;
     }
     size_t body = 1 + 8 + 2 + payload_len; // version || timestamp || payload_len || payload
-    size_t total = body + PROTOCORE_HMAC_SHA256_LEN;
+    size_t total = body + IDEMIP_SHA256_LEN;
     if (total > out_cap || total > PROTOCORE_DTLS_COOKIE_MAX)
     {
         return 0;
@@ -346,11 +346,12 @@ size_t protocore_dtls_handshake_cookie_make(const uint8_t *work, uint8_t *mac_wo
     }
     // MAC covers version || timestamp || client_addr || payload_len || payload: the address is
     // authenticated (so a cookie cannot be replayed from another peer) without being stored.
-    HmacSha256.init(mac_work, protocore_hmac_key, 32);
-    HmacSha256.update(mac_work, out, 9);
-    HmacSha256.update(mac_work, client_addr, addr_len);
-    HmacSha256.update(mac_work, out + 9, 2 + payload_len);
-    HmacSha256.final(mac_work, out + body);
+    sha256.hmac_begin(mac_work, protocore_hmac_key, 32u);
+    sha256.take(mac_work, out, 9);
+    sha256.take(mac_work, client_addr, addr_len);
+    sha256.take(mac_work, out + 9, 2 + payload_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out + body, .at = sha256.hmac_finish(mac_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     return total;
 }
 
@@ -363,13 +364,13 @@ embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *
     embed_bool ok = EMBED_FALSE;
     (void)work;
 
-    if (cookie_len < 1 + 8 + 2 + PROTOCORE_HMAC_SHA256_LEN || cookie[0] != 1)
+    if (cookie_len < 1 + 8 + 2 + IDEMIP_SHA256_LEN || cookie[0] != 1)
     {
         return EMBED_FALSE;
     }
     size_t payload_len = ((size_t)cookie[9] << 8) | cookie[10];
     size_t body = 1 + 8 + 2 + payload_len;
-    if (body + PROTOCORE_HMAC_SHA256_LEN != cookie_len) // exact-length: bounds payload before it is read
+    if (body + IDEMIP_SHA256_LEN != cookie_len) // exact-length: bounds payload before it is read
     {
         return EMBED_FALSE;
     }
@@ -377,13 +378,11 @@ embed_bool protocore_dtls_handshake_cookie_verify(const uint8_t *work, uint8_t *
     {
         return EMBED_FALSE;
     }
-    uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.init(mac_work, protocore_hmac_key, 32);
-    HmacSha256.update(mac_work, cookie, 9);
-    HmacSha256.update(mac_work, client_addr, addr_len);
-    HmacSha256.update(mac_work, cookie + 9, 2 + payload_len);
-    HmacSha256.final(mac_work, mac);
-    if (!protocore_ct_eq(mac, cookie + body, PROTOCORE_HMAC_SHA256_LEN))
+    sha256.hmac_begin(mac_work, protocore_hmac_key, 32u);
+    sha256.take(mac_work, cookie, 9);
+    sha256.take(mac_work, client_addr, addr_len);
+    sha256.take(mac_work, cookie + 9, 2 + payload_len);
+    if (!span.eq(sha256.hmac_finish(mac_work), cookie + body, IDEMIP_SHA256_LEN))
     {
         return EMBED_FALSE;
     }

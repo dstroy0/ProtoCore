@@ -84,7 +84,7 @@ typedef struct
     const uint8_t *ephemeral_priv; ///< 32-byte X25519 ephemeral private key (fresh per handshake)
     const uint8_t *random;         ///< 32-byte Hello random (fresh per handshake)
 #if PROTOCORE_ENABLE_PQC_KEX
-    const uint8_t *mlkem_m; ///< Server: the 32-byte message m of ML-KEM-768 Encaps (FIPS 203), fresh per handshake
+    RandomOctets draw; ///< Server: the generator that ML-KEM-768 Encaps takes its message from (FIPS 203 sec 7.2)
 #endif
     const char *hostname; ///< Client: the SNI to offer, and the name that a certificate must speak for.
 
@@ -132,9 +132,8 @@ typedef struct
  * The init splits the borrow by offset: TX at 0, RX at PROTOCORE_TLS_CONN_MSG_CAP, and TERMS after it. This header
  * declares no storage.
  *
- * The code builds a
- * message in TX, and gives it to the record layer. It opens a record into RX. The four handshake terms, with a stride
- * of TLS13_SECRET_MAX, are in TERMS. No heap.
+ * The code builds a message in TX, and gives it to the record layer. The worker puts a record in RX as it arrives, and
+ * the code opens it there. The four handshake terms, with a stride of TLS13_SECRET_MAX, are in TERMS. No heap.
  */
 typedef struct
 {
@@ -161,12 +160,12 @@ typedef struct
     embed_bool resumption_master_ready; ///< the resumption_master_secret is in the terms (sec 7.1)
 #endif
 
-    size_t rx_held;  ///< the octets of an unprotected message that is not whole, at the start of rx
+    size_t rx_held;  ///< the octets of a message that is not whole, in the clear at the start of rx
+    size_t rx_got;   ///< the octets behind them of a record that is not whole
     size_t app_at;   ///< the place in rx of the application data that the caller did not take yet
     size_t app_left; ///< its count
-    size_t tx_held;  ///< the octets of a protected message that is not whole, open at the start of tx
 
-    uint8_t *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send, or a received record opened into it
+    uint8_t *tx; ///< PROTOCORE_TLS_CONN_MSG_CAP: a message built to send
     uint8_t *rx; ///< PROTOCORE_TLS_CONN_REC_CAP: the record the worker filled
     uint8_t
         *terms; ///< PROTOCORE_TLS_CONN_TERMS_CAP: the five terms, one TLS13_SECRET_MAX part each, at TLS_TERM_* offsets

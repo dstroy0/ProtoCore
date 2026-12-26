@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -11,9 +11,9 @@
 
 #if PROTOCORE_ENABLE_IKEV2
 
-#include "crypto/hash/sha1/sha1.h"
 #include "server/core/worker/worker.h" // the pool the digest borrow comes from
 #include "spatium/spatium.h"           // mmgr_span, spat.ok
+#include "src/sha1.h"                  // sha1: the digest of a detection payload
 
 // ---------------------------------------------------------------------------
 // Literals
@@ -66,14 +66,17 @@ static size_t natd_hash(const uint8_t *init_spi, const uint8_t *resp_spi, const 
         return 0;
     }
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_SHA1_BORROW,
+                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
                                                                                              protocore_secure_owner()),
-                             .cap = PROTOCORE_SHA1_BORROW);
+                             .cap = IDEMIP_SHA1_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
         return 0;
     }
-    Sha1.hash(w.buf, in, n, out);
+    sha1.begin(w.buf);
+    sha1.take(w.buf, in, n);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha1.finish(w.buf),
+               .size = (size_t)PROTOCORE_IKE_NATD_HASH_LEN);
     protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     return PROTOCORE_IKE_NATD_HASH_LEN;
 }

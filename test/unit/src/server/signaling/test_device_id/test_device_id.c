@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the MAC-derived device UUID (server/signaling/device_id.h).
@@ -16,15 +16,23 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/hash/sha1/sha1.h"
 #include "memoria_operor/memoria_operor.h"
 #include "server/signaling/device_id/device_id.h"
+#include "src/sha1.h"
 
 #include <unity.h>
 
 static uint8_t device_id_work[16]; // the borrow an entry takes; DeviceId never reads it
 
-static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+
+// The SHA-1 digest of a whole message
+static void sha1_of(const uint8_t *msg, size_t len, uint8_t *out)
+{
+    sha1.begin(tw);
+    sha1.take(tw, msg, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha1.finish(tw), .bytes = IDEMIP_SHA1_LEN);
+}
 
 // RFC 9562 Table 3: the DNS namespace ID, as its sixteen octets.
 static const uint8_t NS_DNS[16] = {0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1,
@@ -48,8 +56,8 @@ static void uuid5(const uint8_t ns[16], const char *name, size_t name_len, char 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (ns), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = (name), .bytes = (name_len));
 
-    uint8_t h[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, in, 16 + name_len, h);
+    uint8_t h[IDEMIP_SHA1_LEN];
+    sha1_of(in, 16 + name_len, h);
     h[6] = (uint8_t)((h[6] & 0x0Fu) | 0x50u);
     h[8] = (uint8_t)((h[8] & 0x3Fu) | 0x80u);
 
@@ -96,14 +104,13 @@ static void mac_name(const uint8_t mac[6], char out[13])
 void test_rfc9562_published_uuidv5_vector(void)
 {
     // the published SHA-1, before the version and variant octets are overwritten
-    static const uint8_t WANT_SHA1[PROTOCORE_SHA1_DIGEST_LEN] = {0x2e, 0xd6, 0x65, 0x7d, 0xe9, 0x27, 0x46,
-                                                                 0x8b, 0x55, 0xe1, 0x26, 0x65, 0xa8, 0xae,
-                                                                 0xa6, 0xa2, 0x2d, 0xee, 0x3e, 0x35};
+    static const uint8_t WANT_SHA1[IDEMIP_SHA1_LEN] = {0x2e, 0xd6, 0x65, 0x7d, 0xe9, 0x27, 0x46, 0x8b, 0x55, 0xe1,
+                                                       0x26, 0x65, 0xa8, 0xae, 0xa6, 0xa2, 0x2d, 0xee, 0x3e, 0x35};
     uint8_t in[16 + 15];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in), .src = (NS_DNS), .bytes = (16));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (in + 16), .src = ("www.example.com"), .bytes = (15));
-    uint8_t got[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, in, sizeof(in), got);
+    uint8_t got[IDEMIP_SHA1_LEN];
+    sha1_of(in, sizeof(in), got);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(WANT_SHA1, got, sizeof(WANT_SHA1));
 
     char out[PROTOCORE_UUID_STR_LEN];

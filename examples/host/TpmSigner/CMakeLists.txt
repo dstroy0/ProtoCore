@@ -14,16 +14,6 @@ set(PROTOCORE_ENABLE_TPM ON CACHE BOOL "" FORCE)
 # The model makes and uses its key with the ML-DSA of the library. The C side takes each of these flags from
 # PROTOCORE_ENABLE_PQC_SIG. No option states them. Thus the gate of each module reads these variables.
 set(PROTOCORE_ENABLE_PQC_SIG ON CACHE BOOL "" FORCE)
-set(PROTOCORE_ENABLE_MLDSA ON)
-set(PROTOCORE_ENABLE_SLHDSA ON)
-set(PROTOCORE_ENABLE_SHA3 ON)
-set(PROTOCORE_ENABLE_SHA384 ON)
-set(PROTOCORE_ENABLE_SHA512 ON)
-set(PROTOCORE_ENABLE_HMAC_SHA256 ON)
-set(PROTOCORE_ENABLE_HMAC_SHA512 ON)
-set(PROTOCORE_ENABLE_PQC_PREHASH ON)
-set(PROTOCORE_ENABLE_HMAC_DRBG ON)
-set(PROTOCORE_ENABLE_ENTROPY_SOURCE ON)
 # A message to sign is the body of one request, up to 4096 octets. A ring index wraps with a mask, and so the ring is
 # a power of two. The signer has one reply cellblock, and so one connection. The board twin takes the same flags.
 add_compile_definitions(BODY_BUF_SIZE=4096 RX_BUF_SIZE=8192 MAX_CONNS=1)

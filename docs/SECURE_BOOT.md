@@ -34,8 +34,8 @@ copy them out. Without Secure Boot, an attacker can replace the firmware with a 
 | WiFi credentials, config blobs                    | NVS (`config_store`)              | Flash Encryption (+NVS enc)    |
 | Audit-log chain (`src/server/security/audit_log`) | RAM ring (+ your sink)            | see "Audit log" below          |
 
-The SSH private key is never in static RAM (`ssh_rsa.h`). It is in a private mbedTLS context on the ESP32,
-and the code sets the DER that it came from to zero after the load. Flash Encryption protects the copy in
+The SSH private key is never in static RAM (`ssh_rsa.h`). It is a borrow from the secure pool, and the
+code sets the DER that it came from to zero after the load. Flash Encryption protects the copy in
 NVS, and that completes the chain.
 
 ## Secure Boot v2 - only your firmware runs

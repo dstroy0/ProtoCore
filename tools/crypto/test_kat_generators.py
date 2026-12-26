@@ -1,32 +1,26 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
-# Tests for gen_tls_record_kat, gen_mlkem_kat and gen_ed25519_comb: the generators of the TLS record and ML-KEM
-# known-answer vectors, and of the Ed25519 comb table.
+# Tests for gen_rsn_vectors and gen_tls_record_kat: the generators of the vectors of the Wi-Fi key exchange, and of the
+# TLS record.
 #
 #   Usage:  python tools/crypto/test_kat_generators.py
-#
-# Stand-ins replace kyber-py and liboqs where a test needs an answer that the real package does not give. The tests
-# that run the real oracles over the tree need kyber-py and the cryptography package.
 
 import contextlib
-import importlib.util
 import io
 import os
 import runpy
 import sys
-import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
 
-from tools.crypto import gen_ed25519_comb, gen_mlkem_kat, gen_tls_record_kat
+from tools.crypto import gen_rsn_vectors, gen_tls_record_kat
 
 WORK = os.path.join(ROOT, "build", "test_kat_generators")
-HAVE_KYBER = importlib.util.find_spec("kyber_py") is not None
 
 
 @contextlib.contextmanager
@@ -40,22 +34,6 @@ def patched(owner, **values):
     finally:
         for name, value in old.items():
             setattr(owner, name, value)
-
-
-@contextlib.contextmanager
-def modules(**stand_ins):
-    """Put each stand-in in sys.modules for the block. A value of None makes the import fail."""
-    names = {name.replace("__", "."): value for name, value in stand_ins.items()}
-    old = {name: sys.modules.get(name, KeyError) for name in names}
-    sys.modules.update(names)
-    try:
-        yield
-    finally:
-        for name, value in old.items():
-            if value is KeyError:
-                del sys.modules[name]
-            else:
-                sys.modules[name] = value
 
 
 def said(call, *args):
@@ -131,181 +109,23 @@ class TheTlsRecordVector(unittest.TestCase):
         self.assertEqual(0, status, text)
 
 
-class StandInKem:
-    """A stand-in for ML_KEM_768 of kyber-py. Each answer is a fixed size, and each can be wrong."""
+class TheVectorsOfTheWiFiKeyExchange(unittest.TestCase):
+    def test_the_file_of_the_tree_is_the_output(self):
+        self.assertEqual(said(gen_rsn_vectors.main, ["--check"]), (0, "gen_rsn_vectors: OK\n"))
 
-    def __init__(self, ek_bytes=1184, swap=False, refuse=(), decaps_ok=True, sizes=(32, 1088)):
-        self.ek_bytes = ek_bytes
-        self.swap = swap
-        self.refuse = refuse
-        self.decaps_ok = decaps_ok
-        self.sizes = sizes
+    def test_a_file_that_differs_is_an_error(self):
+        os.makedirs(WORK, exist_ok=True)
+        path = os.path.join(WORK, "rsn_vectors.h")
+        with patched(gen_rsn_vectors, OUT=path):
+            self.assertEqual(said(gen_rsn_vectors.main, [])[0], 0)
+            self.assertEqual(said(gen_rsn_vectors.main, ["--check"])[0], 0)
+            with open(path, "a", encoding="utf-8") as target:
+                target.write("changed")
+            self.assertEqual(said(gen_rsn_vectors.main, ["--check"]), (1, "gen_rsn_vectors: the file differs\n"))
 
-    def _keygen_internal(self, seed_d, seed_z):
-        return bytes(self.ek_bytes), bytes(2400)
-
-    def _encaps_internal(self, first, second):
-        if len(first) in self.refuse:
-            raise TypeError("refused")
-        ss, ct = b"s" * self.sizes[0], b"c" * self.sizes[1]
-        return (ct, ss) if self.swap else (ss, ct)
-
-    def decaps(self, dk, ct):
-        return b"s" * 32 if self.decaps_ok else b"x" * 32
-
-
-def kyber(kem):
-    """The two modules that 'from kyber_py.ml_kem import ML_KEM_768' reads, around kem."""
-    package = types.ModuleType("kyber_py")
-    module = types.ModuleType("kyber_py.ml_kem")
-    module.ML_KEM_768 = kem
-    return modules(kyber_py=package, kyber_py__ml_kem=module)
-
-
-class StandInOqs(types.ModuleType):
-    """A stand-in for the oqs module of liboqs. Its decapsulation gives back the secret it holds."""
-
-    def __init__(self, secret):
-        super().__init__("oqs")
-        outer = self
-
-        class KeyEncapsulation:
-            def __init__(self, name, secret_key):
-                outer.seen = (name, bytes(secret_key))
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *exc):
-                return False
-
-            def decap_secret(self, ct):
-                return secret
-
-        self.KeyEncapsulation = KeyEncapsulation
-
-
-class TheMlKemVector(unittest.TestCase):
-    def test_encaps_takes_each_argument_order(self):
-        ek, m = bytes(1184), bytes(32)
-        self.assertEqual((b"s" * 32, b"c" * 1088), gen_mlkem_kat.encaps(StandInKem(), ek, m))
-        self.assertEqual((b"s" * 32, b"c" * 1088), gen_mlkem_kat.encaps(StandInKem(swap=True), ek, m))
-        self.assertEqual((b"s" * 32, b"c" * 1088), gen_mlkem_kat.encaps(StandInKem(refuse=(1184,)), ek, m))
-
-    def test_encaps_refuses_output_of_other_sizes(self):
-        key = bytes(1184)
-        message = bytes(32)
-        kem = StandInKem(sizes=(16, 16))
-        with self.assertRaisesRegex(RuntimeError, "unexpected encaps output sizes 16, 16"):
-            gen_mlkem_kat.encaps(kem, key, message)
-        kem = StandInKem(refuse=(1184, 32))
-        with self.assertRaisesRegex(RuntimeError, "refused"):
-            gen_mlkem_kat.encaps(kem, key, message)
-
-    def test_liboqs_decaps_without_and_with_liboqs(self):
-        with modules(oqs=None):
-            secret, reason = gen_mlkem_kat.liboqs_decaps(bytes(2400), bytes(1088))
-        self.assertIsNone(secret)
-        self.assertIsInstance(reason, ImportError)
-        stand_in = StandInOqs(b"k" * 32)
-        with modules(oqs=stand_in):
-            self.assertEqual((b"k" * 32, None), gen_mlkem_kat.liboqs_decaps(bytes(2400), bytes(1088)))
-        self.assertEqual(("ML-KEM-768", bytes(2400)), stand_in.seen)
-
-    def test_the_vector_and_its_checks(self):
-        with kyber(StandInKem()):
-            with patched(gen_mlkem_kat, liboqs_decaps=lambda dk, ct: (None, "absent")):
-                octets, checked = gen_mlkem_kat.vector()
-            self.assertEqual("kyber-py round-trip (liboqs skipped: absent)", checked)
-            self.assertEqual(b"s" * 32, octets[6])
-            with patched(gen_mlkem_kat, liboqs_decaps=lambda dk, ct: (b"s" * 32, None)):
-                self.assertEqual("kyber-py round-trip + liboqs decaps", gen_mlkem_kat.vector()[1])
-            with patched(gen_mlkem_kat, liboqs_decaps=lambda dk, ct: (b"x" * 32, None)):
-                with self.assertRaisesRegex(AssertionError, "liboqs disagreement"):
-                    gen_mlkem_kat.vector()
-        with kyber(StandInKem(ek_bytes=1000)):
-            with self.assertRaisesRegex(AssertionError, "unexpected key sizes 1000, 2400"):
-                gen_mlkem_kat.vector()
-        with kyber(StandInKem(decaps_ok=False)):
-            with self.assertRaisesRegex(AssertionError, "round-trip mismatch"):
-                gen_mlkem_kat.vector()
-
-    def test_the_header_holds_each_array(self):
-        octets = (bytes(32), bytes(32), bytes(1184), bytes(2400), bytes(32), bytes(1088), bytes(32))
-        text = gen_mlkem_kat.render(octets)
-        for name, count in (("kat_d", 32), ("kat_ek", 1184), ("kat_dk", 2400), ("kat_ct", 1088), ("kat_ss", 32)):
-            self.assertIn("static const uint8_t %s[%d] = {" % (name, count), text)
-        self.assertTrue(text.endswith("#endif\n"))
-
-    def test_the_file_and_its_check(self):
-        octets = (bytes(32), bytes(32), bytes(1184), bytes(2400), bytes(32), bytes(1088), bytes(32))
-        with patched(gen_mlkem_kat, vector=lambda: (octets, "stand-in")):
-            the_file_and_its_check(self, gen_mlkem_kat, os.path.join(WORK, "mlkem_kat.h"))
-
-    @unittest.skipUnless(HAVE_KYBER, "kyber-py is not installed")
-    def test_the_script_checks_the_tree(self):
-        status, text = run_as_main(gen_mlkem_kat.__file__, "--check")
-        self.assertEqual(0, status, text)
-
-
-class TheEd25519Comb(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.table = gen_ed25519_comb.build_table()
-
-    def test_the_base_point_is_that_of_rfc8032(self):
-        x, y = gen_ed25519_comb.BASE
-        self.assertEqual(0x8F25D51A, x & 0xFFFFFFFF)
-        self.assertEqual(0x66666658, y & 0xFFFFFFFF)
-        self.assertTrue(gen_ed25519_comb.on_curve(gen_ed25519_comb.BASE))
-        self.assertFalse(gen_ed25519_comb.on_curve((1, 2)))
-
-    def test_recover_x_gives_the_even_root(self):
-        for k in range(1, 12):
-            x, y = gen_ed25519_comb.aff_mul(k, gen_ed25519_comb.BASE)
-            even = x if x % 2 == 0 else gen_ed25519_comb.P - x
-            self.assertEqual(even, gen_ed25519_comb.recover_x(y))
-
-    def test_the_neutral_element_adds_nothing(self):
-        base = gen_ed25519_comb.BASE
-        self.assertEqual(base, gen_ed25519_comb.aff_add(None, base))
-        self.assertEqual(base, gen_ed25519_comb.aff_add(base, None))
-        self.assertIsNone(gen_ed25519_comb.aff_mul(0, base))
-
-    def test_the_digits_give_back_the_scalar(self):
-        for scalar in gen_ed25519_comb.scalars(20, 1):
-            digits = gen_ed25519_comb.recode(scalar.to_bytes(32, "little"))
-            self.assertTrue(all(-8 <= digit <= 8 for digit in digits))
-            self.assertEqual(scalar, sum(digit * 16**i for i, digit in enumerate(digits)))
-
-    def test_a_negative_digit_takes_the_negated_point(self):
-        x, y = self.table[0][2]
-        self.assertIsNone(gen_ed25519_comb.comb_lookup(self.table, 0, 0))
-        self.assertEqual((x, y), gen_ed25519_comb.comb_lookup(self.table, 3, 0))
-        self.assertEqual(((-x) % gen_ed25519_comb.P, y), gen_ed25519_comb.comb_lookup(self.table, -3, 0))
-
-    def test_the_comb_agrees_and_a_wrong_entry_fails(self):
-        gen_ed25519_comb.verify(self.table, 12, 7)
-        wrong = [list(row) for row in self.table]
-        wrong[0][0] = wrong[0][1]
-        with self.assertRaisesRegex(AssertionError, "comb mismatch"):
-            gen_ed25519_comb.verify(wrong, 12, 7)
-
-    def test_the_header_has_its_gate(self):
-        text = gen_ed25519_comb.render(self.table)
-        self.assertIn("#if PROTOCORE_ENABLE_ED25519\n", text)
-        self.assertIn("static const fe ED_COMB[32][8][3] = {\n", text)
-        self.assertTrue(text.endswith("#endif // PROTOCORE_ED25519_COMB_TABLE_H\n"))
-
-    def test_the_file_and_its_check(self):
-        out = os.path.join(WORK, "ed25519_comb_table.h")
-        main = gen_ed25519_comb.main
-        with patched(gen_ed25519_comb, build_table=lambda: self.table, main=lambda argv: main(argv, 4)):
-            the_file_and_its_check(self, gen_ed25519_comb, out)
-
-    def test_the_script_checks_the_tree(self):
-        status, text = run_as_main(gen_ed25519_comb.__file__, "--check")
-        self.assertEqual(0, status, text)
+    def test_it_runs_as_a_program(self):
+        path = os.path.join(ROOT, "tools", "crypto", "gen_rsn_vectors.py")
+        self.assertEqual(run_as_main(path, "--check")[0], 0)
 
 
 if __name__ == "__main__":

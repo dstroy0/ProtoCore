@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_OPCUA=1
 -DPROTOCORE_ENABLE_EUROMAP77=1
+-flto=auto
+-ffat-lto-objects

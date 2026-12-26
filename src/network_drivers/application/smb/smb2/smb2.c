@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -6,21 +6,20 @@
  * @brief SMB2 client wire codec implementation (see smb2.h). All fields little-endian.
  */
 
-#include "protocore_config.h" // the entry point: the widths
+#include "protocore_config.h" // The entry point: the widths.
 
 #if PROTOCORE_ENABLE_SMB
 
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/smb2/smb2.h"
 
-#include "crypto/aead/aes128gcm/aes128gcm.h" // Aes128Gcm: the AES-128-GCM of SMB 3.x.
-#include "crypto/aead/aesccm/aesccm.h"       // AesCcm: the AES-128-CCM and AES-256-CCM of SMB 3.x.
-#include "crypto/aead/aesgcm/aesgcm.h"       // AesGcm: the AES-256-GCM of SMB 3.x.
-#include "crypto/hash/sha512/sha512.h"       // Sha512: the preauth-integrity chain of SMB 3.1.1.
+#include "src/aes_cmac.h"               // The message signature of SMB 3.x (aes_cmac).
+#include "src/crypto/aead/aes_ccm.h"    // The AES-128-CCM and AES-256-CCM of SMB 3.x (aes_ccm).
+#include "src/crypto/aead/aes_gcm.h"    // The AES-128-GCM and AES-256-GCM of SMB 3.x (aes_gcm).
+#include "src/crypto/hash/sha512.h"     // The preauth-integrity chain of SMB 3.1.1 (sha512).
+#include "src/crypto/kdf/kdf_counter.h" // The key derivation of SMB 3.x (kdf_counter).
+#include "src/sha256.h"                 // The message signature of SMB 2.x (sha256).
 
-#include "crypto/kdf/kdf/kdf.h"                 // Kdf: the key derivation of SMB 3.x.
-#include "crypto/mac/aes_cmac/aes_cmac.h"       // AesCmac: the message signing of SMB 3.x.
-#include "crypto/mac/hmac_sha256/hmac_sha256.h" // HmacSha256: the message signing of SMB 2.x.
 #include "endian/endian.h"
 #include "server/core/worker/worker.h" // The secure pool of the KDF and of each AEAD context.
 
@@ -420,13 +419,10 @@ void protocore_smb2_preauth_update(const uint8_t *work, uint8_t *crypto_work, Sm
         return;
     }
     // hash = SHA-512(previous hash || message); chain the current value with the next handshake message.
-    // Snapshot the previous hash so the digest input never aliases its output buffer.
-    uint8_t prev[PROTOCORE_SMB2_PREAUTH_HASH_LEN];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = prev, .src = p->hash, .bytes = sizeof(prev));
-    Sha512.init(crypto_work);
-    Sha512.update(crypto_work, prev, sizeof(prev));
-    Sha512.update(crypto_work, msg, len);
-    Sha512.final(crypto_work, p->hash);
+    sha512.begin(crypto_work);
+    sha512.take(crypto_work, p->hash, sizeof(p->hash));
+    sha512.take(crypto_work, msg, len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = p->hash, .at = sha512.finish(crypto_work), .size = sizeof(p->hash));
 }
 
 size_t protocore_smb2_build_session_setup(const uint8_t *work, uint8_t *buf, size_t cap, uint64_t message_id,
@@ -815,21 +811,22 @@ embed_bool protocore_smb2_parse_write_response(const uint8_t *work, const uint8_
 #define PROTOCORE_SMB2_SIGNATURE_OFF 48
 #define PROTOCORE_SMB2_SIGNATURE_LEN 16
 
-// A MAC that writes its first 16 octets into out16 (HMAC-SHA256 truncated, or AES-CMAC whole tag).
-typedef void (*Smb2MacFn)(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len,
-                          uint8_t out16[16]);
+// A MAC over @p len octets at @p msg, in the working set at @p crypto_work. The Signature is the first 16 octets at the
+// address that it returns.
+typedef const uint8_t *(*Smb2MacFn)(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len);
 
-static void mac_hmac_sha256(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len,
-                            uint8_t out16[16])
+static const uint8_t *mac_hmac_sha256(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len)
 {
-    uint8_t mac[32];
-    HmacSha256.mac(crypto_work, key, 16, msg, len, mac);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out16, .src = mac, .bytes = 16); // Signature = first 16 octets of the HMAC
+    sha256.hmac_begin(crypto_work, key, 16u);
+    sha256.take(crypto_work, msg, len);
+    return sha256.hmac_finish(crypto_work);
 }
 
-static void mac_aes_cmac(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len, uint8_t out16[16])
+static const uint8_t *mac_aes_cmac(uint8_t *crypto_work, const uint8_t key[16], const uint8_t *msg, size_t len)
 {
-    AesCmac.mac(crypto_work, key, msg, len, out16); // the whole 16-octet CMAC tag
+    aes_cmac.begin(crypto_work, key);
+    aes_cmac.take(crypto_work, msg, len);
+    return aes_cmac.finish(crypto_work);
 }
 
 static void smb2_sign_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_t *msg, size_t msg_len, Smb2MacFn mac)
@@ -845,10 +842,9 @@ static void smb2_sign_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_
                .width = MMGR_ENDIAN_32);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = msg + PROTOCORE_SMB2_SIGNATURE_OFF, .val = 0,
                .bytes = PROTOCORE_SMB2_SIGNATURE_LEN); // zero the Signature before the MAC
-    uint8_t tag[PROTOCORE_SMB2_SIGNATURE_LEN];
-    mac(crypto_work, key, msg, msg_len, tag);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + PROTOCORE_SMB2_SIGNATURE_OFF, .src = tag,
-               .bytes = PROTOCORE_SMB2_SIGNATURE_LEN);
+    const uint8_t *const tag = mac(crypto_work, key, msg, msg_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = msg + PROTOCORE_SMB2_SIGNATURE_OFF, .at = tag,
+               .size = (size_t)PROTOCORE_SMB2_SIGNATURE_LEN);
 }
 
 static embed_bool smb2_verify_framed(uint8_t *crypto_work, const uint8_t key[16], uint8_t *msg, size_t msg_len,
@@ -863,16 +859,10 @@ static embed_bool smb2_verify_framed(uint8_t *crypto_work, const uint8_t key[16]
                .bytes = PROTOCORE_SMB2_SIGNATURE_LEN);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = msg + PROTOCORE_SMB2_SIGNATURE_OFF, .val = 0,
                .bytes = PROTOCORE_SMB2_SIGNATURE_LEN);
-    uint8_t tag[PROTOCORE_SMB2_SIGNATURE_LEN];
-    mac(crypto_work, key, msg, msg_len, tag);
+    const uint8_t *const tag = mac(crypto_work, key, msg, msg_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = msg + PROTOCORE_SMB2_SIGNATURE_OFF, .src = received,
                .bytes = PROTOCORE_SMB2_SIGNATURE_LEN); // put the received signature back in the message
-    uint8_t diff = 0;
-    for (size_t i = 0; i < PROTOCORE_SMB2_SIGNATURE_LEN; i++)
-    {
-        diff |= (uint8_t)(tag[i] ^ received[i]); // constant-time compare (no early exit)
-    }
-    return diff == 0;
+    return span.eq(tag, received, PROTOCORE_SMB2_SIGNATURE_LEN);
 }
 
 void protocore_smb2_sign(const uint8_t *work, uint8_t *crypto_work, const uint8_t *key, uint8_t *msg, size_t msg_len)
@@ -910,13 +900,13 @@ embed_bool protocore_smb2_verify_cmac(const uint8_t *work, uint8_t *crypto_work,
 // pool or a KDF that fails gives FALSE, and the caller uses no key.
 static embed_bool smb3_kdf(const uint8_t *session_key, const uint8_t *fixed, size_t n, uint8_t *out_key, size_t key_len)
 {
-    uint8_t *const w =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_KDF_BORROW, protocore_secure_owner());
+    uint8_t *const w = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_KDF_COUNTER_WORK_BYTES,
+                                                                                protocore_secure_owner());
     if (w == NULL)
     {
         return EMBED_FALSE;
     }
-    const embed_bool derived = Kdf.ctr_hmac_sha256(w, session_key, 16, fixed, n, out_key, key_len);
+    const embed_bool derived = kdf_counter.derive(w, session_key, 16u, fixed, n, out_key, key_len);
     protocore_secure_guard()->buf_release(w, protocore_secure_owner());
     return derived;
 }
@@ -1028,6 +1018,43 @@ embed_bool protocore_smb2_derive_encryption_keys(const uint8_t *work, const uint
     return (embed_bool)(c2s && s2c);
 }
 
+// The working set of the larger of the two AEADs of SMB 3.x.
+#define SMB3_AEAD_WORK                                                                                                 \
+    ((IDEMIP_AES_GCM_WORK_BYTES > IDEMIP_AES_CCM_WORK_BYTES) ? IDEMIP_AES_GCM_WORK_BYTES : IDEMIP_AES_CCM_WORK_BYTES)
+
+EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_SMB >= SMB3_AEAD_WORK + IDEMIP_KDF_COUNTER_WORK_BYTES,
+                    "PROTOCORE_SECURE_WORK_SMB must cover the AEAD and the key derivation of SMB 3.x: raise it in "
+                    "protocore_config.h");
+
+// The AEAD of @p cipher. The length table has a key for these four ciphers only.
+static const AeadNs *smb3_aead(uint16_t cipher)
+{
+    const embed_bool gcm = (embed_bool)(cipher == SMB2_ENCRYPTION_AES128_GCM || cipher == SMB2_ENCRYPTION_AES256_GCM);
+    return gcm ? &aes_gcm : &aes_ccm;
+}
+
+// Seal @p record, or open it when @p sealed_tag is not NULL. The seal writes its tag at @p tag_out. The working set
+// comes from the secure pool for this one call. A full pool, a record that the AEAD does not take or a wrong tag gives
+// FALSE.
+static embed_bool smb3_run(uint16_t cipher, const uint8_t *key, const AeadRecord *record, const uint8_t *sealed_tag,
+                           uint8_t *tag_out)
+{
+    const AeadNs *const aead = smb3_aead(cipher);
+    uint8_t *const cell =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(SMB3_AEAD_WORK, protocore_secure_owner());
+    if (cell == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    // The key length of the table is one that the AEAD takes. Thus the key setup has no refusal.
+    (void)aead->key(cell, key, protocore_smb2_cipher_key_len(cipher));
+    const embed_bool done =
+        (sealed_tag != NULL) ? aead->open(cell, record, sealed_tag) : aead->seal(cell, record, tag_out);
+    aead->wipe(cell);
+    protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
+    return done;
+}
+
 size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_t *key, const uint8_t *nonce,
                               uint64_t session_id, const uint8_t *msg, size_t msg_len, uint8_t *out, size_t out_cap)
 {
@@ -1056,81 +1083,20 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
     EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = out + 44, .val = session_id,
                .width = MMGR_ENDIAN_64); // SessionId
 
-    uint8_t *ct = out + PROTOCORE_SMB2_TRANSFORM_HDR_LEN;
-    const uint8_t *aad = out + 20; // 32 bytes: Nonce field .. SessionId
-    uint8_t tag[16];
-    embed_bool ok = EMBED_FALSE;
-    switch (cipher)
-    {
-    // Each case takes a context from the secure pool for this one call. A full pool, a key that does not load or a
-    // seal that fails leaves ok FALSE.
-    case SMB2_ENCRYPTION_AES128_GCM: {
-        uint8_t *const g = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_BORROW,
-                                                                                    protocore_secure_owner());
-        if (g == NULL)
-        {
-            break;
-        }
-        // The key setup fails only on a NULL key, and the check above refuses one.
-        Aes128GcmV.key_args.key = key;
-        Aes128Gcm.key_init(g);
-        Aes128GcmV.seal_args.nonce = out + 20;
-        Aes128GcmV.seal_args.aad = aad;
-        Aes128GcmV.seal_args.aad_len = 32;
-        Aes128GcmV.seal_args.pt = msg;
-        Aes128GcmV.seal_args.pt_len = msg_len;
-        Aes128GcmV.seal_args.ct_out = ct;
-        Aes128GcmV.seal_args.tag_out = tag;
-        Aes128Gcm.seal(g);
-        ok = Aes128GcmV.ok;
-        Aes128Gcm.key_wipe(g);
-        protocore_secure_guard()->buf_release(g, protocore_secure_owner());
-    }
-    break;
-    case SMB2_ENCRYPTION_AES256_GCM: {
-        // The cost of the context is the lifecycle of about 9,200 cycles that aesgcm.h gives.
-        uint8_t *const gcm =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
-        if (gcm == NULL)
-        {
-            break;
-        }
-        // The key setup fails only on a NULL key, and the check above refuses one.
-        AesGcmV.key_args.key = key;
-        AesGcm.key_init(gcm);
-        AesGcmV.seal_args.nonce = out + 20;
-        AesGcmV.seal_args.aad = aad;
-        AesGcmV.seal_args.aad_len = 32;
-        AesGcmV.seal_args.pt = msg;
-        AesGcmV.seal_args.pt_len = msg_len;
-        AesGcmV.seal_args.ct_out = ct;
-        AesGcmV.seal_args.tag_out = tag;
-        AesGcm.seal(gcm);
-        ok = AesGcmV.ok;
-        AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
-    }
-    break;
-    // The key length check above refuses each cipher with no case. Thus the default arm is AES-128-CCM or AES-256-CCM.
-    default: {
-        uint8_t *const c =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESCCM_BORROW, protocore_secure_owner());
-        if (c == NULL)
-        {
-            break;
-        }
-        ok = AesCcm.seal(c, key, key_len, out + 20, nonce_len, aad, 32, msg, msg_len, ct, tag);
-        protocore_secure_guard()->buf_release(c, protocore_secure_owner());
-    }
-    break;
-    }
-    if (!ok)
+    // The 32 octets from the Nonce field to the SessionId are the associated data. The tag is the Signature.
+    const AeadRecord record = {.nonce = out + 20,
+                               .nonce_len = nonce_len,
+                               .aad = out + 20,
+                               .aad_len = 32u,
+                               .in = msg,
+                               .len = msg_len,
+                               .out = out + PROTOCORE_SMB2_TRANSFORM_HDR_LEN};
+    if (!smb3_run(cipher, key, &record, NULL, out + 4))
     {
         // A failed seal leaves no part of the message in the buffer
         EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = PROTOCORE_SMB2_TRANSFORM_HDR_LEN + msg_len);
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + 4, .src = tag, .bytes = 16); // Signature = the 16-byte AEAD tag
     return PROTOCORE_SMB2_TRANSFORM_HDR_LEN + msg_len;
 }
 
@@ -1159,82 +1125,15 @@ size_t protocore_smb2_decrypt(const uint8_t *work, uint16_t cipher, const uint8_
         return 0;
     }
 
-    // AAD = header[20..51] (32 bytes), tag = Signature (in+4), ciphertext = in+52. The AEAD nonce is the first
-    // bytes of the AAD (the Nonce field). The callers decrypt in place, with out at the same address as in. The CCM
-    // open writes the plaintext over the header before it reads the AAD and the tag for the MAC. Thus this call
-    // copies the 48 header bytes first, and the open reads the copies.
-    //
-    // That makes a decrypt in place safe for each cipher. A bad tag fails closed.
-    uint8_t aad[32];
-    uint8_t tag[16];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = aad, .src = in + 20, .bytes = 32);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = tag, .src = in + 4, .bytes = 16);
-    const uint8_t *ct = in + PROTOCORE_SMB2_TRANSFORM_HDR_LEN;
-    embed_bool ok = EMBED_FALSE;
-    switch (cipher)
-    {
-    // Each case takes a context from the secure pool for this one call. A full pool, a key that does not load or a tag
-    // that does not match leaves ok FALSE. The open writes no plaintext on a bad tag.
-    case SMB2_ENCRYPTION_AES128_GCM: {
-        uint8_t *const g = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_BORROW,
-                                                                                    protocore_secure_owner());
-        if (g == NULL)
-        {
-            break;
-        }
-        // The key setup fails only on a NULL key, and the check above refuses one.
-        Aes128GcmV.key_args.key = key;
-        Aes128Gcm.key_init(g);
-        Aes128GcmV.open_args.nonce = aad;
-        Aes128GcmV.open_args.aad = aad;
-        Aes128GcmV.open_args.aad_len = 32;
-        Aes128GcmV.open_args.ct = ct;
-        Aes128GcmV.open_args.ct_len = ct_len;
-        Aes128GcmV.open_args.tag = tag;
-        Aes128GcmV.open_args.out = out;
-        Aes128Gcm.open(g);
-        ok = Aes128GcmV.ok;
-        Aes128Gcm.key_wipe(g);
-        protocore_secure_guard()->buf_release(g, protocore_secure_owner());
-    }
-    break;
-    case SMB2_ENCRYPTION_AES256_GCM: {
-        uint8_t *const gcm =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESGCM_BORROW, protocore_secure_owner());
-        if (gcm == NULL)
-        {
-            break;
-        }
-        // The key setup fails only on a NULL key, and the check above refuses one.
-        AesGcmV.key_args.key = key;
-        AesGcm.key_init(gcm);
-        AesGcmV.open_args.nonce = aad;
-        AesGcmV.open_args.aad = aad;
-        AesGcmV.open_args.aad_len = 32;
-        AesGcmV.open_args.ct = ct;
-        AesGcmV.open_args.ct_len = ct_len;
-        AesGcmV.open_args.tag = tag;
-        AesGcmV.open_args.out = out;
-        AesGcm.open(gcm);
-        ok = AesGcmV.ok;
-        AesGcm.key_wipe(gcm);
-        protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
-    }
-    break;
-    // The key length check above refuses each cipher with no case. Thus the default arm is AES-128-CCM or AES-256-CCM.
-    default: {
-        uint8_t *const c =
-            (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AESCCM_BORROW, protocore_secure_owner());
-        if (c == NULL)
-        {
-            break;
-        }
-        ok = AesCcm.open(c, key, key_len, aad, nonce_len, aad, 32, ct, ct_len, tag, out);
-        protocore_secure_guard()->buf_release(c, protocore_secure_owner());
-    }
-    break;
-    }
-    return ok ? ct_len : 0;
+    // The associated data is header[20..51], and the AEAD nonce is its first octets. The tag is the Signature.
+    const AeadRecord record = {.nonce = in + 20,
+                               .nonce_len = nonce_len,
+                               .aad = in + 20,
+                               .aad_len = 32u,
+                               .in = in + PROTOCORE_SMB2_TRANSFORM_HDR_LEN,
+                               .len = ct_len,
+                               .out = out};
+    return smb3_run(cipher, key, &record, in + 4, NULL) ? ct_len : 0;
 }
 
 #endif // PROTOCORE_ENABLE_SMB

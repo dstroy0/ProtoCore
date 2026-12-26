@@ -15,14 +15,14 @@
 // ClientHello of OpenSSL 3.5 does the same. A server that takes the wrong X25519 key derives other keys, and the case
 // fails.
 
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/pqc/mlkem/mlkem.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/crypto/pqc/ml_kem.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -60,21 +60,20 @@ static TlsConn g_conn;
 static TlsConnConfig g_cfg;
 static uint8_t g_server_priv[32];
 static uint8_t g_server_random[32];
-static uint8_t g_mlkem_m[32];
 static uint8_t g_srv_out[PROTOCORE_TLS_SEAM_OUT_CAP];
 
 // The client: the ML-KEM-768 pair, the X25519 key of the hybrid, and the X25519 key of the classical share.
-static uint8_t g_mlkem_ek[MLKEM768_EK_BYTES];
-static uint8_t g_mlkem_dk[MLKEM768_DK_BYTES];
-static uint8_t g_mlkem_work[PROTOCORE_MLKEM_BORROW];
+static uint8_t g_mlkem_ek[IDEMIP_ML_KEM_PUBLIC_LEN];
+static uint8_t g_mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
+static uint8_t g_mlkem_work[IDEMIP_ML_KEM_WORK_BYTES];
 static uint8_t g_hybrid_priv[32];
 static uint8_t g_hybrid_pub[32];
 static uint8_t g_classical_priv[32];
 static uint8_t g_classical_pub[32];
-static uint8_t g_curve_work[PROTOCORE_CURVE25519_BORROW];
+static uint8_t g_curve_work[IDEMIP_X25519_WORK_BYTES];
 
 static uint8_t g_cli_ks_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
-static uint8_t g_cli_hash_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(4)));
+static uint8_t g_cli_hash_work[IDEMIP_SHA256_STREAM_BYTES] __attribute__((aligned(4)));
 static Tls13KeySchedule g_cli_ks;
 static TlsRecordKeys g_cli_hs_rx;
 static TlsRecordKeys g_cli_hs_tx;
@@ -82,6 +81,13 @@ static TlsRecordKeys g_cli_hs_tx;
 static uint8_t g_ch[2048];
 static uint8_t g_rec[2048];
 static uint8_t g_pt[2048];
+
+// The octets that ML-KEM draws in this suite. Each call gives the same ones, thus a run repeats.
+static embed_bool fixed_octets(uint8_t *out, size_t len)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0x3Cu, .bytes = len);
+    return EMBED_TRUE;
+}
 
 void setUp(void)
 {
@@ -92,28 +98,23 @@ void setUp(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &g_cli_hs_tx, .val = 0u, .bytes = sizeof(g_cli_hs_tx));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_server_priv, .val = 0x77u, .bytes = sizeof(g_server_priv));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_server_random, .val = 0x5Au, .bytes = sizeof(g_server_random));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = g_mlkem_m, .val = 0x3Cu, .bytes = sizeof(g_mlkem_m));
     g_cfg.ed25519_seed = SERVER_ED_SEED;
     g_cfg.ed25519_pub = SERVER_ED_PUB;
     g_cfg.ephemeral_priv = g_server_priv;
     g_cfg.random = g_server_random;
 #if PROTOCORE_ENABLE_PQC_KEX
-    g_cfg.mlkem_m = g_mlkem_m;
+    g_cfg.draw = fixed_octets;
 
     uint8_t d[32];
     uint8_t z[32];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = d, .val = 0x11u, .bytes = sizeof(d));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = z, .val = 0x22u, .bytes = sizeof(z));
-    TEST_ASSERT_TRUE(MlKem.keygen(g_mlkem_work, d, z, g_mlkem_ek, g_mlkem_dk));
+    TEST_ASSERT_TRUE(ml_kem.generate(g_mlkem_work, fixed_octets, g_mlkem_ek, g_mlkem_dk));
 #endif
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_hybrid_priv, .val = 0x33u, .bytes = sizeof(g_hybrid_priv));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = g_classical_priv, .val = 0x44u, .bytes = sizeof(g_classical_priv));
-    Curve25519V.x25519_base_args.scalar = g_hybrid_priv;
-    Curve25519V.x25519_base_args.out = g_hybrid_pub;
-    Curve25519.x25519_base(g_curve_work);
-    Curve25519V.x25519_base_args.scalar = g_classical_priv;
-    Curve25519V.x25519_base_args.out = g_classical_pub;
-    Curve25519.x25519_base(g_curve_work);
+    x25519.public_key(g_curve_work, g_hybrid_priv, g_hybrid_pub);
+    x25519.public_key(g_curve_work, g_classical_priv, g_classical_pub);
 }
 
 void tearDown(void)
@@ -183,7 +184,7 @@ static size_t build_client_hello(uint8_t *out, unsigned parts)
     put16(out, &at, 2u);
     put16(out, &at, 0x0102u);
 
-    const size_t hybrid_entry = ((parts & CH_HYBRID_SHARE) != 0u) ? 4u + MLKEM768_EK_BYTES + 32u : 0u;
+    const size_t hybrid_entry = ((parts & CH_HYBRID_SHARE) != 0u) ? 4u + IDEMIP_ML_KEM_PUBLIC_LEN + 32u : 0u;
     const size_t classical_entry = ((parts & CH_X25519_SHARE) != 0u) ? 4u + 32u : 0u;
     if (hybrid_entry + classical_entry > 0u)
     {
@@ -194,9 +195,9 @@ static size_t build_client_hello(uint8_t *out, unsigned parts)
     if (hybrid_entry > 0u)
     {
         put16(out, &at, TLS_GROUP_X25519MLKEM768);
-        put16(out, &at, (uint16_t)(MLKEM768_EK_BYTES + 32u));
+        put16(out, &at, (uint16_t)(IDEMIP_ML_KEM_PUBLIC_LEN + 32u));
         const size_t ek_at = at;
-        put_bytes(out, &at, g_mlkem_ek, MLKEM768_EK_BYTES);
+        put_bytes(out, &at, g_mlkem_ek, IDEMIP_ML_KEM_PUBLIC_LEN);
         if ((parts & CH_BAD_EK) != 0u)
         {
             // FIPS 203 sec 7.2: the first 12 bits decode to 4095, past q - 1 = 3328.
@@ -300,17 +301,16 @@ static void cli_keys(TlsRecordKeys *keys, const uint8_t *secret)
 static void client_opens_the_flight(const Tls13ServerHello *sh, size_t off, size_t wrote)
 {
     TEST_ASSERT_EQUAL_HEX16(TLS_GROUP_X25519MLKEM768, sh->group);
-    TEST_ASSERT_EQUAL_UINT(MLKEM768_CT_BYTES + 32u, sh->share_len);
-    uint8_t ecdhe[MLKEM768_SS_BYTES + 32u];
-    TEST_ASSERT_TRUE(MlKem.decaps(g_mlkem_work, g_mlkem_dk, sh->share, ecdhe));
-    Curve25519V.x25519_args.scalar = g_hybrid_priv;
-    Curve25519V.x25519_args.point = sh->share + MLKEM768_CT_BYTES;
-    Curve25519V.x25519_args.out = ecdhe + MLKEM768_SS_BYTES;
-    Curve25519.x25519(g_curve_work);
-    TEST_ASSERT_TRUE(Curve25519V.ok);
+    TEST_ASSERT_EQUAL_UINT(IDEMIP_ML_KEM_CIPHER_LEN + 32u, sh->share_len);
+    uint8_t ecdhe[IDEMIP_ML_KEM_SHARED_LEN + 32u];
+    TEST_ASSERT_TRUE(
+        ml_kem.decaps(g_mlkem_work, g_mlkem_dk, IDEMIP_ML_KEM_SECRET_LEN, sh->share, IDEMIP_ML_KEM_CIPHER_LEN, ecdhe));
+    TEST_ASSERT_TRUE(x25519.shared(g_curve_work, g_hybrid_priv, sh->share + IDEMIP_ML_KEM_CIPHER_LEN,
+                                   ecdhe + IDEMIP_ML_KEM_SHARED_LEN));
 
     uint8_t ch_sh_hash[32];
-    Sha256.final(g_cli_hash_work, ch_sh_hash);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh_hash, .at = sha256.finish(g_cli_hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &g_cli_ks;
     Tls13KsV.bind.s = g_cli_ks_bytes;
@@ -365,9 +365,9 @@ void test_a_hybrid_share_gives_the_same_keys_on_both_ends(void)
     parse_server_hello(sh_msg, sh_len, &sh);
     TEST_ASSERT_FALSE(sh.is_hrr);
 
-    Sha256.init(g_cli_hash_work);
-    Sha256.update(g_cli_hash_work, g_ch, ch_len);
-    Sha256.update(g_cli_hash_work, sh_msg, sh_len);
+    sha256.begin(g_cli_hash_work);
+    sha256.take(g_cli_hash_work, g_ch, ch_len);
+    sha256.take(g_cli_hash_work, sh_msg, sh_len);
     client_opens_the_flight(&sh, rec_len, (size_t)wrote);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -410,14 +410,15 @@ void test_a_hybrid_offer_with_no_hybrid_share_gets_a_retry_for_it(void)
 
     // message_hash (sec 4.4.1): handshake type 254, a length of Hash.length, then Hash(ClientHello1).
     uint8_t message_hash[4u + 32u] = {254u, 0u, 0u, 32u};
-    Sha256.init(g_cli_hash_work);
-    Sha256.update(g_cli_hash_work, ch1, ch1_len);
-    Sha256.final(g_cli_hash_work, message_hash + 4);
-    Sha256.init(g_cli_hash_work);
-    Sha256.update(g_cli_hash_work, message_hash, sizeof(message_hash));
-    Sha256.update(g_cli_hash_work, hrr, hrr_len);
-    Sha256.update(g_cli_hash_work, g_ch, ch2_len);
-    Sha256.update(g_cli_hash_work, sh_msg, sh_len);
+    sha256.begin(g_cli_hash_work);
+    sha256.take(g_cli_hash_work, ch1, ch1_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = message_hash + 4, .at = sha256.finish(g_cli_hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
+    sha256.begin(g_cli_hash_work);
+    sha256.take(g_cli_hash_work, message_hash, sizeof(message_hash));
+    sha256.take(g_cli_hash_work, hrr, hrr_len);
+    sha256.take(g_cli_hash_work, g_ch, ch2_len);
+    sha256.take(g_cli_hash_work, sh_msg, sh_len);
     client_opens_the_flight(&sh, rec_len, (size_t)wrote);
 #else
     TEST_IGNORE_MESSAGE("the build has no X25519MLKEM768");
@@ -471,16 +472,13 @@ void test_a_classical_client_gets_x25519(void)
     TEST_ASSERT_EQUAL_UINT(32u, sh.share_len);
 
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.scalar = g_classical_priv;
-    Curve25519V.x25519_args.point = sh.share;
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519.x25519(g_curve_work);
-    TEST_ASSERT_TRUE(Curve25519V.ok);
+    TEST_ASSERT_TRUE(x25519.shared(g_curve_work, g_classical_priv, sh.share, ecdhe));
     uint8_t ch_sh_hash[32];
-    Sha256.init(g_cli_hash_work);
-    Sha256.update(g_cli_hash_work, g_ch, ch_len);
-    Sha256.update(g_cli_hash_work, sh_msg, sh_len);
-    Sha256.final(g_cli_hash_work, ch_sh_hash);
+    sha256.begin(g_cli_hash_work);
+    sha256.take(g_cli_hash_work, g_ch, ch_len);
+    sha256.take(g_cli_hash_work, sh_msg, sh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh_hash, .at = sha256.finish(g_cli_hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &g_cli_ks;
     Tls13KsV.bind.s = g_cli_ks_bytes;

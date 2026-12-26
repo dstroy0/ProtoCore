@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 #ifndef PROTOCORE_CONFIG_H
@@ -1013,45 +1013,6 @@
 #define PROTOCORE_ENABLE_SSH_ZLIB 0
 #endif
 
-#ifndef PROTOCORE_ENABLE_SHA1
-#define PROTOCORE_ENABLE_SHA1 1
-#endif
-#ifndef PROTOCORE_ENABLE_SHA256
-#define PROTOCORE_ENABLE_SHA256 1
-#endif
-#ifndef PROTOCORE_ENABLE_SHA512
-#define PROTOCORE_ENABLE_SHA512 1
-#endif
-#ifndef PROTOCORE_ENABLE_MD
-#define PROTOCORE_ENABLE_MD 1
-#endif
-#ifndef PROTOCORE_ENABLE_HMAC_SHA256
-#define PROTOCORE_ENABLE_HMAC_SHA256 1
-#endif
-#ifndef PROTOCORE_ENABLE_HMAC_SHA512
-#define PROTOCORE_ENABLE_HMAC_SHA512 1
-#endif
-#ifndef PROTOCORE_ENABLE_POLY1305
-#define PROTOCORE_ENABLE_POLY1305 1
-#endif
-#ifndef PROTOCORE_ENABLE_AES_CMAC
-#define PROTOCORE_ENABLE_AES_CMAC 1
-#endif
-#ifndef PROTOCORE_ENABLE_GHASH
-#define PROTOCORE_ENABLE_GHASH 1
-#endif
-// The constant-time compare. Every tag check in the library ends at it. memoria_operor/memoria_operor.h and
-// cellularum_laboro/cellularum_laboro.h both reach for it. Thus a build that turns this off has no AEAD open and no
-// authenticated anything. The flag gives it the shape of each other primitive, and no build turns it off.
-#ifndef PROTOCORE_ENABLE_CT_EQ
-#define PROTOCORE_ENABLE_CT_EQ 1
-#endif
-// The raw byte mover, under every span copy and every unaligned fill in the tree. The flag gives
-// it the shape of each other module, and no build turns it off. Each borrow comes from mmgr. Thus
-// a build that turns this off has no memory manager and links nothing.
-#ifndef PROTOCORE_ENABLE_RAWMEMCPY
-#define PROTOCORE_ENABLE_RAWMEMCPY 1
-#endif
 // The request parser. Every HTTP path in the library feeds it, and 53 envs build it with no flag in
 // common. Thus a build that turns this off serves nothing over HTTP. The flag gives it the shape of
 // each other module, and no build turns it off.
@@ -1069,45 +1030,6 @@
 // build turns it off.
 #ifndef PROTOCORE_ENABLE_BASE64
 #define PROTOCORE_ENABLE_BASE64 1
-#endif
-#ifndef PROTOCORE_ENABLE_KDF
-#define PROTOCORE_ENABLE_KDF 1
-#endif
-#ifndef PROTOCORE_ENABLE_AESGCM
-#define PROTOCORE_ENABLE_AESGCM 1
-#endif
-#ifndef PROTOCORE_ENABLE_CHACHAPOLY
-#define PROTOCORE_ENABLE_CHACHAPOLY 1
-#endif
-#ifndef PROTOCORE_ENABLE_CHACHA20
-#define PROTOCORE_ENABLE_CHACHA20 1
-#endif
-#ifndef PROTOCORE_ENABLE_AES256CTR
-#define PROTOCORE_ENABLE_AES256CTR 1
-#endif
-#ifndef PROTOCORE_ENABLE_AES_BLOCK
-#define PROTOCORE_ENABLE_AES_BLOCK 1
-#endif
-#ifndef PROTOCORE_ENABLE_AES_SBOX
-#define PROTOCORE_ENABLE_AES_SBOX 1
-#endif
-#ifndef PROTOCORE_ENABLE_BIGNUM
-#define PROTOCORE_ENABLE_BIGNUM 1
-#endif
-#ifndef PROTOCORE_ENABLE_CURVE25519
-#define PROTOCORE_ENABLE_CURVE25519 1
-#endif
-#ifndef PROTOCORE_ENABLE_FE25519
-#define PROTOCORE_ENABLE_FE25519 1
-#endif
-#ifndef PROTOCORE_ENABLE_ECDSA
-#define PROTOCORE_ENABLE_ECDSA 1
-#endif
-#ifndef PROTOCORE_ENABLE_ED25519
-#define PROTOCORE_ENABLE_ED25519 1
-#endif
-#ifndef PROTOCORE_ENABLE_RSA
-#define PROTOCORE_ENABLE_RSA 1
 #endif
 #ifndef PROTOCORE_ENABLE_RNG
 #define PROTOCORE_ENABLE_RNG 1

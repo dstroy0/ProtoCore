@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_MSGPACK=1
+-flto=auto
+-ffat-lto-objects

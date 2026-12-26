@@ -12,7 +12,7 @@
  * ## What belongs here and what does not
  *
  * An algorithm whose specification dictates how it expands its randomness keeps that expansion and
- * does not call this: ECDSA derives its nonce with the RFC 6979 HMAC-SHA256 DRBG (ecdsa.c), and
+ * does not call this: ECDSA derives its nonce with the RFC 6979 HMAC-SHA256 DRBG (ecdsa_p256 of idemIP), and
  * ML-KEM is the FIPS 203 derandomized form. Thus its caller passes (d, z) and m in as values. This is
  * the draw for the cases no specification pins down - a Diffie-Hellman private, SSH packet padding,
  * a GUID, a WebSocket mask, a nonce - which would otherwise be one copy of the same expansion per
@@ -139,6 +139,14 @@ static const RngNs Rng __attribute__((unused)) = {
  * @return the span.
  */
 uint8_t *protocore_rng_span(void);
+
+/**
+ * @brief Fill @p out with @p len octets of the shared generator, in the form that the algorithms of idemIP take.
+ * @param out where the octets go
+ * @param len how many octets
+ * @return EMBED_FALSE when the generator gave nothing.
+ */
+embed_bool protocore_rng_octets(uint8_t *out, size_t len);
 
 EMBED_END_DECLS
 

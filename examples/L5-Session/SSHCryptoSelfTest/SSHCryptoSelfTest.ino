@@ -7,7 +7,7 @@
  *
  * Runs the streaming SHA-256, HMAC-SHA-256 and AES-256-CTR primitives against
  * published known answer vectors, and writes PASS/FAIL over Serial. On a part with
- * PROTOCORE_HAS_HW_SHA and PROTOCORE_HAS_HW_AES, the primitives use the SHA and
+ * IDEMIP_SHA_ENGINE and IDEMIP_AES_ENGINE, the primitives use the SHA and
  * AES accelerators. Run it after a change to the hardware paths, to confirm that
  * the device matches the specifications.
  *
@@ -22,9 +22,8 @@
 #include "protocore.h" // discovers the library (adds src/ to the include path) - MUST come first
 #include "memoria_operor/memoria_operor.h"
 
-#include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
+#include "src/crypto/cipher/aes_ctr.h"
+#include "src/sha256.h"
 
 
 static bool eq(const uint8_t *a, const uint8_t *b, size_t n)
@@ -58,19 +57,17 @@ void setup()
         static const uint8_t want[32] = {0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
                                          0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
                                          0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
-        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_SHA256_BORROW, protocore_secure_owner());
-        uint8_t out[32];
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner());
         if (work == NULL)
         {
             report("sha256 streaming", false, all_ok);
         }
         else
         {
-            Sha256.init(work);
-            Sha256.update(work, (const uint8_t *)"a", 1);
-            Sha256.update(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
-            Sha256.final(work, out);
-            report("sha256 streaming", eq(out, want, 32), all_ok);
+            sha256.begin(work);
+            sha256.take(work, (const uint8_t *)"a", 1);
+            sha256.take(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
+            report("sha256 streaming", eq(sha256.finish(work), want, 32), all_ok);
             guard->buf_release(work, protocore_secure_owner());
         }
     }
@@ -82,16 +79,16 @@ void setup()
         static const uint8_t want[32] = {0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53, 0x5c, 0xa8, 0xaf,
                                          0xce, 0xaf, 0x0b, 0xf1, 0x2b, 0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83,
                                          0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7};
-        uint8_t mac[32];
-        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_HMAC_SHA256_BORROW, protocore_secure_owner());
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner());
         if (work == NULL)
         {
             report("hmac-sha256 rfc4231", false, all_ok);
         }
         else
         {
-            HmacSha256.mac(work, key, sizeof(key), (const uint8_t *)"Hi There", 8, mac);
-            report("hmac-sha256 rfc4231", eq(mac, want, 32), all_ok);
+            sha256.hmac_begin(work, key, sizeof(key));
+            sha256.take(work, (const uint8_t *)"Hi There", 8);
+            report("hmac-sha256 rfc4231", eq(sha256.hmac_finish(work), want, 32), all_ok);
             guard->buf_release(work, protocore_secure_owner());
         }
     }
@@ -111,20 +108,16 @@ void setup()
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (counter), .src = (iv), .bytes = (sizeof(counter)));
         uint8_t out[16];
         // Key schedule and keystream ride the wiped crypto scratch; no cipher state persists on the stack.
-        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_AES256CTR_BORROW, protocore_secure_owner());
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_AES_CTR_WORK_BYTES, protocore_secure_owner());
         if (work == NULL)
         {
             report("aes256-ctr nist", false, all_ok);
         }
         else
         {
-            Aes256CtrV.crypt_args.key = key;
-            Aes256CtrV.crypt_args.counter = counter;
-            Aes256CtrV.crypt_args.in = pt;
-            Aes256CtrV.crypt_args.out = out;
-            Aes256CtrV.crypt_args.len = 16;
-            Aes256Ctr.crypt(work);
-            report("aes256-ctr nist", eq(out, want, 16), all_ok);
+            // The counter is the whole block of 16 octets (RFC 4344 sec 4).
+            const bool made = aes_ctr.key(work, key, sizeof(key)) && aes_ctr.crypt(work, counter, 16u, pt, out, sizeof(out));
+            report("aes256-ctr nist", made && eq(out, want, 16), all_ok);
             guard->buf_release(work, protocore_secure_owner());
         }
     }

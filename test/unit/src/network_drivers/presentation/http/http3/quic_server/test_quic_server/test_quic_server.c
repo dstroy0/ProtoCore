@@ -3,8 +3,6 @@
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/h3_conn/h3_conn.h"
 #include "network_drivers/presentation/http/http3/h3_frame/h3_frame.h"
@@ -20,6 +18,8 @@
 #include "network_drivers/transport/udp/server/server.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "protocore_net_host.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -366,9 +366,7 @@ static size_t make_client_initial(uint8_t *dg, size_t cap)
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t ch[512];
     size_t chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     uint8_t frames[1200];
@@ -501,9 +499,7 @@ void test_quic_server_http3_get()
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t ch[512];
     size_t chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     uint8_t frames[1200];
@@ -526,21 +522,16 @@ void test_quic_server_http3_get()
     size_t pt = open_long(g_out[0], g_out_len[0], &init.server, plain, &wire, &ty);
     size_t shl = extract_crypto(plain, pt, sh);
     uint8_t server_pub[32], ecdhe[32];
-    Curve25519V.x25519_base_args.out = server_pub;
-    Curve25519V.x25519_base_args.scalar = SERVER_PRIV;
-    Curve25519.x25519_base(tw);
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    x25519.public_key(tw, SERVER_PRIV, server_pub);
+    (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
     uint8_t *t;
     uint8_t chsh[32], chsf[32];
     t = tw_t;
-    Sha256.init(t);
-    Sha256.update(t, ch, chl);
-    Sha256.update(t, sh, shl);
+    sha256.begin(t);
+    sha256.take(t, ch, chl);
+    sha256.take(t, sh, shl);
     {
-        Sha256.final(t, chsh);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = chsh, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     }
     Tls13KeySchedule cks;
     static uint8_t ks_store_464[PROTOCORE_TLS13_KS_BORROW];
@@ -560,8 +551,8 @@ void test_quic_server_http3_get()
     uint8_t hty = 0;
     size_t hpt = open_long(g_out[0] + wire, g_out_len[0] - wire, &hs_s, plain, &hw, &hty);
     size_t hsfl = extract_crypto(plain, hpt, hsf);
-    Sha256.update(t, hsf, hsfl);
-    Sha256.final(t, chsf);
+    sha256.take(t, hsf, hsfl);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = chsf, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = chsf;
     Tls13Ks.master(NULL);
@@ -1039,9 +1030,7 @@ void test_quic_server_on_request_null()
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctpe, sizeof(ctpe));
     size_t ctpl = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t ch[512];
     size_t chl = build_client_hello(ch, client_pub, ctpe, ctpl);
     uint8_t frames[1200];
@@ -1064,21 +1053,16 @@ void test_quic_server_on_request_null()
     size_t pt = open_long(g_out[0], g_out_len[0], &init.server, plain, &wire, &ty);
     size_t shl = extract_crypto(plain, pt, sh);
     uint8_t server_pub[32], ecdhe[32];
-    Curve25519V.x25519_base_args.out = server_pub;
-    Curve25519V.x25519_base_args.scalar = SERVER_PRIV;
-    Curve25519.x25519_base(tw);
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    x25519.public_key(tw, SERVER_PRIV, server_pub);
+    (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
     uint8_t *t;
     uint8_t chsh[32], chsf[32];
     t = tw_t;
-    Sha256.init(t);
-    Sha256.update(t, ch, chl);
-    Sha256.update(t, sh, shl);
+    sha256.begin(t);
+    sha256.take(t, ch, chl);
+    sha256.take(t, sh, shl);
     {
-        Sha256.final(t, chsh);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = chsh, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     }
     Tls13KeySchedule cks;
     static uint8_t ks_store_900[PROTOCORE_TLS13_KS_BORROW];
@@ -1098,8 +1082,8 @@ void test_quic_server_on_request_null()
     uint8_t hty = 0;
     size_t hpt = open_long(g_out[0] + wire, g_out_len[0] - wire, &hs_s, plain, &hw, &hty);
     size_t hsfl = extract_crypto(plain, hpt, hsf);
-    Sha256.update(t, hsf, hsfl);
-    Sha256.final(t, chsf);
+    sha256.take(t, hsf, hsfl);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = chsf, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = chsf;
     Tls13Ks.master(NULL);

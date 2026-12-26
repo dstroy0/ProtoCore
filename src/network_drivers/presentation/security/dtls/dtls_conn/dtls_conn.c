@@ -11,16 +11,16 @@
 
 #if PROTOCORE_ENABLE_DTLS
 
-#include "crypto/ct_eq/ct_eq.h" // protocore_ct_eq: the Finished compare
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "server/core/worker/worker.h" // mmgr_buf_zero
+#include "src/common.h"                // span.eq: the compare in constant time
 
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h" // protocore_ed25519_pubkey for the RFC 7250 RawPublicKey
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h" // the RFC 7250 RawPublicKey Certificate
 #include "server/clock/clock.h" // protocore_millis() stamps / checks the HelloRetryRequest cookie freshness
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
 
 EMBED_BEGIN_DECLS
 
@@ -399,19 +399,13 @@ static int handle_client_hello(const uint8_t *work, DtlsConn *c, const uint8_t *
     // X25519 shared secret and the server's key_share.
     uint8_t ecdhe[32];
     uint8_t server_share[32];
-    Curve25519V.x25519_args.scalar = c->cfg.ephemeral_priv;
-    Curve25519V.x25519_args.point = ch.client_x25519;
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519.x25519(c->sign_work);
-    if (!Curve25519V.ok)
+    if (!x25519.shared(c->sign_work, c->cfg.ephemeral_priv, ch.client_x25519, ecdhe))
     {
         // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the peer's key share was a
         // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
         return fail(c, ALERT_ILLEGAL_PARAMETER);
     }
-    Curve25519V.x25519_base_args.scalar = c->cfg.ephemeral_priv;
-    Curve25519V.x25519_base_args.out = server_share;
-    Curve25519.x25519_base(c->sign_work);
+    x25519.public_key(c->sign_work, c->cfg.ephemeral_priv, server_share);
 
     transcript_add(c, c->transcript, msg, msg_len); // transcript: ClientHello (CH2 when an HRR preceded it)
 
@@ -494,8 +488,8 @@ static int handle_client_hello(const uint8_t *work, DtlsConn *c, const uint8_t *
 #if PROTOCORE_ENABLE_TLS_RPK
     if (rpk)
     {
-        uint8_t ed_pub[PROTOCORE_ED25519_PUBKEY_LEN];
-        Ed25519.pubkey(c->sign_work, c->cfg.ed25519_seed, ed_pub);
+        uint8_t ed_pub[IDEMIP_ED25519_KEY_LEN];
+        ed25519.public_key(c->sign_work, c->cfg.ed25519_seed, ed_pub);
         size_t tls13_rpk_n = Tls13Rpk.build_certificate(work, c->msgbuf, sizeof(c->msgbuf), ed_pub);
         n = tls13_rpk_n;
     }
@@ -592,7 +586,7 @@ static int handle_client_finished(const uint8_t *work, DtlsConn *c, const uint8_
     Tls13KsV.finished_args.transcript_hash = c->hs_finished_hash;
     Tls13KsV.finished_args.out = c->ks.s + TLS13_KS_VERIFY;
     Tls13Ks.finished_mac(work);
-    if (!protocore_ct_eq(c->ks.s + TLS13_KS_VERIFY, msg + 4, c->ks.len))
+    if (!span.eq(c->ks.s + TLS13_KS_VERIFY, msg + 4, c->ks.len))
     {
         return fail(c, ALERT_DECRYPT_ERROR);
     }

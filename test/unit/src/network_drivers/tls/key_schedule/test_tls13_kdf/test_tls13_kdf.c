@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 key schedule (network_drivers/tls/key_schedule/key_schedule.h).
@@ -12,17 +12,17 @@
 // from the trace's own handshake messages and checked against the hashes the RFC publishes for the
 // same derivations. Thus the inputs are the RFC's too.
 
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
 // The schedule's terms plus the bytes its HKDF works out of. It must arrive zeroed: TLS13_KS_ZEROS
 // is the first Extract's IKM and nothing ever writes it.
 static uint8_t g_ks_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
-static uint8_t g_hkdf_work[PROTOCORE_HKDF_BORROW] __attribute__((aligned(8)));
-static uint8_t g_hash_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(4)));
+static uint8_t g_hkdf_work[IDEMIP_HKDF_WORK_BYTES] __attribute__((aligned(8)));
+static uint8_t g_hash_work[IDEMIP_SHA256_STREAM_BYTES] __attribute__((aligned(4)));
 static Tls13KeySchedule g_ks;
 
 void setUp(void)
@@ -1046,7 +1046,10 @@ static const uint8_t RFC8448_S_HS_IV[12] = {0x5d, 0x31, 0x3e, 0xb2, 0x67, 0x12, 
 // Transcript-Hash of the first @p n octets of the flight.
 static void transcript(size_t n, uint8_t out[32])
 {
-    Sha256.hash(g_hash_work, RFC8448_FLIGHT, n, out);
+    sha256.begin(g_hash_work);
+    sha256.take(g_hash_work, RFC8448_FLIGHT, n);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(g_hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 }
 
 static void bind_early(const Tls13Kdf *kdf)

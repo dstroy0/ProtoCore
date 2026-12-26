@@ -13,11 +13,11 @@
 
 #if PROTOCORE_ENABLE_SNMP_V3
 
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "endian/endian.h" // endian.wr32be: the big-endian fields of the IV and the salt
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
 #include "services/net/snmp/snmp_ber/snmp_ber.h"
 #include "services/net/snmp/snmp_crypto/snmp_crypto.h"
+#include "src/sha256.h" // sha256: HMAC-SHA-256
 
 EMBED_BEGIN_DECLS
 
@@ -29,6 +29,7 @@ EMBED_BEGIN_DECLS
 
 #if PROTOCORE_HAS_NET_STACK
 #include "server/clock/clock.h" // protocore_millis(): the library's clock seam
+#include "src/common.h"         // span.eq: the compare in constant time
 #endif
 
 // The usmStats subtree, 1.3.6.1.6.3.15.1.1 (RFC 3414 sec 5). Each counter is reported as
@@ -70,7 +71,7 @@ EMBED_ENUM_BYTE(UsmStat,
  * @var SnmpV3Storage::v3_d           the privacy ciphertext
  * @var SnmpV3Storage::v3_sec         the msgSecurityParameters SEQUENCE
  * @var SnmpV3Storage::v3_tx          one outgoing notification message
- * @var SnmpV3Storage::mac_work       the scratch the hash and the MAC borrow, one at a time
+ * @var SnmpV3Storage::mac_work       the working set of the hash, the MAC and the cipher, one at a time
  */
 struct SnmpV3Storage
 {
@@ -97,7 +98,7 @@ struct SnmpV3Storage
     uint8_t v3_d[SNMP_MSG_BUF_SIZE];
     uint8_t v3_sec[256];
     uint8_t v3_tx[SNMP_MSG_BUF_SIZE];
-    uint8_t mac_work[PROTOCORE_HMAC_SHA256_BORROW];
+    uint64_t mac_work[PROTOCORE_SNMP_USM_WORK / 8u];
 };
 
 // Three fields start non-zero; static storage zeroes every counter, key and buffer, which is what
@@ -115,6 +116,17 @@ EMBED_STATIC_ASSERT(SNMP_V3_OFF_CTX + sizeof(struct SnmpV3Storage) <= PROTOCORE_
     _Generic((w),                                                                                                      \
         const uint8_t *: (const struct SnmpV3Storage *)(const void *)((w) + SNMP_V3_OFF_CTX),                          \
         default: (struct SnmpV3Storage *)(void *)((w) + SNMP_V3_OFF_CTX))
+
+// The working set of the hash, the MAC and the cipher, as octets.
+#define SNMP_V3_MAC(w) ((uint8_t *)(void *)SNMP_V3_CTX(w)->mac_work)
+
+// The MAC of a message, RFC 7860 sec 4.2.2. It is in the working set, and thus alive up to the next use of that.
+static const uint8_t *message_mac(uint8_t *work, const uint8_t *msg, size_t len)
+{
+    sha256.hmac_begin(SNMP_V3_MAC(work), SNMP_V3_CTX(work)->auth_key, SNMP_USM_KEY_LEN);
+    sha256.take(SNMP_V3_MAC(work), msg, len);
+    return sha256.hmac_finish(SNMP_V3_MAC(work));
+}
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -200,7 +212,7 @@ void protocore_snmp_v3_set_user(uint8_t *work)
     SNMP_V3_CTX(work)->auth_set = auth_pass && auth_pass[0];
     SNMP_V3_CTX(work)->priv_set = priv_pass && priv_pass[0];
 
-    SnmpCryptoV.work = SNMP_V3_CTX(work)->mac_work;
+    SnmpCryptoV.work = SNMP_V3_MAC(work);
     SnmpCryptoV.key.engine_id = SNMP_V3_CTX(work)->engine_id;
     SnmpCryptoV.key.engine_id_len = SNMP_V3_CTX(work)->engine_id_len;
     if (SNMP_V3_CTX(work)->auth_set)
@@ -233,17 +245,6 @@ void protocore_snmp_v3_get_boots(uint8_t *work)
 // ---------------------------------------------------------------------------
 // Message helpers
 // ---------------------------------------------------------------------------
-
-// Compare n octets without an early exit. Thus a forged digest never reveals how many octets matched.
-static embed_bool ct_eq(const uint8_t *a, const uint8_t *b, size_t n)
-{
-    uint8_t r = 0;
-    for (size_t i = 0; i < n; i++)
-    {
-        r |= (uint8_t)(a[i] ^ b[i]);
-    }
-    return r == 0;
-}
 
 // Split a ScopedPDU SEQUENCE (RFC 3412 sec 6) into its contextName and the PDU TLV that follows.
 // Reads the octets it is given and no engine state.
@@ -347,6 +348,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
         {
             return 0;
         }
+        SnmpCryptoV.work = SNMP_V3_MAC(work);
         SnmpCryptoV.priv.key = SNMP_V3_CTX(work)->priv_key;
         SnmpCryptoV.priv.iv = iv;
         SnmpCryptoV.priv.in = scoped;
@@ -468,9 +470,7 @@ static size_t build_message(uint8_t *work, long msg_id, embed_bool auth, embed_b
 
     if (auth)
     {
-        uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-        HmacSha256.mac(SNMP_V3_CTX(work)->mac_work, SNMP_V3_CTX(work)->auth_key, SNMP_USM_KEY_LEN, resp, total, mac);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + sec_value_pos + auth_off, .src = mac,
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = resp + sec_value_pos + auth_off, .src = message_mac(work, resp, total),
                    .bytes = SNMP_V3_AUTH_PARAM_LEN);
     }
     return total;
@@ -738,10 +738,7 @@ void protocore_snmp_v3_process(uint8_t *work)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SNMP_V3_CTX(work)->v3_a, .src = req, .bytes = req_len);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = SNMP_V3_CTX(work)->v3_a + aparm_off, .val = 0,
                .bytes = SNMP_V3_AUTH_PARAM_LEN);
-    uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.mac(SNMP_V3_CTX(work)->mac_work, SNMP_V3_CTX(work)->auth_key, SNMP_USM_KEY_LEN, SNMP_V3_CTX(work)->v3_a,
-                   req_len, mac);
-    if (!ct_eq(mac, aparm, SNMP_V3_AUTH_PARAM_LEN))
+    if (!span.eq(message_mac(work, SNMP_V3_CTX(work)->v3_a, req_len), aparm, SNMP_V3_AUTH_PARAM_LEN))
     {
         SNMP_V3_CTX(work)->stat_wrong_digest++;
         SnmpV3V.n = build_report(work, msg_id, EMBED_FALSE, USM_STAT_WRONG_DIGEST, SNMP_V3_CTX(work)->stat_wrong_digest,
@@ -798,6 +795,7 @@ void protocore_snmp_v3_process(uint8_t *work)
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = iv, .val = (uint32_t)req_boots, .width = MMGR_ENDIAN_32);
         EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = iv + 4, .val = (uint32_t)req_time, .width = MMGR_ENDIAN_32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = iv + 8, .src = pparm, .bytes = SNMP_V3_PRIV_PARAM_LEN);
+        SnmpCryptoV.work = SNMP_V3_MAC(work);
         SnmpCryptoV.priv.key = SNMP_V3_CTX(work)->priv_key;
         SnmpCryptoV.priv.iv = iv;
         SnmpCryptoV.priv.in = ct;

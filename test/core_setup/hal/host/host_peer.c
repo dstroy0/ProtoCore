@@ -129,7 +129,7 @@ typedef struct
     unsigned igmp_malformed;         ///< the IGMP messages whose IPv4 header or checksum breaks RFC 3376 sec 4
     uint8_t igmp_record;             ///< the Record Type of the last record of the last IGMPv3 Report
     uint32_t igmp_group;             ///< the Multicast Address of that record, in host order
-    embed_bool far;                  ///< each new IPv4 connection of the peer comes from HOST_PEER_FAR_IP
+    embed_bool distant;              ///< each new IPv4 connection of the peer comes from HOST_PEER_FAR_IP
     uint16_t path_mtu;               ///< the MTU of the path behind the gateway (RFC 1191 sec 2), 0 for no limit
     uint32_t too_big_seq;            ///< what each Datagram Too Big adds to the quoted sequence number
     HostPeerTooBigForm too_big_form; ///< the RFC 4884 form of each Datagram Too Big
@@ -1627,7 +1627,7 @@ static int peer_connect(uint16_t port, const uint8_t *stack6)
         }
         *c = (PeerConn){0};
         c->used = EMBED_TRUE;
-        c->peer_ip = s_peer.far ? HOST_PEER_FAR_IP : HOST_PEER_IP;
+        c->peer_ip = s_peer.distant ? HOST_PEER_FAR_IP : HOST_PEER_IP;
         if (stack6 != NULL)
         {
             static const uint8_t own[16] = HOST_PEER_IP6;
@@ -2908,7 +2908,7 @@ unsigned host_peer_arp_requests(void)
 void host_peer_far(embed_bool on)
 {
     peer_ensure();
-    s_peer.far = on;
+    s_peer.distant = on;
 }
 
 void host_peer_path_mtu(uint16_t mtu, uint32_t quote_shift)

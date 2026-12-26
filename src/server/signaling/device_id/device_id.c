@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -11,8 +11,8 @@
 
 #if PROTOCORE_ENABLE_DEVICE_ID
 
-#include "crypto/hash/sha1/sha1.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the cellblock the digest borrow comes from
+#include "src/sha1.h"                  // sha1: the digest of the name
 
 EMBED_BEGIN_DECLS
 
@@ -47,15 +47,17 @@ void protocore_device_id_from_mac(const uint8_t *work)
         input[16 + i * 2 + 1] = (uint8_t)hex_digit(work, (uint8_t)(mac[i] & 0x0F));
     }
 
-    uint8_t h[PROTOCORE_SHA1_DIGEST_LEN];
+    uint8_t h[IDEMIP_SHA1_LEN];
     const MaxSecurityGuard *guard = protocore_secure_guard();
-    uint8_t *w = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_SHA1_BORROW, protocore_secure_owner());
+    uint8_t *w = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES, protocore_secure_owner());
     if (!w)
     {
         out[0] = '\0';
         return;
     }
-    Sha1.hash(w, input, sizeof(input), h);
+    sha1.begin(w);
+    sha1.take(w, input, sizeof(input));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha1.finish(w), .size = sizeof(h));
     guard->buf_release(w, protocore_secure_owner());
     h[6] = (uint8_t)((h[6] & 0x0F) | 0x50); // version 5
     h[8] = (uint8_t)((h[8] & 0x3F) | 0x80); // RFC 4122 variant

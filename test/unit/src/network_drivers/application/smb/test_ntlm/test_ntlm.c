@@ -13,10 +13,10 @@
 // uppercase rule for the user, and the domain with NO uppercase. The others are the concatenation order and the
 // HMAC-MD5 key. A wrong NTOWFv2 makes every later value wrong, and a right one makes them checkable.
 
-#include "crypto/hash/md/md.h" // Md: the digest that the hash of a password must match
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the digests
+#include "src/crypto/hash/md4.h"       // md4: the digest that the hash of a password must match
 
 #include <unity.h>
 
@@ -413,17 +413,12 @@ void test_ntowfv2_refuses_an_oversized_name_pair(void)
 void test_the_password_goes_to_utf16_as_characters(void)
 {
     static const uint8_t UNITS[4] = {0xFCu, 0x00u, 0xACu, 0x20u};
-    static uint8_t digest[PROTOCORE_MD_BORROW];
-    uint8_t want[16];
+    EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t digest[IDEMIP_MD4_WORK_BYTES];
     uint8_t nt_hash[16];
-    Md.md4_init(digest);
-    MdV.update_args.data = UNITS;
-    MdV.update_args.len = sizeof(UNITS);
-    Md.update(digest);
-    MdV.final_args.out = want;
-    Md.final(digest);
+    md4.begin(digest);
+    md4.take(digest, UNITS, sizeof(UNITS));
     TEST_ASSERT_TRUE(Ntlm.nt_hash(ntlm_work, "\xC3\xBC\xE2\x82\xAC", nt_hash));
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, nt_hash, sizeof(want));
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(md4.finish(digest), nt_hash, sizeof(nt_hash));
     TEST_ASSERT_FALSE(Ntlm.nt_hash(ntlm_work, "\xFC", nt_hash)); // not UTF-8
 }
 

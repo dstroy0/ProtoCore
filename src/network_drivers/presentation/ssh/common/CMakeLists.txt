@@ -4,13 +4,7 @@
 protocore_add_module(network_drivers/presentation/ssh/common
   HEADER_ONLY
   DEPS
-    crypto/aead/chachapoly
-    crypto/asymmetric/bignum
-    crypto/asymmetric/ecdsa
-    crypto/cipher/aes256ctr
-    crypto/mac/hmac_sha512
-    crypto/pqc/mlkem
-    crypto/pqc/sntrup761
+    idemip
     mmgr
     network_drivers/presentation/ssh/transport/ssh_kexhash
 )

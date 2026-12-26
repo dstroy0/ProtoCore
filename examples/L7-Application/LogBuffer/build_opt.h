@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_LOGBUF=1
+-flto=auto
+-ffat-lto-objects

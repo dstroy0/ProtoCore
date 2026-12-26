@@ -3018,11 +3018,11 @@
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-#define PROTOCORE_SSH_SLOT_KEX 20704u
-#elif PROTOCORE_ENABLE_PQC_KEX
-#define PROTOCORE_SSH_SLOT_KEX 20240u
-#else
 #define PROTOCORE_SSH_SLOT_KEX 19280u
+#elif PROTOCORE_ENABLE_PQC_KEX
+#define PROTOCORE_SSH_SLOT_KEX 18800u
+#else
+#define PROTOCORE_SSH_SLOT_KEX 17840u
 #endif
 #if PROTOCORE_ENABLE_SSH_ZLIB
 #define PROTOCORE_SSH_SLOT_ZLIB 33424u
@@ -3752,59 +3752,15 @@
 #define PROTOCORE_RAND_RESEED_BYTES (1u << 20)
 #endif
 
-/**
- * @brief The requests of HMAC_DRBG between two reseeds (SP 800-90A sec 10.1.2.5, reseed_interval).
- *
- * The generate algorithm refuses a request after this many. The draw over the platform then takes new entropy input.
- * SP 800-90A Table 2 allows at most 2^48. A static_assert in hmac_drbg.c holds the value in [1, 2^48].
- */
-#ifndef PROTOCORE_HMAC_DRBG_RESEED_INTERVAL
-#define PROTOCORE_HMAC_DRBG_RESEED_INTERVAL (UINT64_C(1) << 16)
-#endif
-
-// ---------------------------------------------------------------------------
-// One gate per crypto primitive
-// ---------------------------------------------------------------------------
-// Exactly one of these wraps each module under crypto/. Thus a build turns a primitive off by name. It does not
-// need to know which consumer pulls it in. This file states them, and not the header of each module, because the six
-// derived below read the feature flags. Those flags all have their values above.
-//
-// The six derived ones keep the expression of their consumer as it is. The rest stand at 1. Each one has an #ifndef
-// guard. Thus -D on the command line wins.
-
-// One IKE SA's crypto: the cookie hash, the prf+ chain, the AUTH MAC and the ECDSA / RSA signature,
-// which run in sequence. The signature is the largest.
+// One IKE SA's crypto: the cookie hash, the prf+ chain and the AUTH MAC, which run in sequence under SHA-256.
 #ifndef PROTOCORE_IKE_BORROW
-#define PROTOCORE_IKE_BORROW PROTOCORE_CRYPTO_BORROW_MAX
-#endif
-
-// The largest working set any single crypto operation takes. An owner that runs several in sequence out of one region
-// sizes it by this, and does not state the comparison again.
-#ifndef PROTOCORE_CRYPTO_BORROW_MAX
-#define PROTOCORE_CRYPTO_BORROW_MAX PROTOCORE_HMAC_SHA512_BORROW
+#define PROTOCORE_IKE_BORROW IDEMIP_SHA256_STREAM_BYTES
 #endif
 
 // QUIC packet keys: the HKDF's bytes, then the packet key and header-protection key it expands into
 // before each becomes a keyed context.
 #ifndef PROTOCORE_QUIC_KEYS_BORROW
-#define PROTOCORE_QUIC_KEYS_BORROW (PROTOCORE_HKDF_BORROW + 32)
-#endif
-
-// ECDSA hashes the message with SHA-256, then the software path draws its nonce from an RFC 6979
-// HMAC-DRBG. The two run in sequence; the sum is the bound either way.
-#ifndef PROTOCORE_ECDSA_BORROW
-#define PROTOCORE_ECDSA_BORROW (PROTOCORE_SHA256_BORROW + PROTOCORE_HMAC_SHA256_BORROW)
-#endif
-
-// The same at the width of SHA-384: one HMAC-SHA384, a 48-byte T(i) block, and the same 514-byte HkdfLabel region. The
-// RFC 8446 sec 7.1 field widths set the cap of that region, and not the hash.
-#ifndef PROTOCORE_HKDF_SHA384_BORROW
-#define PROTOCORE_HKDF_SHA384_BORROW (PROTOCORE_HMAC_SHA384_BORROW + 48 + 514)
-#endif
-
-// HKDF drives one HMAC-SHA256 and holds the T(i) block and the HkdfLabel it builds.
-#ifndef PROTOCORE_HKDF_BORROW
-#define PROTOCORE_HKDF_BORROW (PROTOCORE_HMAC_SHA256_BORROW + 32 + 514)
+#define PROTOCORE_QUIC_KEYS_BORROW (IDEMIP_HKDF_WORK_BYTES + 32)
 #endif
 
 // The RFC 4253 sec 7.2 KDF runs one exchange-hash digest and accumulates the K1 || K2 chain behind it. SSH_KDF_MAX
@@ -3834,7 +3790,7 @@
  * Basic check run out of the same borrow the table sits in. Proved in http/auth.c.
  */
 #ifndef PROTOCORE_HTTP_AUTH_BORROW
-#define PROTOCORE_HTTP_AUTH_BORROW ((size_t)PROTOCORE_WORK_AUTH_TABLE + PROTOCORE_SHA256_BORROW)
+#define PROTOCORE_HTTP_AUTH_BORROW ((size_t)PROTOCORE_WORK_AUTH_TABLE + IDEMIP_ALIGN + IDEMIP_SHA256_STREAM_BYTES)
 #endif
 
 #ifndef PROTOCORE_WORK_AUTH_TABLE
@@ -3849,76 +3805,6 @@
 #ifndef PROTOCORE_H2_SERVER_BORROW
 #define PROTOCORE_H2_SERVER_BORROW ((size_t)MAX_CONNS * 16 + 64) // one pointer + one mask for each connection
 #endif
-
-// ---------------------------------------------------------------------------
-// Static RAM (BSS) usage table
-// ---------------------------------------------------------------------------
-//
-// All library memory is in BSS - allocated at link time, zero-initialized by
-// the C runtime, never heap-allocated after begin(). The table below shows
-// the contribution of every feature at its default constant values.
-//
-// Sizes are for ESP32 (32-bit pointers, int = 4 B). Where a size depends on a macro, the table gives the formula. Thus
-// you can calculate the effect of each change.
-//
-// ```
-// ┌──────────────────────────────┬──────────────────────────────────────────────────────────────┬──────────┐
-// │ Symbol / pool                │ Size formula                                                 │ Default  │
-// ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
-// │ TRANSPORT LAYER (always on)  │                                                              │          │
-// │  conn_pool[MAX_CONNS]        │ MAX_CONNS × (RX_BUF_SIZE + 22)                              │  4 168 B │
-// │  listener_pool[MAX_LISTENERS]│ MAX_LISTENERS × (StaticQueue_t≈48 + EVT_QUEUE_DEPTH×12 + 18)│    654 B │
-// │  conn_timeout_ms             │ 4 B                                                          │      4 B │
-// │  TRANSPORT SUBTOTAL          │                                                              │  4 826 B │
-// ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
-// │ HTTP PRESENTATION (always on)│                                                              │          │
-// │  http_pool[MAX_CONNS]        │ MAX_CONNS × (MAX_PATH_LEN + MAX_QUERY_LEN                   │          │
-// │                              │   + MAX_HEADERS×(MAX_KEY_LEN+MAX_VAL_LEN)                   │          │
-// │                              │   + MAX_QUERY_PARAMS×(QUERY_KEY_LEN+QUERY_VAL_LEN)          │          │
-// │                              │   + BODY_BUF_SIZE + 50)                                     │  6 668 B │
-// │  HTTP SUBTOTAL               │                                                              │  6 668 B │
-// ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
-// │ WEBSOCKET (PROTOCORE_ENABLE_WEBSOCKET=1)                                                        │          │
-// │  ws_pool[MAX_WS_CONNS]       │ MAX_WS_CONNS × (WS_FRAME_SIZE + 29)                         │  1 082 B │
-// ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
-// │ SSE (PROTOCORE_ENABLE_SSE=1)     │                                                              │          │
-// │  protocore_sse_pool[MAX_SSE_CONNS]     │ MAX_SSE_CONNS × (MAX_PATH_LEN + 3)                          │    134 B │
-// ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
-// │ SSH (PROTOCORE_ENABLE_SSH=1)     │                                                              │          │
-// │  ssh_pool[MAX_SSH_CONNS]     │ MAX_SSH_CONNS × (SSH_PKT_BUF_SIZE + 22)                     │  2 070 B │
-// │  ssh_keys[MAX_SSH_CONNS]     │ MAX_SSH_CONNS × sizeof(SshKeyMat)                            │   1187 B │
-// │   └─ SshKeyMat (all builds)  │   2×aes_key[32] + 2×aes_iv[16] + 2×mac_key[64]               │          │
-// │                              │   + 2×chacha_key[64] + 3 flags = 355 B, plus the two keyed   │          │
-// │                              │   GCM contexts 2×PROTOCORE_AESGCM_BORROW (832 B on a vendor AEAD).    │          │
-// │                              │   The contexts buy ~9,200 cycles per packet - a FIXED cost   │          │
-// │                              │   that dominates small interactive traffic (see aesgcm.h).   │          │
-// │                              │   CTR still rebuilds its schedule in scratch per packet.     │          │
-// │  ssh_dh[MAX_SSH_CONNS]       │ MAX_SSH_CONNS × (3×protocore_bignum[256] + H[32] + 1)              │    801 B │
-// │  crypto_work[]               │ PROTOCORE_CRYPTO_WORK_SIZE (scratch, wiped after each use)         │  2 144 B │
-// │  SSH SUBTOTAL                │                                                              │  5 370 B │
-// ├──────────────────────────────┼──────────────────────────────────────────────────────────────┼──────────┤
-// │ GRAND TOTAL (all features)   │                                                              │ ≈18 KB   │
-// └──────────────────────────────┴──────────────────────────────────────────────────────────────┴──────────┘
-// ```
-//
-// ESP32 has 320 KB of SRAM, and the library uses ~5–18 KB, by its features. Stack use is separate. The largest frame is
-// in the SSH DH key exchange: ~256 B for the protocore_bignum private scalar on the call stack, until ssh_dh_finish()
-// zeroes it.
-//
-// SSH KEY MATERIAL IS NOT IN THE TABLE ABOVE intentionally:
-//   - No static array holds the RSA host private key. At sign time, the code
-//     loads it from NVS into a local stack frame, and uses it one time. It then
-//     zeroes it (volatile memset) before the function returns.
-//   - AES session keys and HMAC keys are in ssh_keys[] (above). That is a BSS
-//     symbol separate from ssh_pool[]. Thus a buffer overflow in the packet
-//     receive path (ssh_pool[].pkt_buf) must cross a distinct linker symbol to
-//     get to the key material. That is a significant barrier against heap/BSS
-//     spray attacks.
-//   - The DH ephemeral private scalar y is in ssh_dh[].y. The code zeroes it
-//     immediately after it derives the shared secret K.
-//   - mmgr_buf_zero() zeroes crypto_work[] after every use. Thus no bignum
-//     intermediate stays in memory, and that also applies to the partial
-//     products that hold key material.
 
 // ---------------------------------------------------------------------------
 // Protocol identifier

@@ -74,9 +74,9 @@ L3  src/network_drivers/network/
 L2  src/network_drivers/datalink/
         datalink.c/.h                             Espressif WiFi driver stub
 L1  src/network_drivers/physical/
-        physical.c/.h                             WiFi.begin() wrapper
+        physical.c/.h                             The station join of the vendor driver
 
-    src/crypto/hash/sha1.c/.h                     SHA-1 for the WebSocket handshake
+    src/crypto/                                   X.509, XMSS and the random generator; idemIP has the rest
     src/network_drivers/tls/                      The TLS 1.3 engine, from the secure pool (HTTPS / wss)
     src/network_drivers/application/              Generated web assets (dashboard, terminal)
     src/web_assets/                               The editable sources those blobs are built from
@@ -130,176 +130,10 @@ src/
 │   ├── mmgr_config.h
 │   └── mmgr_string_shim.h
 ├── crypto/
-│   ├── aead/
-│   │   ├── aes128gcm/
-│   │   │   ├── aes128gcm.c
-│   │   │   ├── aes128gcm.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── aesccm/
-│   │   │   ├── aesccm.c
-│   │   │   ├── aesccm.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── aesgcm/
-│   │   │   ├── aesgcm.c
-│   │   │   ├── aesgcm.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── chachapoly/
-│   │   │   ├── chachapoly.c
-│   │   │   ├── chachapoly.h
-│   │   │   └── CMakeLists.txt
-│   │   └── CMakeLists.txt
-│   ├── asymmetric/
-│   │   ├── bignum/
-│   │   │   ├── bignum.c
-│   │   │   ├── bignum.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── curve25519/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── curve25519.c
-│   │   │   └── curve25519.h
-│   │   ├── ecdsa/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── ecdsa.c
-│   │   │   └── ecdsa.h
-│   │   ├── ed25519/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── ed25519.c
-│   │   │   └── ed25519.h
-│   │   ├── ed25519_comb_table/
-│   │   │   ├── CMakeLists.txt
-│   │   │   └── ed25519_comb_table.h
-│   │   ├── fe25519/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── fe25519.c
-│   │   │   └── fe25519.h
-│   │   ├── rsa/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── rsa.c
-│   │   │   └── rsa.h
-│   │   └── CMakeLists.txt
-│   ├── cipher/
-│   │   ├── aes256ctr/
-│   │   │   ├── aes256ctr.c
-│   │   │   ├── aes256ctr.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── aes_block/
-│   │   │   ├── aes_block.c
-│   │   │   ├── aes_block.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── aes_sbox/
-│   │   │   ├── aes_sbox.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── chacha20/
-│   │   │   ├── chacha20.c
-│   │   │   ├── chacha20.h
-│   │   │   └── CMakeLists.txt
-│   │   └── CMakeLists.txt
-│   ├── ct_eq/
-│   │   ├── CMakeLists.txt
-│   │   ├── ct_eq.c
-│   │   └── ct_eq.h
-│   ├── entropy_source/
-│   │   ├── CMakeLists.txt
-│   │   ├── entropy_source.c
-│   │   └── entropy_source.h
-│   ├── hash/
-│   │   ├── md/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── md.c
-│   │   │   └── md.h
-│   │   ├── sha1/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sha1.c
-│   │   │   └── sha1.h
-│   │   ├── sha256/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sha256.c
-│   │   │   └── sha256.h
-│   │   ├── sha3/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sha3.c
-│   │   │   └── sha3.h
-│   │   ├── sha384/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sha384.c
-│   │   │   └── sha384.h
-│   │   ├── sha512/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sha512.c
-│   │   │   └── sha512.h
-│   │   └── CMakeLists.txt
-│   ├── hmac_drbg/
-│   │   ├── CMakeLists.txt
-│   │   ├── hmac_drbg.c
-│   │   └── hmac_drbg.h
-│   ├── kdf/
-│   │   ├── hkdf/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── hkdf.c
-│   │   │   └── hkdf.h
-│   │   ├── hkdf_sha384/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── hkdf_sha384.c
-│   │   │   └── hkdf_sha384.h
-│   │   ├── kdf/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── kdf.c
-│   │   │   └── kdf.h
-│   │   └── CMakeLists.txt
-│   ├── mac/
-│   │   ├── aes_cmac/
-│   │   │   ├── aes_cmac.c
-│   │   │   ├── aes_cmac.h
-│   │   │   └── CMakeLists.txt
-│   │   ├── ghash/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── ghash.c
-│   │   │   └── ghash.h
-│   │   ├── hmac_sha256/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── hmac_sha256.c
-│   │   │   └── hmac_sha256.h
-│   │   ├── hmac_sha384/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── hmac_sha384.c
-│   │   │   └── hmac_sha384.h
-│   │   ├── hmac_sha512/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── hmac_sha512.c
-│   │   │   └── hmac_sha512.h
-│   │   ├── poly1305/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── poly1305.c
-│   │   │   └── poly1305.h
-│   │   └── CMakeLists.txt
 │   ├── pqc/
 │   │   ├── hbs_hash/
 │   │   │   ├── CMakeLists.txt
 │   │   │   └── hbs_hash.h
-│   │   ├── lms/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── lms.c
-│   │   │   └── lms.h
-│   │   ├── mldsa/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── mldsa.c
-│   │   │   └── mldsa.h
-│   │   ├── mlkem/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── mlkem.c
-│   │   │   └── mlkem.h
-│   │   ├── pqc_prehash/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── pqc_prehash.c
-│   │   │   └── pqc_prehash.h
-│   │   ├── slhdsa/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── slhdsa.c
-│   │   │   └── slhdsa.h
-│   │   ├── sntrup761/
-│   │   │   ├── CMakeLists.txt
-│   │   │   ├── sntrup761.c
-│   │   │   └── sntrup761.h
 │   │   ├── xmss/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── xmss.c
@@ -325,6 +159,36 @@ src/
 │   └── CMakeLists.txt
 ├── endian/
 │   └── endian.h
+├── esp32/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32c2/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32c3/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32c5/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32c6/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32c61/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32h2/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32p4/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32s2/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
+├── esp32s3/
+│   ├── libprotocore_lto.a
+│   └── protocore_names.ld
 ├── fractio/
 │   └── fractio.h
 ├── impensa_ancorae_acus/
@@ -470,6 +334,10 @@ src/
 │   │   │   └── webdav.h
 │   │   └── CMakeLists.txt
 │   ├── datalink/
+│   │   ├── channel_switch/
+│   │   │   ├── channel_switch.c
+│   │   │   ├── channel_switch.h
+│   │   │   └── CMakeLists.txt
 │   │   ├── datalink/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── datalink.c
@@ -482,6 +350,14 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── roaming.c
 │   │   │   └── roaming.h
+│   │   ├── rsn/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── rsn.c
+│   │   │   └── rsn.h
+│   │   ├── rsn_unwrap/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── rsn_unwrap.c
+│   │   │   └── rsn_unwrap.h
 │   │   └── CMakeLists.txt
 │   ├── network/
 │   │   ├── forward/
@@ -855,8 +731,45 @@ src/
 │   │   │   │   ├── tick.c
 │   │   │   │   └── timeouts.c
 │   │   │   ├── crypto/
-│   │   │   │   └── cipher/
-│   │   │   │       └── aes.c
+│   │   │   │   ├── aead/
+│   │   │   │   │   ├── aes_ccm.c
+│   │   │   │   │   ├── aes_gcm.c
+│   │   │   │   │   └── chacha20_poly1305_ssh.c
+│   │   │   │   ├── asymmetric/
+│   │   │   │   │   ├── dh_group14.c
+│   │   │   │   │   ├── ecdh_p256.c
+│   │   │   │   │   ├── ecdsa_p256.c
+│   │   │   │   │   ├── ed25519.c
+│   │   │   │   │   ├── fe25519.c
+│   │   │   │   │   ├── modn.c
+│   │   │   │   │   ├── p256.c
+│   │   │   │   │   ├── rsa.c
+│   │   │   │   │   └── x25519.c
+│   │   │   │   ├── cipher/
+│   │   │   │   │   ├── aes.c
+│   │   │   │   │   ├── aes_ctr.c
+│   │   │   │   │   └── chacha20.c
+│   │   │   │   ├── hash/
+│   │   │   │   │   ├── md4.c
+│   │   │   │   │   ├── sha3.c
+│   │   │   │   │   └── sha512.c
+│   │   │   │   ├── kdf/
+│   │   │   │   │   ├── hkdf.c
+│   │   │   │   │   └── kdf_counter.c
+│   │   │   │   ├── mac/
+│   │   │   │   │   ├── ghash.c
+│   │   │   │   │   └── poly1305.c
+│   │   │   │   ├── pqc/
+│   │   │   │   │   ├── lms.c
+│   │   │   │   │   ├── ml_dsa.c
+│   │   │   │   │   ├── ml_kem.c
+│   │   │   │   │   ├── prehash.c
+│   │   │   │   │   ├── slh_dsa.c
+│   │   │   │   │   └── sntrup761.c
+│   │   │   │   └── random/
+│   │   │   │       ├── chacha20_rng.c
+│   │   │   │       ├── entropy_source.c
+│   │   │   │       └── hmac_drbg.c
 │   │   │   ├── dhcp/
 │   │   │   │   ├── dhcp4.c
 │   │   │   │   └── dhcp6.c
@@ -908,6 +821,7 @@ src/
 │   │   │   │   └── mld6.c
 │   │   │   ├── nd/
 │   │   │   │   ├── dad.c
+│   │   │   │   ├── dnssl.c
 │   │   │   │   ├── iid.c
 │   │   │   │   ├── nat64.c
 │   │   │   │   ├── nd6.c
@@ -1027,9 +941,14 @@ src/
 │   │   ├── classic_defaults.h
 │   │   ├── CMakeLists.txt
 │   │   ├── dram2_layout.h
+│   │   ├── engine_profile.h
 │   │   ├── pool_placement.h
 │   │   └── stack_profile.h
 │   ├── esp/
+│   │   ├── esp_format_words/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── esp_format_words.c
+│   │   │   └── esp_format_words.h
 │   │   ├── C2_AND_S.md
 │   │   ├── C3_CRYPTO_REG_SYMBOLS.md
 │   │   ├── C6_CRYPTO_REG_SYMBOLS.md
@@ -1040,21 +959,27 @@ src/
 │   │   ├── esp_aes_hal.c
 │   │   ├── esp_aes_hal.h
 │   │   ├── esp_answers.h
-│   │   ├── esp_bignum.c
 │   │   ├── esp_bus.c
+│   │   ├── esp_crypto_engines.c
 │   │   ├── esp_crypto_hal.c
 │   │   ├── esp_crypto_hal.h
+│   │   ├── esp_file.c
+│   │   ├── esp_file.h
 │   │   ├── esp_format.c
 │   │   ├── esp_mnt_fs.cpp
 │   │   ├── esp_mnt_fs.h
 │   │   ├── esp_nvs.c
 │   │   ├── esp_platform.c
+│   │   ├── esp_runtime.c
 │   │   ├── esp_sha_hal.c
 │   │   ├── esp_sha_hal.h
 │   │   ├── esp_stdio.h
-│   │   ├── esp_string_anchors.c
+│   │   ├── esp_string.c
+│   │   ├── esp_vendor_name.h
 │   │   ├── esp_wifi_link.c
 │   │   ├── esp_wifi_link.h
+│   │   ├── esp_wifi_start.c
+│   │   ├── esp_wifi_start.h
 │   │   ├── H2_CRYPTO_REG_SYMBOLS.md
 │   │   ├── P4_CRYPTO_REG_SYMBOLS.md
 │   │   ├── P4_MIPI_DSI_CSI.md
@@ -1071,19 +996,10 @@ src/
 │   │   │   ├── win_tap_abi.h
 │   │   │   └── win_tap_driver.c
 │   │   ├── CMakeLists.txt
-│   │   ├── host_aes_hal.c
-│   │   ├── host_aes_hal.h
 │   │   ├── host_answers.h
-│   │   ├── host_bignum.c
-│   │   ├── host_crypto_hal.c
-│   │   ├── host_crypto_hal.h
 │   │   ├── host_heap_info.c
-│   │   ├── host_hw_reg.c
-│   │   ├── host_hw_reg.h
 │   │   ├── host_nvs.c
 │   │   ├── host_os.h
-│   │   ├── host_sha_hal.c
-│   │   ├── host_sha_hal.h
 │   │   ├── tap_link.c
 │   │   └── tap_link.h
 │   ├── idemip/
@@ -1093,12 +1009,10 @@ src/
 │   │   └── idemip_net.h
 │   ├── portable/
 │   │   ├── CMakeLists.txt
-│   │   ├── portable_bignum.c
 │   │   └── portable_platform.c
 │   ├── CMakeLists.txt
 │   ├── nvs.h
-│   ├── port_detect.h
-│   └── port_hal.h
+│   └── port_detect.h
 ├── pow5/
 │   └── pow5.h
 ├── protocore/
@@ -2187,7 +2101,8 @@ src/
 │   │   ├── dhcp4.h
 │   │   └── dhcp6.h
 │   ├── dns/
-│   │   └── dns.h
+│   │   ├── dns.h
+│   │   └── resolver.h
 │   ├── ethernet/
 │   │   ├── ethernet.h
 │   │   ├── ethernet_defines.h
@@ -2242,6 +2157,7 @@ src/
 │   │   └── mld6.h
 │   ├── nd/
 │   │   ├── dad.h
+│   │   ├── dnssl.h
 │   │   ├── iid.h
 │   │   ├── nat64.h
 │   │   ├── nd6.h
@@ -2252,6 +2168,9 @@ src/
 │   │   └── slaac.h
 │   ├── netif/
 │   │   ├── dma.h
+│   │   ├── ip4_config.h
+│   │   ├── ip6_config.h
+│   │   ├── ip6_subnets.h
 │   │   ├── loopif.h
 │   │   └── netif.h
 │   ├── pmtu/
@@ -2271,6 +2190,7 @@ src/
 │   │   ├── udp.h
 │   │   ├── udp_defines.h
 │   │   ├── udp_options.h
+│   │   ├── udp_out.h
 │   │   ├── udp_pcb.h
 │   │   ├── udp_reass.h
 │   │   └── udplite.h
@@ -2629,11 +2549,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_AD9238` | `0` |  |
 | `PROTOCORE_ENABLE_ADS` | `0` |  |
 | `PROTOCORE_ENABLE_ADS1115` | `0` |  |
-| `PROTOCORE_ENABLE_AES256CTR` | `1` |  |
-| `PROTOCORE_ENABLE_AESGCM` | `1` |  |
-| `PROTOCORE_ENABLE_AES_BLOCK` | `1` |  |
-| `PROTOCORE_ENABLE_AES_CMAC` | `1` |  |
-| `PROTOCORE_ENABLE_AES_SBOX` | `1` |  |
 | `PROTOCORE_ENABLE_AMQP` | `0` |  |
 | `PROTOCORE_ENABLE_ATC` | `0` |  |
 | `PROTOCORE_ENABLE_AUDIT_LOG` | `0` |  |
@@ -2641,7 +2556,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_AUTH_LOCKOUT` | `0` |  |
 | `PROTOCORE_ENABLE_BACNET` | `0` |  |
 | `PROTOCORE_ENABLE_BASE64` | `1` | The base64 codec. |
-| `PROTOCORE_ENABLE_BIGNUM` | `1` |  |
 | `PROTOCORE_ENABLE_BLE_GATT` | `0` |  |
 | `PROTOCORE_ENABLE_BUS_CAPTURE` | `0` |  |
 | `PROTOCORE_ENABLE_C37118` | `0` |  |
@@ -2649,8 +2563,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_CBOR` | `0` |  |
 | `PROTOCORE_ENABLE_CC1101` | `0` |  |
 | `PROTOCORE_ENABLE_CCLINK` | `0` |  |
-| `PROTOCORE_ENABLE_CHACHA20` | `1` |  |
-| `PROTOCORE_ENABLE_CHACHAPOLY` | `1` |  |
 | `PROTOCORE_ENABLE_CIA402` | `0` |  |
 | `PROTOCORE_ENABLE_CIP` | `0` |  |
 | `PROTOCORE_ENABLE_CLOUDEVENTS` | `0` |  |
@@ -2662,8 +2574,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_CONTROL` | `0` |  |
 | `PROTOCORE_ENABLE_COTP` | `0` |  |
 | `PROTOCORE_ENABLE_CSRF` | `0` |  |
-| `PROTOCORE_ENABLE_CT_EQ` | `1` | The constant-time compare. |
-| `PROTOCORE_ENABLE_CURVE25519` | `1` |  |
 | `PROTOCORE_ENABLE_DASHBOARD` | `0` |  |
 | `PROTOCORE_ENABLE_DBM` | `0` |  |
 | `PROTOCORE_ENABLE_DDS` | `0` |  |
@@ -2684,8 +2594,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_DOCSTORE` | `0` |  |
 | `PROTOCORE_ENABLE_DSHOT` | `0` |  |
 | `PROTOCORE_ENABLE_DTLS` | `0` |  |
-| `PROTOCORE_ENABLE_ECDSA` | `1` |  |
-| `PROTOCORE_ENABLE_ED25519` | `1` |  |
 | `PROTOCORE_ENABLE_ENIP` | `0` |  |
 | `PROTOCORE_ENABLE_ENOCEAN` | `0` |  |
 | `PROTOCORE_ENABLE_ESPNOW` | `0` |  |
@@ -2696,7 +2604,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_FAILSAFE` | `0` |  |
 | `PROTOCORE_ENABLE_FANUC_J519` | `0` |  |
 | `PROTOCORE_ENABLE_FDC2214` | `0` |  |
-| `PROTOCORE_ENABLE_FE25519` | `1` |  |
 | `PROTOCORE_ENABLE_FILE_SERVING` | `0` |  |
 | `PROTOCORE_ENABLE_FINS` | `0` |  |
 | `PROTOCORE_ENABLE_FLOW_EXPORT` | `0` |  |
@@ -2706,7 +2613,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_FTP` | `0` |  |
 | `PROTOCORE_ENABLE_FTP_SESSION` | `0` |  |
 | `PROTOCORE_ENABLE_GATEWAY` | `0` |  |
-| `PROTOCORE_ENABLE_GHASH` | `1` |  |
 | `PROTOCORE_ENABLE_GOOSE` | `0` |  |
 | `PROTOCORE_ENABLE_GPIB` | `0` |  |
 | `PROTOCORE_ENABLE_GPIO_MAP` | `0` |  |
@@ -2717,8 +2623,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_HAPPY_EYEBALLS` | `0` |  |
 | `PROTOCORE_ENABLE_HART` | `0` |  |
 | `PROTOCORE_ENABLE_HISLIP` | `0` |  |
-| `PROTOCORE_ENABLE_HMAC_SHA256` | `1` |  |
-| `PROTOCORE_ENABLE_HMAC_SHA512` | `1` |  |
 | `PROTOCORE_ENABLE_HMMD` | `0` |  |
 | `PROTOCORE_ENABLE_HOSTLINK` | `0` |  |
 | `PROTOCORE_ENABLE_HOTSWAP` | `0` |  |
@@ -2744,7 +2648,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_J2735` | `0` |  |
 | `PROTOCORE_ENABLE_JSON` | `0` | The bounded JSON writer and top-level reader (codec/json). |
 | `PROTOCORE_ENABLE_JWT` | `0` |  |
-| `PROTOCORE_ENABLE_KDF` | `1` |  |
 | `PROTOCORE_ENABLE_KEEPALIVE` | `0` |  |
 | `PROTOCORE_ENABLE_LD2410` | `0` |  |
 | `PROTOCORE_ENABLE_LDC1614` | `0` |  |
@@ -2756,7 +2659,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_LWM2M` | `0` |  |
 | `PROTOCORE_ENABLE_MBPLUS` | `0` |  |
 | `PROTOCORE_ENABLE_MBUS` | `0` |  |
-| `PROTOCORE_ENABLE_MD` | `1` |  |
 | `PROTOCORE_ENABLE_MDNS` | `0` |  |
 | `PROTOCORE_ENABLE_MDNS_ADAPTIVE` | `0` |  |
 | `PROTOCORE_ENABLE_MELSEC` | `0` |  |
@@ -2796,7 +2698,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_PER_IP_THROTTLE` | `0` |  |
 | `PROTOCORE_ENABLE_PMBUS` | `0` |  |
 | `PROTOCORE_ENABLE_PN532` | `0` |  |
-| `PROTOCORE_ENABLE_POLY1305` | `1` |  |
 | `PROTOCORE_ENABLE_POWERLINK` | `0` |  |
 | `PROTOCORE_ENABLE_POWER_MGMT` | `0` |  |
 | `PROTOCORE_ENABLE_PQC_KEX` | `0` |  |
@@ -2814,14 +2715,12 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_RADIO_SNIFF` | `0` |  |
 | `PROTOCORE_ENABLE_RANGE` | `0` |  |
 | `PROTOCORE_ENABLE_RAWL2` | `0` |  |
-| `PROTOCORE_ENABLE_RAWMEMCPY` | `1` | The raw byte mover, under every span copy and every unaligned fill in the tree. |
 | `PROTOCORE_ENABLE_RCWL0516` | `0` |  |
 | `PROTOCORE_ENABLE_REDIS` | `0` |  |
 | `PROTOCORE_ENABLE_RELAY` | `0` |  |
 | `PROTOCORE_ENABLE_RNG` | `1` |  |
 | `PROTOCORE_ENABLE_ROAMING` | `0` |  |
 | `PROTOCORE_ENABLE_ROBOTICS` | `0` |  |
-| `PROTOCORE_ENABLE_RSA` | `1` |  |
 | `PROTOCORE_ENABLE_RTC` | `0` |  |
 | `PROTOCORE_ENABLE_S7COMM` | `0` |  |
 | `PROTOCORE_ENABLE_SAFETY_SCL` | `0` |  |
@@ -2830,9 +2729,6 @@ The complete set of `PROTOCORE_ENABLE_*` flags and their default values.
 | `PROTOCORE_ENABLE_SEN0192` | `0` |  |
 | `PROTOCORE_ENABLE_SEP2` | `0` |  |
 | `PROTOCORE_ENABLE_SERCOS` | `0` |  |
-| `PROTOCORE_ENABLE_SHA1` | `1` |  |
-| `PROTOCORE_ENABLE_SHA256` | `1` |  |
-| `PROTOCORE_ENABLE_SHA512` | `1` |  |
 | `PROTOCORE_ENABLE_SHT3X` | `0` |  |
 | `PROTOCORE_ENABLE_SIGFOX` | `0` |  |
 | `PROTOCORE_ENABLE_SIMATIC` | `0` |  |
@@ -2989,7 +2885,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_CONFIG_KEY_MAX` | `16` | Max key length incl. |
 | `PROTOCORE_CONFIG_MAX_ENTRIES` | `16` | Max key/value entries in the host (test) config backend. |
 | `PROTOCORE_CONFIG_VAL_MAX` | `2048` | Max value bytes per entry in the host (test) config backend. |
-| `PROTOCORE_CRYPTO_BORROW_MAX` | `PROTOCORE_HMAC_SHA512_BORROW` | The largest working set any single crypto operation takes. |
 | `PROTOCORE_DASHBOARD_JSON_BUF` | `1024` | Stack buffer for the dashboard layout / values JSON (bytes). |
 | `PROTOCORE_DASHBOARD_MAX_WIDGETS` | `16` | Maximum widgets in the dashboard table (BSS value array). |
 | `PROTOCORE_DAV_DESTINATION_CAP` | `256` | Capacity of HttpReq::destination, the URL of a COPY or MOVE target (RFC 4918 sec 10.3), with the NUL. |
@@ -3066,7 +2961,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_HTTP_PARSER_BORROW` | `32u` | The HTTP request parser's streaming-body hooks: the three callbacks an application installs to take a body as it arrives. |
 | `PROTOCORE_HTTP_ROUTE_BORROW` | `PROTOCORE_WORK_ROUTE_TABLE` | The route table's borrow: every entry plus the count. |
 | `PROTOCORE_HTTP_RX_CHUNK` | `256` | Bytes that the HTTP step copies out of a receive ring at a time, for the parser. |
-| `PROTOCORE_IKE_BORROW` | `PROTOCORE_CRYPTO_BORROW_MAX` | One IKE SA's crypto: the cookie hash, the prf+ chain, the AUTH MAC and the ECDSA / RSA signature, which run in sequence. |
 | `PROTOCORE_INA219_CURRENT_LSB_UA` | `100` | Default INA219 current LSB in microamps per bit (calibration input). |
 | `PROTOCORE_INA219_I2C_ADDR` | `0x40` | I2C address of the INA219 (0x40 default; the A0/A1 pins select 0x40..0x4F). |
 | `PROTOCORE_INA219_SHUNT_MOHM` | `100` | Default INA219 shunt resistance in milliohms (calibration input). |

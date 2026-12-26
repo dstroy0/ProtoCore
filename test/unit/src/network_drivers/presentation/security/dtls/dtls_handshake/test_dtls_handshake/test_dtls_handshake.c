@@ -1,9 +1,9 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -469,7 +469,7 @@ void test_cookie_empty_payload_roundtrip(void)
     size_t dtls_handshake_n = DtlsHandshake.cookie_make(dtls_handshake_work, tw, COOKIE_KEY, 4242, NULL, 0, COOKIE_ADDR,
                                                         sizeof(COOKIE_ADDR), cookie, sizeof(cookie));
     size_t n = dtls_handshake_n;
-    TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + PROTOCORE_HMAC_SHA256_LEN, n);
+    TEST_ASSERT_EQUAL_size_t(1 + 8 + 2 + IDEMIP_SHA256_LEN, n);
 
     uint8_t payload[4];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (payload), .val = (uint8_t)(0xEE), .bytes = (sizeof(payload)));

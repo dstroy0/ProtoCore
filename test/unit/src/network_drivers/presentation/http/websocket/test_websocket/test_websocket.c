@@ -1,13 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/hash/sha1/sha1.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/websocket/websocket.h"
 #include "network_drivers/transport/tcp/common/common.h"
+#include "src/sha1.h"
 
 #include "rx_feed.h"
 #include <unity.h>
@@ -16,7 +16,15 @@ static uint8_t inflate_work[16]; // the borrow an entry takes; Inflate never rea
 
 static uint8_t base64_work[16]; // the borrow an entry takes; Base64 never reads it
 
-static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t tw[4096]; // the borrow every namespace call in this suite runs out of
+
+// The SHA-1 digest of a whole message
+static void sha1_of(const uint8_t *msg, size_t len, uint8_t *out)
+{
+    sha1.begin(tw);
+    sha1.take(tw, msg, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha1.finish(tw), .bytes = IDEMIP_SHA1_LEN);
+}
 
 #if PROTOCORE_ENABLE_WS_DEFLATE
 #include "network_drivers/presentation/codec/deflate/deflate/deflate.h"
@@ -105,42 +113,42 @@ void tearDown()
 
 void test_sha1_empty_string()
 {
-    uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, (const uint8_t *)"", 0, digest);
-    const uint8_t expected[PROTOCORE_SHA1_DIGEST_LEN] = {0xDA, 0x39, 0xA3, 0xEE, 0x5E, 0x6B, 0x4B, 0x0D, 0x32, 0x55,
-                                                         0xBF, 0xEF, 0x95, 0x60, 0x18, 0x90, 0xAF, 0xD8, 0x07, 0x09};
-    TEST_ASSERT_EQUAL_MEMORY(expected, digest, PROTOCORE_SHA1_DIGEST_LEN);
+    uint8_t digest[IDEMIP_SHA1_LEN];
+    sha1_of((const uint8_t *)"", 0, digest);
+    const uint8_t expected[IDEMIP_SHA1_LEN] = {0xDA, 0x39, 0xA3, 0xEE, 0x5E, 0x6B, 0x4B, 0x0D, 0x32, 0x55,
+                                               0xBF, 0xEF, 0x95, 0x60, 0x18, 0x90, 0xAF, 0xD8, 0x07, 0x09};
+    TEST_ASSERT_EQUAL_MEMORY(expected, digest, IDEMIP_SHA1_LEN);
 }
 
 void test_sha1_abc()
 {
-    uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, (const uint8_t *)"abc", 3, digest);
-    const uint8_t expected[PROTOCORE_SHA1_DIGEST_LEN] = {0xA9, 0x99, 0x3E, 0x36, 0x47, 0x06, 0x81, 0x6A, 0xBA, 0x3E,
-                                                         0x25, 0x71, 0x78, 0x50, 0xC2, 0x6C, 0x9C, 0xD0, 0xD8, 0x9D};
-    TEST_ASSERT_EQUAL_MEMORY(expected, digest, PROTOCORE_SHA1_DIGEST_LEN);
+    uint8_t digest[IDEMIP_SHA1_LEN];
+    sha1_of((const uint8_t *)"abc", 3, digest);
+    const uint8_t expected[IDEMIP_SHA1_LEN] = {0xA9, 0x99, 0x3E, 0x36, 0x47, 0x06, 0x81, 0x6A, 0xBA, 0x3E,
+                                               0x25, 0x71, 0x78, 0x50, 0xC2, 0x6C, 0x9C, 0xD0, 0xD8, 0x9D};
+    TEST_ASSERT_EQUAL_MEMORY(expected, digest, IDEMIP_SHA1_LEN);
 }
 
 void test_sha1_rfc6455_handshake_key()
 {
 
     const char *input = "dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-    uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, (const uint8_t *)input,
-              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (input), .cap = MMGR_CARCER_MAX), digest);
+    uint8_t digest[IDEMIP_SHA1_LEN];
+    sha1_of((const uint8_t *)input, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (input), .cap = MMGR_CARCER_MAX),
+            digest);
 
-    const uint8_t expected[PROTOCORE_SHA1_DIGEST_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
-                                                         0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
-    TEST_ASSERT_EQUAL_MEMORY(expected, digest, PROTOCORE_SHA1_DIGEST_LEN);
+    const uint8_t expected[IDEMIP_SHA1_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
+                                               0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
+    TEST_ASSERT_EQUAL_MEMORY(expected, digest, IDEMIP_SHA1_LEN);
 }
 
 void test_sha1_different_inputs_different_digests()
 {
-    uint8_t d1[PROTOCORE_SHA1_DIGEST_LEN], d2[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(tw, (const uint8_t *)"abc", 3, d1);
-    Sha1.hash(tw, (const uint8_t *)"abd", 3, d2);
+    uint8_t d1[IDEMIP_SHA1_LEN], d2[IDEMIP_SHA1_LEN];
+    sha1_of((const uint8_t *)"abc", 3, d1);
+    sha1_of((const uint8_t *)"abd", 3, d2);
     TEST_ASSERT_NOT_EQUAL(
-        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d1), .other = (d2), .bytes = (PROTOCORE_SHA1_DIGEST_LEN))));
+        0, ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (d1), .other = (d2), .bytes = (IDEMIP_SHA1_LEN))));
 }
 
 void test_base64_encode_one_byte()
@@ -178,11 +186,11 @@ void test_base64_encode_three_bytes()
 
 void test_base64_encode_ws_accept_key()
 {
-    const uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
-                                                       0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
+    const uint8_t digest[IDEMIP_SHA1_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
+                                             0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
     char out[32] = {0};
     Base64V.encode_args.src = digest;
-    Base64V.encode_args.src_len = PROTOCORE_SHA1_DIGEST_LEN;
+    Base64V.encode_args.src_len = IDEMIP_SHA1_LEN;
     Base64V.encode_args.dst = out;
     Base64.encode(base64_work);
     TEST_ASSERT_EQUAL_STRING("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", out);
@@ -229,16 +237,16 @@ void test_base64_decode_three_bytes()
 
 void test_base64_decode_ws_accept_key()
 {
-    uint8_t dst[PROTOCORE_SHA1_DIGEST_LEN + 4] = {0};
+    uint8_t dst[IDEMIP_SHA1_LEN + 4] = {0};
     Base64V.decode_args.src = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
     Base64V.decode_args.dst = dst;
     Base64V.decode_args.dst_cap = sizeof(dst);
     Base64.decode(base64_work);
     size_t n = Base64V.n;
-    TEST_ASSERT_EQUAL(PROTOCORE_SHA1_DIGEST_LEN, (int)n);
-    const uint8_t expected[PROTOCORE_SHA1_DIGEST_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
-                                                         0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
-    TEST_ASSERT_EQUAL_MEMORY(expected, dst, PROTOCORE_SHA1_DIGEST_LEN);
+    TEST_ASSERT_EQUAL(IDEMIP_SHA1_LEN, (int)n);
+    const uint8_t expected[IDEMIP_SHA1_LEN] = {0xB3, 0x7A, 0x4F, 0x2C, 0xC0, 0x62, 0x4F, 0x16, 0x90, 0xF6,
+                                               0x46, 0x06, 0xCF, 0x38, 0x59, 0x45, 0xB2, 0xBE, 0xC4, 0xEA};
+    TEST_ASSERT_EQUAL_MEMORY(expected, dst, IDEMIP_SHA1_LEN);
 }
 
 void test_base64_round_trip()

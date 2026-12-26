@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SMB2 client wire codec (network_drivers/application/smb/smb2.h).
@@ -27,7 +27,7 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_work[PROTOCORE_CRYPTO_BORROW_MAX];
+static uint8_t g_work[IDEMIP_SHA512_WORK_BYTES];
 
 static uint16_t le16(const uint8_t *p)
 {

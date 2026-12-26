@@ -1,9 +1,9 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-// Data-driven external known-answer tests for the library's shared crypto primitives: HMAC-SHA256,
-// HMAC-SHA512, AEAD_AES_128_GCM (crypto/aead/aes128gcm.h), X25519, Ed25519, HKDF-SHA256, the
-// ChaCha20 block and Poly1305.
+// Data-driven external known-answer tests for the cryptography that ProtoCore calls in idemIP: HMAC-SHA256,
+// HMAC-SHA512, AEAD_AES_128_GCM, X25519, Ed25519, HKDF-SHA256, the ChaCha20 block and Poly1305. They run in the
+// configuration that src/idemip_capabilities.h gives.
 //
 // Each expected value comes from kat_data.inc. tools/gen_crypto_vectors.py writes it from the JSON
 // under test/vectors, which a reader can audit. Those vectors are Project Wycheproof at a pinned
@@ -15,16 +15,15 @@
 // low-order X25519 point and a malleable Ed25519 S. A primitive that sees only correct input passes
 // a round trip, and still accepts all of them.
 
-#include "crypto/aead/aes128gcm/aes128gcm.h"
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/cipher/chacha20/chacha20.h"
-#include "crypto/kdf/hkdf/hkdf.h"
-#include "crypto/mac/ghash/ghash.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
-#include "crypto/mac/hmac_sha512/hmac_sha512.h"
-#include "crypto/mac/poly1305/poly1305.h"
 #include "memoria_operor/memoria_operor.h"
+#include "src/crypto/aead/aes_gcm.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/crypto/cipher/chacha20.h"
+#include "src/crypto/hash/sha512.h"
+#include "src/crypto/kdf/hkdf.h"
+#include "src/crypto/mac/poly1305.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -103,7 +102,7 @@ typedef struct
 #define ROWS(a) (sizeof(a) / sizeof((a)[0]))
 #define MAXB 2048 // the widest field in the tables: an Ed25519 message runs to 1023 octets
 
-static uint8_t g_work[4096] __attribute__((aligned(8)));
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[4096];
 
 void setUp(void)
 {
@@ -127,51 +126,30 @@ static size_t unhex(const char *h, uint8_t *out)
     return n;
 }
 
-// A keyed AES-128-GCM context over one reusable work region. Some backends attach vendor resources
-// to a context. Thus the helper releases the previous context before it builds the next.
-static uint8_t g_gcm_ws[PROTOCORE_AES128GCM_BORROW] __attribute__((aligned(8)));
-static embed_bool g_gcm_live = EMBED_FALSE;
-static uint8_t *gcm(const uint8_t *key)
+// The record of one row. The two directions have the same one.
+static AeadRecord gcm_record(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *in,
+                             size_t len, uint8_t *out)
 {
-    if (g_gcm_live)
-    {
-        Aes128Gcm.key_wipe(g_gcm_ws);
-    }
-    g_gcm_live = EMBED_TRUE;
-    Aes128GcmV.key_args.key = key;
-    Aes128Gcm.key_init(g_gcm_ws);
-    return g_gcm_ws;
+    const AeadRecord record = {
+        .nonce = iv, .nonce_len = IDEMIP_AEAD_NONCE_LEN, .aad = aad, .aad_len = alen, .in = in, .len = len, .out = out};
+    TEST_ASSERT_TRUE(aes_gcm.key(g_work, key, 16u));
+    return record;
 }
 
-// One sealed record through the namespace. Thus the vector rows below read as one call each.
+// One sealed record. Thus the vector rows below read as one call each.
 static void gcm_seal(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *pt,
                      size_t plen, uint8_t *ct_out, uint8_t *tag_out)
 {
-    uint8_t *w = gcm(key);
-    Aes128GcmV.seal_args.nonce = iv;
-    Aes128GcmV.seal_args.aad = aad;
-    Aes128GcmV.seal_args.aad_len = alen;
-    Aes128GcmV.seal_args.pt = pt;
-    Aes128GcmV.seal_args.pt_len = plen;
-    Aes128GcmV.seal_args.ct_out = ct_out;
-    Aes128GcmV.seal_args.tag_out = tag_out;
-    Aes128Gcm.seal(w);
+    const AeadRecord record = gcm_record(key, iv, aad, alen, pt, plen, ct_out);
+    TEST_ASSERT_TRUE(aes_gcm.seal(g_work, &record, tag_out));
 }
 
-// One opened record; the outcome is the return, as the flat call's was.
+// One opened record, with the verdict as the result.
 static embed_bool gcm_open(const uint8_t *key, const uint8_t *iv, const uint8_t *aad, size_t alen, const uint8_t *ct,
                            size_t clen, const uint8_t *tag, uint8_t *out)
 {
-    uint8_t *w = gcm(key);
-    Aes128GcmV.open_args.nonce = iv;
-    Aes128GcmV.open_args.aad = aad;
-    Aes128GcmV.open_args.aad_len = alen;
-    Aes128GcmV.open_args.ct = ct;
-    Aes128GcmV.open_args.ct_len = clen;
-    Aes128GcmV.open_args.tag = tag;
-    Aes128GcmV.open_args.out = out;
-    Aes128Gcm.open(w);
-    return Aes128GcmV.ok;
+    const AeadRecord record = gcm_record(key, iv, aad, alen, ct, clen, out);
+    return aes_gcm.open(g_work, &record, tag);
 }
 
 // ---- HMAC (RFC 4231 / Wycheproof) -----------------------------------------
@@ -189,11 +167,17 @@ static void run_hmac(const KatMac *rows, size_t n, embed_bool is512)
         size_t wlen = unhex(v->tag, want);
         if (is512)
         {
-            HmacSha512.mac(g_work, key, klen, msg, mlen, got);
+            sha512.hmac_begin(g_work, key, klen);
+            sha512.take(g_work, msg, mlen);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got, .src = sha512.hmac_finish(g_work),
+                       .bytes = IDEMIP_SHA512_LEN);
         }
         else
         {
-            HmacSha256.mac(g_work, key, klen, msg, mlen, got);
+            sha256.hmac_begin(g_work, key, klen);
+            sha256.take(g_work, msg, mlen);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = got, .src = sha256.hmac_finish(g_work),
+                       .bytes = IDEMIP_SHA256_LEN);
         }
         size_t cmp = (size_t)v->tag_bits / 8;
         embed_bool match = (wlen == cmp) &&
@@ -290,8 +274,8 @@ void test_aes128gcm_counter_carry(void)
 }
 
 // ---- X25519 ---------------------------------------------------------------
-// Scalar multiplication is a total function. Thus each row has one right answer. That includes the
-// low-order and non-canonical u-coordinates that Wycheproof marks.
+// RFC 7748 sec 6.1: the all-zero value is the outcome of a point of small order, and the call refuses it. Each other
+// row has its one right answer. That includes the non-canonical u-coordinates that Wycheproof marks.
 void test_x25519(void)
 {
     for (size_t i = 0; i < ROWS(KAT_X25519); i++)
@@ -301,11 +285,13 @@ void test_x25519(void)
         unhex(v->pub, pub);
         unhex(v->priv, priv);
         TEST_ASSERT_EQUAL_UINT_MESSAGE(32u, (unsigned)unhex(v->shared, want), v->shared);
-        Curve25519V.x25519_args.scalar = priv;
-        Curve25519V.x25519_args.point = pub;
-        Curve25519V.x25519_args.out = got;
-        Curve25519.x25519(g_work);
-        TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 32, v->shared);
+        const embed_bool some =
+            (embed_bool)(EMBED_CALL(memor.run, MemoriaCfg, .src = want, .bytes = 32u, .val = 0u) != 32u);
+        TEST_ASSERT_EQUAL_MESSAGE(some, x25519.shared(g_work, priv, pub, got), v->shared);
+        if (some)
+        {
+            TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 32, v->shared);
+        }
     }
 }
 
@@ -317,12 +303,12 @@ void test_ed25519_verify(void)
     for (size_t i = 0; i < ROWS(KAT_ED25519); i++)
     {
         const KatEd25519 *v = &KAT_ED25519[i];
-        uint8_t pub[32], msg[MAXB], sig[64];
+        uint8_t pub[32], msg[MAXB], sig[MAXB];
         unhex(v->pub, pub);
         size_t mlen = unhex(v->msg, msg);
         size_t slen = unhex(v->sig, sig);
-        embed_bool ed25519_ok = Ed25519.verify(g_work, pub, msg, mlen, sig);
-        embed_bool ok = (slen == PROTOCORE_ED25519_SIG_LEN) && ed25519_ok;
+        embed_bool ed25519_ok = ed25519.verify(g_work, pub, msg, mlen, sig);
+        embed_bool ok = (slen == IDEMIP_ED25519_SIG_LEN) && ed25519_ok;
         TEST_ASSERT_EQUAL_MESSAGE(v->valid ? EMBED_TRUE : EMBED_FALSE, ok, v->sig);
     }
 }
@@ -339,9 +325,9 @@ void test_ed25519_sign(void)
         unhex(v->pub, want_pub);
         unhex(v->sig, want_sig);
         size_t mlen = unhex(v->msg, msg);
-        Ed25519.pubkey(g_work, seed, got_pub);
+        ed25519.public_key(g_work, seed, got_pub);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want_pub, got_pub, 32, v->pub);
-        Ed25519.sign(g_work, seed, msg, mlen, got_sig);
+        ed25519.sign(g_work, seed, msg, mlen, got_sig);
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want_sig, got_sig, 64, v->sig);
     }
 }
@@ -357,7 +343,7 @@ void test_hkdf_extract(void)
         size_t slen = unhex(v->salt, salt);
         size_t ilen = unhex(v->ikm, ikm);
         unhex(v->prk, want);
-        Hkdf.extract(g_work, slen ? salt : NULL, slen, ikm, ilen, got);
+        TEST_ASSERT_TRUE(hkdf.extract(g_work, IDEMIP_SHA256_LEN, slen ? salt : NULL, slen, ikm, ilen, got));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 32, v->prk);
     }
 }
@@ -374,7 +360,7 @@ void test_hkdf_expand(void)
         size_t ilen = unhex(v->info, info);
         size_t wlen = unhex(v->okm, want);
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(v->l, (uint32_t)wlen, v->okm);
-        Hkdf.expand(g_work, prk, ilen ? info : NULL, ilen, got, wlen);
+        TEST_ASSERT_TRUE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, ilen ? info : NULL, ilen, got, wlen));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, wlen, v->okm);
     }
 }
@@ -388,15 +374,12 @@ void test_hkdf_expand_length_bound(void)
     unhex(KAT_HKDF[0].prk, prk);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
-    Hkdf.expand(g_work, prk, NULL, 0, out, (size_t)255 * 32);
+    TEST_ASSERT_TRUE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32));
     TEST_ASSERT_NOT_EQUAL(0xAA, out[0]);
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (out), .val = (uint8_t)(0xAA), .bytes = (sizeof(out)));
-    Hkdf.expand(g_work, prk, NULL, 0, out, (size_t)255 * 32 + 1);
-    for (size_t i = 0; i < (size_t)255 * 32 + 1; i++)
-    {
-        TEST_ASSERT_EQUAL_HEX8(0x00, out[i]);
-    }
+    TEST_ASSERT_FALSE(hkdf.expand(g_work, IDEMIP_SHA256_LEN, prk, NULL, 0, out, (size_t)255 * 32 + 1));
+    TEST_ASSERT_EACH_EQUAL_HEX8(0xAA, out, sizeof(out));
 }
 
 // ---- ChaCha20 (RFC 8439 sec 2.4.2) and Poly1305 (sec 2.5.2) ---------------
@@ -409,7 +392,9 @@ void test_chacha20_block(void)
         unhex(v->key, key);
         unhex(v->nonce, nonce);
         unhex(v->keystream, want);
-        Chacha20.block_ietf(g_work, key, v->counter, nonce, got);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = got, .val = 0, .bytes = sizeof(got));
+        TEST_ASSERT_TRUE(chacha20.key(g_work, key, nonce, sizeof(nonce)));
+        TEST_ASSERT_TRUE(chacha20.crypt(g_work, v->counter, got, got, sizeof(got)));
         TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 64, v->keystream);
     }
 }
@@ -419,139 +404,14 @@ void test_poly1305(void)
     for (size_t i = 0; i < ROWS(KAT_POLY1305); i++)
     {
         const KatPoly *v = &KAT_POLY1305[i];
-        uint8_t key[32], msg[MAXB], want[16], got[16];
+        uint8_t key[32], msg[MAXB], want[16];
         unhex(v->key, key);
         size_t mlen = unhex(v->msg, msg);
         unhex(v->tag, want);
-        Poly1305.mac(g_work, key, msg, mlen, got);
-        TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, got, 16, v->tag);
+        poly1305.begin(g_work, key);
+        poly1305.take(g_work, msg, mlen);
+        TEST_ASSERT_EQUAL_HEX8_ARRAY_MESSAGE(want, poly1305.finish(g_work), 16, v->tag);
     }
-}
-
-// RFC 8439 A.3 test vector #1: a zero key over 64 zero octets gives a zero tag. 64 octets are four whole blocks. Thus
-// the message has no short final block.
-void test_poly1305_whole_blocks(void)
-{
-    static const uint8_t key[32] = {0};
-    static const uint8_t msg[64] = {0};
-    static const uint8_t want[16] = {0};
-    uint8_t got[16] = {0xFFu};
-    embed_bool ok = Poly1305.mac(g_work, key, msg, sizeof(msg), got);
-    TEST_ASSERT_TRUE(ok);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(want, got, sizeof(want));
-}
-
-// A null key or a null tag is a refusal, and no MAC.
-void test_poly1305_in_parts_gives_the_tag_of_the_whole(void)
-{
-    static uint8_t s_msg[75];
-    static uint8_t s_poly[PROTOCORE_POLY1305_BORROW] __attribute__((aligned(8)));
-    uint8_t key[PROTOCORE_POLY1305_KEY_LEN];
-    uint8_t whole[PROTOCORE_POLY1305_TAG_LEN];
-    uint8_t parts[PROTOCORE_POLY1305_TAG_LEN];
-    for (size_t n = 0u; n < sizeof(s_msg); n++)
-    {
-        s_msg[n] = (uint8_t)(n * 37u + 5u);
-    }
-    for (size_t n = 0u; n < sizeof(key); n++)
-    {
-        key[n] = (uint8_t)(n * 11u + 1u);
-    }
-    for (size_t len = 0u; len <= sizeof(s_msg); len++)
-    {
-        TEST_ASSERT_TRUE(Poly1305.mac(s_poly, key, s_msg, len, whole));
-        for (size_t step = 1u; step <= 33u; step++)
-        {
-            Poly1305.begin(s_poly, key);
-            for (size_t at = 0u; at < len; at += step)
-            {
-                Poly1305.take(s_poly, s_msg + at, len - at < step ? len - at : step);
-            }
-            Poly1305.finish(s_poly, key, parts);
-            TEST_ASSERT_EQUAL_MEMORY(whole, parts, sizeof(whole));
-        }
-    }
-}
-
-void test_poly1305_refuses_a_null_key_or_tag(void)
-{
-    static const uint8_t key[32] = {0};
-    static const uint8_t msg[16] = {0};
-    uint8_t got[16];
-    TEST_ASSERT_FALSE(Poly1305.mac(g_work, NULL, msg, sizeof(msg), got));
-    TEST_ASSERT_FALSE(Poly1305.mac(g_work, key, msg, sizeof(msg), NULL));
-}
-
-// HMAC-SHA256 with a null output is a refusal, in the streaming form and in the one-shot form.
-void test_hmac_sha256_refuses_a_null_output(void)
-{
-    static const uint8_t key[16] = {0};
-    static const uint8_t msg[16] = {0};
-    TEST_ASSERT_FALSE(HmacSha256.final(g_work, NULL));
-    TEST_ASSERT_FALSE(HmacSha256.mac(g_work, key, sizeof(key), msg, sizeof(msg), NULL));
-}
-
-// Each GHASH entry with a null operand reports a failure, and does not run.
-void test_ghash_refuses_a_null_operand(void)
-{
-    GhashV.key_args.h = NULL;
-    Ghash.key_init(g_work);
-    TEST_ASSERT_FALSE(GhashV.ok);
-    GhashV.mul_args.acc = NULL;
-    Ghash.mul(g_work);
-    TEST_ASSERT_FALSE(GhashV.ok);
-    GhashV.update_args.acc = NULL;
-    Ghash.update(g_work);
-    TEST_ASSERT_FALSE(GhashV.ok);
-}
-
-// A wiped AEAD context keeps no key material. Each arm of blk_free wipes the round-key schedule and the GHASH subkey.
-// A TLS connection keeps its keys in persistent storage, and the next connection uses that storage again.
-void test_a_wiped_gcm_context_keeps_no_key_material(void)
-{
-    static const uint8_t KEY[16] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
-                                    0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f};
-    static const uint8_t IV[12] = {0};
-    static const uint8_t PT[16] = {0};
-    uint8_t ct[16];
-    uint8_t tag[16];
-
-    // Key it and seal once. Thus the schedule and H are really built and not left zero.
-    (void)gcm(KEY);
-    Aes128GcmV.seal_args.nonce = IV;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = PT;
-    Aes128GcmV.seal_args.pt_len = sizeof(PT);
-    Aes128GcmV.seal_args.ct_out = ct;
-    Aes128GcmV.seal_args.tag_out = tag;
-    Aes128Gcm.seal(g_gcm_ws);
-    TEST_ASSERT_TRUE(Aes128GcmV.ok);
-
-    Aes128Gcm.key_wipe(g_gcm_ws);
-
-    // The key the caller handed in appears nowhere in the context, in any 16-byte alignment.
-    for (size_t i = 0; i + sizeof(KEY) <= PROTOCORE_AES128GCM_BORROW; i++)
-    {
-        TEST_ASSERT_FALSE_MESSAGE(((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (&g_gcm_ws[i]), .other = (KEY),
-                                                   .bytes = (sizeof(KEY)))) == 0,
-                                  "the raw key is still resident after a wipe");
-    }
-
-    // The wipe removes the schedule. Thus a seal on the wiped context does not give the record again.
-    uint8_t ct2[16];
-    uint8_t tag2[16];
-    Aes128GcmV.seal_args.nonce = IV;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = PT;
-    Aes128GcmV.seal_args.pt_len = sizeof(PT);
-    Aes128GcmV.seal_args.ct_out = ct2;
-    Aes128GcmV.seal_args.tag_out = tag2;
-    Aes128Gcm.seal(g_gcm_ws);
-    TEST_ASSERT_FALSE_MESSAGE(
-        ((int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = (tag), .other = (tag2), .bytes = (sizeof(tag)))) == 0,
-        "the wiped context still authenticates under the old key");
 }
 
 // The tables are the point of this suite. With an empty table, each case above passes and asserts

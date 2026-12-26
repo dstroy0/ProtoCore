@@ -1,10 +1,6 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-#include "crypto/aead/aes128gcm/aes128gcm.h" // Aes128Gcm: the per-epoch AEAD context this suite compares
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
@@ -12,6 +8,10 @@
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "server/clock/clock.h"
+#include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -28,25 +28,30 @@ static uint8_t tw_h1[4096];
 static uint8_t tw_t[4096];
 static uint8_t tw_tr[4096];
 
+// The outcome of the last call of the AEAD.
+static embed_bool g_aead_ok;
+
 static void assert_ctx_match(uint8_t *a, uint8_t *b)
 {
     uint8_t n12[12] = {0}, zpt[16] = {0}, c1[16], t1[16], c2[16], t2[16];
-    Aes128GcmV.seal_args.nonce = n12;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = zpt;
-    Aes128GcmV.seal_args.pt_len = sizeof zpt;
-    Aes128GcmV.seal_args.ct_out = c1;
-    Aes128GcmV.seal_args.tag_out = t1;
-    Aes128Gcm.seal(a);
-    Aes128GcmV.seal_args.nonce = n12;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = zpt;
-    Aes128GcmV.seal_args.pt_len = sizeof zpt;
-    Aes128GcmV.seal_args.ct_out = c2;
-    Aes128GcmV.seal_args.tag_out = t2;
-    Aes128Gcm.seal(b);
+    g_aead_ok = aes_gcm.seal(a,
+                             &(AeadRecord){.nonce = n12,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0,
+                                           .in = zpt,
+                                           .len = sizeof zpt,
+                                           .out = c1},
+                             t1);
+    g_aead_ok = aes_gcm.seal(b,
+                             &(AeadRecord){.nonce = n12,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0,
+                                           .in = zpt,
+                                           .len = sizeof zpt,
+                                           .out = c2},
+                             t2);
     TEST_ASSERT_EQUAL_MEMORY(c1, c2, sizeof c1);
     TEST_ASSERT_EQUAL_MEMORY(t1, t2, sizeof t1);
 }
@@ -377,7 +382,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
     uint8_t sh[512];
     size_t sh_len = frag_to_tls(pt.fragment, pt.frag_len, sh);
     TEST_ASSERT_TRUE(sh_len > 0);
-    Sha256.update(tr, sh, sh_len);
+    sha256.take(tr, sh, sh_len);
 
     uint8_t server_pub[32];
     TEST_ASSERT_TRUE(sh_keyshare(sh, sh_len, server_pub));
@@ -390,13 +395,10 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
     }
 
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
     uint8_t h[32];
-    Sha256.final(tr, h);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     static uint8_t ks_store_392[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.ks = &cks;
@@ -436,7 +438,8 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
         {
             TEST_ASSERT_TRUE(have_cert);
             uint8_t h_ch_cert[32];
-            Sha256.final(tr, h_ch_cert);
+            EMBED_CALL(proxim.read, ProximusCfg, .dst = h_ch_cert, .at = sha256.finish(tr),
+                       .size = (size_t)IDEMIP_SHA256_LEN);
             uint8_t content[160];
             Tls13MsgV.cert_verify_content_args.out = content;
             Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
@@ -447,13 +450,14 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
             size_t clen = Tls13MsgV.n;
             TEST_ASSERT_TRUE(clen > 0);
             const uint8_t *sig = msg + 4 + 2 + 2;
-            embed_bool ed25519_ok = Ed25519.verify(tw, cert_pub, content, clen, sig);
+            embed_bool ed25519_ok = ed25519.verify(tw, cert_pub, content, clen, sig);
             TEST_ASSERT_TRUE(ed25519_ok);
         }
         if (msg[0] == 20)
         {
             uint8_t hcv[32];
-            Sha256.final(tr, hcv);
+            EMBED_CALL(proxim.read, ProximusCfg, .dst = hcv, .at = sha256.finish(tr),
+                       .size = (size_t)IDEMIP_SHA256_LEN);
             uint8_t expect[32];
             Tls13KsV.bind.ks = &cks;
             Tls13KsV.finished_args.base_secret = cks.s + TLS13_KS_SERVER_HS;
@@ -469,7 +473,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
             TEST_ASSERT_EQUAL(expect_rpk, ee_has_rpk(msg, mlen));
         }
 
-        Sha256.update(tr, msg, mlen);
+        sha256.take(tr, msg, mlen);
 
         if (msg[0] == 11)
         {
@@ -492,7 +496,7 @@ static void complete_handshake_from_flight(DtlsConn *conn, uint8_t *tr, uint16_t
     TEST_ASSERT_TRUE(seen_fin);
 
     uint8_t h_sfin[32];
-    Sha256.final(tr, h_sfin);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = h_sfin;
     Tls13Ks.master(NULL);
@@ -603,11 +607,9 @@ static void server_cfg(DtlsServerConfig *cfg, const uint8_t server_ed_pub[32])
 void test_full_handshake(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
@@ -622,8 +624,8 @@ void test_full_handshake(void)
 
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
-    Sha256.update(tr, ch, ch_len);
+    sha256.begin(tr);
+    sha256.take(tr, ch, ch_len);
 
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
@@ -650,11 +652,9 @@ void test_full_handshake(void)
 void test_full_handshake_rpk(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
@@ -670,8 +670,8 @@ void test_full_handshake_rpk(void)
 
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
-    Sha256.update(tr, ch, ch_len);
+    sha256.begin(tr);
+    sha256.take(tr, ch, ch_len);
 
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
@@ -698,11 +698,9 @@ void test_full_handshake_rpk(void)
 void test_cid_handshake(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
@@ -718,8 +716,8 @@ void test_cid_handshake(void)
                                           EMBED_FALSE, TLS_GROUP_X25519, TLS_SIG_ED25519);
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
-    Sha256.update(tr, ch, ch_len);
+    sha256.begin(tr);
+    sha256.take(tr, ch, ch_len);
 
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
@@ -754,11 +752,9 @@ void test_cid_handshake(void)
 void test_hrr_group_renegotiation(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
@@ -810,13 +806,13 @@ void test_hrr_group_renegotiation(void)
     uint8_t ch1_hash[32];
     uint8_t *h1;
     h1 = tw_h1;
-    Sha256.init(h1);
-    Sha256.update(h1, ch1, ch1_len);
-    Sha256.final(h1, ch1_hash);
+    sha256.begin(h1);
+    sha256.take(h1, ch1, ch1_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch1_hash, .at = sha256.finish(h1), .size = (size_t)IDEMIP_SHA256_LEN);
 
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
+    sha256.begin(tr);
     uint8_t mh[36];
     Tls13MsgV.build_message_hash_args.out = mh;
     Tls13MsgV.build_message_hash_args.cap = sizeof(mh);
@@ -824,13 +820,13 @@ void test_hrr_group_renegotiation(void)
     Tls13Msg.build_message_hash(tls13_msg_work);
     size_t mhl = Tls13MsgV.n;
     TEST_ASSERT_TRUE(mhl > 0);
-    Sha256.update(tr, mh, mhl);
-    Sha256.update(tr, hrr, hrr_len);
+    sha256.take(tr, mh, mhl);
+    sha256.take(tr, hrr, hrr_len);
 
     uint8_t ch2[320];
     size_t ch2_len = build_client_hello_ex(ch2, client_pub, EMBED_TRUE, cookie, cookie_len, NULL, 0, EMBED_FALSE,
                                            TLS_GROUP_X25519, TLS_SIG_ED25519);
-    Sha256.update(tr, ch2, ch2_len);
+    sha256.take(tr, ch2, ch2_len);
 
     uint8_t f2[380];
     dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch2[0], 1, (uint32_t)(ch2_len - 4), 0, ch2 + 4,
@@ -857,11 +853,9 @@ void test_hrr_group_renegotiation(void)
 void test_hrr_retry_without_cookie_rejected(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
@@ -918,11 +912,9 @@ void test_hrr_retry_without_cookie_rejected(void)
 void test_reject_no_tls13(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -964,9 +956,7 @@ void test_reject_no_tls13(void)
 static int drive_server_flight(DtlsConn *conn, DtlsServerConfig *cfg, uint8_t **tr, uint8_t *flight, size_t flight_cap)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     DtlsServerV.init_args.c = conn;
     DtlsServerV.init_args.cfg = cfg;
     DtlsServerV.init_args.peer_addr = NULL;
@@ -976,8 +966,8 @@ static int drive_server_flight(DtlsConn *conn, DtlsServerConfig *cfg, uint8_t **
     size_t ch_len = build_client_hello(ch, client_pub);
     *tr = tw_tr; // NOT tw: that is the shared work borrow every other call here is handed, and
                  // the next one to take it would overwrite the running transcript
-    Sha256.init(*tr);
-    Sha256.update(*tr, ch, ch_len);
+    sha256.begin(*tr);
+    sha256.take(*tr, ch, ch_len);
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
                                                        (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
@@ -998,7 +988,7 @@ static int drive_server_flight(DtlsConn *conn, DtlsServerConfig *cfg, uint8_t **
 void test_pto_retransmit_and_recovery(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t *tr;
@@ -1054,7 +1044,7 @@ void test_pto_retransmit_and_recovery(void)
 void test_pto_backoff_and_giveup(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t *tr;
@@ -1098,11 +1088,9 @@ void test_pto_backoff_and_giveup(void)
 void test_pto_ack_cancels_retransmit(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t *tr;
@@ -1125,16 +1113,13 @@ void test_pto_ack_cancels_retransmit(void)
     size_t ch_len = build_client_hello(ch, client_pub);
     uint8_t *t;
     t = tw_t;
-    Sha256.init(t);
-    Sha256.update(t, ch, ch_len);
-    Sha256.update(t, sh, sh_len);
+    sha256.begin(t);
+    sha256.take(t, ch, ch_len);
+    sha256.take(t, sh, sh_len);
     uint8_t h[32];
-    Sha256.final(t, h);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
     static uint8_t ks_store_929[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &DTLS13_KDF;
@@ -1203,9 +1188,7 @@ typedef struct
 static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientSession *st)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     DtlsServerV.init_args.c = conn;
     DtlsServerV.init_args.cfg = cfg;
     DtlsServerV.init_args.peer_addr = NULL;
@@ -1216,8 +1199,8 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     size_t ch_len = build_client_hello(ch, client_pub);
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
-    Sha256.update(tr, ch, ch_len);
+    sha256.begin(tr);
+    sha256.take(tr, ch, ch_len);
 
     uint8_t rec[320];
     size_t rl = plain_hs_record(rec, sizeof(rec), ch, ch_len, 0, 0);
@@ -1251,7 +1234,7 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     {
         return EMBED_FALSE;
     }
-    Sha256.update(tr, sh, sh_len);
+    sha256.take(tr, sh, sh_len);
     uint8_t server_pub[32];
     if (!sh_keyshare(sh, sh_len, server_pub))
     {
@@ -1259,12 +1242,9 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
     }
 
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     uint8_t h[32];
-    Sha256.final(tr, h);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     static uint8_t ks_store_1033[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.ks = &st->cks;
@@ -1304,11 +1284,11 @@ static embed_bool run_to_finished(DtlsConn *conn, DtlsServerConfig *cfg, ClientS
         {
             return EMBED_FALSE;
         }
-        Sha256.update(tr, msg, mlen);
+        sha256.take(tr, msg, mlen);
     }
 
     uint8_t h_sfin[32];
-    Sha256.final(tr, h_sfin);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &st->cks;
     Tls13KsV.step.ch_sfin_hash = h_sfin;
     Tls13Ks.master(NULL);
@@ -1412,7 +1392,7 @@ static int feed_epoch2_ack(DtlsConn *conn, ClientSession *st, uint64_t seq, cons
 void test_ciphertext_truncated_header_stops_walk(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t out[64];
@@ -1455,7 +1435,7 @@ void test_ciphertext_truncated_header_stops_walk(void)
 void test_ciphertext_before_keys_is_discarded(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t out[64];
@@ -1498,11 +1478,9 @@ void test_ciphertext_before_keys_is_discarded(void)
 void test_plaintext_non_handshake_record_ignored(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -1546,7 +1524,7 @@ void test_plaintext_non_handshake_record_ignored(void)
 void test_truncated_handshake_fragment_ignored(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -1577,11 +1555,9 @@ void test_truncated_handshake_fragment_ignored(void)
 void test_fragment_for_other_msg_seq_ignored(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -1621,7 +1597,7 @@ void test_fragment_for_other_msg_seq_ignored(void)
 void test_oversize_handshake_message_rejected(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -1658,7 +1634,7 @@ void test_oversize_handshake_message_rejected(void)
 void test_unexpected_message_in_start_rejected(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -1692,11 +1668,9 @@ void test_unexpected_message_in_start_rejected(void)
 void test_client_hello_missing_algorithms_rejected(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t rec[320];
@@ -1748,11 +1722,9 @@ void test_client_hello_missing_algorithms_rejected(void)
 void test_oversize_certificate_is_internal_error(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     static uint8_t big_cert[PROTOCORE_DTLS_CONN_MSG_CAP + 200];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (big_cert), .val = (uint8_t)(0xAB), .bytes = (sizeof(big_cert)));
 
@@ -1787,11 +1759,9 @@ void test_oversize_certificate_is_internal_error(void)
 void test_flight_out_cap_too_small_is_internal_error(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t rec[320];
@@ -1842,7 +1812,7 @@ void test_flight_out_cap_too_small_is_internal_error(void)
 void test_retransmit_out_cap_too_small(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t *tr;
@@ -1861,11 +1831,9 @@ void test_retransmit_out_cap_too_small(void)
 void test_timer_idle_when_done_or_failed(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t out[256];
@@ -1920,7 +1888,7 @@ void test_timer_idle_when_done_or_failed(void)
 void test_client_finished_error_paths(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t out[256];
@@ -1968,7 +1936,7 @@ void test_client_finished_error_paths(void)
 void test_ack_malformed_and_partial_keep_timer(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2001,7 +1969,7 @@ void test_ack_malformed_and_partial_keep_timer(void)
 void test_ack_replay_and_late_ack_ignored(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2057,7 +2025,7 @@ void test_ack_replay_and_late_ack_ignored(void)
 void test_completion_ack_deferred_when_out_full(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2089,7 +2057,7 @@ void test_completion_ack_deferred_when_out_full(void)
 void test_forged_record_does_not_end_the_association(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
 
@@ -2144,7 +2112,7 @@ void test_forged_record_does_not_end_the_association(void)
 void test_app_records_before_and_after_established(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     const uint8_t payload[5] = {'h', 'e', 'l', 'l', 'o'};
@@ -2270,11 +2238,9 @@ void test_app_records_before_and_after_established(void)
 void test_conn_id_edge_cases(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     uint8_t rec[320];
@@ -2344,11 +2310,9 @@ void test_conn_id_edge_cases(void)
 static embed_bool hrr_roundtrip_accepted(const uint8_t *addr, size_t addr_len)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -2415,7 +2379,7 @@ static embed_bool hrr_roundtrip_accepted(const uint8_t *addr, size_t addr_len)
 void test_flight_fragments_to_the_pmtu(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     cfg.pmtu = 96;
@@ -2445,11 +2409,9 @@ void test_cookie_is_worthless_to_another_peer(void)
     static const uint8_t OTHER_ADDR[] = {10, 0, 0, 9, 0x30, 0x39};
 
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
 
@@ -2542,11 +2504,9 @@ void test_peer_addr_zero_length_and_clamped(void)
 void test_hrr_retry_without_keyshare_rejected(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -2587,11 +2547,9 @@ void test_hrr_retry_without_keyshare_rejected(void)
 void test_hrr_retry_with_corrupt_cookie_rejected(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     DtlsServerV.init_args.c = &g_dtls;
@@ -2649,7 +2607,7 @@ void test_hrr_retry_with_corrupt_cookie_rejected(void)
 void test_non_finished_message_after_done_rejected(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2675,7 +2633,7 @@ void test_non_finished_message_after_done_rejected(void)
 void test_epoch2_other_content_type_ignored(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2714,7 +2672,7 @@ void test_epoch2_other_content_type_ignored(void)
 void test_timer_stopped_by_done_state(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2743,7 +2701,7 @@ void test_timer_stopped_by_done_state(void)
 void test_established_requires_app_keys(void)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
     ClientSession st;
@@ -2780,11 +2738,9 @@ void test_established_requires_app_keys(void)
 void test_local_cid_requires_nonempty_id(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);
 
@@ -2828,7 +2784,7 @@ void test_local_cid_requires_nonempty_id(void)
 static void low_order_share_is_refused(const uint8_t client_pub[32], const char *what)
 {
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     server_cfg(&cfg, server_ed_pub);

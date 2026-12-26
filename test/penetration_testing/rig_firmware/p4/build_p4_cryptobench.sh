@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the P4 crypto microbench (the ESP32-P4 twin of pio's rig_s3_cryptobench) via arduino-cli, then print
 # the esptool flash command. The bench source is the SHARED ../src/main_cryptobench.cpp. This script stages it
-# and the RSA host-key fixture into the P4CryptoBench sketch dir so the one bench builds under both toolchains.
+# into the P4CryptoBench sketch dir. Thus the one bench builds under both toolchains.
 #
 #   REPO=/path/to/ProtoCore ./build_p4_cryptobench.sh
 #
@@ -23,22 +23,20 @@ mkdir -p "$LIB/src"
 rsync -a --delete --exclude .git --exclude .pio "$REPO/src/" "$LIB/src/"
 cp "$REPO/library.properties" "$LIB/" 2>/dev/null || true
 
-echo ">> staging sketch (shared main_cryptobench.cpp + RSA fixture, resolved via the sketch dir)"
+echo ">> staging sketch (shared main_cryptobench.cpp)"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/P4CryptoBench"
 cp "$HERE/P4CryptoBench/P4CryptoBench.ino" "$STAGE/P4CryptoBench/"
-cp "$HERE/P4CryptoBench/build_opt.h" "$STAGE/P4CryptoBench/"
-# Optional PROTOCORE_CRYPTO_OPT_LEVEL sweep (arg 1: 0 = inherit -Os, 2 = -O2, 3 = -O3) - appended to the staged
-# build_opt.h so the whole src/crypto tree builds at that level for an apples-to-apples per-variant bench.
+# Optional PROTOCORE_CRYPTO_OPT_LEVEL sweep (arg 1: 0 = inherit -Os, 2 = -O2, 3 = -O3) - the staged build_opt.h
+# holds it. Thus src/crypto builds at that level.
 if [ -n "${1:-}" ]; then
     echo "-DPROTOCORE_CRYPTO_OPT_LEVEL=$1" >>"$STAGE/P4CryptoBench/build_opt.h"
 fi
-cp "$REPO/penetration_testing/rig_firmware/src/main_cryptobench.cpp" "$STAGE/P4CryptoBench/"
-cp "$REPO/test/fixtures/ssh_test_host_key/ssh_test_host_key.h" "$STAGE/P4CryptoBench/"
+cp "$REPO/test/penetration_testing/rig_firmware/src/main_cryptobench.cpp" "$STAGE/P4CryptoBench/"
 cd "$STAGE/P4CryptoBench"
 
 echo ">> compiling for $FQBN"
-# --library: the bench's first library include is crypto/... (not a top-level header like protocore.h). Thus
+# --library: the bench's first library include is src/... (not a top-level header like protocore.h). Thus
 # arduino-cli's dependency finder never attaches the library on its own - force it onto the include path.
 arduino-cli compile --fqbn "$FQBN" --library "$LIB" --build-property "compiler.cpp.extra_flags=-I$REPO/test/performance_benching/common" --build-path "$STAGE/build" .
 

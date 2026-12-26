@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -12,12 +12,9 @@
 
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/hash/sha384/sha384.h"
-#include "crypto/kdf/hkdf/hkdf.h"
-#include "crypto/kdf/hkdf_sha384/hkdf_sha384.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
-#include "crypto/mac/hmac_sha384/hmac_sha384.h"
+#include "src/crypto/hash/sha512.h" // sha512: SHA-384 and HMAC-SHA-384
+#include "src/crypto/kdf/hkdf.h"    // hkdf: Extract, Expand and Expand-Label
+#include "src/sha256.h"             // sha256: SHA-256 and HMAC-SHA-256
 
 EMBED_BEGIN_DECLS
 
@@ -31,9 +28,8 @@ const Tls13Kdf DTLS13_KDF = {"dtls13"};
  * @var Tls13KsInternal::ns  the handle a caller sets a call's members on
  */
 
-// The four places of the suite hash: the two HKDF forms, the empty-transcript digest, and the Finished
-// MAC. Every step below runs through these. Thus each primitive selects the hash one time, and the
-// shape of the schedule does not branch on it.
+// The places of the suite hash: the digest of HKDF, the empty-transcript digest, the Finished MAC and the
+// transcript. The steps below run through these. Thus the shape of the schedule has no branch on the hash.
 
 // Hash.length for the bound suite (RFC 8446 sec 7.1).
 static size_t hash_len(embed_bool is384)
@@ -41,41 +37,35 @@ static size_t hash_len(embed_bool is384)
     return is384 ? (size_t)TLS13_SECRET_SHA384 : (size_t)TLS13_SECRET_SHA256;
 }
 
-// HKDF-Expand-Label(secret, label, "", out_len) under kdf's prefix and the bound hash.
+// HKDF-Expand-Label(secret, label, context, out_len) under the prefix of kdf and the bound hash. A term of the operands
+// that is out of its range gives zeros, and thus no peer has the key.
+static void expand_context(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const uint8_t *secret,
+                           const char *label, const uint8_t *context, size_t context_length, uint8_t *out,
+                           size_t out_len)
+{
+    const HkdfLabel terms = {.secret = secret,
+                             .prefix = kdf->label_prefix,
+                             .label = label,
+                             .context = context,
+                             .context_len = context_length};
+    if (!hkdf.expand_label(work, hash_len(is384), &terms, out, out_len))
+    {
+        mmgr_buf_zero(out, out_len);
+    }
+}
+
+// HKDF-Expand-Label with an empty context.
 static void expand(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const uint8_t *secret, const char *label,
                    uint8_t *out, size_t out_len)
 {
-    if (is384)
-    {
-        HkdfSha384V.expand_label_args.secret = secret;
-        HkdfSha384V.expand_label_args.label = label;
-        HkdfSha384V.expand_label_args.out = out;
-        HkdfSha384V.expand_label_args.out_len = out_len;
-        HkdfSha384V.expand_label_args.label_prefix = kdf->label_prefix;
-        HkdfSha384.expand_label(work);
-        return;
-    }
-    Hkdf.expand_label(work, secret, label, out, out_len, kdf->label_prefix);
+    expand_context(kdf, is384, work, secret, label, NULL, 0u, out, out_len);
 }
 
 // HKDF-Expand-Label(secret, label, context, L) for a context of any length, L bytes out.
 static void derive_context(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const uint8_t *secret,
                            const char *label, const uint8_t *context, size_t context_length, uint8_t *out)
 {
-    const size_t len = hash_len(is384);
-    if (is384)
-    {
-        HkdfSha384V.expand_label_ctx_args.secret = secret;
-        HkdfSha384V.expand_label_ctx_args.label = label;
-        HkdfSha384V.expand_label_ctx_args.context = context;
-        HkdfSha384V.expand_label_ctx_args.context_len = context_length;
-        HkdfSha384V.expand_label_ctx_args.out = out;
-        HkdfSha384V.expand_label_ctx_args.out_len = len;
-        HkdfSha384V.expand_label_ctx_args.label_prefix = kdf->label_prefix;
-        HkdfSha384.expand_label_ctx(work);
-        return;
-    }
-    Hkdf.expand_label_ctx(work, secret, label, context, context_length, out, len, kdf->label_prefix);
+    expand_context(kdf, is384, work, secret, label, context, context_length, out, hash_len(is384));
 }
 
 // Derive-Secret(secret, label, Messages) = HKDF-Expand-Label(secret, label, Hash(Messages), L).
@@ -85,21 +75,11 @@ static void derive(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work, const u
     derive_context(kdf, is384, work, secret, label, transcript_hash, hash_len(is384), out);
 }
 
-// HKDF-Extract(salt, ikm) under the bound hash.
+// HKDF-Extract(salt, ikm) under the bound hash. The two digests are the ones that HKDF has, thus it has no refusal.
 static void extract(embed_bool is384, uint8_t *work, const uint8_t *salt, size_t salt_len, const uint8_t *ikm,
                     size_t ikm_len, uint8_t *prk)
 {
-    if (is384)
-    {
-        HkdfSha384V.extract_args.salt = salt;
-        HkdfSha384V.extract_args.salt_len = salt_len;
-        HkdfSha384V.extract_args.ikm = ikm;
-        HkdfSha384V.extract_args.ikm_len = ikm_len;
-        HkdfSha384V.extract_args.prk = prk;
-        HkdfSha384.extract(work);
-        return;
-    }
-    Hkdf.extract(work, salt, salt_len, ikm, ikm_len, prk);
+    (void)hkdf.extract(work, hash_len(is384), salt, salt_len, ikm, ikm_len, prk);
 }
 
 // Transcript-Hash("") under the bound hash, the context the "derived" steps take.
@@ -107,10 +87,13 @@ static void empty_hash(embed_bool is384, uint8_t *work, uint8_t *out)
 {
     if (is384)
     {
-        Sha384.hash(work, NULL, 0, out);
+        sha512.begin384(work);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha512.finish(work),
+                   .size = (size_t)TLS13_SECRET_SHA384);
         return;
     }
-    Sha256.hash(work, NULL, 0, out);
+    sha256.begin(work);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.finish(work), .size = (size_t)TLS13_SECRET_SHA256);
 }
 
 // HMAC(finished_key, transcript_hash) under the bound hash (RFC 8446 sec 4.4.4).
@@ -119,10 +102,14 @@ static void finished_hmac(embed_bool is384, uint8_t *work, const uint8_t *key, c
     const size_t len = hash_len(is384);
     if (is384)
     {
-        HmacSha384.mac(work, key, len, data, len, out);
+        sha512.hmac_begin384(work, key, len);
+        sha512.take(work, data, len);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha512.hmac_finish(work), .size = len);
         return;
     }
-    HmacSha256.mac(work, key, len, data, len, out);
+    sha256.hmac_begin(work, key, len);
+    sha256.take(work, data, len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = sha256.hmac_finish(work), .size = len);
 }
 
 void protocore_tls13_ks_expand_label(const uint8_t *work)
@@ -252,32 +239,33 @@ void protocore_tls13_ks_transcript_init(uint8_t *work)
 {
     if (Tls13KsV.bind.ks->is384)
     {
-        Sha384.init(work);
+        sha512.begin384(work);
         return;
     }
-    Sha256.init(work);
+    sha256.begin(work);
 }
 
 void protocore_tls13_ks_transcript_update(uint8_t *work)
 {
     if (Tls13KsV.bind.ks->is384)
     {
-        Sha384.update(work, Tls13KsV.transcript_args.data, Tls13KsV.transcript_args.len);
+        sha512.take(work, Tls13KsV.transcript_args.data, Tls13KsV.transcript_args.len);
         return;
     }
-    Sha256.update(work, Tls13KsV.transcript_args.data, Tls13KsV.transcript_args.len);
+    sha256.take(work, Tls13KsV.transcript_args.data, Tls13KsV.transcript_args.len);
 }
 
-// The finalize compresses the padded blocks into a copy of the state. Thus the running context has no
-// change, and continues to take messages.
+// The finish entry leaves the running hash as it is. Thus the context continues to take messages.
 void protocore_tls13_ks_transcript_peek(uint8_t *work)
 {
     if (Tls13KsV.bind.ks->is384)
     {
-        Sha384.final(work, Tls13KsV.transcript_args.out);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = Tls13KsV.transcript_args.out, .at = sha512.finish(work),
+                   .size = (size_t)TLS13_SECRET_SHA384);
         return;
     }
-    Sha256.final(work, Tls13KsV.transcript_args.out);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = Tls13KsV.transcript_args.out, .at = sha256.finish(work),
+               .size = (size_t)TLS13_SECRET_SHA256);
 }
 
 /** @brief The operands and the outcome. */

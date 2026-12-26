@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_SHT3X=1
+-flto=auto
+-ffat-lto-objects

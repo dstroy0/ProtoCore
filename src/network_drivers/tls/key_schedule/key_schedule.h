@@ -117,7 +117,7 @@ typedef struct
 /** @brief RFC 8446 sec 7.1 HKDF-Expand-Label / Derive-Secret: one derivation's terms. */
 typedef struct
 {
-    uint8_t *work;                  ///< PROTOCORE_HKDF_BORROW bytes of caller storage
+    uint8_t *work;                  ///< IDEMIP_HKDF_WORK_BYTES of the caller
     const uint8_t *secret;          ///< a 32-byte PRK or traffic secret
     const char *label;              ///< short label without the prefix, e.g. "c hs traffic", "derived"
     const uint8_t *transcript_hash; ///< Transcript-Hash of the relevant messages; H("") for "derived"

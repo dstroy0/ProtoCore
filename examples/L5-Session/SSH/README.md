@@ -6,8 +6,8 @@
 
 This starts a real SSH 2.0 server (RFC 4253/4252/4254) on port 22. It reads an RSA host key from NVS, and
 does the authentication of each client by password or public key, or both. It sends the channel data back
-to the client. On a part with the hardware crypto flags (`PROTOCORE_HAS_HW_AES`, `_HW_SHA`, `_HW_BIGNUM`),
-the crypto uses the accelerators. No connection state uses the heap.
+to the client. On a part with a SHA, an AES or an RSA block,
+the crypto uses it. No connection state uses the heap.
 
 **Listen on a protocol that is not HTTP.** The same server can have other L5 protocols. Open an SSH
 listener with `listen(port, PROTO_SSH)`, and then call `proto_begin()`:

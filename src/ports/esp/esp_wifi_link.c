@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,6 +21,7 @@
 #include "embed_atomic.h"                        // The word of the join, which the two tasks share.
 #include "memoria_anularis/memoria_anularis.h"   // The receive loculi and their byte stream (anularis).
 #include "memoria_operor/memoria_operor.h"       // The copy of a received frame (memor).
+#include "ports/esp/esp_wifi_start.h"            // The key of the network, and the beacons.
 #include "ports/idemip/idemip_net.h"             // The frame buffers, the start of the stack, and its wake.
 
 #include "esp_event.h"        // esp_event_loop_create_default, esp_event_handler_register: the station events
@@ -219,6 +220,7 @@ static void link_event(void *handler_arg, esp_event_base_t base, int32_t id, voi
     (void)event_data;
     if (id == WIFI_EVENT_STA_START)
     {
+        protocore_esp_wifi_beacons_take();
         (void)esp_wifi_internal_reg_rxcb(WIFI_IF_STA, link_receive);
         (void)esp_wifi_connect();
     }
@@ -305,8 +307,15 @@ embed_bool protocore_esp_wifi_link_start(const char *ssid, const char *password)
     (void)EMBED_CALL(anularis.init, AnularisCfg, .ring = &s_link_rx, .buf = s_link_rx_order,
                      .capacity = sizeof(s_link_rx_order), .segment_count = 1u);
     wifi_config_t config = {0};
+    const embed_bool has_key = password != NULL && password[0] != '\0';
     if (!link_text(config.sta.ssid, sizeof config.sta.ssid, ssid) ||
-        !link_text(config.sta.password, sizeof config.sta.password, password))
+        (has_key && !link_text(config.sta.password, sizeof config.sta.password, password)))
+    {
+        return EMBED_FALSE;
+    }
+    // The driver joins no weaker network than this one
+    config.sta.threshold.authmode = has_key ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    if (!protocore_esp_wifi_key_set(ssid, password))
     {
         return EMBED_FALSE;
     }
@@ -321,11 +330,13 @@ embed_bool protocore_esp_wifi_link_start(const char *ssid, const char *password)
     }
     s_link.started = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, link_event, NULL) == ESP_OK &&
                      esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK &&
-                     esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK && esp_wifi_start() == ESP_OK;
+                     esp_wifi_set_config(WIFI_IF_STA, &config) == ESP_OK &&
+                     esp_wifi_disable_pmf_config(WIFI_IF_STA) == ESP_OK && esp_wifi_start() == ESP_OK;
     if (s_link.started)
     {
-        // A radio that another part of the program started already sent its STA_START. Thus the callback goes in
+        // A radio that another part of the program started already sent its STA_START. Thus the callbacks go in
         // and the join starts here too. On a radio that starts now, the event does the same a second time.
+        protocore_esp_wifi_beacons_take();
         (void)esp_wifi_internal_reg_rxcb(WIFI_IF_STA, link_receive);
         (void)esp_wifi_connect();
     }

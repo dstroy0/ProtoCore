@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the IKEv2 message and payload codec (ikev2.h). The suite also tests the exchange of its two roles,
@@ -11,10 +11,10 @@
 // The typed payloads below come from sec 3.3 through 3.15 in the same way. The case compares the Curve25519 key
 // exchange (Diffie-Hellman Group Num 31, RFC 8031 sec 3) with the published X25519 test vector of RFC 7748 sec 6.1.
 
-#include "crypto/mac/hmac_sha256/hmac_sha256.h" // the PRF of the key schedule, recomputed here apart from the module
 #include "memoria_operor/memoria_operor.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the AEAD context
 #include "services/security/ikev2/ikev2/ikev2.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -27,7 +27,7 @@ void tearDown(void)
 {
 }
 
-static uint8_t g_work[PROTOCORE_IKE_BORROW];
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[PROTOCORE_IKE_BORROW];
 static uint8_t g_out[1024];
 
 static const uint8_t SPI_I[8] = {0x92, 0x1F, 0x4E, 0x77, 0x9B, 0x28, 0xC1, 0x03};
@@ -1304,8 +1304,8 @@ static void ex_sa_init(void)
 static void ex_prf_plus(const uint8_t *key, size_t key_len, const uint8_t *seed, size_t seed_len, uint8_t *out,
                         size_t out_len)
 {
-    uint8_t block[PROTOCORE_HMAC_SHA256_LEN + 128u + 1u];
-    uint8_t t[PROTOCORE_HMAC_SHA256_LEN];
+    uint8_t block[IDEMIP_SHA256_LEN + 128u + 1u];
+    uint8_t t[IDEMIP_SHA256_LEN];
     size_t done = 0u;
     for (uint8_t n = 1u; done < out_len; n++)
     {
@@ -1319,7 +1319,10 @@ static void ex_prf_plus(const uint8_t *key, size_t key_len, const uint8_t *seed,
         at += seed_len;
         block[at] = n;
         at++;
-        HmacSha256.mac(g_work, key, key_len, block, at, t);
+        sha256.hmac_begin(g_work, key, key_len);
+        sha256.take(g_work, block, at);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = t, .at = sha256.hmac_finish(g_work),
+                   .size = (size_t)IDEMIP_SHA256_LEN);
         size_t take = out_len - done;
         if (take > sizeof(t))
         {
@@ -1339,8 +1342,11 @@ static void ex_expected_stream(uint8_t *stream)
     uint8_t nonces[64];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces, .src = EX_NI, .bytes = 32u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = nonces + 32, .src = EX_NR, .bytes = 32u);
-    uint8_t skeyseed[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.mac(g_work, nonces, sizeof(nonces), X_K, sizeof(X_K), skeyseed);
+    uint8_t skeyseed[IDEMIP_SHA256_LEN];
+    sha256.hmac_begin(g_work, nonces, sizeof(nonces));
+    sha256.take(g_work, X_K, sizeof(X_K));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(g_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     uint8_t seed[80];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed, .src = nonces, .bytes = 64u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = SPI_I, .bytes = 8u);
@@ -1354,15 +1360,24 @@ static void ex_expected_auth(const uint8_t *real, size_t real_len, const uint8_t
                              const uint8_t *id_body, size_t id_body_len, uint8_t *auth)
 {
     static const uint8_t pad[] = "Key Pad for IKEv2";
-    uint8_t keypad[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.mac(g_work, EX_PSK, sizeof(EX_PSK) - 1u, pad, sizeof(pad) - 1u, keypad);
-    uint8_t macid[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.mac(g_work, sk_p, 32u, id_body, id_body_len, macid);
+    uint8_t keypad[IDEMIP_SHA256_LEN];
+    sha256.hmac_begin(g_work, EX_PSK, sizeof(EX_PSK) - 1u);
+    sha256.take(g_work, pad, sizeof(pad) - 1u);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = keypad, .at = sha256.hmac_finish(g_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
+    uint8_t macid[IDEMIP_SHA256_LEN];
+    sha256.hmac_begin(g_work, sk_p, 32u);
+    sha256.take(g_work, id_body, id_body_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = macid, .at = sha256.hmac_finish(g_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     static uint8_t signed_octets[PROTOCORE_IKE_MSG_MAX + 64u];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets, .src = real, .bytes = real_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len, .src = nonce, .bytes = 32u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = signed_octets + real_len + 32u, .src = macid, .bytes = sizeof(macid));
-    HmacSha256.mac(g_work, keypad, sizeof(keypad), signed_octets, real_len + 64u, auth);
+    sha256.hmac_begin(g_work, keypad, sizeof(keypad));
+    sha256.take(g_work, signed_octets, real_len + 64u);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = auth, .at = sha256.hmac_finish(g_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 }
 
 // RFC 7296 sec 1.2 and sec 2.14: after IKE_SA_INIT both ends hold the same seven keys, in the order and at the lengths
@@ -1609,7 +1624,10 @@ void test_rfc7296_rekey_of_the_ike_sa_derives_keys_from_the_old_sk_d(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 32, .src = EX_NI, .bytes = 32u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = seed + 64, .src = EX_NR, .bytes = 32u);
     uint8_t skeyseed[32];
-    HmacSha256.mac(g_work, old_sk_d, 32u, seed, sizeof(seed), skeyseed);
+    sha256.hmac_begin(g_work, old_sk_d, 32u);
+    sha256.take(g_work, seed, sizeof(seed));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(g_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     uint8_t s[80];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s, .src = EX_NI, .bytes = 32u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 32, .src = EX_NR, .bytes = 32u);
@@ -2319,7 +2337,7 @@ void test_rfc5282_a_full_secure_pool_fails_the_aead_closed(void)
     static uint8_t msg[PROTOCORE_IKE_MSG_MAX];
     static const uint8_t NONCE_PL[8] = {0, 0, 0, 8, 0x5A, 0x5A, 0x5A, 0x5A};
     const size_t room = secure_room();
-    TEST_ASSERT_TRUE(room >= PROTOCORE_AESGCM_BORROW);
+    TEST_ASSERT_TRUE(room >= IDEMIP_AES_GCM_WORK_BYTES);
     void *const hog = protocore_secure_guard()->temporary_buf_alloc(room, protocore_secure_owner());
     TEST_ASSERT_NOT_NULL(hog);
     const embed_bool sealed = gcm_seal(GCM_KEY, out);
@@ -2866,7 +2884,10 @@ void test_rfc7296_derive_keys_takes_skeyseed_from_the_nonces(void)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 64, .src = SPI_I, .bytes = 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s + 72, .src = SPI_R, .bytes = 8u);
     uint8_t skeyseed[32];
-    HmacSha256.mac(g_work, s, 64u, X_K, 32u, skeyseed);
+    sha256.hmac_begin(g_work, s, 64u);
+    sha256.take(g_work, X_K, 32u);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = skeyseed, .at = sha256.hmac_finish(g_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     uint8_t sk_d[32];
     IkeV.keymat.prf_key = skeyseed;
     IkeV.keymat.prf_key_len = sizeof(skeyseed);

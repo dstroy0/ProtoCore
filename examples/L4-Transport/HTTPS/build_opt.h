@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_TLS=1
 -DPROTOCORE_ENABLE_TLS_RPK=1
+-flto=auto
+-ffat-lto-objects

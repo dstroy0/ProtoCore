@@ -3,7 +3,7 @@ name: Arduino Build
 # Compiles every example against the Arduino-ESP32 3.x core - the core an Arduino IDE
 # user actually installs - using arduino-cli (the same builder as the IDE) and each
 # example's shipped build_opt.h. The PlatformIO "ESP32 Build" pins the 2.x core, so this
-# is the only guard against 3.x / ESP-IDF 5 API breaks (mbedTLS v3, the ESP-NOW recv
+# is the only guard against 3.x / ESP-IDF 5 API breaks (the shim of the C library, the ESP-NOW recv
 # callback, the timerBegin/timerAlarm change, ...). No build_flags are passed: each
 # example builds unmodified, exactly as it would when opened in the IDE.
 

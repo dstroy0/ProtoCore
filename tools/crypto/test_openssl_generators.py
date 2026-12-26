@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for the generators that run openssl and ssh-keygen: gen_ssh_host_key, gen_ssh_test_keys, gen_ssh_rsa_vectors,
@@ -315,19 +315,14 @@ class ThePssVectors(unittest.TestCase):
 
 
 class TheHkdfSha384Vectors(unittest.TestCase):
-    NAMES = (
-        "openssl_hkdf_sha384_extract.json",
-        "openssl_hkdf_sha384_expand.json",
-        "openssl_hkdf_sha384_label.json",
-        "openssl_tls13_sha384_schedule.json",
-    )
+    NAMES = ("openssl_tls13_sha384_schedule.json",)
 
     def test_the_vectors_match_the_tree(self):
         out_dir = fresh("hkdf384")
         with patched(gen_hkdf_sha384_vectors, OUT_DIR=out_dir), argv("gen"):
             _, text = quiet(gen_hkdf_sha384_vectors.main)
         self.assertIn("calibrated: ", text)
-        self.assertEqual(4, text.count("wrote "))
+        self.assertEqual(1, text.count("wrote "))
         for name in self.NAMES:
             made = json.loads(read(os.path.join(out_dir, name)))
             tracked = json.loads(read(os.path.join(gen_hkdf_sha384_vectors.OUT_DIR, name)))

@@ -9,14 +9,13 @@
 #ifndef PROTOCORE_TRANSPORT_TRANSPORT_H
 #define PROTOCORE_TRANSPORT_TRANSPORT_H
 
-#include "crypto/aead/aesgcm/aesgcm.h"
-#include "crypto/aead/chachapoly/chachapoly.h"
-#include "crypto/asymmetric/bignum/bignum.h"
-#include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/hash/sha256/sha256.h"     // PROTOCORE_SHA256_DIGEST_LEN - the exchange hash and session id
 #include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero (the canonical secure wipe)
 #include "network_drivers/presentation/ssh/common/common.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h" // SshPhase: the session's phase
+#include "src/crypto/aead/aes_gcm.h"
+#include "src/crypto/aead/chacha20_poly1305_ssh.h"
+#include "src/crypto/cipher/aes_ctr.h" // The width of an aes256 key
+#include "src/sha256.h"                // IDEMIP_SHA256_LEN: the exchange hash and session id
 
 #include "protocore_config.h"
 
@@ -424,7 +423,7 @@ extern SshKexBenchCtx protocore_ssh_kex_bench;
 #endif
 
 /** @brief Max bytes ssh_kdf_derive() can produce (4 SHA-256 blocks). */
-#define SSH_KDF_MAX (4 * PROTOCORE_SHA256_DIGEST_LEN)
+#define SSH_KDF_MAX (4 * IDEMIP_SHA256_LEN)
 
 /**
  * @brief One key exchange's derivation inputs, passed by reference.
@@ -510,11 +509,11 @@ typedef struct
 
     // The packet MAC and the key exchange work out of these, and they come from the same one borrow as tx_wire. They
     // stay for the life of the connection. Thus neither costs a borrow or a wipe on the packet path.
-    uint8_t *mac_work; ///< PROTOCORE_HMAC_SHA512_BORROW bytes. Null until the first packet.
+    uint8_t *mac_work; ///< IDEMIP_SHA512_WORK_BYTES bytes. Null until the first packet.
     // SSH_CIPHER_WORK_LEN bytes for the negotiated record cipher, in its own region. Thus a MAC and a cipher on the
     // same packet never touch the bytes of each other.
     uint8_t *cipher_work;
-    // PROTOCORE_CRYPTO_BORROW_MAX bytes for the handshake's crypto: the exchange hash, the RFC 4253 sec 7.2 KDF,
+    // PROTOCORE_SSH_CRYPTO_WORK bytes for the handshake's crypto: the exchange hash, the RFC 4253 sec 7.2 KDF,
     // the host-key signature and the userauth one. Those run in sequence, never at once. Thus they share. A packet that
     // passes in parts has its MAC here, and no exchange starts before its end.
     uint8_t *crypto_work;
@@ -760,15 +759,15 @@ typedef struct
 {
     // aes256-ctr stores the raw 32-byte key and the 16-byte IV per direction and rebuilds its key schedule
     // per packet in the shared crypto scratch. Thus no expanded CTR key lingers here. The IV is the running
-    // 128-bit counter (see aes256ctr.h).
+    // 128-bit counter (see aes_ctr.h of idemIP).
     //
     // aes256-gcm@openssh.com shares aes_iv_* (the modes are mutually exclusive) but NOT aes_key_* - see the keyed
     // contexts below. Every key buffer below is one epoch of the kmt region of the connection's span, at its own named
     // offset. Null until the connection claims its index, and splits its borrow.
-    uint8_t *aes_key_c2s; ///< PROTOCORE_AES256CTR_KEY_LEN: AES key C→S (server decrypts inbound).
-    uint8_t *aes_key_s2c; ///< PROTOCORE_AES256CTR_KEY_LEN: AES key S→C (server encrypts outbound).
-    uint8_t *aes_iv_c2s;  ///< PROTOCORE_AES256CTR_CTR_LEN: AES IV C→S (CTR counter / GCM nonce); advances per packet.
-    uint8_t *aes_iv_s2c;  ///< PROTOCORE_AES256CTR_CTR_LEN: AES IV S→C (CTR counter / GCM nonce); advances per packet.
+    uint8_t *aes_key_c2s; ///< IDEMIP_AES256_KEY_LEN: AES key C→S (server decrypts inbound).
+    uint8_t *aes_key_s2c; ///< IDEMIP_AES256_KEY_LEN: AES key S→C (server encrypts outbound).
+    uint8_t *aes_iv_c2s;  ///< IDEMIP_AES_BLOCK: AES IV C→S (CTR counter / GCM nonce); advances per packet.
+    uint8_t *aes_iv_s2c;  ///< IDEMIP_AES_BLOCK: AES IV S→C (CTR counter / GCM nonce); advances per packet.
 
     uint8_t *mac_key_c2s; ///< 64B: HMAC key, client-to-server (aes mode); 32 bytes for SHA-256, 64 for SHA-512.
     uint8_t *mac_key_s2c; ///< 64B: HMAC key, server-to-client (aes mode).
@@ -779,21 +778,11 @@ typedef struct
     uint8_t cipher_mode_c2s; ///< SSH_CIPHER_* client-to-server.
     uint8_t cipher_mode_s2c; ///< SSH_CIPHER_* server-to-client.
     // chacha20-poly1305@openssh.com: 512-bit key per direction (K_main || K_header); no IV, no MAC key.
-    uint8_t *chacha_key_c2s; ///< PROTOCORE_CHACHAPOLY_KEY_LEN: client-to-server, used only in chacha mode.
-    uint8_t *chacha_key_s2c; ///< PROTOCORE_CHACHAPOLY_KEY_LEN: server-to-client, used only in chacha mode.
+    uint8_t *chacha_key_c2s; ///< IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN: client-to-server, used only in chacha mode.
+    uint8_t *chacha_key_s2c; ///< IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN: server-to-client, used only in chacha mode.
 
-    // aes256-gcm@openssh.com (RFC 5647) reuses aes_iv_* above (mode-exclusive with CTR): the low 12 bytes
-    // are the nonce, advanced per packet by AesGcm.iv_increment. No separate MAC key.
-    //
-    // It does NOT use aes_key_*. A GCM key becomes a keyed context at install time, and the install step wipes the raw
-    // key. Thus, in this mode, the expanded schedule is the only key material in memory, which is less than CTR mode
-    // keeps. The context stays for the life of the key. A new context costs ~9,200 cycles on an ESP32-S3, for each
-    // packet, and that is the largest cost of small interactive traffic (see aesgcm.h).
-    //
-    // A rekey wipes it, and ssh_keymat_wipe() wipes it on close. These two open the kmt epoch. Thus the 8-alignment of
-    // the region is the start of the epoch.
-    uint8_t *gcm_ctx_c2s; ///< PROTOCORE_AESGCM_BORROW: keyed GCM context C→S (server opens inbound).
-    uint8_t *gcm_ctx_s2c; ///< PROTOCORE_AESGCM_BORROW: keyed GCM context S→C (server seals outbound).
+    // aes256-gcm@openssh.com (RFC 5647) uses aes_key_* and aes_iv_* above, because a direction runs one cipher. The low
+    // 12 octets of the IV are the nonce, and it advances for each packet. This mode has no separate MAC key.
 
     embed_bool active; ///< True after the install of the keys, after a successful KEX.
 } SshKeyMat;
@@ -814,22 +803,19 @@ extern SshKeyMat ssh_keys[MAX_SSH_CONNS][2];
 /**
  * @brief Ephemeral Diffie-Hellman state for one SSH connection.
  *
- * The three protocore_bignum fields (y, f, K) together hold 768 bytes of sensitive material. The call ssh_dh_wipe()
- * wipes the whole struct immediately after the derivation of the session keys from K.
+ * The two numbers have IDEMIP_DH_GROUP14_LEN octets each, with the high-order octet first. The call ssh_dh_wipe()
+ * zeroes both immediately after the derivation of the session keys.
  *
  * FIELD LIFETIME:
  *   - y: ssh_dh_generate() makes it, and ssh_dh_wipe() zeroes it.
  *   - f: ssh_dh_generate() calculates it as g^y mod p, and sends it in KEXDH_REPLY. ssh_dh_wipe() zeroes it.
- *   - K: ssh_dh_finish() calculates it as e^y mod p, for the key derivation. ssh_dh_wipe() zeroes it AFTER the
- *     install of the keys.
  */
-// All three sit in the kmt region of the connection's span, each at its own named offset, after the two key epochs.
+// Both sit in the kmt region of the connection's span, each at its own named offset, after the two key epochs.
 // Null until the connection claims its index, and splits its borrow.
 typedef struct
 {
-    protocore_bignum *y; ///< Server ephemeral private DH scalar (SENSITIVE - wiped after KEX).
-    protocore_bignum *f; ///< Server DH public value = g^y mod p (sent to client).
-    protocore_bignum *K; ///< Shared DH secret = e^y mod p (SENSITIVE - wiped after key derivation).
+    uint8_t *y; ///< Server ephemeral private DH scalar (SENSITIVE - wiped after KEX).
+    uint8_t *f; ///< Server DH public value = g^y mod p (sent to client).
 } SshDhState;
 
 /** @brief Pool of ephemeral DH state, one entry per MAX_SSH_CONNS. */
@@ -881,29 +867,16 @@ static inline void ssh_keymat_wipe(uint8_t i)
     for (uint8_t e = 0; e < 2u; e++)
     {
         SshKeyMat *km = &ssh_keys[i][e];
-        if (km->gcm_ctx_c2s != NULL)
+        if (km->chacha_key_c2s != NULL)
         {
-            // A keyed GCM context can hold what the accelerator arm attached. Thus a zero of the bytes alone leaks it,
-            // one time for each closed connection. Release first, then wipe. Each direction owns its context, and only
-            // the direction that negotiated GCM has one.
-            if (km->active && km->cipher_mode_c2s == SSH_CIPHER_AES256GCM)
-            {
-                AesGcm.key_wipe(km->gcm_ctx_c2s);
-            }
-            if (km->active && km->cipher_mode_s2c == SSH_CIPHER_AES256GCM)
-            {
-                AesGcm.key_wipe(km->gcm_ctx_s2c);
-            }
-            mmgr_buf_zero(km->gcm_ctx_c2s, PROTOCORE_AESGCM_BORROW);
-            mmgr_buf_zero(km->gcm_ctx_s2c, PROTOCORE_AESGCM_BORROW);
-            mmgr_buf_zero(km->chacha_key_c2s, PROTOCORE_CHACHAPOLY_KEY_LEN);
-            mmgr_buf_zero(km->chacha_key_s2c, PROTOCORE_CHACHAPOLY_KEY_LEN);
+            mmgr_buf_zero(km->chacha_key_c2s, IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN);
+            mmgr_buf_zero(km->chacha_key_s2c, IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN);
             mmgr_buf_zero(km->mac_key_c2s, 64);
             mmgr_buf_zero(km->mac_key_s2c, 64);
-            mmgr_buf_zero(km->aes_key_c2s, PROTOCORE_AES256CTR_KEY_LEN);
-            mmgr_buf_zero(km->aes_key_s2c, PROTOCORE_AES256CTR_KEY_LEN);
-            mmgr_buf_zero(km->aes_iv_c2s, PROTOCORE_AES256CTR_CTR_LEN);
-            mmgr_buf_zero(km->aes_iv_s2c, PROTOCORE_AES256CTR_CTR_LEN);
+            mmgr_buf_zero(km->aes_key_c2s, IDEMIP_AES256_KEY_LEN);
+            mmgr_buf_zero(km->aes_key_s2c, IDEMIP_AES256_KEY_LEN);
+            mmgr_buf_zero(km->aes_iv_c2s, IDEMIP_AES_BLOCK);
+            mmgr_buf_zero(km->aes_iv_s2c, IDEMIP_AES_BLOCK);
             km->mac_mode_c2s = 0;
             km->mac_mode_s2c = 0;
             km->cipher_mode_c2s = 0;
@@ -917,8 +890,8 @@ static inline void ssh_keymat_wipe(uint8_t i)
  * @brief Zero every ephemeral KEX private of connection @p i after the key derivation.
  *
  * The scalars are in the kmt region of the connection. Thus the wipe follows the pointers to the bytes. A zero of the
- * struct itself clears only the pointers, and leaves the scalars in the span. The X25519 / P-256 pair sits beside y, f
- * and K. Thus one call covers both of its members.
+ * struct itself clears only the pointers, and leaves the scalars in the span. The X25519 / P-256 pair sits beside y
+ * and f. Thus one call covers both of its members.
  */
 static inline void ssh_dh_wipe(uint8_t i)
 {
@@ -928,9 +901,8 @@ static inline void ssh_dh_wipe(uint8_t i)
     }
     if (ssh_dh[i].y != NULL)
     {
-        mmgr_buf_zero(ssh_dh[i].y, sizeof(protocore_bignum));
-        mmgr_buf_zero(ssh_dh[i].f, sizeof(protocore_bignum));
-        mmgr_buf_zero(ssh_dh[i].K, sizeof(protocore_bignum));
+        mmgr_buf_zero(ssh_dh[i].y, IDEMIP_DH_GROUP14_LEN);
+        mmgr_buf_zero(ssh_dh[i].f, IDEMIP_DH_GROUP14_LEN);
     }
     if (ssh_sess[i].ecdh_sk != NULL)
     {
@@ -997,15 +969,12 @@ int ssh_transport_version_exchange_recv(uint8_t i, const uint8_t *buf, size_t n,
  *                                  32 bytes: X25519 scalar, P-256 d, or the DH exponent
  * @var SshKexEphemeral::hybrid_sk
  *                                  a PQ/T hybrid's decapsulation key, null for the classical methods
- * @var SshKexEphemeral::work
- *                                  crypto scratch, borrowed from the connection of the caller
  */
 typedef struct
 {
     SshKexAlg alg;
     const uint8_t *priv;
     const uint8_t *hybrid_sk;
-    uint8_t *work;
 } SshKexEphemeral;
 
 /**
@@ -1023,6 +992,14 @@ typedef struct
  */
 embed_bool ssh_kex_shared_secret(const SshKexEphemeral *e, const uint8_t *peer_pub, uint32_t peer_pub_len,
                                  uint8_t k_be[256]);
+
+/**
+ * @brief Take @p size bytes of the secure pool for one operation with a key: an exchange, a signature or its check.
+ * @return the bytes, or NULL when the pool is full. protocore_ssh_work_end() gives them back.
+ */
+uint8_t *protocore_ssh_work_take(size_t size);
+/** @brief Zero the bytes of protocore_ssh_work_take(), and give them back. */
+void protocore_ssh_work_end(uint8_t *work);
 
 /** @brief True when @p blob holds a public key in one of the formats this build decodes. */
 embed_bool ssh_pubkey_blob_valid(const uint8_t *blob, uint32_t blob_len);

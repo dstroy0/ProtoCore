@@ -52,6 +52,24 @@
 #define IDEMIP_ENABLE_IP_OUTPUT 1
 #endif
 
+// The port runs the address configuration, the questions of the resolver and the UDP sends. Thus the units of idemIP
+// that run them are off.
+#ifndef IDEMIP_ENABLE_IP4_CONFIG
+#define IDEMIP_ENABLE_IP4_CONFIG 0
+#endif
+#ifndef IDEMIP_ENABLE_IP6_CONFIG
+#define IDEMIP_ENABLE_IP6_CONFIG 0
+#endif
+#ifndef IDEMIP_ENABLE_IP6_SUBNETS
+#define IDEMIP_ENABLE_IP6_SUBNETS 0
+#endif
+#ifndef IDEMIP_ENABLE_RESOLVER
+#define IDEMIP_ENABLE_RESOLVER 0
+#endif
+#ifndef IDEMIP_ENABLE_UDP_OUTPUT
+#define IDEMIP_ENABLE_UDP_OUTPUT 0
+#endif
+
 #ifndef IDEMIP_ENABLE_TIME_DETERMINISM
 #define IDEMIP_ENABLE_TIME_DETERMINISM 0
 #endif
@@ -60,7 +78,8 @@
 #define IDEMIP_TIME_DETERMINISM_GRADE 2
 #endif
 
-#include "ports/board_profiles/stack_profile.h" // PROTOCORE_RX_BUFFERS: the receive buffers of each interface
+#include "ports/board_profiles/engine_profile.h" // IDEMIP_*_ENGINE: the accelerators of the die
+#include "ports/board_profiles/stack_profile.h"  // PROTOCORE_RX_BUFFERS: the receive buffers of each interface
 
 #ifndef IDEMIP_RX_DESCRIPTORS
 #define IDEMIP_RX_DESCRIPTORS PROTOCORE_RX_BUFFERS
@@ -88,6 +107,134 @@
 // blocks take 16 entries.
 #ifndef IDEMIP_UDP_PCBS
 #define IDEMIP_UDP_PCBS 16u
+#endif
+
+// The cryptography that the protocols of ProtoCore call. A module takes no static RAM, and the linker drops a module
+// that no protocol of the build calls. Thus each one is on in each build.
+
+// FIPS 180-4 SHA-512 and SHA-384.
+#ifndef IDEMIP_ENABLE_SHA512
+#define IDEMIP_ENABLE_SHA512 1
+#endif
+
+// RFC 1320 MD4, for the NT hash of NTLM.
+#ifndef IDEMIP_ENABLE_MD4
+#define IDEMIP_ENABLE_MD4 1
+#endif
+
+// FIPS 202 SHA-3 and SHAKE.
+#ifndef IDEMIP_ENABLE_SHA3
+#define IDEMIP_ENABLE_SHA3 1
+#endif
+
+// SP 800-38A counter mode.
+#ifndef IDEMIP_ENABLE_AES_CTR
+#define IDEMIP_ENABLE_AES_CTR 1
+#endif
+
+// SP 800-38D AES-GCM.
+#ifndef IDEMIP_ENABLE_AES_GCM
+#define IDEMIP_ENABLE_AES_GCM 1
+#endif
+
+// SP 800-38C AES-CCM.
+#ifndef IDEMIP_ENABLE_AES_CCM
+#define IDEMIP_ENABLE_AES_CCM 1
+#endif
+
+// RFC 8439 ChaCha20 and Poly1305, and the packet cipher of OpenSSH.
+#ifndef IDEMIP_ENABLE_CHACHA20_POLY1305
+#define IDEMIP_ENABLE_CHACHA20_POLY1305 1
+#endif
+
+// RFC 5869 HKDF and the HKDF-Expand-Label of RFC 8446.
+#ifndef IDEMIP_ENABLE_HKDF
+#define IDEMIP_ENABLE_HKDF 1
+#endif
+
+// SP 800-108 KDF in counter mode.
+#ifndef IDEMIP_ENABLE_KDF_COUNTER
+#define IDEMIP_ENABLE_KDF_COUNTER 1
+#endif
+
+// SP 800-90B entropy source.
+#ifndef IDEMIP_ENABLE_ENTROPY_SOURCE
+#define IDEMIP_ENABLE_ENTROPY_SOURCE 1
+#endif
+
+// SP 800-90A HMAC_DRBG.
+#ifndef IDEMIP_ENABLE_HMAC_DRBG
+#define IDEMIP_ENABLE_HMAC_DRBG 1
+#endif
+
+// RFC 7748 X25519.
+#ifndef IDEMIP_ENABLE_X25519
+#define IDEMIP_ENABLE_X25519 1
+#endif
+
+// RFC 8032 Ed25519.
+#ifndef IDEMIP_ENABLE_ED25519
+#define IDEMIP_ENABLE_ED25519 1
+#endif
+
+// RFC 3526 group 14.
+#ifndef IDEMIP_ENABLE_DH_GROUP14
+#define IDEMIP_ENABLE_DH_GROUP14 1
+#endif
+
+// The generator of random octets over the ChaCha20 of RFC 8439, and the octets of one key of the platform.
+#ifndef IDEMIP_ENABLE_CHACHA20_RNG
+#define IDEMIP_ENABLE_CHACHA20_RNG 1
+#endif
+#ifndef IDEMIP_RNG_RESEED_BYTES
+#ifdef PROTOCORE_RAND_RESEED_BYTES
+#define IDEMIP_RNG_RESEED_BYTES PROTOCORE_RAND_RESEED_BYTES
+#else
+#define IDEMIP_RNG_RESEED_BYTES (1u << 20)
+#endif
+#endif
+
+// RFC 8017 RSA. Each key of ProtoCore has 2048 bits (PROTOCORE_RSA_KEY_BYTES), and the working sets follow this bound.
+#ifndef IDEMIP_RSA_BITS_MAX
+#define IDEMIP_RSA_BITS_MAX 2048u
+#endif
+#ifndef IDEMIP_ENABLE_RSA
+#define IDEMIP_ENABLE_RSA 1
+#endif
+
+// FIPS 186-5 ECDSA on P-256.
+#ifndef IDEMIP_ENABLE_ECDSA_P256
+#define IDEMIP_ENABLE_ECDSA_P256 1
+#endif
+
+// SP 800-56A ECDH on P-256.
+#ifndef IDEMIP_ENABLE_ECDH_P256
+#define IDEMIP_ENABLE_ECDH_P256 1
+#endif
+
+// FIPS 203 ML-KEM-768.
+#ifndef IDEMIP_ENABLE_ML_KEM
+#define IDEMIP_ENABLE_ML_KEM 1
+#endif
+
+// FIPS 204 ML-DSA.
+#ifndef IDEMIP_ENABLE_ML_DSA
+#define IDEMIP_ENABLE_ML_DSA 1
+#endif
+
+// FIPS 205 SLH-DSA.
+#ifndef IDEMIP_ENABLE_SLH_DSA
+#define IDEMIP_ENABLE_SLH_DSA 1
+#endif
+
+// RFC 8554 LMS and HSS.
+#ifndef IDEMIP_ENABLE_LMS
+#define IDEMIP_ENABLE_LMS 1
+#endif
+
+// sntrup761, the key exchange that the SSH hybrid uses.
+#ifndef IDEMIP_ENABLE_SNTRUP761
+#define IDEMIP_ENABLE_SNTRUP761 1
 #endif
 
 #endif // PROTOCORE_IDEMIP_CAPABILITIES_H

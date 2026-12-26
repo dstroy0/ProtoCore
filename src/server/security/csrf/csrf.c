@@ -16,13 +16,13 @@
 #if PROTOCORE_ENABLE_CSRF
 
 #include "cellularum_laboro/cellularum_laboro.h" // str: the bounded-run walks
-#include "crypto/ct_eq/ct_eq.h"                  // protocore_ct_eq: the constant-time signature compare
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "numeros_scribo/numeros_scribo.h" // the one frame engine
 #include "server/core/worker/worker.h"     // the persistent end the secret is taken from
 #include "server/security/csrf/csrf.h"
 #include "shared/hex/hex.h"
+#include "src/common.h" // span.eq: the compare in constant time
+#include "src/sha256.h" // sha256: HMAC-SHA-256
 
 EMBED_BEGIN_DECLS
 
@@ -46,7 +46,8 @@ typedef struct
 // naming any term of it.
 #define CSRF_OFF_CTX 0u
 #define CSRF_OFF_MAC (CSRF_OFF_CTX + sizeof(CsrfCtx))
-EMBED_STATIC_ASSERT(CSRF_OFF_MAC + PROTOCORE_HMAC_SHA256_BORROW <= PROTOCORE_CSRF_BORROW,
+EMBED_STATIC_ASSERT(CSRF_OFF_MAC % IDEMIP_ALIGN == 0u, "the working set of the MAC must start on a word");
+EMBED_STATIC_ASSERT(CSRF_OFF_MAC + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_CSRF_BORROW,
                     "PROTOCORE_CSRF_BORROW is short of the secret, the counter and the nested HMAC borrow - raise "
                     "it in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
 
@@ -79,9 +80,9 @@ static void hex_of(const uint8_t *in, uint32_t n, char *out)
 static void sign_nonce(uint8_t *work, const uint8_t *nonce, size_t nlen, char *sig_hex)
 {
     const CsrfCtx *c = CSRF_CTX(work);
-    uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-    HmacSha256.mac(CSRF_MAC(work), c->secret, c->secret_len, nonce, nlen, mac);
-    hex_of(mac, CSRF_SIG_BYTES, sig_hex); // truncate the MAC to CSRF_SIG_BYTES
+    sha256.hmac_begin(CSRF_MAC(work), c->secret, c->secret_len);
+    sha256.take(CSRF_MAC(work), nonce, nlen);
+    hex_of(sha256.hmac_finish(CSRF_MAC(work)), CSRF_SIG_BYTES, sig_hex); // truncate the MAC to CSRF_SIG_BYTES
 }
 
 // --- the program's shared issuer, beside the namespace not on it ------------
@@ -209,7 +210,7 @@ void protocore_csrf_verify(uint8_t *work)
 
     char expect[CSRF_SIG_BYTES * 2 + 1];
     sign_nonce(work, nonce, CSRF_NONCE_BYTES, expect);
-    CsrfV.valid = protocore_ct_eq(sig, expect, CSRF_SIG_BYTES * 2);
+    CsrfV.valid = span.eq((const uint8_t *)sig, (const uint8_t *)expect, CSRF_SIG_BYTES * 2); // the octets of the texts
     CsrfV.ok = EMBED_TRUE;
 }
 

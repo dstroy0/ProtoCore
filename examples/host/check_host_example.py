@@ -526,16 +526,24 @@ def check_tpm_signer():
     return results
 
 
-# The published vectors of PostQuantumUpdateCheck: the C headers of the unit tests of LMS and XMSS.
-VECTOR_DIR = Path(__file__).resolve().parents[2] / "test" / "unit" / "src" / "crypto" / "pqc"
-LMS_VECTORS = VECTOR_DIR / "test_lms_vectors" / "lms_kat.h"
-XMSS_VECTORS = VECTOR_DIR / "test_xmss_vectors" / "xmss_kat.h"
+# The published vectors of PostQuantumUpdateCheck: the C headers of the unit tests of LMS in idemIP and of XMSS here.
+ROOT = Path(__file__).resolve().parents[2]
+LMS_VECTORS = ROOT / "include" / "idemIP" / "test" / "unit" / "crypto" / "test_lms" / "lms_cases.h"
+XMSS_VECTORS = ROOT / "test" / "unit" / "src" / "crypto" / "pqc" / "test_xmss_vectors" / "xmss_kat.h"
 
 
 def c_array(path, name):
     """The bytes of the array that path declares as static const uint8_t name[...]."""
     body = re.search(r"static const uint8_t " + name + r"\[\d+\] = \{(.*?)\};", path.read_text(encoding="utf-8"), re.S)
     return bytes(int(octet, 16) for octet in re.findall(r"0x([0-9a-fA-F]{2})", body.group(1)))
+
+
+def hex_text(path, name):
+    """The bytes of the hex text that path declares as static const char *const name[]."""
+    body = re.search(
+        r"static const char \*const " + name + r"\[\] = \{(.*?)\};", path.read_text(encoding="utf-8"), re.S
+    )
+    return bytes.fromhex("".join(re.findall(r'"([0-9a-fA-F]*)"', body.group(1))))
 
 
 def update_body(signature, image):
@@ -558,8 +566,8 @@ def check_post_quantum_update_check():
     nine has one nibble changed in the message or in the signature.
     """
     results = []
-    hss_sig = c_array(LMS_VECTORS, "RFC8554_TC1_SIG")
-    hss_image = c_array(LMS_VECTORS, "RFC8554_TC1_MSG")
+    hss_sig = hex_text(LMS_VECTORS, "RFC8554_TC1_SIG")
+    hss_image = hex_text(LMS_VECTORS, "RFC8554_TC1_MSG")
     cases = (
         ("the HSS signature of RFC 8554 Test Case 1", "hss", update_body(hss_sig, hss_image), 200),
         (
@@ -572,7 +580,7 @@ def check_post_quantum_update_check():
         (
             "the HSS signature of RFC 8554 Test Case 2, under another key",
             "hss",
-            update_body(c_array(LMS_VECTORS, "RFC8554_TC2_SIG"), c_array(LMS_VECTORS, "RFC8554_TC2_MSG")),
+            update_body(hex_text(LMS_VECTORS, "RFC8554_TC2_SIG"), hex_text(LMS_VECTORS, "RFC8554_TC2_MSG")),
             403,
         ),
         ("the HSS signature of Test Case 1 on the XMSS route", "xmss", update_body(hss_sig, hss_image), 403),

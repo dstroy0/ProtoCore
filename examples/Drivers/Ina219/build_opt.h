@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_INA219=1
+-flto=auto
+-ffat-lto-objects

@@ -12,11 +12,11 @@
 // RFC 8446 sec 4.4.3 prints the signed content for a 32-byte-0x01 transcript hash. That pins the 64-space pad, the
 // exact context string and the 0x00 separator, with no trust in the assembler of this module.
 
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/hash/sha512/sha512.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/hash/sha512.h"
 
 #include <unity.h>
 
@@ -24,10 +24,10 @@ static uint8_t tls13_rpk_work[16]; // the borrow an entry takes; Tls13Rpk never 
 
 static uint8_t tls13_msg_work[16]; // the borrow an entry takes; Tls13Msg never reads it
 
-// Ed25519.sign, .verify and .pubkey are what this suite calls, directly and through
-// protocore_tls13_build_cert_verify. Thus the span is theirs. PROTOCORE_ED25519_BORROW already
+// ed25519.sign, .verify and .public_key are what this suite calls, directly and through
+// protocore_tls13_build_cert_verify. Thus the span is theirs. IDEMIP_ED25519_WORK_BYTES already
 // carries the SHA-512 context they hash with.
-static uint8_t g_work[PROTOCORE_ED25519_BORROW] __attribute__((aligned(8)));
+static uint8_t g_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(8)));
 
 void setUp(void)
 {
@@ -325,13 +325,13 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.build_cert_verify_args.seed = SEED;
     Tls13Msg.build_cert_verify(tls13_msg_work);
     size_t n = Tls13MsgV.n;
-    TEST_ASSERT_EQUAL_UINT(4u + 2u + 2u + (size_t)PROTOCORE_ED25519_SIG_LEN, n);
+    TEST_ASSERT_EQUAL_UINT(4u + 2u + 2u + (size_t)IDEMIP_ED25519_SIG_LEN, n);
 
     TEST_ASSERT_EQUAL_HEX8(TLS_HS_CERTIFICATE_VERIFY, msg[0]);
     uint32_t hs_len = ((uint32_t)msg[1] << 16) | ((uint32_t)msg[2] << 8) | msg[3];
     TEST_ASSERT_EQUAL_UINT32((uint32_t)(n - 4), hs_len);
     TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, (uint16_t)((msg[4] << 8) | msg[5]));
-    TEST_ASSERT_EQUAL_HEX16(PROTOCORE_ED25519_SIG_LEN, (uint16_t)((msg[6] << 8) | msg[7]));
+    TEST_ASSERT_EQUAL_HEX16(IDEMIP_ED25519_SIG_LEN, (uint16_t)((msg[6] << 8) | msg[7]));
 
     uint8_t content[160];
     Tls13MsgV.cert_verify_content_args.out = content;
@@ -341,9 +341,9 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     size_t clen = Tls13MsgV.n;
-    uint8_t pub[PROTOCORE_ED25519_PUBKEY_LEN];
-    Ed25519.pubkey(g_work, SEED, pub);
-    embed_bool ed25519_ok = Ed25519.verify(g_work, pub, content, clen, msg + 8);
+    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    ed25519.public_key(g_work, SEED, pub);
+    embed_bool ed25519_ok = ed25519.verify(g_work, pub, content, clen, msg + 8);
     TEST_ASSERT_TRUE(ed25519_ok);
 
     // The signature covers only that content: a different transcript hash does not verify under the same signature.
@@ -357,7 +357,7 @@ void test_cert_verify_signature_round_trip(void)
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     size_t olen = Tls13MsgV.n;
-    ed25519_ok = Ed25519.verify(g_work, pub, content, olen, msg + 8);
+    ed25519_ok = ed25519.verify(g_work, pub, content, olen, msg + 8);
     TEST_ASSERT_FALSE(ed25519_ok);
 }
 
@@ -1381,12 +1381,12 @@ void test_cert_verify_round_trip(void)
     Tls13Msg.parse_cert_verify(tls13_msg_work);
     TEST_ASSERT_TRUE(Tls13MsgV.ok);
     TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, scheme);
-    TEST_ASSERT_EQUAL_UINT(PROTOCORE_ED25519_SIG_LEN, sig_len);
+    TEST_ASSERT_EQUAL_UINT(IDEMIP_ED25519_SIG_LEN, sig_len);
 
     // What the parser handed back verifies over the sec 4.4.3 content. Thus it is the real signature
     // and not a view of the wrong bytes.
-    uint8_t pub[PROTOCORE_ED25519_PUBKEY_LEN];
-    Ed25519.pubkey(g_work, RFC8032_SEED, pub);
+    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    ed25519.public_key(g_work, RFC8032_SEED, pub);
     uint8_t content[160];
     Tls13MsgV.cert_verify_content_args.out = content;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(content);
@@ -1395,7 +1395,7 @@ void test_cert_verify_round_trip(void)
     Tls13MsgV.cert_verify_content_args.is_server = EMBED_TRUE;
     Tls13Msg.cert_verify_content(tls13_msg_work);
     size_t clen = Tls13MsgV.n;
-    embed_bool ed25519_ok = Ed25519.verify(g_work, pub, content, clen, sig);
+    embed_bool ed25519_ok = ed25519.verify(g_work, pub, content, clen, sig);
     TEST_ASSERT_TRUE(ed25519_ok);
 }
 
@@ -1441,8 +1441,8 @@ void test_finished_round_trip(void)
 // Every flight parser refuses each truncation and not reading past its own buffer.
 void test_flight_parsers_refuse_truncation(void)
 {
-    uint8_t pub[PROTOCORE_ED25519_PUBKEY_LEN];
-    Ed25519.pubkey(g_work, RFC8032_SEED, pub);
+    uint8_t pub[IDEMIP_ED25519_KEY_LEN];
+    ed25519.public_key(g_work, RFC8032_SEED, pub);
 
     uint8_t cert_msg[128];
     size_t tls13_rpk_n = Tls13Rpk.build_certificate(tls13_rpk_work, cert_msg, sizeof(cert_msg), pub);

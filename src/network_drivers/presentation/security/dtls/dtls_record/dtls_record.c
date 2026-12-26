@@ -14,16 +14,16 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_record/dtls_record.h"
 
-#include "crypto/aead/aes128gcm/aes128gcm.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "server/core/worker/worker.h" // the secure pool: header-protection key schedule
+#include "src/crypto/aead/aes_gcm.h"   // aes_gcm: the AEAD of the records
 
 // The secure-pool term that this file declares against PROTOCORE_SECURE_ARENA_SIZE. The key derivation takes the
-// AES-128 key, the sequence number key and the work bytes of HKDF-SHA256 from the temporary end. It releases all three
+// AES-128 key, the sequence number key and the working set of HKDF from the temporary end. It releases all three
 // before it returns.
 EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_DTLS_RECORD >=
-                        2u * (size_t)PROTOCORE_AES128GCM_KEY_LEN + (size_t)PROTOCORE_HKDF_BORROW,
-                    "PROTOCORE_SECURE_WORK_DTLS_RECORD must cover the two keys and the HKDF-SHA256 bytes of one key "
+                        2u * (size_t)IDEMIP_AES128_KEY_LEN + (size_t)IDEMIP_HKDF_WORK_BYTES,
+                    "PROTOCORE_SECURE_WORK_DTLS_RECORD must cover the two keys and the HKDF bytes of one key "
                     "derivation: raise it in protocore_config.h");
 
 // Unified-header first-byte fixed pattern and flag bits (RFC 9147 §4, Figure 3): 0 0 1 C S L E E.
@@ -97,17 +97,17 @@ void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out,
     // The key becomes a keyed context here and the raw bytes are wiped; nothing downstream wants them.
     // The borrow wipes on release, on every exit path.
     mmgr_span k = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
-                                 PROTOCORE_AES128GCM_KEY_LEN, protocore_secure_owner()),
-                             .cap = PROTOCORE_AES128GCM_KEY_LEN);
+                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES128_KEY_LEN,
+                                                                                             protocore_secure_owner()),
+                             .cap = IDEMIP_AES128_KEY_LEN);
     mmgr_span ws = EMBED_CALL(spat.from, SpatiumCfg,
-                              .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_HKDF_BORROW,
+                              .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_HKDF_WORK_BYTES,
                                                                                               protocore_secure_owner()),
-                              .cap = PROTOCORE_HKDF_BORROW);
+                              .cap = IDEMIP_HKDF_WORK_BYTES);
     mmgr_span snk = EMBED_CALL(spat.from, SpatiumCfg,
                                .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(
-                                   PROTOCORE_AES128GCM_KEY_LEN, protocore_secure_owner()),
-                               .cap = PROTOCORE_AES128GCM_KEY_LEN);
+                                   IDEMIP_AES128_KEY_LEN, protocore_secure_owner()),
+                               .cap = IDEMIP_AES128_KEY_LEN);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = k) || !EMBED_CALL(spat.ok, SpatiumCfg, .span = ws) ||
         !EMBED_CALL(spat.ok, SpatiumCfg, .span = snk))
     {
@@ -117,13 +117,11 @@ void protocore_dtls_record_keys_derive(const uint8_t *work, DtlsRecordKeys *out,
         EMBED_CALL(memor.set, MemoriaCfg, .dst = out->iv, .bytes = sizeof(out->iv), .val = 0);
         return; // unkeyed: every protect/unprotect over these keys refuses
     }
-    expand_label(work, ws.buf, secret, "key", k.buf, PROTOCORE_AES128GCM_KEY_LEN);
-    Aes128GcmV.key_args.key = k.buf;
-    Aes128Gcm.key_init(out->gcm);
+    expand_label(work, ws.buf, secret, "key", k.buf, IDEMIP_AES128_KEY_LEN);
+    (void)aes_gcm.key(out->gcm, k.buf, IDEMIP_AES128_KEY_LEN); // the key length is right
     expand_label(work, ws.buf, secret, "iv", out->iv, sizeof(out->iv));
-    expand_label(work, ws.buf, secret, "sn", snk.buf, PROTOCORE_AES128GCM_KEY_LEN);
-    Aes128GcmV.block_key_args.key = snk.buf;
-    Aes128Gcm.block_init(out->gcm);
+    expand_label(work, ws.buf, secret, "sn", snk.buf, IDEMIP_AES128_KEY_LEN);
+    (void)aes.key(out->sequence_key, snk.buf, IDEMIP_AES128_KEY_LEN); // the key length is right
     protocore_secure_guard()->buf_release(snk.buf, protocore_secure_owner());
     protocore_secure_guard()->buf_release(ws.buf, protocore_secure_owner());
     protocore_secure_guard()->buf_release(k.buf, protocore_secure_owner());
@@ -243,23 +241,24 @@ size_t protocore_dtls_record_protect(const uint8_t *work, DtlsRecordKeys *keys, 
     build_nonce(keys->iv, seq, nonce);
     // AAD = the whole unified header (including any connection id) carrying the plaintext sequence
     // number (before §4.2.3 encryption).
-    Aes128GcmV.seal_args.nonce = nonce;
-    Aes128GcmV.seal_args.aad = out;
-    Aes128GcmV.seal_args.aad_len = hdr_len;
-    Aes128GcmV.seal_args.pt = out + hdr_len;
-    Aes128GcmV.seal_args.pt_len = inner_len;
-    Aes128GcmV.seal_args.ct_out = out + hdr_len;
-    Aes128GcmV.seal_args.tag_out = out + hdr_len + inner_len;
-    Aes128Gcm.seal(keys->gcm);
+    if (!aes_gcm.seal(keys->gcm,
+                      &(AeadRecord){.nonce = nonce,
+                                    .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                    .aad = out,
+                                    .aad_len = hdr_len,
+                                    .in = out + hdr_len,
+                                    .len = inner_len,
+                                    .out = out + hdr_len},
+                      out + hdr_len + inner_len))
+    {
+        return 0;
+    }
 
     // Encrypt the sequence number (RFC 9147 §4.2.3): mask = AES-ECB(sn_key, ciphertext[0..15]).
     // enc_len = inner_len + 16 >= 17. Thus the 16-byte sample is always available.
-    // The sequence-number context is already keyed and lives in the key material; rebuilding it here
-    // costs ~556 cycles per record plus a pool borrow and wipe, independent of record size.
+    // The key material holds the expanded sequence number key.
     uint8_t protection_mask[16];
-    Aes128GcmV.block_args.in = out + hdr_len;
-    Aes128GcmV.block_args.out = protection_mask;
-    Aes128Gcm.block_encrypt(keys->gcm);
+    aes.encrypt(keys->sequence_key, out + hdr_len, protection_mask, 1u);
     out[seq_off] ^= protection_mask[0];
     out[seq_off + 1] ^= protection_mask[1];
     return total;
@@ -346,12 +345,9 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = hdr, .src = rec, .bytes = hdr_len);
 
     // Decrypt the sequence number (RFC 9147 §4.2.3).
-    // The sequence-number context is already keyed and lives in the key material; rebuilding it here
-    // costs ~556 cycles per record plus a pool borrow and wipe, independent of record size.
+    // The key material holds the expanded sequence number key.
     uint8_t protection_mask[16];
-    Aes128GcmV.block_args.in = enc;
-    Aes128GcmV.block_args.out = protection_mask;
-    Aes128Gcm.block_encrypt(keys->gcm);
+    aes.encrypt(keys->sequence_key, enc, protection_mask, 1u);
     uint64_t trunc = 0;
     for (size_t i = 0; i < seq_len; i++)
     {
@@ -377,15 +373,15 @@ embed_bool protocore_dtls_record_unprotect(const uint8_t *work, DtlsRecordKeys *
     uint8_t nonce[12];
     build_nonce(keys->iv, full_seq, nonce);
     const size_t pt_len = inner_len;
-    Aes128GcmV.open_args.nonce = nonce;
-    Aes128GcmV.open_args.aad = hdr;
-    Aes128GcmV.open_args.aad_len = hdr_len;
-    Aes128GcmV.open_args.ct = enc;
-    Aes128GcmV.open_args.ct_len = pt_len;
-    Aes128GcmV.open_args.tag = enc + pt_len;
-    Aes128GcmV.open_args.out = out;
-    Aes128Gcm.open(keys->gcm);
-    if (!Aes128GcmV.ok)
+    if (!aes_gcm.open(keys->gcm,
+                      &(AeadRecord){.nonce = nonce,
+                                    .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                    .aad = hdr,
+                                    .aad_len = hdr_len,
+                                    .in = enc,
+                                    .len = pt_len,
+                                    .out = out},
+                      enc + pt_len))
     {
         return EMBED_FALSE;
     }

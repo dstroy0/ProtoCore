@@ -11,19 +11,19 @@
  * matched route carries auth.
  */
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len / find / starts / eq / copy
-#include "crypto/ct_eq/ct_eq.h"                  // protocore_ct_eq
-#include "crypto/hash/sha256/sha256.h"           // protocore_sha256, PROTOCORE_SHA256_DIGEST_LEN (Digest)
-#include "memoria_operor/memoria_operor.h"       // memor.chr: a span scan, for the decoded credential that carries NULs
-#include "network_drivers/presentation/codec/base64/base64.h" // Base64.decode (Basic)
+#include "cellularum_laboro/cellularum_laboro.h" // Uses cellul.len / find / starts / eq / copy.
+#include "memoria_operor/memoria_operor.h" // A span scan, for the decoded credential that carries NULs (memor.chr).
+#include "network_drivers/presentation/codec/base64/base64.h" // Base64.decode (Basic).
 #include "network_drivers/presentation/http/http.h"
-#include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the connection entry that a challenge writes on
+#include "network_drivers/transport/tcp/protocol/protocol.h" // The connection entry that a challenge writes on (ConnPool).
 #include "protocore.h"
 #include "proximus_operor/proximus_operor.h"
-#include "server/clock/clock.h"        // protocore_millis() for the stateless nonce
-#include "server/core/worker/worker.h" // the credential table is key material
-#include "shared/hex/hex.h"            // protocore_hex_encode/decode
-#include "verba_scribo/verba_scribo.h" // verba_scribo frame builder
+#include "server/clock/clock.h"        // Uses protocore_millis() for the stateless nonce.
+#include "server/core/worker/worker.h" // The credential table is key material.
+#include "shared/hex/hex.h"            // Uses protocore_hex_encode/decode.
+#include "src/common.h"                // The compare in constant time (span.eq).
+#include "src/sha256.h"                // The digests of RFC 7616 (sha256).
+#include "verba_scribo/verba_scribo.h" // The frame builder (verba_scribo).
 
 // ---------------------------------------------------------------------------
 // Basic Auth helpers
@@ -130,9 +130,9 @@ struct AuthStorage
 // calls and the hash scratch does not. Thus they are two regions of one span, and not two borrows. The span is the
 // worst case over everything that an entry here reaches, taken once.
 #define AUTH_OFF_TABLE 0u
-#define AUTH_OFF_SHA (AUTH_OFF_TABLE + sizeof(struct AuthStorage))
-EMBED_STATIC_ASSERT(AUTH_OFF_SHA + PROTOCORE_SHA256_BORROW <= PROTOCORE_HTTP_AUTH_BORROW,
-                    "PROTOCORE_HTTP_AUTH_BORROW must cover the credential table and the SHA-256 borrow behind it: raise"
+#define AUTH_OFF_SHA (AUTH_OFF_TABLE + ((sizeof(struct AuthStorage) + IDEMIP_ALIGN - 1u) / IDEMIP_ALIGN * IDEMIP_ALIGN))
+EMBED_STATIC_ASSERT(AUTH_OFF_SHA + IDEMIP_SHA256_STREAM_BYTES <= PROTOCORE_HTTP_AUTH_BORROW,
+                    "PROTOCORE_HTTP_AUTH_BORROW must cover the credential table and the digest behind it: raise"
                     " it in protocore_config.h, which sums it into its arena");
 
 // The regions, at their offsets in the caller's borrow.
@@ -142,14 +142,20 @@ EMBED_STATIC_ASSERT(AUTH_OFF_SHA + PROTOCORE_SHA256_BORROW <= PROTOCORE_HTTP_AUT
         default: (struct AuthStorage *)(void *)((w) + AUTH_OFF_TABLE))
 #define AUTH_SHA(w) ((w) + AUTH_OFF_SHA)
 
+// The SHA-256 digest of @p data, in the region of the digest.
+static const uint8_t *sha256_of(uint8_t *work, const uint8_t *data, size_t len)
+{
+    sha256.begin(AUTH_SHA(work));
+    sha256.take(AUTH_SHA(work), data, len);
+    return sha256.finish(AUTH_SHA(work));
+}
+
 // One-shot SHA-256 of @p data, written as 64 lowercase hex chars + NUL. Takes the module span: the
 // hash runs on its own region of it.
 static void sha256_hex(uint8_t *work, const uint8_t *data, size_t len, char out[65])
 {
-    uint8_t d[PROTOCORE_SHA256_DIGEST_LEN];
-    Sha256.hash(AUTH_SHA(work), data, len, d);
-    HexV.io.in = d;
-    HexV.io.n = PROTOCORE_SHA256_DIGEST_LEN;
+    HexV.io.in = sha256_of(work, data, len);
+    HexV.io.n = IDEMIP_SHA256_LEN;
     HexV.io.out = out;
     HexV.args.upper = EMBED_FALSE;
     Hex.encode(protocore_http_auth_span());
@@ -224,9 +230,7 @@ void protocore_auth_rekey(uint8_t *work)
     uint32_t t = (uint32_t)Clock.ms;
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + 16, .val = c);
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = seed + 20, .val = t);
-    uint8_t d[PROTOCORE_SHA256_DIGEST_LEN];
-    Sha256.hash(AUTH_SHA(work), seed, sizeof(seed), d);
-    EMBED_CALL(proxim.read, ProximusCfg, .dst = a->digest_secret, .at = d,
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = a->digest_secret, .at = sha256_of(work, seed, sizeof(seed)),
                .size = sizeof(a->digest_secret)); // first 128 bits
 }
 
@@ -240,9 +244,7 @@ static uint32_t digest_nonce_mac(uint8_t *work, const uint8_t *secret, uint32_t 
     EMBED_CALL(proxim.read, ProximusCfg, .dst = material, .at = secret, .size = 16);
     EMBED_CALL(proxim.put32, ProximusCfg, .dst = material + 16,
                .val = issue); // endian-symmetric: minted and verified the same way
-    uint8_t d[PROTOCORE_SHA256_DIGEST_LEN];
-    Sha256.hash(AUTH_SHA(work), material, sizeof(material), d);
-    HexV.io.in = d;
+    HexV.io.in = sha256_of(work, material, sizeof(material));
     HexV.io.n = 16;
     HexV.io.out = mac_hex;
     HexV.args.upper = EMBED_FALSE;
@@ -458,9 +460,9 @@ static embed_bool check_basic(uint8_t slot_id, HttpReq *req, const AuthCred *c)
     // must not truncate the submitted password ("pass\0junk" must not equal "pass"). The byte compare must run to
     // completion. Thus it does not leak how many leading bytes matched.
     embed_bool user_ok = (ulen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->user, .cap = MAX_AUTH_LEN)) &&
-                         protocore_ct_eq(decoded, c->user, ulen);
+                         span.eq(decoded, (const uint8_t *)c->user, ulen); // the octets of the text
     embed_bool pass_ok = (plen == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = c->pass, .cap = MAX_AUTH_LEN)) &&
-                         protocore_ct_eq(pass, c->pass, plen);
+                         span.eq((const uint8_t *)pass, (const uint8_t *)c->pass, plen); // the octets of the texts
     return user_ok && pass_ok;
 }
 
@@ -608,7 +610,7 @@ static embed_bool check_digest(uint8_t *work, uint8_t slot_id, HttpReq *req, con
     // compare reads each character, and its time does not show the first one that differs.
     const size_t tag_len = sizeof(expected) - 1u;
     if (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = response, .cap = sizeof(response)) != tag_len ||
-        !protocore_ct_eq(expected, response, tag_len))
+        !span.eq((const uint8_t *)expected, (const uint8_t *)response, tag_len)) // the octets of the texts
     {
         return EMBED_FALSE; // wrong credentials - leave *stale untouched (no transparent retry)
     }

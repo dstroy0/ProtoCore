@@ -1,33 +1,27 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_sha_hal.c
- * @brief SHA-accelerator ownership: the exclusivity mutex and the direct-register bring-up.
+ * @brief The SHA block: the lock and the direct-register start.
  *
- * The sibling of esp_crypto_hal.c, same construction. The exclusivity mutex must be ONE global
- * instance shared by every translation unit that drives the accelerator. Thus acquire/release live here
- * (a header-only `static` would give each TU its own copy - not a lock). No `soc/` header, no
- * `esp_sha_*` / `sha_hal_*` / `sha_ll_*` symbol.
+ * The crypto library of the vendor drives the same block, for Wi-Fi among others. It takes one
+ * lock for it, and it stops the clock of the block at the end. Thus this file takes that same lock. The start runs
+ * again where the clock is off.
+ *
+ * The lock is not recursive. A task that has it must not take it again.
+ *
+ * The clock and reset registers have bits of other blocks too. The start takes the lock that each driver of the
+ * vendor takes for them.
  */
 
 #include "ports/esp/esp_sha_hal.h"
 
-#if PROTOCORE_HAS_HW_SHA
+#if IDEMIP_SHA_ENGINE
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
-
-// All SHA-accelerator ownership state in one owned context (internal linkage): the PC exclusivity mutex
-// (one global instance, shared across every TU that drives the accelerator) and the spinlock guarding both
-// its lazy creation and the clock/reset register-modify-write (those clock-domain registers are shared with
-// other peripherals). One named owner, unreachable cross-TU.
-typedef struct
-{
-    SemaphoreHandle_t lock; // PC recursive mutex; held across a whole streaming digest
-    portMUX_TYPE hw_mux;    // guards lazy mutex creation and the shared clock/reset RMW
-} HalShaCtx;
-static HalShaCtx s_sha = {NULL, portMUX_INITIALIZER_UNLOCKED};
+#include "esp_crypto_lock.h"         // the lock that the crypto library of the vendor takes
+#include "esp_private/periph_ctrl.h" // the lock of the clock and reset registers
+#include "esp_system.h"              // esp_system_abort
 
 // Is the accelerator already clocked? Reads clock-domain registers only, which are always accessible
 // even when the SHA block itself is unclocked.
@@ -36,10 +30,9 @@ static embed_bool sha_is_up(void)
     return (PROTOCORE_HW_RD(PROTOCORE_SHA_CLK_REG) & PROTOCORE_SHA_CLK_BIT) != 0u;
 }
 
-// Bring the accelerator up by direct register writes: enable the bus clock, pulse the SHA reset, then
-// release the sibling resets that would otherwise hold SHA in reset. The clock/reset registers are
-// RMW-shared with other peripherals. Thus the caller holds s_sha.hw_mux. Each RMW is an explicit
-// read-modify-write of one bit.
+// Start the block: its clock, then a pulse of its reset. It also ends the reset of the DS and HMAC
+// blocks, because each of them keeps the SHA block in reset.
+// The caller has the lock of periph_rcc_enter, because these registers have bits of other blocks.
 static void sha_bring_up(void)
 {
     uint32_t v = PROTOCORE_HW_RD(PROTOCORE_SHA_CLK_REG);
@@ -62,32 +55,25 @@ static void sha_bring_up(void)
 
 void protocore_sha_hw_acquire(void)
 {
-    if (s_sha.lock == NULL)
-    {
-        portENTER_CRITICAL(&s_sha.hw_mux);
-        if (s_sha.lock == NULL)
-        {
-            s_sha.lock = xSemaphoreCreateRecursiveMutex();
-        }
-        portEXIT_CRITICAL(&s_sha.hw_mux);
-    }
-    xSemaphoreTakeRecursive(s_sha.lock, portMAX_DELAY);
-
+    esp_crypto_sha_aes_lock_acquire();
     if (!sha_is_up())
     {
-        portENTER_CRITICAL(&s_sha.hw_mux);
+        periph_rcc_enter();
         sha_bring_up();
-        portEXIT_CRITICAL(&s_sha.hw_mux);
+        periph_rcc_exit();
     }
-    PROTOCORE_HW_WR(PROTOCORE_SHA_INT_ENA, 0u); // poll only, no completion IRQ
+    PROTOCORE_HW_WR(PROTOCORE_SHA_INT_ENA, 0u); // the end of a block comes from a poll
 }
 
 void protocore_sha_hw_release(void)
 {
-    // Leave the peripheral clocked for the next digest; it is re-brought-up on the next acquire only if
-    // some other user gated its clock meanwhile. The H bank is restored per block by the caller. Thus
-    // nothing of this digest is left relied upon across the release.
-    (void)xSemaphoreGiveRecursive(s_sha.lock); // a give on a mutex this task holds has no failure to report
+    // The clock stays on for the next operation of this library.
+    esp_crypto_sha_aes_lock_release();
 }
 
-#endif // PROTOCORE_HAS_HW_SHA
+void protocore_sha_hw_stuck(void)
+{
+    esp_system_abort("the SHA accelerator did not end a block");
+}
+
+#endif // IDEMIP_SHA_ENGINE

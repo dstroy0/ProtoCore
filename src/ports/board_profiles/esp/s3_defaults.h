@@ -36,10 +36,10 @@
 #define PROTOCORE_HW_DS 1
 #endif
 
-// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and crypto/ reads only
-// these names. The register offsets are the same on each die with this SHA peripheral, and the driver has them. The
-// base, and the bits for the clock, the reset and the hold, are different on each die. Reset holds SHA while the reset
-// bits of the sibling DS and HMAC are on. Thus both clear.
+// --- SHA accelerator register map --- This file names the die. Thus this file gives the values, and the driver reads
+// only these names. The register offsets are the same on each die with this SHA peripheral, and the driver has them.
+// The base, and the bits for the clock, the reset and the hold, are different on each die. Reset holds SHA while the
+// reset bits of the sibling DS and HMAC are on. Thus both clear.
 #ifndef PROTOCORE_SHA_BASE
 #define PROTOCORE_SHA_BASE 0x6003B000u
 #endif
@@ -57,7 +57,7 @@
 #endif
 
 // AES accelerator: the block register window and the clock/reset bits that bring it up.
-// Drives crypto/cipher, crypto/aead and crypto/mac through src/ports/esp/esp_aes_hal.h.
+// The AES engine of idemIP drives the block through src/ports/esp/esp_aes_hal.h.
 #ifndef PROTOCORE_AES_BASE
 #define PROTOCORE_AES_BASE 0x6003A000u
 #endif

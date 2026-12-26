@@ -21,8 +21,8 @@ a real weakness that you must know about.
 | Deterministic memory   | No heap after `begin()`. Each buffer has a fixed size and a bound check. No use after free, no fragmentation, no allocation failure paths.                                                                                                                      |
 | HTTP input validation  | The RFC 7230 parser checks each byte. It rejects a malformed method, path or header, enforces Host and Content-Length, and refuses Transfer-Encoding (no request smuggling surface).                                                                            |
 | WebSocket framing      | It enforces the client mask, the checks of reserved opcode values and RSV bits, the size of control frames, and the fragment rules.                                                                                                                            |
-| SSH crypto correctness | NIST and RFC vectors check SHA-256/HMAC/AES-CTR/DH. An openssl KAT checks the RSA verification, and a sign→verify round trip with a real 2048-bit private exponent checks the native RSA signature. The MAC is verified before use, and compared in constant time. |
-| Secret hygiene         | The RSA private key is never in static memory (a secure pool borrow, or a private mbedTLS context on the ESP32). The code sets session keys, DH secrets and work buffers to zero after use. The key pools are separate linker symbols.                          |
+| SSH crypto correctness | NIST and RFC vectors check SHA-256/HMAC/AES-CTR/DH. An openssl KAT checks the RSA verification and the RSA signature. The MAC is verified before use, and compared in constant time. |
+| Secret hygiene         | The RSA private key is never in static memory (a secure pool borrow). The code sets session keys, DH secrets and work buffers to zero after use. The key pools are separate linker symbols.                          |
 | SSH hardening option   | `PROTOCORE_SSH_ALLOW_PASSWORD=0` removes the password authentication from the build completely, for a `publickey` only deployment.                                                                                                                              |
 
 </details>
@@ -35,7 +35,7 @@ a real weakness that you must know about.
 | Area                        | Caveat                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Transport encryption (HTTP) | Optional **HTTPS** ([`PROTOCORE_ENABLE_TLS`](@ref PROTOCORE_ENABLE_TLS)), through the TLS 1.3 engine of this library, with no heap (§6). The cipher suite is `TLS_AES_128_GCM_SHA256` or `TLS_AES_256_GCM_SHA384`, with X25519. Default off (plain HTTP). The server authenticates itself with an RFC 7250 raw public key (Ed25519), and does not ask for a client certificate. `wss://` and SSE over TLS use the same record layer. Session resumption is not available: [`PROTOCORE_ENABLE_TLS_RESUMPTION`](@ref PROTOCORE_ENABLE_TLS_RESUMPTION) has no code in `src/`. Caveat: one TLS connection at a time (`MAX_TLS_CONNS`=1). On a LAN that you trust, plain HTTP is fine, and the SSH layer is also an encrypted channel. |
-| SSH timing side-channels    | The DH-2048 modexp and the RSA sign are constant time in the secret exponent. On a vendor profile with `PROTOCORE_HAS_HW_BIGNUM`, the DH-2048 modexp runs on the MODEXP of the Espressif RSA accelerator with its constant-time option on (`src/ports/esp/esp_bignum.c`). Elsewhere it is a masked square-and-multiply in software. The software AES path is **not constant time**.                                                                                                                                                        |
+| SSH timing side-channels    | No branch and no address of the software paths of idemIP depends on a secret: AES, GHASH, X25519, Ed25519, P-256, the group 14 power and the RSA signature. Its suite `test_constant_time` proves it with MemorySanitizer and with Valgrind. Caveat: on an ESP32 with an engine, the AES block and the modular product run in the accelerator, and this library makes no claim for that silicon. |
 | `Date` response header      | The server sends `Date` only when a real time source exists ([`PROTOCORE_ENABLE_HTTP_CLOCK`](@ref PROTOCORE_ENABLE_HTTP_CLOCK)). With no clock, it sends no `Date`, which RFC 9110 sec 5.6.7 allows for a server with no clock.                                                                                                                                                                                                                |
 | Single SSH channel          | [`PROTOCORE_SSH_MAX_CHANNELS`](@ref PROTOCORE_SSH_MAX_CHANNELS) channels for each connection (default 1). You turn on the port forward (`ssh -L` / `ssh -R`) with [`PROTOCORE_SSH_PORT_FORWARD`](@ref PROTOCORE_SSH_PORT_FORWARD) (default off). There is no X11 forward. The attack surface is smaller, but it is a functional limit.                                                                                                                                                        |
 | Diagnostic endpoint         | [`PROTOCORE_ENABLE_DIAG`](@ref PROTOCORE_ENABLE_DIAG) shows the build configuration. It is off by default, and it must stay off in production.                                                                                                                                                                                                                                                                                                |
@@ -128,16 +128,15 @@ The other sections document each property in depth.
   closes the connection on a MAC failure, and sends nothing back.
 - **DH attacks with a small `subgroup`.** The code checks the received DH public value `e` (`1 < e < p-1`) before
   each calculation.
-- **A private key that stays in RAM.** The RSA host private key is a borrow from the secure pool, or it is
-  in a private mbedTLS context on the ESP32. It never touches static memory or the heap.
+- **A private key that stays in RAM.** The RSA host private key is a borrow from the secure pool. It never touches static memory or the heap.
 - **The repeat of the CTR key stream at the wrap of the 32-bit sequence number.** The server closes the
   connection when the sequence number comes near 2^32.
 
 **Out of scope (this library does not protect against these):**
 
-- A timing leak in the software AES path, which is not constant time.
+- A timing or power leak in a crypto accelerator of the chip.
 - Physical attacks (fault injection, power analysis, electromagnetic side channels).
-- Vulnerabilities in the ESP-IDF / mbedTLS / FreeRTOS libraries below it. This library depends on
+- Vulnerabilities in the ESP-IDF / FreeRTOS libraries below it. This library depends on
   their correctness.
 - The check of the host key on the client side. The SSH client must verify the host key. This library gives
   its host key, and signs the KEX hash.
@@ -260,8 +259,8 @@ The WebSocket upgrade handshake needs:
 3. An `Upgrade: WebSocket` header, as `Upgrade: websocket` (the match ignores the case of letters).
 4. A `Sec-WebSocket-Key` header with a base64 value of 24 characters (16 bytes after the decode).
 
-The accept key is SHA-1(`client_key + WS_GUID`). A vendor profile with `PROTOCORE_HAS_HW_SHA` uses the SHA
-hardware for it (`src/crypto/hash/sha1/sha1.c`). RFC 6455 §1.3 defines the GUID
+The accept key is SHA-1(`client_key + WS_GUID`). A die with `IDEMIP_SHA_ENGINE` uses the SHA
+hardware for it. RFC 6455 §1.3 defines the GUID
 (`258EAFA5-E914-47DA-95CA-C5AB0DC85B11`). It prevents an attack across protocols, where an HTTP server
 treats a request as a WebSocket request, but it is not one.
 
@@ -291,7 +290,7 @@ not in an allowlist.
 ### Implementation {#auth-implementation}
 
 The code compares the HTTP Basic Auth credentials after it does the base64 decode of the `Authorization`
-header value. It compares both fields with a compare in constant time with a length bound (`protocore_ct_eq`),
+header value. It compares both fields with a compare in constant time with a length bound (`span.eq` of idemIP),
 and never with `strcmp`. Thus an embedded NUL in the value cannot cut the compare short.
 
 The credential goes in base64 over HTTP, and that is plaintext in practice. If the deployment needs true
@@ -352,8 +351,9 @@ schedule and the policy (`native_tls_record`, `native_tls_conn`, `native_tls13_k
 
 ### When to use what {#tls-guidance}
 
-- **A LAN that you trust:** plain HTTP is often fine, because WPA2/WPA3 protects the segment. It is also
+- **A LAN that you trust:** plain HTTP is often fine, because WPA2 protects the segment. It is also
   the fastest path.
+- **A Wi-Fi network with no password:** use HTTPS or SSH. Each radio in range can read what plain HTTP sends.
 - **A device that the internet can reach:** turn on HTTPS on the device as above. Or put a reverse proxy
   that ends TLS (`nginx`, HAProxy) in front of it, or use the SSH transport (§7). With HTTPS on the device,
   the device is complete by itself, with one connection at a time.
@@ -366,14 +366,9 @@ schedule and the policy (`native_tls_record`, `native_tls_conn`, `native_tls13_k
 
 - [`src/network_drivers/presentation/ssh/transport/transport/transport.h`](@ref transport.h) / `.c`: the key
   material types, the DH-group14-SHA256 KEX, the KDF and the binary packet protocol.
-- [`src/crypto/asymmetric/bignum/bignum.h`](@ref bignum.h) / `.c`: the 2048-bit Montgomery math (a shared
-  primitive of the library).
-- [`src/crypto/hash/sha256/sha256.h`](@ref sha256.h) / `.c`: SHA-256 (a shared primitive).
-- [`src/crypto/mac/hmac_sha256/hmac_sha256.h`](@ref hmac_sha256.h) / `.c`: HMAC-SHA2-256 (a shared
-  primitive).
-- [`src/crypto/cipher/aes256ctr/aes256ctr.h`](@ref aes256ctr.h) / `.c`: AES-256-CTR (a shared primitive).
-- [`src/crypto/asymmetric/rsa/rsa.h`](@ref rsa.h) / `.c`: the RSA-2048 PKCS#1 v1.5 verify and the software
-  sign (a shared primitive).
+- The primitives of [idemIP](https://github.com/dstroy0/idemIP), under `src/`: `sha256.h` (SHA-256 and HMAC),
+  `crypto/hash/sha512.h`, `crypto/cipher/aes_ctr.h`, `crypto/aead/aes_gcm.h`,
+  `crypto/aead/chacha20_poly1305_ssh.h`, `crypto/asymmetric/dh_group14.h` and `crypto/asymmetric/rsa.h`.
 - [`src/network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h`](@ref ssh_rsa.h) / `.c`: the SSH RSA
   host key layer (the NVS key, the signature, the `ssh-rsa` blob).
 
@@ -461,12 +456,10 @@ big-endian 128-bit integer. The counter never repeats in a connection:
 
 **The implementation of each platform**
 
-- **A vendor profile with `PROTOCORE_HAS_HW_AES`:** the AES accelerator of the chip. The code puts the key
-  into the key bank of the accelerator for each block.
-- **The other builds (the host tests):** software AES-256, with the standard `S-box` and the MixColumns
-  polynomial (FIPS 197). It does NOT run in constant time.
-
-`PROTOCORE_HAS_HW_AES` selects the path in `aes256ctr.c`.
+- **A die with `IDEMIP_AES_ENGINE`:** the AES accelerator of the chip. The code puts the key into the key bank of the
+  accelerator for each run of blocks.
+- **The other builds:** software AES-256 (FIPS 197) on bit planes. It reads no table at a secret address and has no
+  branch on a secret. Thus its time does not depend on the key or the data.
 
 </details>
 
@@ -494,7 +487,7 @@ to 64 bytes. That is correct for RFC 2104 §2.
 **Verify before use**
 
 The code verifies the MAC **before** it gives a payload byte to a protocol handler. The check is a compare
-of 32 bytes in constant time ([`protocore_ct_eq()`](@ref protocore_ct_eq) in [ct_eq.h](@ref ct_eq.h)). It
+of 32 bytes in constant time (`span.eq` of idemIP). It
 collects the XOR differences, with no branch for an early exit. Thus an attacker cannot measure how many
 bytes of the MAC matched.
 
@@ -618,8 +611,7 @@ Think of the RSA-2048 private key (`d`, `p`, `q`, `dp`, `dq`, `qinv`) in a globa
 **The lifetime**
 
 - `protocore_ssh_rsa_load_pubkey()` reads the DER from NVS once, at boot. It gets n, e and d from it.
-- The private exponent is a borrow from the secure pool (`mmgr/secure.h`) on the software backend, or it
-  is in a private mbedTLS context on the ESP32. Neither is static memory.
+- The private exponent is a borrow from the secure pool of MMgr. That is not static memory.
 - The load sets the DER that it read to zero before it returns. The sign function sets its own temporary
   values to zero.
 - The release of the secure pool borrow sets the key to zero.
@@ -805,7 +797,6 @@ on_http_auth("/diag", HTTP_GET, handle_diag, "Admin", "admin", "secretpassword",
 | Limitation                                   | Impact                                                                                      | Workaround                                                                                                      |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | SSH sequence number wrap                     | The server closes the connection at seq ≈ 2^32 (≈ 4 billion packets)                        | Reconnect                                                                                                       |
-| Software AES/bignum/RSA paths                | They do not run in constant time                                                            | Use a vendor profile with `PROTOCORE_HAS_HW_AES` / `PROTOCORE_HAS_HW_BIGNUM`                                    |
 | Outbound HTTP client has no TLS              | All that an `http://` request carries goes as plaintext, and an `https://` URI is refused  | Use it only on a segment that you trust, or carry the secret in another way                                    |
 | No HSTS, CSP or other HTTP security headers  | The application must add the headers itself                                                 | Call `send_text()` / `send_bin()` with the correct headers                                                      |
 | WebSocket Origin not validated               | The server accepts WebSocket requests from other origins                                    | Check Origin in the `ws_connect` handler                                                                        |

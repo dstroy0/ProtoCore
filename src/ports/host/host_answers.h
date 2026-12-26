@@ -16,26 +16,6 @@
 #ifndef PROTOCORE_VENDOR_HOST_ANSWERS_H
 #define PROTOCORE_VENDOR_HOST_ANSWERS_H
 
-#ifndef PROTOCORE_HAS_HW_AESGCM
-#define PROTOCORE_HAS_HW_AESGCM 0 // a unit-test build has no silicon by definition
-#endif
-
-#ifndef PROTOCORE_HAS_HW_BIGNUM
-#define PROTOCORE_HAS_HW_BIGNUM 0 // a unit-test build has no silicon by definition
-#endif
-
-#ifndef PROTOCORE_HAS_HW_SHA
-#define PROTOCORE_HAS_HW_SHA 0 // a unit-test build has no silicon by definition
-#endif
-
-#ifndef PROTOCORE_HAS_HW_AES
-#define PROTOCORE_HAS_HW_AES 0 // a unit-test build has no silicon by definition
-#endif
-
-#ifndef PROTOCORE_HAS_HW_ECC
-#define PROTOCORE_HAS_HW_ECC 0 // a unit-test build has no silicon by definition
-#endif
-
 #ifndef PROTOCORE_HAS_VENDOR_MDNS
 #define PROTOCORE_HAS_VENDOR_MDNS 0 // a unit-test build has no vendor component to call
 #endif

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -17,7 +17,6 @@
 
 // The live arm's stack. The stubs below need none of it, and the SSH headers are not safe to parse
 // with the SSH stack configured out.
-#include "crypto/asymmetric/ed25519/ed25519.h" // Ed25519.pubkey: the provisioning key derivation
 #include "locus_carcerum/locus_carcerum.h"
 #include "network_drivers/presentation/ssh/connection/connection.h"
 #include "network_drivers/presentation/ssh/network/network.h"
@@ -26,6 +25,7 @@
 #include "server/clock/clock.h"
 #include "server/core/worker/worker.h"
 #include "shared/log/log.h"
+#include "src/crypto/asymmetric/ed25519.h" // ed25519: the provisioning key derivation
 
 // Public API
 // ---------------------------------------------------------------------------
@@ -50,14 +50,14 @@ void protocore_ssh_app_client_pubkey(const uint8_t *work)
     (void)work;
     const uint8_t *seed = SshAppClientV.seed;
     uint8_t *pub = SshAppClientV.pub;
-    SshClient.crypto_work(protocore_ssh_client_span());
-    uint8_t *crypto_work = SshClient.work;
+    uint8_t *const crypto_work = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
     if (crypto_work == NULL)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pub, .bytes = 32, .val = 0);
         return;
     }
-    Ed25519.pubkey(crypto_work, seed, pub);
+    ed25519.public_key(crypto_work, seed, pub);
+    protocore_ssh_work_end(crypto_work);
 }
 
 #else

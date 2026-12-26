@@ -353,7 +353,7 @@ python hardening_demo.py
 
 Each part above is capture and analysis tooling, and it needs a real target for the probe.
 `targets/leaky_target/` is a target that you can probe physically. It runs one AES SubBytes step on real
-silicon: `PROTOCORE_AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext`. That is the exact Hamming distance
+silicon: `AES_SBOX[plaintext ^ KEY_BYTE] ^ plaintext`. That is the exact Hamming distance
 intermediate that the CPA/TVLA/SPA/template code of this suite already targets. `TRIGGER_PIN` (default
 GPIO4) changes state around it, and thus a capture front end has a clean edge to arm on. There are two
 build environments, from one source file:

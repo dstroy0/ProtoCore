@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_OTA_ROLLBACK=1
+-flto=auto
+-ffat-lto-objects

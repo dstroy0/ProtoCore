@@ -1,11 +1,6 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-#include "crypto/aead/aes128gcm/aes128gcm.h"
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/cipher/aes_block/aes_block.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/security/dtls/dtls_conn/dtls_conn.h"
 #include "network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.h"
@@ -14,6 +9,10 @@
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "services/iot/coap/coap/coap.h"
 #include "services/iot/coap/coaps/coaps.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/crypto/cipher/aes.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -196,11 +195,9 @@ static DtlsConn g_dtls2;
 static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordKeys *cli_app_read)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
@@ -220,8 +217,8 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     size_t ch_len = build_client_hello(ch, client_pub);
     uint8_t *tr;
     tr = tw_tr;
-    Sha256.init(tr);
-    Sha256.update(tr, ch, ch_len);
+    sha256.begin(tr);
+    sha256.take(tr, ch, ch_len);
     uint8_t ch_frag[300];
     size_t dtls_handshake_n = DtlsHandshake.frag_build(dtls_handshake_work, ch[0], 0, (uint32_t)(ch_len - 4), 0, ch + 4,
                                                        (uint32_t)(ch_len - 4), ch_frag, sizeof(ch_frag));
@@ -250,18 +247,15 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
     uint8_t sh[512];
     size_t sh_len = frag_to_tls(pt.fragment, pt.frag_len, sh);
     TEST_ASSERT_TRUE(sh_len > 0);
-    Sha256.update(tr, sh, sh_len);
+    sha256.take(tr, sh, sh_len);
     uint8_t server_pub[32];
     TEST_ASSERT_TRUE(sh_keyshare(sh, sh_len, server_pub));
 
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    (void)x25519.shared(tw, CLIENT_X25519_PRIV, server_pub, ecdhe);
     Tls13KeySchedule cks;
     uint8_t h[32];
-    Sha256.final(tr, h);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     static uint8_t ks_store_236[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &DTLS13_KDF;
     Tls13KsV.bind.ks = &cks;
@@ -290,11 +284,11 @@ static void handshake(DtlsConn *conn, DtlsRecordKeys *cli_app_write, DtlsRecordK
         uint8_t msg[512];
         size_t mlen = frag_to_tls(inner, info.pt_len, msg);
         TEST_ASSERT_TRUE(mlen > 0);
-        Sha256.update(tr, msg, mlen);
+        sha256.take(tr, msg, mlen);
     }
 
     uint8_t h_sfin[32];
-    Sha256.final(tr, h_sfin);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = h_sfin, .at = sha256.finish(tr), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = h_sfin;
     Tls13Ks.master(NULL);
@@ -474,11 +468,9 @@ void test_coaps_wrong_epoch_record(void)
 void test_coaps_forwards_handshake(void)
 {
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_X25519_PRIV, client_pub);
     uint8_t server_ed_pub[32];
-    Ed25519.pubkey(tw, SERVER_ED_SEED, server_ed_pub);
+    ed25519.public_key(tw, SERVER_ED_SEED, server_ed_pub);
 
     DtlsServerConfig cfg;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (&cfg), .val = (uint8_t)(0), .bytes = (sizeof(cfg)));
@@ -528,9 +520,9 @@ void test_aes256_key_expand_kat(void)
                                    0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff};
     static const uint8_t expect_ct[16] = {0x8e, 0xa2, 0xb7, 0xca, 0x51, 0x67, 0x45, 0xbf,
                                           0xea, 0xfc, 0x49, 0x90, 0x4b, 0x49, 0x60, 0x89};
-    uint32_t rk[60];
-    protocore_aes_key_expand(key, 8, rk);
+    EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t aes_work[IDEMIP_AES_WORK_BYTES];
+    TEST_ASSERT_TRUE(aes.key(aes_work, key, sizeof(key)));
     uint8_t ct[16];
-    protocore_aes_encrypt_block(rk, 14, pt, ct);
+    aes.encrypt(aes_work, pt, ct, 1u);
     TEST_ASSERT_EQUAL_MEMORY(expect_ct, ct, 16);
 }
