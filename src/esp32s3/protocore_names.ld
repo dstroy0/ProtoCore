@@ -33,3 +33,36 @@ PROVIDE(protocore_blob_puts = puts);
 PROVIDE(protocore_blob_fputc = fputc);
 PROVIDE(protocore_blob_fputs = fputs);
 PROVIDE(protocore_blob_fwrite = fwrite);
+
+/* The RAM on the far side of the addresses of the ROM.
+ *
+ * dram2 goes from the end of the static segment to the stack of the ROM. dram3 is the part of SRAM2 that the data cache
+ * leaves free. A data cache of 64 KB takes it, and the build puts no pool there then.
+ * PROTOCORE_POOL_IN_SEGMENT puts a pool in a section here. The heap does not take these bytes.
+ */
+MEMORY
+{
+    protocore_dram2_seg (RW) : org = 0x3FCDB700, len = 0x3FCE9710 - 0x3FCDB700
+    protocore_dram3_seg (RW) : org = 0x3FCF0000, len = 0x3FCF8000 - 0x3FCF0000
+}
+SECTIONS
+{
+    .protocore_dram2 (NOLOAD) :
+    {
+        . = ALIGN(16);
+        protocore_dram2_first = ABSOLUTE(.);
+        *(SORT_BY_ALIGNMENT(.protocore_dram2.*))
+        . = ALIGN(16);
+        protocore_dram2_last = ABSOLUTE(.);
+    } > protocore_dram2_seg
+
+    .protocore_dram3 (NOLOAD) :
+    {
+        . = ALIGN(16);
+        protocore_dram3_first = ABSOLUTE(.);
+        *(SORT_BY_ALIGNMENT(.protocore_dram3.*))
+        . = ALIGN(16);
+        protocore_dram3_last = ABSOLUTE(.);
+    } > protocore_dram3_seg
+}
+ASSERT(_heap_start <= ORIGIN(protocore_dram2_seg), "ProtoCore: the static data of the vendor core reaches the second segment of DRAM")

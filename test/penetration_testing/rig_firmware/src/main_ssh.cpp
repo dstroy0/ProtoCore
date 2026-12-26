@@ -114,7 +114,7 @@ void setup()
     Physical.egress_ip(protocore_physical_span()); // the egress IPv4 of the library: octet n is PhysicalV.ip[n]
     Serial.printf("RIG_IP=%u.%u.%u.%u\n", PhysicalV.ip[0], PhysicalV.ip[1], PhysicalV.ip[2], PhysicalV.ip[3]);
 
-    protocore_ssh_hostkey_ed25519_set(SSH_HOST_SEED);
+    Serial.printf("SSH HOSTKEY=%d\n", (int)protocore_ssh_hostkey_ed25519_set(SSH_HOST_SEED));
     SshAuthV.cbs.password_cb = ssh_password_auth;
     SshAuth.set_password_cb(protocore_ssh_auth_span());
     SshConnectionV.data_cb = ssh_on_data;

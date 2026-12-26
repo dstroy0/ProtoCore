@@ -14194,6 +14194,7 @@ A full directory of all **7126 test cases**, in **376** test suite directories. 
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
       * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
       * `Assert false (busy())`
+      * `Assert equal int (PROTOCORE_DNS_FAILED, resolve("example.com"))`
       * `TEST_ASSERT_EQUAL_size_t(3u, protocore_net_host_udp_count());`
       * `Assert equal int (PROTOCORE_DNS_BUSY, resolve("example.com"))`
       * `TEST_ASSERT_EQUAL_size_t(4u, protocore_net_host_udp_count());`

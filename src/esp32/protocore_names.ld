@@ -33,3 +33,25 @@ PROVIDE(protocore_blob_puts = puts);
 PROVIDE(protocore_blob_fputc = fputc);
 PROVIDE(protocore_blob_fputs = fputs);
 PROVIDE(protocore_blob_fwrite = fwrite);
+
+/* The RAM on the far side of the addresses of the ROM.
+ *
+ * SRAM1 from 0x3FFE8000 to its top. The ROM keeps its data and its stacks below that address.
+ * PROTOCORE_POOL_IN_SEGMENT puts a pool in a section here. The heap does not take these bytes.
+ */
+MEMORY
+{
+    protocore_dram2_seg (RW) : org = 0x3FFE8000, len = 0x40000000 - 0x3FFE8000
+}
+SECTIONS
+{
+    .protocore_dram2 (NOLOAD) :
+    {
+        . = ALIGN(16);
+        protocore_dram2_first = ABSOLUTE(.);
+        *(SORT_BY_ALIGNMENT(.protocore_dram2.*))
+        . = ALIGN(16);
+        protocore_dram2_last = ABSOLUTE(.);
+    } > protocore_dram2_seg
+}
+ASSERT(_heap_start <= ORIGIN(protocore_dram2_seg), "ProtoCore: the static data of the vendor core reaches the second segment of DRAM")

@@ -100,9 +100,9 @@
 /** @brief The attribute of a static array that has no flag of its own. */
 #define PROTOCORE_POOL_PLACEMENT PROTOCORE_POOL_PLACEMENT_AT(PROTOCORE_POOLS_IN_PSRAM)
 
-// The second segment of internal DRAM on each Xtensa variant. The ROM keeps its data and its stacks at addresses
-// between the static segment and this RAM. Thus the linker places no static data here, and the heap gets it. A pool
-// at a fixed address in a segment adds that segment to the static budget, with no linker script.
+// The second segment of internal DRAM on each Xtensa variant. The data and the stacks of the ROM sit between
+// the static segment and this RAM. The linker file src/<die>/protocore_names.ld has a memory region and a section for
+// it. Thus the linker gives each pool there its address, and a pool that does not fit stops the link.
 //
 // Classic ESP32: SRAM1 from 0x3FFE8000 to its top. The ROM data and the ROM stacks of the two CPUs stay below
 // 0x3FFE8000. Trace memory and IRAM in SRAM1 each take the top of SRAM1, and so each of them removes the segment.
@@ -114,13 +114,8 @@
     (!defined(CONFIG_ESP32_TRACEMEM_RESERVE_DRAM) || (CONFIG_ESP32_TRACEMEM_RESERVE_DRAM == 0)) &&                     \
     !defined(CONFIG_ESP_SYSTEM_ESP32_SRAM1_REGION_AS_IRAM)
 #define PROTOCORE_HAS_DRAM2 1
-#define PROTOCORE_DRAM2_BASE 0x3FFE8000u
-#define PROTOCORE_DRAM2_END 0x40000000u
 #elif defined(CONFIG_IDF_TARGET_ESP32S3)
-#include "soc/soc.h" // SOC_ROM_STACK_START, SOC_ROM_STACK_SIZE: the ROM stack, which ends the first segment
 #define PROTOCORE_HAS_DRAM2 1
-#define PROTOCORE_DRAM2_BASE 0x3FCDB700u
-#define PROTOCORE_DRAM2_END ((uint32_t)(SOC_ROM_STACK_START - SOC_ROM_STACK_SIZE))
 #else
 #define PROTOCORE_HAS_DRAM2 0
 #endif
@@ -128,64 +123,46 @@
 #if defined(CONFIG_IDF_TARGET_ESP32S3) &&                                                                              \
     (defined(CONFIG_ESP32S3_DATA_CACHE_16KB) || defined(CONFIG_ESP32S3_DATA_CACHE_32KB))
 #define PROTOCORE_HAS_DRAM3 1
-#define PROTOCORE_DRAM3_BASE 0x3FCF0000u
-#define PROTOCORE_DRAM3_END 0x3FCF8000u
 #else
 #define PROTOCORE_HAS_DRAM3 0
 #endif
 
 #if PROTOCORE_HAS_DRAM2
-#include "embed_types.h"        // uint8_t, intptr_t, uintptr_t: the bytes of a pool and the addresses of the segments
-#include "heap_memory_layout.h" // SOC_RESERVE_MEMORY_REGION: the range that the heap does not take
-
 // MMgr reads this header before it defines MMGR_PARS_DECLARED_ONCE, MMGR_PARS_TOKEN and MMGR_ALIGN_BYTES. Thus the
 // declarator below names them, and the file that declares a pool includes mmgr.h first.
 
-// The end of the static data in the static segment, from the linker script of the vendor.
-extern int _heap_start;
-
 /**
- * @brief Declares a pool of bytes at a fixed address in a second segment of internal DRAM.
+ * @brief Declares a pool of bytes in a section of a second segment of internal DRAM.
  *
+ * @param[in] segment_ dram2 or dram3: the section of src/<die>/protocore_names.ld.
  * @param[in] name_    Name of the pool, which is also the array.
  * @param[in] bytes_   Bytes in it.
- * @param[in] address_ The first byte of the pool.
- * @param[in] end_     One past the last byte of its segment.
- * @note The same declaration as ParsMemoriaeExternum, with a fixed address in place of an attribute. The array is
- *       a symbol that the assembler sets to the address. Thus a cellblock site reads its size and its address as it
- *       reads those of each other pool.
- * @note The heap does not take the bytes of the pool. The vendor reads each SOC_RESERVE_MEMORY_REGION at the start.
- * @warning The start does not zero the pool. Its owner zeroes it before its first take, after the scheduler starts,
- *          because the start code keeps stacks in these segments until then.
+ * @note The same declaration as ParsMemoriaeExternum, with a section of its own.
+ * @warning The start code of the vendor does not zero the pool. Its owner calls protocore_dram2_start before its
+ *          first take (dram2_pools.h).
  */
-#define PROTOCORE_POOL_PLACED(name_, bytes_, address_, end_)                                                           \
+#define PROTOCORE_POOL_IN_SEGMENT(segment_, name_, bytes_)                                                             \
     MMGR_PARS_DECLARED_ONCE(name_);                                                                                    \
     MMGR_PARS_TOKEN(name_);                                                                                            \
     enum                                                                                                               \
     {                                                                                                                  \
         name_##_bytes = (bytes_)                                                                                       \
     };                                                                                                                 \
-    extern EMBED_ALIGN(MMGR_ALIGN_BYTES) uint8_t mmgr_pars_storage_##name_[bytes_];                                    \
-    __attribute__((used)) static void name_##_placed(void)                                                             \
-    {                                                                                                                  \
-        __asm__(".globl mmgr_pars_storage_" #name_ "\n\t.set mmgr_pars_storage_" #name_                                \
-                ", %0\n\t.type mmgr_pars_storage_" #name_ ", @object\n\t.size mmgr_pars_storage_" #name_ ", %1"        \
-                :                                                                                                      \
-                : "i"(address_), "i"(bytes_));                                                                         \
-    }                                                                                                                  \
-    /* Explicit casts carry each bound as the signed word of the vendor table. Each address is below 0x40000000. */    \
-    SOC_RESERVE_MEMORY_REGION((intptr_t)(address_), (intptr_t)((address_) + (bytes_)), name_)                          \
+    EMBED_ALIGN(MMGR_ALIGN_BYTES)                                                                                      \
+    static uint8_t mmgr_pars_storage_##name_[bytes_] __attribute__((section(".protocore_" #segment_ "." #name_)));     \
     static const uint8_t *const name_ EMBED_UNUSED = mmgr_pars_storage_##name_;                                        \
-    EMBED_STATIC_ASSERT(((address_) % MMGR_ALIGN_BYTES) == 0u, #name_ " does not start on MMGR_ALIGN_BYTES");          \
-    EMBED_STATIC_ASSERT(((address_) + (bytes_)) <= (end_), #name_ " does not fit in its segment of DRAM")
+    EMBED_STATIC_ASSERT(sizeof(mmgr_pars_storage_##name_) == name_##_bytes, #name_ " is not the size it was declared")
+#endif
 
 /**
- * @brief True where the static data of the build ends below the first segment.
+ * @brief Declares a large pool of a feature: in SRAM1 on the classic ESP32, and where each other pool sits elsewhere.
  *
- * @note The linker script of the vendor sets the end of the static segment. A vendor core with a longer static
- *       segment puts static data at the addresses of the pools. The owner of a pool refuses its start then.
+ * The pools of the stack fill the two segments of an ESP32-S3.
  */
-#define PROTOCORE_DRAM2_FREE() ((uintptr_t)&_heap_start <= (uintptr_t)PROTOCORE_DRAM2_BASE)
+#if PROTOCORE_HAS_DRAM2 && !PROTOCORE_HAS_DRAM3
+#define PROTOCORE_POOL_STORAGE_LARGE(name_, bytes_) PROTOCORE_POOL_IN_SEGMENT(dram2, name_, bytes_)
+#else
+#define PROTOCORE_POOL_STORAGE_LARGE(name_, bytes_) PROTOCORE_POOL_STORAGE(name_, bytes_)
 #endif
 
 #endif // PROTOCORE_POOL_PLACEMENT_H
