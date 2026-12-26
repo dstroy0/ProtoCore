@@ -474,6 +474,10 @@ embed_bool protocore_tcp_listener_post(uint8_t listener_idx, const TcpEvt *evt)
     }
     protocore_workers_wake_id(owner); // wake the worker that owns it; thus it services this now
 #else
+    if (listener_idx >= MAX_LISTENERS)
+    {
+        return EMBED_FALSE;
+    }
     const Listener *const lst = &listener_pool[listener_idx];
     if (!lst->active || !lst->queue)
     {

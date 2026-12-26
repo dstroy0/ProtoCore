@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # The single library entry. `#include <protocore.h>` is what a user writes, and nothing else in this
@@ -43,9 +43,10 @@ endif()
 
 
 # The idemIP sources of cmake/ProtoCoreDeps.cmake. The tree includes itself as "src/...". Thus the root of idemIP is
-# its include root.
+# its include root. A static library gives each program only the files that the program calls. Thus the link-time
+# optimization does not compile the full stack again for each test.
 list(TRANSFORM PROTOCORE_IDEMIP_SOURCES PREPEND "${_pc_deps}/idemIP/src/" OUTPUT_VARIABLE _pc_idemip_files)
-add_library(pc_idemip OBJECT ${_pc_idemip_files})
+add_library(pc_idemip STATIC ${_pc_idemip_files})
 target_include_directories(pc_idemip PUBLIC "${PROTOCORE_ROOT}/src")
 target_link_libraries(pc_idemip PUBLIC pc_deps)
 if(MINGW)
