@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-26 11:15:12
-**Command:** `harness.py run` over 414 native envs
-**Result:** ✅ 8696 passed, 0 failed - 4097s
+**Generated:** 2026-12-26 18:03:14
+**Command:** `harness.py run` over 415 native envs
+**Result:** ✅ 8706 passed, 0 failed - 25s
 
 ---
 
@@ -405,6 +405,7 @@
 | test_idemip_net_static4    | native_idemip_net_static4       |     4 |   ✅   |        - |
 | test_esp_format_words      | native_esp_format_words         |    11 |   ✅   |        - |
 | test_esp_stdlib            | native_esp_stdlib               |     5 |   ✅   |        - |
+| test_esp_time              | native_esp_time                 |    10 |   ✅   |        - |
 | test_channel_switch        | native_channel_switch           |     4 |   ✅   |        - |
 | test_rsn_unwrap            | native_rsn_unwrap               |     4 |   ✅   |        - |
 | test_rsn                   | native_rsn                      |    26 |   ✅   |        - |
@@ -13321,6 +13322,28 @@
 |   3 | `test_the_digits_are_those_of_printf`            |   ✅   |             |
 |   4 | `test_a_base_out_of_the_bounds_gives_no_digits`  |   ✅   |             |
 |   5 | `test_the_floor_is_that_of_the_math_library`     |   ✅   |             |
+
+</details>
+
+---
+
+## test_esp_time - native_esp_time - ✅ 10 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                          | Status | Description                                   |
+| --: | :------------------------------------------------------------ | :----: | :-------------------------------------------- |
+|   1 | `test_an_instant_has_its_fields_in_utc`                       |   ✅   |                                               |
+|   2 | `test_a_year_past_its_member_changes_nothing`                 |   ✅   |                                               |
+|   3 | `test_each_day_of_four_centuries_goes_there_and_back`         |   ✅   |                                               |
+|   4 | `test_a_zone_changes_at_its_instant`                          |   ✅   |                                               |
+|   5 | `test_a_zone_with_no_summer_time_has_one_offset`              |   ✅   |                                               |
+|   6 | `test_the_julian_and_the_counted_day_differ_after_a_leap_day` |   ✅   | 2028 is a leap year.                          |
+|   7 | `test_a_wrong_text_gives_utc`                                 |   ✅   |                                               |
+|   8 | `test_a_colon_in_front_and_a_summer_offset_are_read`          |   ✅   |                                               |
+|   9 | `test_a_field_out_of_its_range_moves_to_the_next`             |   ✅   |                                               |
+|  10 | `test_a_local_time_gives_its_instant`                         |   ✅   | The caller does not know if it is summer time |
 
 </details>
 
