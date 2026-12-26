@@ -2,10 +2,14 @@
 
 This file records each important change to ProtoCore.
 
-## [Unreleased]
+## [2.0.4] - 2026-12-26
 
-### CI / Build
+<details>
+<summary><b>Show Changelog for version 2.0.4 - 2026-12-26</b></summary>
 
+<h3>CI / Build</h3>
+- update test report + coverage [skip ci] ([`2c3e2ec`](https://github.com/dstroy0/ProtoCore/commit/2c3e2ecf05dbc7230e8cc5405f9b904bab4c7602))
+- update CHANGELOG.md [skip ci] ([`5158733`](https://github.com/dstroy0/ProtoCore/commit/5158733ff56ce6d89c7651d7778460012246f067))
 - update CHANGELOG.md [skip ci] ([`f204f3e`](https://github.com/dstroy0/ProtoCore/commit/f204f3e9c169cd035385311778571a535a6c41e4))
 - update CHANGELOG.md [skip ci] ([`ec522fe`](https://github.com/dstroy0/ProtoCore/commit/ec522fe8d750e964d9f7a1ce94a3115dc0af8c7b))
 - update CHANGELOG.md [skip ci] ([`85e16da`](https://github.com/dstroy0/ProtoCore/commit/85e16dae6cf03385f114a32d85ed3b1e827107c9))
@@ -78,8 +82,8 @@ This file records each important change to ProtoCore.
 - update CHANGELOG.md [skip ci] ([`e757940`](https://github.com/dstroy0/ProtoCore/commit/e7579407fa4785ec5455acb161e57142ff5433c6))
 - update CHANGELOG.md [skip ci] ([`cabc459`](https://github.com/dstroy0/ProtoCore/commit/cabc459ab04f7f11a0cd805fc28711604f79f861))
 
-### Changes
-
+<h3>Changes</h3>
+- The version is 2.0.4. ([`af4c829`](https://github.com/dstroy0/ProtoCore/commit/af4c829b874aec95bde0601909fdfd80f9292d7b))
 - The test of the file server takes no type from a header of the C library. ([`a254ef7`](https://github.com/dstroy0/ProtoCore/commit/a254ef7743cb17a8da66285c98a9715b9f668e5d))
 - The hash of a core dump on the ESP32 comes from idemIP, and the IPv4 security label of idemIP is off. ([`2a60539`](https://github.com/dstroy0/ProtoCore/commit/2a6053992ed9e7f75a5bcf80101351691bc7cafa))
 - The ESP32 job links each image, and the check names the archive that asks for each part of the C library. ([`3a72e6e`](https://github.com/dstroy0/ProtoCore/commit/3a72e6ec8d7a193133ddac11670ea467a520131c))
@@ -261,8 +265,7 @@ This file records each important change to ProtoCore.
 - The edge cache obeys each directive of an answer, and holds an entry while a client reads it. ([`421abd0`](https://github.com/dstroy0/ProtoCore/commit/421abd06c0f68cffd7c80949f629b7cc7f52f808))
 - The stack port probes a zero window, and opens its receive window as the program reads. ([`e1b5ac1`](https://github.com/dstroy0/ProtoCore/commit/e1b5ac11a81bdb77e5e7e9028ae0adf6f65b04ce))
 
-### Documentation
-
+<h3>Documentation</h3>
 - update the ESP32 build footprint table [skip ci] ([`1b99c76`](https://github.com/dstroy0/ProtoCore/commit/1b99c76d9076af03776f43a37d73f3978f993c95))
 - update the ESP32 build footprint table [skip ci] ([`926c253`](https://github.com/dstroy0/ProtoCore/commit/926c253c2d04c56974efa63bd5573840d7adeb31))
 - update the ESP32 build footprint table [skip ci] ([`4e17a00`](https://github.com/dstroy0/ProtoCore/commit/4e17a0049dd1704dc423709f975db2b06fe82712))
@@ -323,6 +326,8 @@ This file records each important change to ProtoCore.
 - update the ESP32 build footprint table [skip ci] ([`8ffe959`](https://github.com/dstroy0/ProtoCore/commit/8ffe95964cb386e74b66d66da4725f1c1329254c))
 - update the ESP32 build footprint table [skip ci] ([`375807b`](https://github.com/dstroy0/ProtoCore/commit/375807b4a32cc6c79aafe9bbc32a68bbe73ae9ec))
 - update the ESP32 build footprint table [skip ci] ([`eab6cfa`](https://github.com/dstroy0/ProtoCore/commit/eab6cfaa65df84d8a62d8a0b9dcb981ca6e93807))
+
+</details>
 
 ## [2.0.3] - 2026-12-23
 
