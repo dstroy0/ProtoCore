@@ -1482,6 +1482,7 @@
     "strbuf",
     "strchr",
     "strcmp",
+    "strdup",
     "stringization",
     "STRINGIZE",
     "stringliteral",

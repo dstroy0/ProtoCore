@@ -21,6 +21,7 @@
 #include "src/crypto/kdf/hkdf.h"
 #include "src/sha256.h"
 
+#include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero
 #include <unity.h>
 
 static uint8_t quic_crypto_work[16]; // the borrow an entry takes; QuicCrypto never reads it
@@ -89,7 +90,7 @@ static uint8_t *gcm(const uint8_t *key)
 {
     if (g_gcm_live)
     {
-        aes_gcm.wipe(g_gcm_ws);
+        mmgr_buf_zero(g_gcm_ws, IDEMIP_AES_GCM_WORK_BYTES);
     }
     g_gcm_live = EMBED_TRUE;
     g_aead_ok = aes_gcm.key(g_gcm_ws, key, IDEMIP_AES128_KEY_LEN);
@@ -126,7 +127,7 @@ static void same_aead_key(const uint8_t expect_key[16], uint8_t *derived_ctx)
                              t2);
     TEST_ASSERT_EQUAL_MEMORY(c1, c2, 16);
     TEST_ASSERT_EQUAL_MEMORY(t1, t2, 16);
-    aes_gcm.wipe(ref);
+    mmgr_buf_zero(ref, IDEMIP_AES_GCM_WORK_BYTES);
 }
 
 // The header-protection context likewise: compare the mask block it produces.
@@ -139,7 +140,7 @@ static void same_hp_key(const uint8_t expect_key[16], uint8_t *derived_ctx)
     aes.encrypt(ref, block, m1, 1u);
     aes.encrypt(derived_ctx, block, m2, 1u);
     TEST_ASSERT_EQUAL_MEMORY(m1, m2, 16);
-    aes.wipe(ref, IDEMIP_AES128_WORK_BYTES);
+    mmgr_buf_zero(ref, IDEMIP_AES128_WORK_BYTES);
 }
 
 // FIPS 197 Appendix C.1 (AES-128) publishes one worked example: PLAINTEXT
@@ -159,7 +160,7 @@ void test_fips197_aes128_block(void)
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
     (void)aes.key(w.buf, key, IDEMIP_AES128_KEY_LEN); // the key length is right
     aes.encrypt(w.buf, in, out, 1u);
-    aes.wipe(w.buf, IDEMIP_AES128_WORK_BYTES);
+    mmgr_buf_zero(w.buf, IDEMIP_AES128_WORK_BYTES);
     protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     TEST_ASSERT_EQUAL_MEMORY(want, out, 16);
 }
@@ -557,4 +558,18 @@ void test_short_header_round_trip(void)
     TEST_ASSERT_EQUAL_HEX64(0x2700bff4ULL, pn);
     TEST_ASSERT_EQUAL_MEMORY(payload, g_plain, sizeof(payload));
     TEST_ASSERT_EQUAL_HEX8(0x42, g_pkt[0]); // and unmasked again
+}
+
+void test_no_octet_of_a_secret_stays_in_the_region_of_the_keys(void)
+{
+    static EMBED_ALIGN(IDEMIP_ALIGN) uint8_t region[PROTOCORE_QUIC_KEYS_BORROW];
+    static const uint8_t DCID[8] = {0x83, 0x94, 0xC8, 0xF0, 0x3E, 0x51, 0x57, 0x08};
+    static QuicInitialSecrets secrets;
+
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = region, .val = 0xA5u, .bytes = sizeof region);
+    QuicCrypto.derive_initial_secrets(quic_crypto_work, region, DCID, sizeof DCID, &secrets);
+    for (size_t at = 0u; at < IDEMIP_HKDF_WORK_BYTES + 2u * IDEMIP_AES128_KEY_LEN; at++)
+    {
+        TEST_ASSERT_EQUAL_HEX8(0u, region[at]);
+    }
 }

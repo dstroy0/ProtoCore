@@ -399,13 +399,17 @@ static int handle_client_hello(const uint8_t *work, DtlsConn *c, const uint8_t *
     // X25519 shared secret and the server's key_share.
     uint8_t ecdhe[32];
     uint8_t server_share[32];
-    if (!x25519.shared(c->sign_work, c->cfg.ephemeral_priv, ch.client_x25519, ecdhe))
+    const embed_bool agreed = x25519.shared(c->sign_work, c->cfg.ephemeral_priv, ch.client_x25519, ecdhe);
+    // The region lives as long as the connection. Thus the terms of the private key go out here.
+    mmgr_buf_zero(c->sign_work, sizeof c->sign_work);
+    if (!agreed)
     {
         // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the peer's key share was a
         // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
         return fail(c, ALERT_ILLEGAL_PARAMETER);
     }
     x25519.public_key(c->sign_work, c->cfg.ephemeral_priv, server_share);
+    mmgr_buf_zero(c->sign_work, sizeof c->sign_work);
 
     transcript_add(c, c->transcript, msg, msg_len); // transcript: ClientHello (CH2 when an HRR preceded it)
 
@@ -490,6 +494,7 @@ static int handle_client_hello(const uint8_t *work, DtlsConn *c, const uint8_t *
     {
         uint8_t ed_pub[IDEMIP_ED25519_KEY_LEN];
         ed25519.public_key(c->sign_work, c->cfg.ed25519_seed, ed_pub);
+        mmgr_buf_zero(c->sign_work, sizeof c->sign_work);
         size_t tls13_rpk_n = Tls13Rpk.build_certificate(work, c->msgbuf, sizeof(c->msgbuf), ed_pub);
         n = tls13_rpk_n;
     }

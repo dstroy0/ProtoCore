@@ -395,8 +395,10 @@ static embed_bool server_share_make(TlsServerShare *made)
         uint8_t *const kem = conn->tx + TLS_OFF_KEM;
         // draft-ietf-tls-ecdhe-mlkem sec 4.2: an encapsulation key that fails the check of FIPS 203 sec 7.2 is an
         // illegal_parameter.
-        if (!ml_kem.encaps(conn->sign_work, conn->cfg->draw, conn->hello->client_mlkem_ek, IDEMIP_ML_KEM_PUBLIC_LEN,
-                           kem + TLS_KEM_SHARE, kem + TLS_KEM_SECRET))
+        const embed_bool sealed = ml_kem.encaps(conn->sign_work, conn->cfg->draw, conn->hello->client_mlkem_ek,
+                                                IDEMIP_ML_KEM_PUBLIC_LEN, kem + TLS_KEM_SHARE, kem + TLS_KEM_SECRET);
+        mmgr_buf_zero(conn->sign_work, PROTOCORE_TLS_SIGN_BORROW);
+        if (!sealed)
         {
             fail(TLS_ALERT_ILLEGAL_PARAMETER);
             return EMBED_FALSE;
@@ -412,7 +414,10 @@ static embed_bool server_share_make(TlsServerShare *made)
     }
 #endif
     x25519.public_key(conn->sign_work, conn->cfg->ephemeral_priv, x25519_share);
-    if (!x25519.shared(conn->sign_work, conn->cfg->ephemeral_priv, client_x25519, x25519_secret))
+    const embed_bool agreed = x25519.shared(conn->sign_work, conn->cfg->ephemeral_priv, client_x25519, x25519_secret);
+    // The region lives as long as the connection. Thus the terms of the private key go out here.
+    mmgr_buf_zero(conn->sign_work, PROTOCORE_TLS_SIGN_BORROW);
+    if (!agreed)
     {
         // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was a
         // point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
@@ -1110,7 +1115,11 @@ static void client_on_server_hello(const uint8_t *work, const uint8_t *msg, size
     }
 #endif
 
-    if (!x25519.shared(conn->sign_work, conn->cfg->ephemeral_priv, server_hello.share, conn->terms + TLS_TERM_SECRET))
+    const embed_bool agreed =
+        x25519.shared(conn->sign_work, conn->cfg->ephemeral_priv, server_hello.share, conn->terms + TLS_TERM_SECRET);
+    // The region lives as long as the connection. Thus the terms of the private key go out here.
+    mmgr_buf_zero(conn->sign_work, PROTOCORE_TLS_SIGN_BORROW);
+    if (!agreed)
     {
         // sec 7.4.2 / RFC 7748 sec 6.1: an all-zero secret means a small-order share.
         fail(TLS_ALERT_ILLEGAL_PARAMETER);
@@ -1569,6 +1578,7 @@ void protocore_tls_connection_start(uint8_t *work) // NOSONAR(c:S995): the TlsCo
     }
 
     x25519.public_key(conn->sign_work, conn->cfg->ephemeral_priv, conn->terms + TLS_TERM_SHARE);
+    mmgr_buf_zero(conn->sign_work, PROTOCORE_TLS_SIGN_BORROW);
 
     Tls13MsgV.build_client_hello_args.out = conn->tx;
     Tls13MsgV.build_client_hello_args.cap = PROTOCORE_TLS_CONN_MSG_CAP;

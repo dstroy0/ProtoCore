@@ -864,6 +864,7 @@ src/
 │   │   │   ├── md5.c
 │   │   │   ├── ms.c
 │   │   │   ├── permute.c
+│   │   │   ├── scale.c
 │   │   │   ├── sha1.c
 │   │   │   ├── sha256.c
 │   │   │   └── shuffle.c
@@ -2216,13 +2217,13 @@ src/
 │   ├── clock.h
 │   ├── common.h
 │   ├── common_defines.h
-│   ├── endian.h
 │   ├── idemip.h
 │   ├── idemip_config.h
 │   ├── idemip_owners.h
 │   ├── md5.h
 │   ├── ms.h
 │   ├── permute.h
+│   ├── scale.h
 │   ├── sha1.h
 │   ├── sha256.h
 │   ├── sha_engine.h
@@ -2270,6 +2271,7 @@ src/
 ├── mmgr.h
 ├── mmgr_settings.h
 ├── mmgr_stdio_shim.h
+├── mmgr_strdup_shim.h
 ├── mmgr_string_shim.h
 ├── protocore.h
 └── protocore_config.h

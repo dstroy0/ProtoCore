@@ -17,6 +17,7 @@
 #include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
 #include "src/sha256.h"
 
+#include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero
 #include <unity.h>
 
 // RFC 8448 sec 3, the client and server ephemeral X25519 private keys.
@@ -102,8 +103,8 @@ void setUp(void)
 
 void tearDown(void)
 {
-    aes_gcm.wipe(g_ticket_key_one);
-    aes_gcm.wipe(g_ticket_key_two);
+    mmgr_buf_zero(g_ticket_key_one, IDEMIP_AES_GCM_WORK_BYTES);
+    mmgr_buf_zero(g_ticket_key_two, IDEMIP_AES_GCM_WORK_BYTES);
 }
 
 // A TLS record is content_type(1) legacy_record_version(2) length(2), then that many bytes (RFC 8446

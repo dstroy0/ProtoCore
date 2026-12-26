@@ -15,6 +15,7 @@ EMBED_BEGIN_DECLS
 #if PROTOCORE_ENABLE_PQC_KEX
 #include "src/crypto/pqc/ml_kem.h"
 #endif
+#include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
@@ -257,8 +258,11 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     if (use_hybrid)
     {
         uint8_t ml_ss[32];
-        if (!ml_kem.encaps(qt->sign_work, qt->cfg.draw, ch.client_mlkem_ek, IDEMIP_ML_KEM_PUBLIC_LEN, server_share,
-                           ml_ss))
+        const embed_bool sealed = ml_kem.encaps(qt->sign_work, qt->cfg.draw, ch.client_mlkem_ek,
+                                                IDEMIP_ML_KEM_PUBLIC_LEN, server_share, ml_ss);
+        // The region lives as long as the connection. Thus the terms of the private key go out here.
+        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        if (!sealed)
         {
             // draft-ietf-tls-ecdhe-mlkem sec 4.2: a key that fails the check of FIPS 203 sec 7.2
             fail(qt, TLS_ALERT_ILLEGAL_PARAMETER);
@@ -266,7 +270,9 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
         }
         uint8_t x_ss[32];
         uint8_t server_pub[32];
-        if (!x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_hybrid_x25519, x_ss))
+        const embed_bool agreed = x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_hybrid_x25519, x_ss);
+        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        if (!agreed)
         {
             // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
             // a point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
@@ -274,10 +280,13 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
             return EMBED_FALSE;
         }
         x25519.public_key(qt->sign_work, qt->cfg.ephemeral_priv, server_pub);
+        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = server_share + IDEMIP_ML_KEM_CIPHER_LEN, .src = server_pub,
                    .bytes = 32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ecdhe, .src = ml_ss, .bytes = 32);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ecdhe + 32, .src = x_ss, .bytes = 32);
+        mmgr_buf_zero(ml_ss, sizeof ml_ss);
+        mmgr_buf_zero(x_ss, sizeof x_ss);
         ecdhe_len = 64;
         share_len = IDEMIP_ML_KEM_CIPHER_LEN + 32;
         group = TLS_GROUP_X25519MLKEM768;
@@ -287,7 +296,10 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
     uint8_t server_share[32];
 #endif
     {
-        if (!x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_x25519, ecdhe))
+        const embed_bool agreed = x25519.shared(qt->sign_work, qt->cfg.ephemeral_priv, ch.client_x25519, ecdhe);
+        // The region lives as long as the connection. Thus the terms of the private key go out here.
+        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
+        if (!agreed)
         {
             // RFC 8446 sec 7.4.2: the shared secret came out all-zero. Thus the client's key share was
             // a point of small order and the secret is a constant it chose. Abort (RFC 7748 sec 6.1).
@@ -295,6 +307,7 @@ static embed_bool process_client_hello(const uint8_t *work, QuicTls *qt, const u
             return EMBED_FALSE;
         }
         x25519.public_key(qt->sign_work, qt->cfg.ephemeral_priv, server_share);
+        mmgr_buf_zero(qt->sign_work, sizeof qt->sign_work);
         ecdhe_len = 32;
         share_len = 32;
         group = TLS_GROUP_X25519;

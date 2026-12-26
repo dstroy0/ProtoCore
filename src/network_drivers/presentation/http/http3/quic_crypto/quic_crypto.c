@@ -45,6 +45,8 @@ static void expand_label(uint8_t *keys_work, const uint8_t *secret, const char *
 {
     const HkdfLabel terms = {.secret = secret, .prefix = "tls13 ", .label = label};
     (void)hkdf.expand_label(keys_work, IDEMIP_SHA256_LEN, &terms, out, out_len);
+    // The region lives as long as the connection, and it holds terms of the secret after the call
+    mmgr_buf_zero(keys_work, IDEMIP_HKDF_WORK_BYTES);
 }
 
 // The entries that this file calls before their definitions. --- the entries
@@ -78,6 +80,7 @@ void protocore_quic_crypto_derive_initial_secrets(const uint8_t *work, uint8_t *
     uint8_t initial_secret[IDEMIP_SHA256_LEN];
     (void)hkdf.extract(keys_work, IDEMIP_SHA256_LEN, INITIAL_SALT, sizeof(INITIAL_SALT), dcid, dcid_len,
                        initial_secret); // the length of the digest is right
+    mmgr_buf_zero(keys_work, IDEMIP_HKDF_WORK_BYTES);
 
     uint8_t client_secret[IDEMIP_SHA256_LEN];
     uint8_t server_secret[IDEMIP_SHA256_LEN];

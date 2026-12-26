@@ -45,6 +45,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "sha256.c"
   "shuffle.c"
   "ms.c"
+  "scale.c"
   "clock.c"
   "crypto/cipher/aes.c"
   "crypto/hash/sha512.c"

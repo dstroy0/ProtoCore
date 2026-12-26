@@ -1050,7 +1050,7 @@ static embed_bool smb3_run(uint16_t cipher, const uint8_t *key, const AeadRecord
     (void)aead->key(cell, key, protocore_smb2_cipher_key_len(cipher));
     const embed_bool done =
         (sealed_tag != NULL) ? aead->open(cell, record, sealed_tag) : aead->seal(cell, record, tag_out);
-    aead->wipe(cell);
+    mmgr_buf_zero(cell, SMB3_AEAD_WORK);
     protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
     return done;
 }

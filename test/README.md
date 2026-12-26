@@ -752,7 +752,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7136 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7137 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -53670,7 +53670,7 @@ A full directory of all **7136 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_quic_crypto (11 tests)</b></summary>
+<summary><b>test_quic_crypto (12 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_fips197_aes128_block</b></summary>
@@ -53796,6 +53796,13 @@ A full directory of all **7136 test cases**, in **377** test suite directories. 
       * `TEST_ASSERT_EQUAL_HEX64(0x2700bff4ULL, pn);`
       * `Assert equal memory (payload, g_plain, sizeof(payload))`
       * `TEST_ASSERT_EQUAL_HEX8(0x42, g_pkt[0]); // and unmasked again`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_octet_of_a_secret_stays_in_the_region_of_the_keys</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_HEX8(0u, region[at]);`
   </details>
 
 </details>

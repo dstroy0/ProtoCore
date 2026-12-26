@@ -136,24 +136,6 @@ void protocore_esp_tzset_unlocked(void)
 {
 }
 
-/** @brief strspn: the octets at the start of @p text that are in @p set. */
-size_t protocore_esp_span(const char *text, const char *set) PROTOCORE_ESP_VENDOR_NAME("strspn");
-size_t protocore_esp_span(const char *text, const char *set)
-{
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX);
-
-    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = set);
-}
-
-/** @brief strcspn: the octets at the start of @p text that are not in @p set. */
-size_t protocore_esp_span_not(const char *text, const char *set) PROTOCORE_ESP_VENDOR_NAME("strcspn");
-size_t protocore_esp_span_not(const char *text, const char *set)
-{
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX);
-
-    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = set);
-}
-
 /** @brief strdup: a copy of @p text on the heap of the vendor, and NULL for no memory. */
 char *protocore_esp_text_copy(const char *text) PROTOCORE_ESP_VENDOR_NAME("strdup");
 char *protocore_esp_text_copy(const char *text)
@@ -167,24 +149,6 @@ char *protocore_esp_text_copy(const char *text)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = text, .bytes = bytes);
     }
     return copy;
-}
-
-/** @brief strlcat: adds @p source to the text in @p dest, and gives the length that the whole text needs. */
-size_t protocore_esp_text_add(char *dest, const char *source, size_t size) PROTOCORE_ESP_VENDOR_NAME("strlcat");
-size_t protocore_esp_text_add(char *dest, const char *source, size_t size)
-{
-    const size_t used = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = dest, .cap = size);
-    const size_t more = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = source, .cap = SIZE_MAX);
-
-    if (used < size)
-    {
-        const size_t room = size - used - 1u;
-        const size_t part = more < room ? more : room;
-
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dest + used, .src = source, .bytes = part);
-        dest[used + part] = '\0';
-    }
-    return used + more;
 }
 
 /** @brief The octets of the text of an error: "error ", 11 octets of a number, and the terminator. */
@@ -202,8 +166,11 @@ char *protocore_esp_error_text(int error_number, char *out, size_t size)
     (void)protocore_esp_digits(negative ? 0u - bits : bits, negative, text + sizeof "error " - 1u, 10);
     if (size != 0u)
     {
-        out[0] = '\0';
-        (void)protocore_esp_text_add(out, text, size);
+        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof text);
+        const size_t part = length < size ? length : size - 1u;
+
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = text, .bytes = part);
+        out[part] = '\0';
     }
     return out;
 }

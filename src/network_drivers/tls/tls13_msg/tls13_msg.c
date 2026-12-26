@@ -14,6 +14,7 @@
 #include "src/crypto/pqc/ml_kem.h"
 #endif
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the selected ProtocolName's length
+#include "locus_carcerum/locus_carcerum.h"       // mmgr_buf_zero
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "src/crypto/asymmetric/ed25519.h"
@@ -1482,6 +1483,8 @@ void protocore_tls13_msg_build_cert_verify(const uint8_t *work)
     }
     uint8_t sig[IDEMIP_ED25519_SIG_LEN];
     ed25519.sign(sign_work, seed, content, clen, sig);
+    // The region holds the hash of the seed after the call
+    mmgr_buf_zero(sign_work, IDEMIP_ED25519_WORK_BYTES);
 
     Writer w = {out, cap, 0, EMBED_TRUE};
     w_u8(&w, TLS_HS_CERTIFICATE_VERIFY);

@@ -48,7 +48,11 @@ static void expand_context(const Tls13Kdf *kdf, embed_bool is384, uint8_t *work,
                              .label = label,
                              .context = context,
                              .context_len = context_length};
-    if (!hkdf.expand_label(work, hash_len(is384), &terms, out, out_len))
+    const embed_bool derived = hkdf.expand_label(work, hash_len(is384), &terms, out, out_len);
+
+    // The region lives as long as the connection, and it holds terms of the secret after the call
+    mmgr_buf_zero(work, IDEMIP_HKDF_WORK_BYTES);
+    if (!derived)
     {
         mmgr_buf_zero(out, out_len);
     }
@@ -80,6 +84,7 @@ static void extract(embed_bool is384, uint8_t *work, const uint8_t *salt, size_t
                     size_t ikm_len, uint8_t *prk)
 {
     (void)hkdf.extract(work, hash_len(is384), salt, salt_len, ikm, ikm_len, prk);
+    mmgr_buf_zero(work, IDEMIP_HKDF_WORK_BYTES);
 }
 
 // Transcript-Hash("") under the bound hash, the context the "derived" steps take.
