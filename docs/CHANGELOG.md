@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`ab9ec16`](https://github.com/dstroy0/ProtoCore/commit/ab9ec168b09a1386b3946ac0cdd9479699e71b95))
 - update CHANGELOG.md [skip ci] ([`0736143`](https://github.com/dstroy0/ProtoCore/commit/0736143a656ca825dec797ff7556592a14e58836))
 - update CHANGELOG.md [skip ci] ([`9499ce2`](https://github.com/dstroy0/ProtoCore/commit/9499ce24215ae6c9d25540eb2feae5c0afdab333))
 - update CHANGELOG.md [skip ci] ([`4761321`](https://github.com/dstroy0/ProtoCore/commit/4761321e44645569bde39d6c5306f44ac009af93))
@@ -76,6 +77,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The two board tools get the name and the password of the network from the build. ([`f698040`](https://github.com/dstroy0/ProtoCore/commit/f698040a5cba0bfa4a5bd323b09066a558191a9f))
 - Each TLS, DTLS and QUIC connection sets its key region to zero after each use, and MMgr and idemIP are current. ([`3d860f4`](https://github.com/dstroy0/ProtoCore/commit/3d860f43ecd686d22247c636c24517014176de66))
 - MMgr sets each key region to zero and reads each number of a frame, and no call to idemIP does it. ([`5c4d76f`](https://github.com/dstroy0/ProtoCore/commit/5c4d76fb5b3ee4537b669d9cf631df6eeccb23f5))
 - The PlatformIO build has the source of the proven arithmetic library too. ([`2064056`](https://github.com/dstroy0/ProtoCore/commit/20640564bdd7c2340a6c96c3ddd3b50b34ad5f58))
