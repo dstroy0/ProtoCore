@@ -949,6 +949,10 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── esp_format_words.c
 │   │   │   └── esp_format_words.h
+│   │   ├── esp_stdlib/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── esp_stdlib.c
+│   │   │   └── esp_stdlib.h
 │   │   ├── C2_AND_S.md
 │   │   ├── C3_CRYPTO_REG_SYMBOLS.md
 │   │   ├── C6_CRYPTO_REG_SYMBOLS.md

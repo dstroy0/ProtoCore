@@ -311,6 +311,7 @@ _STD_HEADER = re.compile(
 _STD_MSG = "standard header; use embed_types.h, MMgr or ports/host/host_os.h. Only a test oracle can have one"
 ORACLES = {
     "test/unit/src/crypto/test_entropy_source/test_entropy_source.c",
+    "test/unit/src/ports/esp/esp_stdlib/test_esp_stdlib/test_esp_stdlib.c",
     "test/unit/src/shared/console/test_console/test_console.c",
 }
 

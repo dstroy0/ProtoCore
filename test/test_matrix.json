@@ -8242,6 +8242,18 @@
       ]
     },
     
+    "native_esp_stdlib": {
+      "desc": "The sort, the integer text and the floor of an ESP die, against the C library.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<ports/esp/esp_stdlib/esp_stdlib.c>"
+      ],
+      "tests": [
+        "unit/src/ports/esp/esp_stdlib/test_esp_stdlib"
+      ]
+    },
+    
     "native_channel_switch": {
       "desc": "The count of a channel switch announcement: a station moves at the last counts only.",
       "flags": [],

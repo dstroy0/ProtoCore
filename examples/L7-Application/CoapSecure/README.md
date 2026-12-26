@@ -58,9 +58,11 @@ header comment in [`CoapSecure.ino`](CoapSecure.ino) has the exact `openssl` com
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_UDP=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_COAP=1 -DPROTOCORE_ENABLE_DTLS=1 -DPROTOCORE_ENABLE_UDP=1 -DMAX_CONNS=1" \
   --lib="." examples/L7-Application/CoapSecure/CoapSecure.ino
 ```
+
+`MAX_CONNS=1` sets the number of TCP connections. This example uses UDP alone, and thus the memory goes to DTLS.
 
 Then, from a host with a DTLS 1.3 CoAP client (accept the test certificate):
 

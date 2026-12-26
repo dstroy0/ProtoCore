@@ -303,11 +303,12 @@ void protocore_resp_push(uint8_t slot_id)
 }
 
 // Begins the close of connection @p slot_id: ACTIVE -> CONN_CLOSING, until the peer has the response. A request that
-// the parser did not finish is a refusal, and its client can still send the rest.
+// the parser did not finish is a refusal, and its client can still send the rest. In PARSE_METHOD no request began.
 static void resp_conn_close(uint8_t slot_id)
 {
     ConnPoolV.slot = slot_id;
-    if (http_pool[slot_id].parse_state == PARSE_COMPLETE)
+    const ParseState state = http_pool[slot_id].parse_state;
+    if (state == PARSE_COMPLETE || state == PARSE_METHOD)
     {
         ConnPool.begin_close(protocore_conn_pool_span());
     }

@@ -55,6 +55,26 @@ static void format_cases()
     printf("printf %llu %d %s\n", 1234567890123456789ULL, 7, "want 1234567890123456789 7");
 }
 
+static int order_of_ints(const void *left, const void *right)
+{
+    return *(const int *)left - *(const int *)right;
+}
+
+// Some dies have these functions in the ROM, and the others take them from the library.
+static void number_cases()
+{
+    int values[5] = {5, -1, 4, 0, 5};
+    qsort(values, 5, sizeof values[0], order_of_ints);
+    check("qsort", values[0] == -1 && values[1] == 0 && values[2] == 4 && values[3] == 5 && values[4] == 5);
+    char text[34];
+    check("itoa", same(itoa(-120, text, 10), "-120") && same(itoa(255, text, 16), "ff"));
+    volatile int number = -17;
+    const div_t parts = div(number, 5);
+    check("div", parts.quot == -3 && parts.rem == -2);
+    volatile double value = -2.5;
+    check("floor", floor(value) == -3.0);
+}
+
 // The release 2.0.3 put these names in the archives of the installed ESP32 package. Such a package must still link.
 extern "C" int protocore_blob_printf(const char *format, ...);
 extern "C" int protocore_blob_fprintf(FILE *stream, const char *format, ...);
@@ -240,6 +260,7 @@ void loop()
     format_cases();
     log_list_case();
     changed_package_cases();
+    number_cases();
     file_cases();
     scan_and_time_cases();
     cxx_cases();

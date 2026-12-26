@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **418 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **419 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -172,6 +172,7 @@ The native test matrix has **418 environments**, one for each feature. [`harness
 | `native_enocean` | `PROTOCORE_ENABLE_ENOCEAN=1`, `PROTOCORE_ENOCEAN_MAX_DATA=16` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean), v5 radio plugin. |
 | `native_enocean_esp3` | `PROTOCORE_ENABLE_ENOCEAN=1` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean/enocean.c). |
 | `native_esp_format_words` | default | `unit/src/ports/esp/esp_format_words/test_esp_format_words` | The order of the argument words of a format call on a 32-bit ESP die. |
+| `native_esp_stdlib` | default | `unit/src/ports/esp/esp_stdlib/test_esp_stdlib` | The sort, the integer text and the floor of an ESP die, against the C library. |
 | `native_espnow_envelope` | `PROTOCORE_ENABLE_ESPNOW=1` | `unit/src/services/radio/espnow/test_espnow` | ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c). |
 | `native_euromap77` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_EUROMAP77=1` | `unit/src/services/opcua/models/euromap77/test_euromap77` | EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines. |
 | `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_HOST_CRASHDUMP_CAP=2048u` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
@@ -186,10 +187,10 @@ The native test matrix has **418 environments**, one for each feature. [`harness
 | `native_forward` | `PROTOCORE_ENABLE_FORWARD=1`, `PROTOCORE_PHY_MAX_IFACES=4`, `PROTOCORE_FWD_MAX_RULES=4`, `PROTOCORE_FWD_MAX_ACL=4`, `PROTOCORE_FWD_MAX_ROUTES=4`, `PROTOCORE_FWD_INSPECT=1` | `unit/src/network_drivers/network/forward/test_forward` | Interface forwarding plane (network_drivers/network/forward), v5 bridge / router. |
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
 | `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
-| `native_ftp_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_FTP_SESSION=1`, `PROTOCORE_ENABLE_FTP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/services/file_transfer/ftp/test_ftp_session` | The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_ftp_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_FTP_SESSION=1`, `PROTOCORE_ENABLE_FTP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/services/file_transfer/ftp/test_ftp_session` | The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. |
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
 | `native_gnss_ntrip_caster` | `PROTOCORE_ENABLE_NTRIP_CASTER=1`, `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/gnss/ntrip_caster/test_ntrip_caster` | NTRIP caster protocol codec (services/timing_position/gnss/ntrip_caster). |
@@ -289,10 +290,10 @@ The native test matrix has **418 environments**, one for each feature. [`harness
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
 | `native_mqtt_codec` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/mqtt/test_mqtt` | MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1. |
 | `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
-| `native_mqtt_sn_codec` | `PROTOCORE_ENABLE_MQTT_SN=1` | `unit/src/services/iot/mqtt/test_mqtt_sn` | MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mqtt_sn_codec` | `PROTOCORE_ENABLE_MQTT_SN=1` | `unit/src/services/iot/mqtt/test_mqtt_sn` | MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). |
 | `native_msgpack_wire` | `PROTOCORE_ENABLE_MSGPACK=1` | `unit/src/network_drivers/presentation/codec/msgpack/test_msgpack` | MessagePack codec (network_drivers/presentation/codec/msgpack). |
 | `native_mtconnect` | `PROTOCORE_ENABLE_MTCONNECT=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/services/machine_tool/mtconnect/test_mtconnect` | MTConnect agent response codec (services/machine_tool/mtconnect, ANSI/MTC1.4). |
 | `native_multipart` | default | `unit/src/network_drivers/presentation/codec/multipart/test_multipart` | test_multipart against the native_stack_http stack. |
@@ -392,10 +393,10 @@ The native test matrix has **418 environments**, one for each feature. [`harness
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
-| `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
 | `native_sht3x` | `PROTOCORE_ENABLE_SHT3X=1` | `unit/src/server/peripherals/sht3x/test_sht3x` | Sensirion SHT3x temperature/humidity codec (server/peripherals/sht3x). |
 | `native_sigfox_at` | `PROTOCORE_ENABLE_SIGFOX=1` | `unit/src/services/radio/sigfox/test_sigfox` | Sigfox modem AT-command codec (services/radio/sigfox/sigfox.c). |
@@ -495,10 +496,10 @@ The native test matrix has **418 environments**, one for each feature. [`harness
 | `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
 | `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
-| `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
 | `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE) |
 | `native_webdav_wire` | `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1` | `unit/src/network_drivers/application/webdav/test_webdav` | WebDAV wire core (network_drivers/application/webdav, RFC 4918). |
@@ -750,7 +751,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7121 test cases**, in **375** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7126 test cases**, in **376** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -3890,7 +3891,7 @@ A full directory of all **7121 test cases**, in **375** test suite directories. 
       * `TEST_ASSERT_EQUAL_size_t(4, n);`
       * `Assert equal string ("_-__", url_enc)`
       * `TEST_ASSERT_EQUAL_size_t(3, Base64V.n);`
-      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(IN, out, 3);`
+      * `TEST_ASSERT_EQUAL_UINT8_ARRAY(INPUT, out, 3);`
   </details>
 
   <details style="margin-left: 20px;">
@@ -18486,6 +18487,55 @@ A full directory of all **7121 test cases**, in **375** test suite directories. 
       * `TEST_ASSERT_EQUAL_UINT32(13u, s_aligned[12]);`
       * `TEST_ASSERT_EQUAL_UINT32(0u, s_aligned[14]);`
       * `TEST_ASSERT_EQUAL_UINT32(0u, s_aligned[15]);`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_esp_stdlib (5 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_sort_gives_the_result_of_qsort</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, memcmp(s_ours, s_library, count * s_size))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_sort_writes_nothing_past_the_elements</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, memcmp(s_ours, "aaabbbccc", 9u))`
+      * `TEST_ASSERT_EQUAL_HEX8(0xEE, s_ours[9]);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_digits_are_those_of_printf</b></summary>
+
+    * **Assertions**:
+      * `Assert equal string (library, protocore_esp_digits(VALUES[k], EMBED_FALSE, ours, 10))`
+      * `Assert equal string (library, protocore_esp_digits(VALUES[k], EMBED_TRUE, ours, 10))`
+      * `Assert equal string (library, protocore_esp_digits(VALUES[k], EMBED_FALSE, ours, 16))`
+      * `Assert equal string (library, protocore_esp_digits(VALUES[k], EMBED_FALSE, ours, 8))`
+      * `TEST_ASSERT_EQUAL_STRING("11111111111111111111111111111111",`
+      * `Assert equal string ("z", protocore_esp_digits(35u, EMBED_FALSE, ours, 36))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_base_out_of_the_bounds_gives_no_digits</b></summary>
+
+    * **Assertions**:
+      * `Assert null (protocore_esp_digits(5u, EMBED_FALSE, text, 1))`
+      * `Assert equal string ("", text)`
+      * `Assert null (protocore_esp_digits(5u, EMBED_FALSE, text, 37))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_floor_is_that_of_the_math_library</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (0, memcmp(&ours, &library, sizeof ours))`
+      * `Assert true (isnan(protocore_esp_floor(NAN)))`
   </details>
 
 </details>
@@ -38308,12 +38358,14 @@ A full directory of all **7121 test cases**, in **375** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
-    <summary><b>test_a_refusal_has_no_header_of_the_client_before</b></summary>
+    <summary><b>test_a_refusal_has_no_header_of_the_client_before</b> &mdash; <i>The client reads the answer and closes.</i></summary>
 
+    * **Objective**: The client reads the answer and closes.
     * **Assertions**:
       * `Assert true (answer_has("Set-Cookie: session=of-the-first-client\r\n"))`
       * `Assert true message (answer_has(REFUSED[row]), REFUSED[row])`
       * `Assert false message (answer_has("Set-Cookie"), REFUSED[row])`
+      * `TEST_ASSERT_EQUAL_MESSAGE(`
   </details>
 
 </details>
