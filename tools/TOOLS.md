@@ -242,6 +242,7 @@ Every one takes `--check` to assert that the tracked file already matches. CI us
 | `gen_cmake.py`                  | W | `--check --quiet`                    | python        |
 | `gen_modules.py`                |   | `--check --cycles --graph --unowned` |               |
 | `gen_suites.py`                 | W | `--check --write`                    |               |
+| `pio_link_each_time.py`         |   |                                      |               |
 | `split_modules.py`              | W | `--go --list`                        |               |
 | `test_doxygen_config_filter.py` | W |                                      |               |
 | `test_gen_cmake.py`             | W |                                      | python        |

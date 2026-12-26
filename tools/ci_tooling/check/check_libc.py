@@ -74,7 +74,7 @@ def placed(path):
 
 
 def askers(path):
-    """Give {member: the object and the symbol that asked for it} of the map at @p path, for each archive member."""
+    """Give {archive(member): the object and the symbol that asked for it} of the map at @p path."""
     found = {}
     member = ""
     with open(path, encoding="utf-8", errors="replace") as lines:
@@ -83,7 +83,7 @@ def askers(path):
                 break
             start = MEMBER.match(line.rstrip())
             if start:
-                member = start[2]
+                member = "%s(%s)" % (os.path.basename(start[1].replace("\\", "/")), start[2])
                 if start[3]:
                     found.setdefault(member, start[3])
             elif member and line.startswith(" ") and line.strip():
@@ -96,8 +96,8 @@ def chain(member, found):
     seen = []
     while member in found and len(seen) < 6:
         seen.append(os.path.basename(found[member].replace("\\", "/")))
-        inside = re.search(r"\(([^()]+\.o(?:bj)?)\)", found[member])
-        member = inside[1] if inside else ""
+        inside = re.match(r"\S+\.a\([^()]+\)", seen[-1])
+        member = inside[0] if inside else ""
     return " < ".join(seen)
 
 
@@ -201,7 +201,7 @@ def main(argv):
             for (library, member, section), size in found.most_common():
                 print("  %6d  %s(%s) %s" % (size, library, member, section), file=sys.stderr)
             asked = askers(name)
-            for member in sorted({key[1] for key in found}):
+            for member in sorted({"%s.a(%s)" % key[:2] for key in found}):
                 print("  %s comes from: %s" % (member, chain(member, asked)), file=sys.stderr)
     if not read:
         print("check_libc: no link map in: %s" % (" ".join(argv) or "no path"), file=sys.stderr)

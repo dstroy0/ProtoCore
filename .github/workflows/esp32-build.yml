@@ -104,6 +104,7 @@ jobs:
           # user. The shims of src/ find each dependency there.
           pio ci --board="$EX_BOARD" --keep-build-dir --build-dir="$RUNNER_TEMP/image" \
             --project-option="framework=arduino" \
+            --project-option="extra_scripts=post:$GITHUB_WORKSPACE/tools/ci_tooling/build/pio_link_each_time.py" \
             --project-option="platform=https://github.com/pioarduino/platform-espressif32.git" \
             --project-option="lib_deps=file://$GITHUB_WORKSPACE" \
             --project-option="build_flags=$EX_FLAGS" \

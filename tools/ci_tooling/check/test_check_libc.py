@@ -63,11 +63,12 @@ class TheMapOfAnImage(unittest.TestCase):
         head = (
             "Archive member included to satisfy reference by file (symbol)\n\n"
             "/lib/libc.a(libc_a-strdup.o)\n                              /lib/libvfs.a(vfs.c.obj) (strdup)\n"
-            "/lib/libvfs.a(vfs.c.obj)      /tmp/main.o (open)\n\n"
+            "/lib/libvfs.a(vfs.c.obj)      /tmp/main.o (open)\n"
+            "/lib/libother.a(libc_a-strdup.o)\n                              /tmp/other.o (other)\n\n"
         )
         status, _, err = said([self.write("a.map", head + START + SHORT)])
         self.assertEqual(status, 1)
-        self.assertIn("libc_a-strdup.o comes from: libvfs.a(vfs.c.obj) (strdup) < main.o (open)", err)
+        self.assertIn("libc.a(libc_a-strdup.o) comes from: libvfs.a(vfs.c.obj) (strdup) < main.o (open)", err)
 
     def test_a_long_name_and_a_common_block_count(self):
         status, _, err = said([self.write("a.map", HEAD + START + LONG + SHARED)])
