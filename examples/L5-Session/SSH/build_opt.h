@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_SSH=1
+-DMAX_CONNS=4
 -flto=auto
 -ffat-lto-objects

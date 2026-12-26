@@ -76,9 +76,11 @@ key never goes into a commit.
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SSH=1 -DMAX_CONNS=4" \
   --lib="." examples/L5-Session/SSHHostKey/SSHHostKey.ino
 ```
+
+`MAX_CONNS=4` sets the number of TCP connections. The default is 12 on an ESP32-S3, and each one takes about 6 KB.
 
 Then connect (the example accepts password auth for `admin`):
 
