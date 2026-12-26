@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`0736143`](https://github.com/dstroy0/ProtoCore/commit/0736143a656ca825dec797ff7556592a14e58836))
 - update CHANGELOG.md [skip ci] ([`9499ce2`](https://github.com/dstroy0/ProtoCore/commit/9499ce24215ae6c9d25540eb2feae5c0afdab333))
 - update CHANGELOG.md [skip ci] ([`4761321`](https://github.com/dstroy0/ProtoCore/commit/4761321e44645569bde39d6c5306f44ac009af93))
 - update CHANGELOG.md [skip ci] ([`e740dd6`](https://github.com/dstroy0/ProtoCore/commit/e740dd6e19b3670ee8bde7524b8d39fd65f84b21))
@@ -75,6 +76,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- Each TLS, DTLS and QUIC connection sets its key region to zero after each use, and MMgr and idemIP are current. ([`3d860f4`](https://github.com/dstroy0/ProtoCore/commit/3d860f43ecd686d22247c636c24517014176de66))
 - MMgr sets each key region to zero and reads each number of a frame, and no call to idemIP does it. ([`5c4d76f`](https://github.com/dstroy0/ProtoCore/commit/5c4d76fb5b3ee4537b669d9cf631df6eeccb23f5))
 - The PlatformIO build has the source of the proven arithmetic library too. ([`2064056`](https://github.com/dstroy0/ProtoCore/commit/20640564bdd7c2340a6c96c3ddd3b50b34ad5f58))
 - An image of ESP-IDF 6 has no byte of the C library or of mbedTLS, and three examples call the sine of the proven library. ([`90c0c70`](https://github.com/dstroy0/ProtoCore/commit/90c0c708e8fa72540626173f96b5260427e453e8))
