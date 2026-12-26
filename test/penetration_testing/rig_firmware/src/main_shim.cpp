@@ -55,6 +55,31 @@ static void format_cases()
     printf("printf %llu %d %s\n", 1234567890123456789ULL, 7, "want 1234567890123456789 7");
 }
 
+// The release 2.0.3 put these names in the archives of the installed ESP32 package. Such a package must still link.
+extern "C" int protocore_blob_printf(const char *format, ...);
+extern "C" int protocore_blob_fprintf(FILE *stream, const char *format, ...);
+extern "C" int protocore_blob_sprintf(char *out, const char *format, ...);
+extern "C" int protocore_blob_snprintf(char *out, size_t size, const char *format, ...);
+extern "C" int protocore_blob_putchar(int character);
+extern "C" int protocore_blob_puts(const char *text);
+extern "C" int protocore_blob_fputc(int character, FILE *stream);
+extern "C" int protocore_blob_fputs(const char *text, FILE *stream);
+extern "C" size_t protocore_blob_fwrite(const void *data, size_t size, size_t count, FILE *stream);
+
+static void changed_package_cases()
+{
+    char text[32];
+    protocore_blob_snprintf(text, sizeof text, "%d|%llu", 7, 9876543210ULL);
+    check("snprintf of a changed package", same(text, "7|9876543210"));
+    protocore_blob_sprintf(text, "%s", "ab");
+    check("sprintf of a changed package", same(text, "ab"));
+    check("printf of a changed package", protocore_blob_printf("%s", "a") == 1 && protocore_blob_putchar('b') == 'b');
+    check("puts of a changed package", protocore_blob_puts("c") >= 0);
+    check("streams of a changed package",
+          protocore_blob_fprintf(stdout, "%d", 1) == 1 && protocore_blob_fputc('2', stdout) == '2' &&
+              protocore_blob_fputs("3\n", stdout) >= 0 && protocore_blob_fwrite("4\n", 1, 2, stdout) == 2u);
+}
+
 static void log_list_case()
 {
     // esp_log_write passes a list to vprintf. The console shows the text, and the count of its bytes comes back.
@@ -214,6 +239,7 @@ void loop()
     s_failed = 0;
     format_cases();
     log_list_case();
+    changed_package_cases();
     file_cases();
     scan_and_time_cases();
     cxx_cases();

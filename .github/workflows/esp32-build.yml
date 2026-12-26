@@ -75,9 +75,9 @@ jobs:
             ~/.platformio
             ~/.cache/pip
             ~/.pio-build-cache
-          key: pio-esp32-v3-${{ hashFiles('platformio.ini') }}
+          key: pio-esp32-v4-${{ hashFiles('platformio.ini') }}
           restore-keys: |
-            pio-esp32-v3-
+            pio-esp32-v4-
       - name: Install PlatformIO
         run: |
           pip install --upgrade platformio

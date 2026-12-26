@@ -606,7 +606,8 @@ void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
     {
         return;
     }
-    if (pcb != NULL && pcb->snd_queuelen != 0)
+    // A connection that drops the rest of a request stays until the FIN of the peer, or until the sweep
+    if (pcb != NULL && (pcb->snd_queuelen != 0 || conn_pool[slot].drops))
     {
         return;
     }
@@ -614,20 +615,29 @@ void protocore_conn_pool_closing_check_at(uint8_t slot, protocore_pcb *pcb)
     PROTOCORE_OBS_TRANSITION(slot, CONN_CLOSING, CONN_FREE, PROTOCORE_CONN_R_DRAINED);
 }
 
-void protocore_conn_pool_begin_close(const uint8_t *work)
+// The start of the dwell for connection @p index. @p drops keeps the read side open for the rest of a request.
+static void conn_close_begin(uint8_t index, embed_bool drops)
 {
-    (void)work;
-    if (ConnPoolV.slot >= MAX_CONNS)
+    if (index >= MAX_CONNS)
     {
         return;
     }
-    TcpConn *c = &conn_pool[ConnPoolV.slot];
+    ConnPoolV.slot = index;
+    TcpConn *c = &conn_pool[index];
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->state) !=
         CONN_ACTIVE) // an error during the write can free it
     {
         return;
     }
     protocore_pcb *pcb = c->pcb;
+    c->drops = (embed_bool)(drops && pcb != NULL && conn_end_of(index) == 0u);
+    if (c->drops)
+    {
+        // The octets of the ring go too. The window opens for them, and the peer can send the rest.
+        const size_t held = EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->rx);
+        c->rx_unacked += held;
+        ConnPool.ack_consumed(protocore_conn_pool_span());
+    }
     c->last_activity_ms = Clock.ms;                // start the dwell clock
     protocore_conn_set_state(c->id, CONN_CLOSING); // release store: the callbacks now see CLOSING
     PROTOCORE_OBS_TRANSITION(ConnPoolV.slot, CONN_ACTIVE, CONN_CLOSING, PROTOCORE_CONN_R_CLOSE_LOCAL);
@@ -640,6 +650,20 @@ void protocore_conn_pool_begin_close(const uint8_t *work)
     TcpLowerV.len = 0;
     TcpLowerV.flush = EMBED_FALSE;
     TcpLower.marshal(protocore_tcp_lower_span());
+}
+
+void protocore_conn_pool_begin_close(const uint8_t *work)
+{
+    (void)work;
+    conn_close_begin(ConnPoolV.slot, EMBED_FALSE);
+}
+
+// RFC 9112 sec 9.6: a server that closes at once, while the client still sends, makes TCP reset the connection. The
+// reset can erase the answer before the client reads it. Thus the server reads on and drops what it reads.
+void protocore_conn_pool_begin_refuse(const uint8_t *work)
+{
+    (void)work;
+    conn_close_begin(ConnPoolV.slot, EMBED_TRUE);
 }
 
 // Posts @p evt for connection @p slot. The post does not block, and a full queue refuses the event.
@@ -915,6 +939,20 @@ void protocore_conn_pool_check_timeouts(uint8_t *work)
                 continue;
             }
             protocore_pcb *cpcb = slot->pcb;
+            if (slot->drops)
+            {
+                // The peer sent for the whole bound. The answer is out, or the next sweep aborts the connection.
+                slot->drops = EMBED_FALSE;
+                slot->last_activity_ms = now;
+                TcpLowerV.op = PROTOCORE_OP_CLOSE_CHECK;
+                TcpLowerV.slot = slot->id;
+                TcpLowerV.pcb = cpcb;
+                TcpLowerV.data = NULL;
+                TcpLowerV.len = 0;
+                TcpLowerV.flush = EMBED_FALSE;
+                TcpLower.marshal(protocore_tcp_lower_span());
+                continue;
+            }
             if (cpcb != NULL)
             {
                 // The dwell ended with data that has no ACK yet. RFC 9293 sec 3.9.1.4 makes that close an abort. Thus
@@ -1000,8 +1038,23 @@ protocore_net_err lowlevel_recv_cb(void *arg, protocore_pcb *tpcb, protocore_pbu
     //
     // A null segment is the FIN of the peer, and an empty one carries nothing. Neither is a loss. Thus both only free,
     // and leave the dwell to finalize on the next sent or timeout.
+    //
+    // A connection with a refused request still reads (RFC 9112 sec 9.6). It drops the data, and the window stays
+    // open. The FIN of the peer ends that.
     if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &slot->state) == CONN_CLOSING)
     {
+        if (slot->drops && p != NULL)
+        {
+            protocore_net_recved(tpcb, p->tot_len);
+            protocore_net_pbuf_free(p);
+            return PROTOCORE_NET_OK;
+        }
+        if (slot->drops)
+        {
+            slot->drops = EMBED_FALSE;
+            protocore_conn_pool_closing_check_at(slot->id, tpcb);
+            return PROTOCORE_NET_OK;
+        }
         if (p == NULL || p->tot_len == 0)
         {
             if (p != NULL)

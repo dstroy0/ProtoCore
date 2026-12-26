@@ -79,16 +79,21 @@ static embed_bool words_copy(const EspFormatWords *args, EspWordsPlace *place, e
     return EMBED_TRUE;
 }
 
+// The next percent sign of the text at @p text, or NULL.
+static const char *words_percent(const char *text)
+{
+    return EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = text, .cap = SIZE_MAX, .byte = '%');
+}
+
 void protocore_esp_words_align(const EspFormatWords *args)
 {
     EspWordsPlace place = {0u, 0u};
     embed_bool room = EMBED_TRUE;
-    const char *cursor = args->format;
+    const char *percent = words_percent(args->format);
 
-    while (room &&
-           (cursor = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = cursor, .cap = SIZE_MAX, .byte = '%')) != NULL)
+    while (room && percent != NULL)
     {
-        cursor += 1u;
+        const char *cursor = percent + 1u;
         cursor += words_span(cursor, ESP_WORDS_FLAGS, sizeof ESP_WORDS_FLAGS - 1u);
         // Each star takes one int from the call, for the width or for the precision
         while (room && cursor[0] == '*')
@@ -108,6 +113,6 @@ void protocore_esp_words_align(const EspFormatWords *args)
         {
             room = words_copy(args, &place, words_wide(cursor, size_count, conversion));
         }
-        cursor += size_count + 1u;
+        percent = words_percent(cursor + size_count + 1u);
     }
 }

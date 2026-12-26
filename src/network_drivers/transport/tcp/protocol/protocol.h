@@ -181,6 +181,10 @@ typedef struct
  *                                    event of it waits
  * @var ConnPoolNs::abort_slot
  *                                    reset it (RFC 9293 sec 3.9.1 ABORT)
+ * @var ConnPoolNs::begin_refuse
+ *                         the close of a connection whose request the application refused. As begin_close, but the
+ *                         connection reads and drops the rest of the request until the peer closes (RFC 9112 sec 9.6).
+ *                         PROTOCORE_CLOSING_TIMEOUT_MS bounds it
  * @var ConnPoolNs::begin_close
  *                                    enter the dwell that precedes the close
  * @var ConnPoolNs::init
@@ -282,6 +286,7 @@ typedef struct
     void (*const end)(const uint8_t *work);
     void (*const abort_slot)(const uint8_t *work);
     void (*const begin_close)(const uint8_t *work);
+    void (*const begin_refuse)(const uint8_t *work);
     void (*const init)(uint8_t *work);
     void (*const stop)(const uint8_t *work);
     void (*const active_count)(const uint8_t *work);
@@ -327,6 +332,7 @@ void protocore_conn_pool_ended(const uint8_t *work);
 void protocore_conn_pool_end(const uint8_t *work);
 void protocore_conn_pool_abort_slot(const uint8_t *work);
 void protocore_conn_pool_begin_close(const uint8_t *work);
+void protocore_conn_pool_begin_refuse(const uint8_t *work);
 void protocore_conn_pool_init(uint8_t *work);
 
 /**
@@ -393,6 +399,7 @@ static const ConnPoolNs ConnPool __attribute__((unused)) = {
     .end = protocore_conn_pool_end,
     .abort_slot = protocore_conn_pool_abort_slot,
     .begin_close = protocore_conn_pool_begin_close,
+    .begin_refuse = protocore_conn_pool_begin_refuse,
     .init = protocore_conn_pool_init,
     .stop = protocore_conn_pool_stop,
     .active_count = protocore_conn_pool_active_count,

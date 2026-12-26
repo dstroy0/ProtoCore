@@ -2559,10 +2559,10 @@ void test_sec5_3_eof_and_close_builds_refuse_what_they_cannot_write(void)
 void test_sec6_a_request_that_is_near_a_known_one_fails(void)
 {
     const uint32_t local = open_session(7u, 32768u);
-    const char *const near[] = {"shelX", "exeX", "enX", "pty-reX", "window-changX"};
-    for (size_t k = 0u; k < sizeof(near) / sizeof(near[0]); k++)
+    const char *const close_names[] = {"shelX", "exeX", "enX", "pty-reX", "window-changX"};
+    for (size_t k = 0u; k < sizeof(close_names) / sizeof(close_names[0]); k++)
     {
-        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, near[k], NULL, 0u));
+        TEST_ASSERT_EQUAL_UINT8(SSH_MSG_CHANNEL_FAILURE, request_reply(local, close_names[k], NULL, 0u));
     }
     install_pty_hooks(pty_hook, resize_hook);
     s_pty_answer = EMBED_TRUE;

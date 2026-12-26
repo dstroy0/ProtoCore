@@ -303,6 +303,83 @@ void test_a_post_with_its_body_in_another_record_gets_its_answer(void)
     TEST_ASSERT_TRUE(reply_has("HTTP/1.1 200"));
 }
 
+// Sends @p length octets on the connection, in parts that the window of the server takes. The server runs between them.
+static void client_streams(const uint8_t *octets, size_t length)
+{
+    size_t at = 0u;
+    for (size_t turn = 0u; at < length && turn < 4096u; turn++)
+    {
+        const size_t window = host_peer_window(g_connection);
+        const size_t left = length - at;
+        size_t part = window < left ? window : left;
+        part = part < 1000u ? part : 1000u; // one segment
+        if (part != 0u)
+        {
+            at += host_peer_send(g_connection, octets + at, part);
+        }
+        pass();
+    }
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(length, at, "the server stopped the upload");
+}
+
+// RFC 9112 sec 9.6: a client uploads more than the server takes, in records of the largest size. The server reads all
+// of it, and the client gets the 413 and then the close_notify.
+void test_a_refused_upload_of_many_records_gets_its_answer(void)
+{
+    static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: example.com\r\nContent-Length: 50000\r\n\r\n";
+    static uint8_t text[PROTOCORE_TLS_MAX_PLAINTEXT];
+    static uint8_t record[PROTOCORE_TLS_MAX_PLAINTEXT + 22u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = text, .val = 'b', .bytes = sizeof(text));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = HEAD, .bytes = sizeof(HEAD) - 1u);
+    https_connects();
+    for (size_t count = 0u; count < 3u; count++)
+    {
+        TlsRecordV.key.keys = &g_client.ap_tx;
+        TlsRecordV.content_type = PROTOCORE_TLS_CT_APPLICATION_DATA;
+        TlsRecordV.sealed.pt = text;
+        TlsRecordV.sealed.pt_len = sizeof(text);
+        TlsRecordV.out_args.out = record;
+        TlsRecordV.out_args.out_cap = sizeof(record);
+        TlsRecord.protect(NULL);
+        TEST_ASSERT_EQUAL_size_t(sizeof(record), TlsRecordV.n);
+        client_streams(record, sizeof(record));
+    }
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT(0u, g_calls);
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 413"));
+    host_peer_close(g_connection);
+    pass();
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_UINT8(0u, g_alert[1]); // close_notify
+    TEST_ASSERT_TRUE(host_peer_fin_seen(g_connection));
+}
+
+// A server that closes a connection itself leaves the entry with no start time of a request. If not, the next client on
+// the entry gets a 408 at once.
+void test_a_refusal_leaves_no_start_time_for_the_next_client(void)
+{
+    static const char HEAD[] = "POST /hello HTTP/1.1\r\nHost: example.com\r\nContent-Length: 50000\r\n\r\n";
+    https_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, HEAD, text_length(HEAD));
+    pass();
+    client_reads();
+    TEST_ASSERT_TRUE(reply_has("HTTP/1.1 413"));
+    host_peer_close(g_connection);
+    pass();
+    pass();
+    set_millis(millis() + 2u * PROTOCORE_REQUEST_TIMEOUT_MS);
+    Clock.millis(Clock.internal);
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+    g_reply_length = 0u;
+    client_connects();
+    client_sends(PROTOCORE_TLS_CT_APPLICATION_DATA, LARGE_REQUEST, 30u);
+    pass();
+    client_reads();
+    TEST_ASSERT_EQUAL_size_t(0u, g_reply_length);
+}
+
 // A restart ends a connection in the middle of its request. The next client gets the same pool entry. It must find no
 // TLS keys of the old connection there, and no start time of the old request.
 void test_a_restart_leaves_nothing_of_the_old_connection(void)

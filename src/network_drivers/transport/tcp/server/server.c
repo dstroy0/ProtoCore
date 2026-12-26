@@ -601,6 +601,7 @@ protocore_net_err listener_accept_cb(void *arg, protocore_pcb *newpcb, protocore
     slot->listener_id = idx;
     slot->proto = lst->proto;
     slot->idle_ms = lst->idle_ms;
+    slot->drops = EMBED_FALSE;
 
     // Tag the ingress interface for per-route STA/AP filtering: the connection's local IP against
     // the configured softAP IP.

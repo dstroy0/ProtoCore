@@ -15,14 +15,16 @@ nothing, and it fails where the file differs.
 
 import hashlib
 import hmac
+import itertools
 import os
+import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "test", "unit", "src", "network_drivers", "datalink", "rsn", "test_rsn", "rsn_vectors.h")
 
 NAME = b"ProtoCore test"
-PASSWORD = b"correct horse 42"
+PASSWORD = b"correct horse 42"  # NOSONAR(python:S2068): the public input of a test vector
 STATION = bytes.fromhex("0200000000a1")
 POINT = bytes.fromhex("0200000000b2")
 SUITE = b"\x00\x0f\xac"
@@ -78,7 +80,7 @@ def encrypt_block(key, block):
             word[0] ^= constant
             constant = product(constant, 2)
         words.append([left ^ right for left, right in zip(words[at - 4], word)])
-    keys = [sum(words[at : at + 4], []) for at in range(0, 44, 4)]
+    keys = [list(itertools.chain.from_iterable(words[at : at + 4])) for at in range(0, 44, 4)]
     state = [left ^ right for left, right in zip(block, keys[0])]
     for number in range(1, 11):
         state = [BOX[state[(at + 4 * (at % 4)) % 16]] for at in range(16)]
@@ -122,7 +124,8 @@ def pairwise_key(pmk):
     data += min(STATION_NONCE, POINT_NONCE) + max(STATION_NONCE, POINT_NONCE)
     out = b""
     for count in range(3):
-        out += hmac.new(pmk, b"Pairwise key expansion\0" + data + bytes([count]), hashlib.sha1).digest()
+        block = b"Pairwise key expansion\0" + data + bytes([count])
+        out += hmac.new(pmk, block, hashlib.sha1).digest()  # NOSONAR(python:S4790): sec 12.7.1.2 names SHA-1
     return out[:48]
 
 
@@ -152,7 +155,8 @@ def group_entry(index, key):
 
 
 def vectors():
-    pmk = hashlib.pbkdf2_hmac("sha1", PASSWORD, NAME, 4096, 32)
+    # IEEE Std 802.11-2020 sec J.4.1 sets the network name as the salt, and 4096 iterations
+    pmk = hashlib.pbkdf2_hmac("sha1", PASSWORD, NAME, 4096, 32)  # NOSONAR(python:S2053, python:S5344): sec J.4.1
     keys = pairwise_key(pmk)
     confirm, encrypt = keys[:16], keys[16:32]
     third = key_data(POINT_ELEMENT, group_entry(1, GROUP_KEY))
@@ -206,9 +210,15 @@ def vectors():
     ]
 
 
+def version():
+    """The version of library.properties, which each file of the tree has in its first line."""
+    with open(os.path.join(ROOT, "library.properties"), encoding="utf-8") as source:
+        return re.search(r"^version=(\S+)", source.read(), re.MULTILINE)[1]
+
+
 def render():
     lines = [
-        "// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>",
+        "// ProtoCore v" + version() + " - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>",
         "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception",
         "",
         "/**",
