@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`f5ce034`](https://github.com/dstroy0/ProtoCore/commit/f5ce034f97d9a72733bb54c1a4868c03fdb149b9))
 - update test report + coverage [skip ci] ([`ed96e45`](https://github.com/dstroy0/ProtoCore/commit/ed96e45710ba17af8daf521bd1723c6b39e97f0a))
 - update CHANGELOG.md [skip ci] ([`db16944`](https://github.com/dstroy0/ProtoCore/commit/db16944b0d8296379a0e4333b4197284507446bf))
 - update test report + coverage [skip ci] ([`b68c188`](https://github.com/dstroy0/ProtoCore/commit/b68c18832bb37a719ea1cc5a21b0849ac5d54de0))
@@ -69,6 +70,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- CI fails for one byte of the C library in an image, and the ESP file system calls the time and text functions of ProtoCore. ([`5375619`](https://github.com/dstroy0/ProtoCore/commit/5375619d4eec242fde162e759438d202e5bf6bb6))
 - The TCP server refuses the number of a listener that does not exist, and each host test links only the idemIP files that it calls. ([`c77ee88`](https://github.com/dstroy0/ProtoCore/commit/c77ee88fe4e8ecd195867d61925ce51d8a9a400a))
 - The linker puts large memory in the second RAM segment, an SSH server reports a host key that does not load, and idemIP is current. ([`a690780`](https://github.com/dstroy0/ProtoCore/commit/a69078030c5b1738fbdab18bd27f79c9760f8583))
 - An ESP32 image links no function of the C library, and a connection with no request closes at once. ([`36e3cca`](https://github.com/dstroy0/ProtoCore/commit/36e3ccae3533613e68b3c610cff4cbc3185b0704))
