@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **419 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **420 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -173,6 +173,7 @@ The native test matrix has **419 environments**, one for each feature. [`harness
 | `native_enocean_esp3` | `PROTOCORE_ENABLE_ENOCEAN=1` | `unit/src/services/radio/enocean/test_enocean` | EnOcean ESP3 serial codec (services/radio/enocean/enocean.c). |
 | `native_esp_format_words` | default | `unit/src/ports/esp/esp_format_words/test_esp_format_words` | The order of the argument words of a format call on a 32-bit ESP die. |
 | `native_esp_stdlib` | default | `unit/src/ports/esp/esp_stdlib/test_esp_stdlib` | The sort, the integer text and the floor of an ESP die, against the C library. |
+| `native_esp_time` | default | `unit/src/ports/esp/esp_time/test_esp_time` | The calendar and the time zone of an ESP die, against fixed instants. |
 | `native_espnow_envelope` | `PROTOCORE_ENABLE_ESPNOW=1` | `unit/src/services/radio/espnow/test_espnow` | ESP-NOW typed envelope and peer registry (services/radio/espnow/espnow.c). |
 | `native_euromap77` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_EUROMAP77=1` | `unit/src/services/opcua/models/euromap77/test_euromap77` | EUROMAP 77 (OPC 40077) IMM_MES_Interface model (services/machine_tool/euromap77) - OPC UA for injection molding machines. |
 | `native_exc_decoder` | `PROTOCORE_ENABLE_EXC_DECODER=1`, `PROTOCORE_HOST_CRASHDUMP_CAP=2048u` | `unit/src/server/core/test_exc_decoder` | ESP32 panic / exception decoder (server/exc_decoder). |
@@ -186,10 +187,10 @@ The native test matrix has **419 environments**, one for each feature. [`harness
 | `native_form_params` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `env/transport/test_form_params` | test_form_params against the native_stack_http stack. |
 | `native_forward` | `PROTOCORE_ENABLE_FORWARD=1`, `PROTOCORE_PHY_MAX_IFACES=4`, `PROTOCORE_FWD_MAX_RULES=4`, `PROTOCORE_FWD_MAX_ACL=4`, `PROTOCORE_FWD_MAX_ROUTES=4`, `PROTOCORE_FWD_INSPECT=1` | `unit/src/network_drivers/network/forward/test_forward` | Interface forwarding plane (network_drivers/network/forward), v5 bridge / router. |
 | `native_forwarded_trust` | `PROTOCORE_ENABLE_AUTH=1`, `PROTOCORE_ENABLE_AUTH_LOCKOUT=1`, `PROTOCORE_ENABLE_FORWARDED_TRUST=1` | `unit/src/server/security/forwarded_trust/test_forwarded_trust` | Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). |
-| `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_ftp` | `PROTOCORE_ENABLE_FTP=1` | `unit/src/services/file_transfer/ftp/test_ftp` | FTP client wire codec (services/file_transfer/ftp, RFC 959 + RFC 2428). |
 | `native_ftp_session` | `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_FTP_SESSION=1`, `PROTOCORE_ENABLE_FTP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1` | `unit/src/services/file_transfer/ftp/test_ftp_session` | The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. |
 | `native_gateway` | `PROTOCORE_ENABLE_GATEWAY=1`, `PROTOCORE_GW_MAX_PORTS=4` | `unit/src/server/net/gateway/test_gateway` | Radio / wireless gateway bridge (server/net/gateway), v5 southbound-to-northbound. |
 | `native_gnss_nmea0183` | `PROTOCORE_ENABLE_NMEA0183=1` | `unit/src/services/timing_position/nmea0183/test_nmea0183` | NMEA 0183 sentence codec (services/timing_position/nmea0183). |
@@ -289,10 +290,10 @@ The native test matrix has **419 environments**, one for each feature. [`harness
 | `native_modbus_master` | `PROTOCORE_ENABLE_MODBUS=1`, `PROTOCORE_ENABLE_MODBUS_MASTER=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MODBUS_RTU=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/services/fieldbus/modbus/modbus_master/test_modbus_master` | Modbus master codec + scanner (services/fieldbus/modbus/modbus_master): build read requests, parse responses; host-tested as a round-trip against the slave codec. |
 | `native_mpr121` | `PROTOCORE_ENABLE_MPR121=1` | `unit/src/server/peripherals/mpr121/test_mpr121` | MPR121 12-channel capacitive touch (server/peripherals/mpr121). |
 | `native_mqtt_codec` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/iot/mqtt/test_mqtt` | MQTT Control Packet codec (services/iot/mqtt), OASIS MQTT 3.1.1. |
-| `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_mqtt_session` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/iot/mqtt/test_mqtt_session` | MQTT with a net stack, OASIS MQTT 3.1.1. |
 | `native_mqtt_sn_codec` | `PROTOCORE_ENABLE_MQTT_SN=1` | `unit/src/services/iot/mqtt/test_mqtt_sn` | MQTT-SN v1.2 wire codec (services/iot/mqtt/mqtt_sn.c), MQTT-SN Protocol Specification Version 1.2 (Stanford-Clark and Truong, IBM, 2013). |
 | `native_msgpack_wire` | `PROTOCORE_ENABLE_MSGPACK=1` | `unit/src/network_drivers/presentation/codec/msgpack/test_msgpack` | MessagePack codec (network_drivers/presentation/codec/msgpack). |
 | `native_mtconnect` | `PROTOCORE_ENABLE_MTCONNECT=1`, `PROTOCORE_ENABLE_TIME_SOURCE=1` | `unit/src/services/machine_tool/mtconnect/test_mtconnect` | MTConnect agent response codec (services/machine_tool/mtconnect, ANSI/MTC1.4). |
@@ -392,10 +393,10 @@ The native test matrix has **419 environments**, one for each feature. [`harness
 | `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
 | `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
-| `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
 | `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
 | `native_sht3x` | `PROTOCORE_ENABLE_SHT3X=1` | `unit/src/server/peripherals/sht3x/test_sht3x` | Sensirion SHT3x temperature/humidity codec (server/peripherals/sht3x). |
@@ -495,10 +496,10 @@ The native test matrix has **419 environments**, one for each feature. [`harness
 | `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
 | `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
 | `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
-| `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
 | `native_webdav_handler` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WEBDAV=1`, `PROTOCORE_ENABLE_FILE_SERVING=1`, `PROTOCORE_ENABLE_WEB_TERMINAL=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_WEB_ASSETS=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1`, `BODY_BUF_SIZE=2048`, `MAX_VAL_LEN=64`, `RX_BUF_SIZE=8192`, `PROTOCORE_WEBDAV_MAX_ENTRIES=4` | `unit/src/server/io/webdav_handler/test_webdav_handler` | WebDAV request handler over a directory-capable FS mock (recursive COPY/MOVE/DELETE) |
@@ -751,7 +752,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7126 test cases**, in **376** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7136 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -18537,6 +18538,127 @@ A full directory of all **7126 test cases**, in **376** test suite directories. 
     * **Assertions**:
       * `Assert equal int (0, memcmp(&ours, &library, sizeof ours))`
       * `Assert true (isnan(protocore_esp_floor(NAN)))`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_esp_time (10 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_instant_has_its_fields_in_utc</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_esp_civil(CASES[at].epoch, &s_civil))`
+      * `TEST_ASSERT_EQUAL_INT32(want->weekday, s_civil.weekday);`
+      * `TEST_ASSERT_EQUAL_INT32(want->yearday, s_civil.yearday);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_year_past_its_member_changes_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false (protocore_esp_civil(INT64_MAX / 2, &s_civil))`
+      * `Assert false (protocore_esp_civil(INT64_MIN / 2, &s_civil))`
+      * `Assert false (protocore_esp_civil_in(INT64_MAX / 2, &UTC, &s_civil))`
+      * `TEST_ASSERT_EQUAL_INT32(9, s_civil.day);`
+      * `Assert false (protocore_esp_epoch(&s_civil, &UTC, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT32(12, s_civil.month);`
+      * `TEST_ASSERT_EQUAL_INT64(7, epoch);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_day_of_four_centuries_goes_there_and_back</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_esp_civil(day * 86400 + 86399, &s_civil))`
+      * `Assert true (protocore_esp_epoch(&s_civil, &UTC, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT64(day * 86400 + 86399, epoch);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_zone_changes_at_its_instant</b></summary>
+
+    * **Assertions**:
+      * `Assert true message (protocore_esp_zone_read(CASES[at].zone, &s_zone), CASES[at].zone)`
+      * `TEST_ASSERT_EQUAL_INT64_MESSAGE(CASES[at].before, ahead_at(CASES[at].instant - 1), CASES[at].zone);`
+      * `TEST_ASSERT_EQUAL_INT64_MESSAGE(CASES[at].after, ahead_at(CASES[at].instant), CASES[at].zone);`
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(CASES[at].summer_after, s_civil.summer, CASES[at].zone);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_zone_with_no_summer_time_has_one_offset</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_esp_zone_read(KOLKATA, &s_zone))`
+      * `Assert equal string ("+0530", s_zone.name)`
+      * `Assert equal string ("", s_zone.summer_name)`
+      * `TEST_ASSERT_EQUAL_INT64(19800, ahead_at(1772953200));`
+      * `TEST_ASSERT_EQUAL_INT64(19800, ahead_at(1784000000));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_julian_and_the_counted_day_differ_after_a_leap_day</b> &mdash; <i>2028 is a leap year.</i></summary>
+
+    * **Objective**: 2028 is a leap year.
+    * **Assertions**:
+      * `Assert true (protocore_esp_zone_read("AAA0BBB,J60/0,J300/0", &s_zone))`
+      * `TEST_ASSERT_EQUAL_INT64(0, ahead_at(1835481600 - 1));`
+      * `TEST_ASSERT_EQUAL_INT64(3600, ahead_at(1835481600));`
+      * `Assert true (protocore_esp_zone_read("AAA0BBB,59/0,300/0", &s_zone))`
+      * `TEST_ASSERT_EQUAL_INT64(0, ahead_at(1835395200 - 1));`
+      * `TEST_ASSERT_EQUAL_INT64(3600, ahead_at(1835395200));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wrong_text_gives_utc</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (protocore_esp_zone_read(WRONG[at], &s_zone), WRONG[at])`
+      * `Assert equal string message ("UTC", s_zone.name, WRONG[at])`
+      * `Assert equal string message ("", s_zone.summer_name, WRONG[at])`
+      * `TEST_ASSERT_EQUAL_INT32_MESSAGE(0, s_zone.offset, WRONG[at]);`
+      * `Assert false (protocore_esp_zone_read(NULL, &s_zone))`
+      * `Assert equal string ("UTC", s_zone.name)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_colon_in_front_and_a_summer_offset_are_read</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_esp_zone_read(":AAA+1:02:03BBB-4,M3.2.0/-1,M11.1.0", &s_zone))`
+      * `TEST_ASSERT_EQUAL_INT32(3723, s_zone.offset);`
+      * `TEST_ASSERT_EQUAL_INT32(-14400, s_zone.summer_offset);`
+      * `TEST_ASSERT_EQUAL_INT32(-3600, s_zone.start.second);`
+      * `TEST_ASSERT_EQUAL_INT32(7200, s_zone.end.second);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_field_out_of_its_range_moves_to_the_next</b></summary>
+
+    * **Assertions**:
+      * `Assert true (protocore_esp_epoch(&s_civil, &UTC, &epoch))`
+      * `Assert true (protocore_esp_epoch(&s_civil, &UTC, &epoch))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_local_time_gives_its_instant</b> &mdash; <i>The caller does not know if it is summer time</i></summary>
+
+    * **Objective**: The caller does not know if it is summer time
+    * **Assertions**:
+      * `Assert true (protocore_esp_zone_read(BERLIN, &s_zone))`
+      * `Assert true (protocore_esp_epoch(&s_civil, &s_zone, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT64(1782900000, epoch);`
+      * `TEST_ASSERT_EQUAL_INT32(1, s_civil.summer);`
+      * `Assert true (protocore_esp_epoch(&s_civil, &s_zone, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT64(1767265200, epoch);`
+      * `TEST_ASSERT_EQUAL_INT32(0, s_civil.summer);`
+      * `Assert true (protocore_esp_epoch(&s_civil, &s_zone, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT64(1792890000 - 1800, epoch);`
+      * `Assert true (protocore_esp_epoch(&s_civil, &s_zone, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT64(1792890000 + 1800, epoch);`
+      * `Assert true (protocore_esp_epoch(&s_civil, &s_zone, &epoch))`
+      * `TEST_ASSERT_EQUAL_INT32(1, s_civil.summer);`
   </details>
 
 </details>

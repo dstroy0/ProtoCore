@@ -102,7 +102,7 @@ jobs:
             \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) ! -name build_opt.h | sort)
           # lib_deps installs ProtoCore in .pio/libdeps/, beside MMgr, embedded_types and idemIP, as it does for a
           # user. The shims of src/ find each dependency there.
-          pio ci --board="$EX_BOARD" \
+          pio ci --board="$EX_BOARD" --keep-build-dir --build-dir="$RUNNER_TEMP/image" \
             --project-option="framework=arduino" \
             --project-option="platform=https://github.com/pioarduino/platform-espressif32.git" \
             --project-option="lib_deps=file://$GITHUB_WORKSPACE" \
@@ -110,6 +110,8 @@ jobs:
             "$EX_INO" "${EX_SOURCES[@]}" 2>&1 | tee build.log
           mkdir -p frag
           python -m tools.ci_tooling.generate.example_footprints fragment build.log frag/footprint.json
+      - name: Refuse the C library in the image
+        run: python -m tools.ci_tooling.check.check_libc "$RUNNER_TEMP/image/.pio/build"
       - name: Upload footprint fragment
         if: ${{ always() }}
         uses: actions/upload-artifact@v7

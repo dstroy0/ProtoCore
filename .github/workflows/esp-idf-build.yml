@@ -71,6 +71,10 @@ jobs:
           target: esp32
           path: examples/esp-idf/${{ matrix.example }}
 
+      # The .map file beside the application is that of the application. The boot loader has its own directory.
+      - name: Refuse the C library in the image
+        run: python3 -m tools.ci_tooling.check.check_libc examples/esp-idf/${{ matrix.example }}/build/*.map
+
       - name: Size report
         working-directory: examples/esp-idf/${{ matrix.example }}
         run: |

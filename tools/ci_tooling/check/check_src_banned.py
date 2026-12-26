@@ -359,9 +359,9 @@ def collect(argv):
     ]
 
 
-# Bans 19 and 24 have a baseline: a recorded site passes, and a new site fails. Every other ban
+# Ban 19 has a baseline: a recorded site passes, and a new site fails. Every other ban
 # fails on sight. A number leaves this set when its count is zero.
-BASELINED = {19, 24}
+BASELINED = {19}
 BASELINE = bl.path_for(__file__, "sweep_baseline")
 
 

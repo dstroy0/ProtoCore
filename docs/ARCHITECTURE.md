@@ -572,6 +572,8 @@ Espressif give to the ROM.
 | `esp_string.c`      | `memcpy` and its group, from the string shim of MMgr, with seven of them in RAM              |
 | `esp_format_words/` | the order of the argument words, which a host test covers                                    |
 | `esp_stdlib/`       | the sort, the integer text and the floor, which a host test covers                           |
+| `esp_time/`         | the calendar and the POSIX time zone, which a host test covers                               |
+| `esp_file_names.c`  | the time and text names of the C library that the file system drivers call                   |
 
 - **The key exchange of a Wi-Fi network is `network_drivers/datalink/rsn`.** It joins a network with a pre-shared key and
   CCMP (WPA2), or a network with no encryption. It refuses WEP, TKIP, a network with WPA3 alone, and one with a server
@@ -579,8 +581,10 @@ Espressif give to the ROM.
 - **The link option `--wrap=ieee80211_parse_beacon` puts a function of `esp_wifi_start.c` in front of the radio
   library.** The function holds back a channel switch announcement until its count is 2 or less. An access point can
   announce a switch and never move, and the radio library leaves such an access point.
-- **A sketch can call the C library.** The linker then takes the members that the sketch needs. `sscanf`, `localtime`
-  and `strtod` are examples.
+- **CI fails for one byte of the C library.** `tools/ci_tooling/check/check_libc.py` reads the link map of each example
+  image, from the PlatformIO, Arduino and ESP-IDF builds. It has no list of permitted names.
+- **The linker takes the C library for a sketch that calls it.** `sscanf` and `strtod` are examples. No example of this
+  repository calls one.
 - **Some calls stop the link** with a second definition. These are the wide characters of a file stream, `fopencookie`,
   `std::cout`, and a sketch that throws a C++ exception. Each of them needs its own stream or exception state.
 - `PROTOCORE_ESP_OPEN_FILES` is the maximum number of open streams. The default is 13, and the console takes 3.
