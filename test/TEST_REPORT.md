@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-26 18:03:14
+**Generated:** 2026-12-26 23:30:52
 **Command:** `harness.py run` over 415 native envs
-**Result:** ✅ 8706 passed, 0 failed - 25s
+**Result:** ✅ 8707 passed, 0 failed - 4157s
 
 ---
 
@@ -251,7 +251,7 @@
 | test_ptp                   | native_ptp_wire                 |    25 |   ✅   |        - |
 | test_qpack                 | native_qpack_rfc                |    18 |   ✅   |        - |
 | test_quic_conn             | native_quic_conn                |   103 |   ✅   |        - |
-| test_quic_crypto           | native_quic_crypto_rfc          |    11 |   ✅   |        - |
+| test_quic_crypto           | native_quic_crypto_rfc          |    12 |   ✅   |        - |
 | test_quic_frame            | native_quic_frame_rfc           |    21 |   ✅   |        - |
 | test_quic_packet           | native_quic_packet_rfc          |    10 |   ✅   |        - |
 | test_quic_server           | native_quic_server              |    12 |   ✅   |        - |
@@ -7906,24 +7906,25 @@
 
 ---
 
-## test_quic_crypto - native_quic_crypto_rfc - ✅ 11 passed
+## test_quic_crypto - native_quic_crypto_rfc - ✅ 12 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
 
-|   # | Test                                             | Status | Description                                                                                                                      |
-| --: | :----------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
-|   1 | `test_fips197_aes128_block`                      |   ✅   |                                                                                                                                  |
-|   2 | `test_gcm_test_case_4`                           |   ✅   | one flipped ciphertext bit must fail the tag check, and a failed open must write nothing                                         |
-|   3 | `test_rfc9001_a1_initial_secret_chain`           |   ✅   |                                                                                                                                  |
-|   4 | `test_rfc9001_a1_packet_keys`                    |   ✅   |                                                                                                                                  |
-|   5 | `test_rfc9001_a3_server_initial`                 |   ✅   | the header's Length field is 0x4075, a 2-octet varint holding 117 = 2 packet-number octets + 99 frame octets + the 16-octet tag. |
-|   6 | `test_rfc9001_a2_client_initial`                 |   ✅   | Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag.                                                           |
-|   7 | `test_rfc9001_a4_retry_integrity_tag`            |   ✅   | the tag covers the ODCID.                                                                                                        |
-|   8 | `test_a_full_secure_pool_gives_a_zero_retry_tag` |   ✅   |                                                                                                                                  |
-|   9 | `test_tampered_packet_fails_authentication`      |   ✅   | a flipped octet in the connection ID, in the associated data                                                                     |
-|  10 | `test_parameter_bounds`                          |   ✅   | 18 + 2 + 8 + 16 = 44 octets needed                                                                                               |
-|  11 | `test_short_header_round_trip`                   |   ✅   | 0x42: short form, Fixed Bit, 3-octet packet number; then a 4-octet connection id                                                 |
+|   # | Test                                                        | Status | Description                                                                                                                      |
+| --: | :---------------------------------------------------------- | :----: | :------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | `test_fips197_aes128_block`                                 |   ✅   |                                                                                                                                  |
+|   2 | `test_gcm_test_case_4`                                      |   ✅   | one flipped ciphertext bit must fail the tag check, and a failed open must write nothing                                         |
+|   3 | `test_rfc9001_a1_initial_secret_chain`                      |   ✅   |                                                                                                                                  |
+|   4 | `test_rfc9001_a1_packet_keys`                               |   ✅   |                                                                                                                                  |
+|   5 | `test_rfc9001_a3_server_initial`                            |   ✅   | the header's Length field is 0x4075, a 2-octet varint holding 117 = 2 packet-number octets + 99 frame octets + the 16-octet tag. |
+|   6 | `test_rfc9001_a2_client_initial`                            |   ✅   | Length 0x449e = 1182 = 4 packet-number octets + 1162 payload + 16 tag.                                                           |
+|   7 | `test_rfc9001_a4_retry_integrity_tag`                       |   ✅   | the tag covers the ODCID.                                                                                                        |
+|   8 | `test_a_full_secure_pool_gives_a_zero_retry_tag`            |   ✅   |                                                                                                                                  |
+|   9 | `test_tampered_packet_fails_authentication`                 |   ✅   | a flipped octet in the connection ID, in the associated data                                                                     |
+|  10 | `test_parameter_bounds`                                     |   ✅   | 18 + 2 + 8 + 16 = 44 octets needed                                                                                               |
+|  11 | `test_short_header_round_trip`                              |   ✅   | 0x42: short form, Fixed Bit, 3-octet packet number; then a 4-octet connection id                                                 |
+|  12 | `test_no_octet_of_a_secret_stays_in_the_region_of_the_keys` |   ✅   |                                                                                                                                  |
 
 </details>
 
