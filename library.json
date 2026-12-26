@@ -72,7 +72,12 @@
   },
   "build": {
     "srcDir": ".",
-    "srcFilter": ["-<*>", "+<src/>", "-<src/ports/arduino/>"],
+    "srcFilter": [
+      "-<*>",
+      "+<src/>",
+      "-<src/ports/arduino/>",
+      "+<include/arith/src/>"
+    ],
     "extraScript": "tools/core_package/pio_library_build.py",
     "unflags": ["-std=gnu99"],
     "flags": ["-std=gnu11", "-I src"]
