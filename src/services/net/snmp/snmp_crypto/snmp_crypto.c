@@ -143,7 +143,7 @@ void protocore_snmp_crypto_aes_cfb128(const uint8_t *work)
         off += bl;
     }
 
-    aes.wipe(cipher_work, IDEMIP_AES128_WORK_BYTES);
+    mmgr_buf_zero(cipher_work, IDEMIP_AES128_WORK_BYTES);
     mmgr_buf_zero(ks, sizeof(ks));
     mmgr_buf_zero(fb, sizeof(fb));
     SnmpCryptoV.ok = EMBED_TRUE;

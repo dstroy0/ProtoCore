@@ -145,7 +145,7 @@ void protocore_tls_record_keys_wipe(const uint8_t *work)
 {
     (void)work;
     TlsRecordKeys *keys = TlsRecordV.key.keys;
-    aes_gcm.wipe(keys->gcm);
+    mmgr_buf_zero(keys->gcm, IDEMIP_AES_GCM_WORK_BYTES);
     mmgr_buf_zero(keys->iv, sizeof(keys->iv));
     mmgr_buf_zero(keys->nonce, sizeof(keys->nonce));
     keys->ready = EMBED_FALSE;

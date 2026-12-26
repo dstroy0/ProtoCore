@@ -306,11 +306,11 @@ static void ticket_keys_rotate(uint8_t *work, uint32_t now_seconds)
     const embed_bool previous_kept = storage->ticket_current_ready && period == storage->ticket_period + 1u;
     if (storage->ticket_previous_ready)
     {
-        aes_gcm.wipe(storage->ticket_key[next]);
+        mmgr_buf_zero(storage->ticket_key[next], IDEMIP_AES_GCM_WORK_BYTES);
     }
     if (storage->ticket_current_ready && !previous_kept)
     {
-        aes_gcm.wipe(storage->ticket_key[storage->ticket_current]);
+        mmgr_buf_zero(storage->ticket_key[storage->ticket_current], IDEMIP_AES_GCM_WORK_BYTES);
     }
     storage->ticket_previous_ready = previous_kept;
     RngV.fill_args.out = storage->ticket_key_seed;

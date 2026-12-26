@@ -100,7 +100,7 @@ size_t protocore_esp_gcm_encapsulate(const uint8_t *work, uint32_t spi, uint32_t
                                             .out = pt},
                               pt + pt_len);
         }
-        aes_gcm.wipe(gcm);
+        mmgr_buf_zero(gcm, IDEMIP_AES_GCM_WORK_BYTES);
         protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     if (!ok)
@@ -154,7 +154,7 @@ embed_bool protocore_esp_gcm_decapsulate(const uint8_t *work, const uint8_t *key
                                             .out = ct},
                               tag);
         }
-        aes_gcm.wipe(gcm);
+        mmgr_buf_zero(gcm, IDEMIP_AES_GCM_WORK_BYTES);
         protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     }
     if (!ok)

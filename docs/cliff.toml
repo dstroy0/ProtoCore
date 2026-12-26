@@ -37,6 +37,8 @@ commit_preprocessors = [
   { pattern = '(^|[\s(])(<[\w/]+>[\w.]*)',                 replace = '${1}`${2}`' },
   # This subject names the SSH connection region with a word that the prose gate does not approve.
   { pattern = '^The SSH slot, the secure pool',             replace = 'The SSH connection region, the secure pool' },
+  # This subject has a verb that the prose gate does not approve.
+  { pattern = '^The version stamp keeps the copyright line', replace = 'The version stamp does not change the copyright line' },
   # One rule for each subject below, in ASD-STE100. The prefix group holds the conventional type, and the rule writes it again.
   { pattern = "(?m)^((?:[^\\s:(]+(?:\\([^)]*\\))?!?: )?)The SSH rigs size their arenas, UDP tables and SFTP handles to measured peaks, and a pin of PROTOCORE_SECURE_ARENA_SIZE overrides only the sum\\.$", replace = "${1}Each SSH rig sets the size of its memory regions, its UDP tables and its SFTP handle table to the measured peak. A pin of `PROTOCORE_SECURE_ARENA_SIZE` sets only the sum." },
   { pattern = "(?m)^((?:[^\\s:(]+(?:\\([^)]*\\))?!?: )?)SCP serves downloads, SFTP waits for room on the wire, the rigs serve LittleFS through a RAM block buffer on full\\-size partition tables, and pool entries outlive their last queued event\\.$", replace = "${1}SCP serves a download, and SFTP waits for room on the wire. Each rig serves LittleFS through a RAM block buffer on a partition table of full size. A pool entry stays after its last event in the queue." },

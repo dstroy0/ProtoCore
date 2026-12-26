@@ -15,6 +15,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // Uses cellul.len / cellul.eq - the bounded string verbs.
 #include "crypto/rng/rng.h"                      // Uses protocore_rand_fill.
+#include "endian/endian.h"                       // The octets of a number (magna_extremitas).
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h" // Uses ssh_auth_dispatch().
 #include "network_drivers/presentation/ssh/common/common.h"
@@ -39,7 +40,6 @@
 #include "src/crypto/cipher/aes_ctr.h"
 #include "src/crypto/cipher/chacha20.h"
 #include "src/crypto/hash/sha512.h"
-#include "src/endian.h"
 #include "src/sha256.h"
 #include "verba_scribo/verba_scribo.h" // The frame builder (verba_scribo).
 
@@ -2367,7 +2367,7 @@ static void ssh_ctr_crypt(uint8_t *work, const uint8_t *key, uint8_t *counter, u
 {
     (void)aes_ctr.key(work, key, IDEMIP_AES256_KEY_LEN);
     (void)aes_ctr.crypt(work, counter, IDEMIP_AES_BLOCK, data, data, len);
-    aes_ctr.wipe(work);
+    mmgr_buf_zero(work, IDEMIP_AES_CTR_WORK_BYTES);
 }
 
 // The packet_length in the first 4 octets at @p wire, under the block of the counter. The counter does not move.
@@ -2377,7 +2377,7 @@ static uint32_t ssh_ctr_length(uint8_t *work, const uint8_t *key, const uint8_t 
     (void)aes_ctr.key(work, key, IDEMIP_AES256_KEY_LEN);
     aes_ctr.encrypt(work, counter, stream);
     const uint32_t length = read_u32_be(wire) ^ read_u32_be(stream);
-    aes_ctr.wipe(work);
+    mmgr_buf_zero(work, IDEMIP_AES_CTR_WORK_BYTES);
     mmgr_buf_zero(stream, IDEMIP_AES_BLOCK);
     return length;
 }
@@ -2399,7 +2399,9 @@ static AeadRecord ssh_gcm_record(const uint8_t *iv, uint8_t *packet, size_t len)
 // RFC 5647 sec 7.1: the last 8 octets of the nonce are the invocation counter, which goes up by one for each packet.
 static void ssh_gcm_next(uint8_t *iv)
 {
-    idemip_wr64(iv + 4, idemip_rd64(iv + 4) + 1u);
+    const uint64_t count = EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = iv + 4, .width = MMGR_ENDIAN_64);
+
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = iv + 4, .val = count + 1u, .width = MMGR_ENDIAN_64);
 }
 
 // Compute the MAC over 4-byte seq_no || buf with the HMAC that mac_mode names, in the own bytes of the connection. For
@@ -2766,7 +2768,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
     {
         // Encrypt length (header key) + payload (main key) and append the Poly1305 tag.
         chacha20_poly1305_ssh.seal(s->cipher_work, km_send_chacha(km, cli), s->seq_no_send, out, out, 4u + pkt_len);
-        chacha20_poly1305_ssh.wipe(s->cipher_work);
+        mmgr_buf_zero(s->cipher_work, IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES);
     }
     else if (gcm)
     {
@@ -2776,7 +2778,7 @@ int ssh_pkt_send_at(uint8_t i, uint8_t *out, size_t payload_len, size_t *out_len
         const AeadRecord record = ssh_gcm_record(iv, out, pkt_len);
         (void)aes_gcm.key(s->cipher_work, km_send_aes_key(km, cli), IDEMIP_AES256_KEY_LEN);
         (void)aes_gcm.seal(s->cipher_work, &record, out + 4 + pkt_len);
-        aes_gcm.wipe(s->cipher_work);
+        mmgr_buf_zero(s->cipher_work, IDEMIP_AES_GCM_WORK_BYTES);
         ssh_gcm_next(iv);
     }
     else if (etm)
@@ -3143,10 +3145,10 @@ static int ssh_long_begin(SshPacketState *s, SshKeyMat *km, SshRecvMode mode, ui
 static void long_chacha_crypt(SshPacketState *s, const uint8_t *key, uint32_t done, uint8_t *part, uint32_t len)
 {
     uint8_t *const nonce = s->cipher_work + IDEMIP_CHACHA20_WORK_BYTES;
-    idemip_wr64(nonce, s->seq_no_recv);
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = nonce, .val = s->seq_no_recv, .width = MMGR_ENDIAN_64);
     (void)chacha20.key(s->cipher_work, key, nonce, IDEMIP_CHACHA20_NONCE64_LEN);
     (void)chacha20.crypt(s->cipher_work, 1u + (done / IDEMIP_CHACHA20_BLOCK), part, part, len);
-    chacha20.wipe(s->cipher_work);
+    mmgr_buf_zero(s->cipher_work, IDEMIP_CHACHA20_WORK_BYTES);
 }
 
 // The key stream of aes256-gcm@openssh.com over the @p len octets at @p part, which start @p done octets behind the
@@ -3159,7 +3161,7 @@ static void long_gcm_crypt(SshPacketState *s, const uint8_t *key, const uint8_t 
     write_u32_be(counter + IDEMIP_AEAD_NONCE_LEN, 2u + (done / IDEMIP_AES_BLOCK));
     (void)aes_ctr.key(s->cipher_work, key, IDEMIP_AES256_KEY_LEN);
     (void)aes_ctr.crypt(s->cipher_work, counter, 4u, part, part, len);
-    aes_ctr.wipe(s->cipher_work);
+    mmgr_buf_zero(s->cipher_work, IDEMIP_AES_CTR_WORK_BYTES);
 }
 
 // Give the @p len octets at @p part to the MAC, and decrypt them in place. The plaintext stays in the transport up to
@@ -3354,7 +3356,7 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_
     // can repeat. It needs no cipher-state peek/restore.
     const uint8_t *rk = km_recv_chacha(km, s->is_client); // recv: client s2c, server c2s
     const uint32_t pkt_len = chacha20_poly1305_ssh.length(s->cipher_work, rk, s->seq_no_recv, s->rx_buf);
-    chacha20_poly1305_ssh.wipe(s->cipher_work);
+    mmgr_buf_zero(s->cipher_work, IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES);
     // RFC 4253 sec 6.1: a packet has 35000 bytes at most, with its length and its tag.
     if (pkt_len < 1 || pkt_len > PROTOCORE_SSH_PACKET_LIMIT - 4 - IDEMIP_POLY1305_LEN)
     {
@@ -3376,7 +3378,7 @@ static int ssh_recv_chachapoly(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_
     // of a single byte. Thus a failure leaves the ciphertext as it is, and no plaintext.
     const embed_bool good =
         chacha20_poly1305_ssh.open(s->cipher_work, rk, s->seq_no_recv, s->rx_buf, s->rx_buf, 4u + pkt_len);
-    chacha20_poly1305_ssh.wipe(s->cipher_work);
+    mmgr_buf_zero(s->cipher_work, IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES);
     if (!good)
     {
         return ssh_recv_refuse(s); // caller must close connection
@@ -3415,7 +3417,7 @@ static int ssh_recv_aesgcm(uint8_t i, SshPacketState *s, SshKeyMat *km, ssh_msg_
     const AeadRecord record = ssh_gcm_record(iv, s->rx_buf, pkt_len);
     (void)aes_gcm.key(s->cipher_work, km_recv_aes_key(km, s->is_client), IDEMIP_AES256_KEY_LEN);
     const embed_bool good = aes_gcm.open(s->cipher_work, &record, s->rx_buf + 4 + pkt_len);
-    aes_gcm.wipe(s->cipher_work);
+    mmgr_buf_zero(s->cipher_work, IDEMIP_AES_GCM_WORK_BYTES);
     if (!good)
     {
         return ssh_recv_refuse(s); // caller must close connection

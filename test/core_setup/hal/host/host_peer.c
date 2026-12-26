@@ -15,8 +15,30 @@
 #include "ports/idemip/idemip_net.h"
 #include "test/core_setup/hal/host/host_link.h"
 
+#include "endian/endian.h"                 // magna_extremitas: the octets of a number
 #include "memoria_operor/memoria_operor.h" // memor: the copies into each frame and each record
 #include "src/idemip.h"                    // the header calls of ARP, Ethernet, IPv4, TCP and UDP
+
+// The numbers of a frame, the high octet first. Explicit casts keep the bits that each call reads.
+static uint16_t peer_rd16(const uint8_t *from)
+{
+    return (uint16_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = MMGR_ENDIAN_16);
+}
+
+static uint32_t peer_rd32(const uint8_t *from)
+{
+    return (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = from, .width = MMGR_ENDIAN_32);
+}
+
+static void peer_wr16(uint8_t *dest, uint16_t value)
+{
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = dest, .val = value, .width = MMGR_ENDIAN_16);
+}
+
+static void peer_wr32(uint8_t *dest, uint32_t value)
+{
+    EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = dest, .val = value, .width = MMGR_ENDIAN_32);
+}
 
 // The peer is the far end of the host link, and a target has no host link.
 #if !PROTOCORE_VENDOR_ESP
@@ -523,7 +545,7 @@ static size_t peer_dhcp_opt32(uint8_t *out, size_t at, uint8_t code, uint32_t va
 {
     out[at] = code;
     out[at + 1u] = 4u;
-    idemip_wr32(out + at + 2u, value);
+    peer_wr32(out + at + 2u, value);
     return at + 6u;
 }
 
@@ -533,7 +555,7 @@ static size_t peer_dhcp_opt32(uint8_t *out, size_t at, uint8_t code, uint32_t va
 static void peer_dhcp_answer(const uint8_t *msg, size_t len)
 {
     if (len < IDEMIP_DHCP4_MSG_OFF_OPTIONS || msg[IDEMIP_DHCP4_MSG_OFF_OP] != IDEMIP_DHCP4_OP_BOOTREQUEST ||
-        idemip_rd32(msg + IDEMIP_DHCP4_MSG_OFF_COOKIE) != IDEMIP_DHCP4_MAGIC_COOKIE)
+        peer_rd32(msg + IDEMIP_DHCP4_MSG_OFF_COOKIE) != IDEMIP_DHCP4_MAGIC_COOKIE)
     {
         return;
     }
@@ -579,10 +601,10 @@ static void peer_dhcp_answer(const uint8_t *msg, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + IDEMIP_DHCP4_MSG_OFF_FLAGS, .src = msg + IDEMIP_DHCP4_MSG_OFF_FLAGS,
                .bytes = 2u);
     // Table 3: the 'yiaddr' of a DHCPNAK is 0, and it carries no lease time, mask, router or name server.
-    idemip_wr32(out + IDEMIP_DHCP4_MSG_OFF_YIADDR, nak ? 0u : s_peer.dhcp_address);
+    peer_wr32(out + IDEMIP_DHCP4_MSG_OFF_YIADDR, nak ? 0u : s_peer.dhcp_address);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + IDEMIP_DHCP4_MSG_OFF_CHADDR,
                .src = msg + IDEMIP_DHCP4_MSG_OFF_CHADDR, .bytes = IDEMIP_DHCP4_CHADDR_LEN);
-    idemip_wr32(out + IDEMIP_DHCP4_MSG_OFF_COOKIE, IDEMIP_DHCP4_MAGIC_COOKIE);
+    peer_wr32(out + IDEMIP_DHCP4_MSG_OFF_COOKIE, IDEMIP_DHCP4_MAGIC_COOKIE);
     size_t at = IDEMIP_DHCP4_MSG_OFF_OPTIONS;
     out[at] = IDEMIP_DHCP4_OPT_MSG_TYPE;
     out[at + 1u] = 1u;
@@ -609,12 +631,12 @@ static void peer_dhcp_answer(const uint8_t *msg, size_t len)
         // Explicit casts narrow counts that are at most 9 octets
         const uint8_t octets = (uint8_t)((s_peer.dhcp_route_bits + 7u) / 8u);
         uint8_t dest[4];
-        idemip_wr32(dest, s_peer.dhcp_route_dest);
+        peer_wr32(dest, s_peer.dhcp_route_dest);
         out[at] = IDEMIP_DHCP4_OPT_ROUTES;
         out[at + 1u] = (uint8_t)(1u + octets + 4u);
         out[at + 2u] = s_peer.dhcp_route_bits;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at + 3u, .src = dest, .bytes = octets);
-        idemip_wr32(out + at + 3u + octets, s_peer.dhcp_route_router);
+        peer_wr32(out + at + 3u + octets, s_peer.dhcp_route_router);
         at += 3u + octets + 4u;
     }
     out[at] = IDEMIP_DHCP4_OPT_END;
@@ -760,7 +782,7 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
     const uint16_t lifetime = s_peer.ra_no_default ? 0u : 1800u;
     msg[6] = (uint8_t)(lifetime >> 8); // Router Lifetime, seconds
     msg[7] = (uint8_t)lifetime;
-    idemip_wr32(msg + 12u, s_peer.ra_retrans_ms); // Retrans Timer, milliseconds (sec 4.2)
+    peer_wr32(msg + 12u, s_peer.ra_retrans_ms); // Retrans Timer, milliseconds (sec 4.2)
     size_t at = IDEMIP_ICMP6_RA_HDR_LEN;
     msg[at] = IDEMIP_ICMP6_ND_OPT_SLLA;
     msg[at + 1u] = 1u;
@@ -772,8 +794,8 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
     pio[IDEMIP_ICMP6_ND_OPT_OFF_PREFIX_LEN] = 64u;
     pio[IDEMIP_ICMP6_ND_OPT_OFF_PREFIX_FLAGS] =
         (uint8_t)(IDEMIP_ICMP6_ND_PREFIX_FLAG_L | IDEMIP_ICMP6_ND_PREFIX_FLAG_A);
-    idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_VALID, withdrawn ? 0u : 86400u);
-    idemip_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED, withdrawn ? 0u : 14400u);
+    peer_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_VALID, withdrawn ? 0u : 86400u);
+    peer_wr32(pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFERRED, withdrawn ? 0u : 14400u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pio + IDEMIP_ICMP6_ND_OPT_OFF_PREFIX, .src = prefix,
                .bytes = IDEMIP_IP6_ADDR_LEN);
     at += 32u;
@@ -784,7 +806,7 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
         rio[0] = IDEMIP_ICMP6_ND_OPT_ROUTE_INFO;
         rio[1] = IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX;
         rio[IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_PREFIX_LEN] = s_peer.ra_route_bits;
-        idemip_wr32(rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_LIFETIME, 1800u);
+        peer_wr32(rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_LIFETIME, 1800u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rio + IDEMIP_ICMP6_ND_OPT_OFF_ROUTE_PREFIX, .src = s_peer.ra_route,
                    .bytes = IDEMIP_IP6_ADDR_LEN);
         at += (size_t)IDEMIP_ICMP6_ND_OPT_ROUTE_LEN_MAX * 8u;
@@ -795,7 +817,7 @@ static void peer6_ra_from(const uint8_t *router, const uint8_t *router_mac, cons
         uint8_t *const dns = msg + at;
         dns[IDEMIP_RDNSS_OPT_OFF_TYPE] = IDEMIP_RDNSS_OPT_TYPE;
         dns[IDEMIP_RDNSS_OPT_OFF_LEN] = IDEMIP_RDNSS_OPT_LEN_MIN;
-        idemip_wr32(dns + IDEMIP_RDNSS_OPT_OFF_LIFETIME, s_peer.ra_dns_lifetime_s);
+        peer_wr32(dns + IDEMIP_RDNSS_OPT_OFF_LIFETIME, s_peer.ra_dns_lifetime_s);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dns + IDEMIP_RDNSS_OPT_OFF_ADDRS, .src = s_peer.ra_dns,
                    .bytes = IDEMIP_IP6_ADDR_LEN);
         at += (size_t)IDEMIP_RDNSS_OPT_LEN_MIN * IDEMIP_RDNSS_OPT_UNIT;
@@ -869,12 +891,12 @@ static void peer6_mld_log(const uint8_t *group, const uint8_t *src)
 // with no sources.
 static void peer6_mld2_in(const uint8_t *msg, size_t len, const uint8_t *src)
 {
-    const uint16_t records = idemip_rd16(msg + IDEMIP_ICMP6_OFF_MLD2_NREC);
+    const uint16_t records = peer_rd16(msg + IDEMIP_ICMP6_OFF_MLD2_NREC);
     size_t at = IDEMIP_ICMP6_MLD2_REPORT_HDR;
     for (uint16_t k = 0u; k < records && at + IDEMIP_ICMP6_MLD2_REC_HDR <= len; k++)
     {
         const uint8_t *const record = msg + at;
-        const uint16_t nsrc = idemip_rd16(record + IDEMIP_ICMP6_OFF_MLD2_REC_NSRC);
+        const uint16_t nsrc = peer_rd16(record + IDEMIP_ICMP6_OFF_MLD2_REC_NSRC);
         if (record[IDEMIP_ICMP6_OFF_MLD2_REC_TYPE] == (uint8_t)IDEMIP_ICMP6_MLD2_TO_IN && nsrc == 0u)
         {
             s_peer.mld_leaves++;
@@ -888,8 +910,8 @@ static void peer6_mld2_in(const uint8_t *msg, size_t len, const uint8_t *src)
 // RFC 8415 sec 21.1: one option of @p len octets at @p at in @p out. It gives the octet after the option.
 static size_t peer6_dhcp6_option(uint8_t *out, size_t at, uint16_t code, const uint8_t *data, uint16_t len)
 {
-    idemip_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_CODE, code);
-    idemip_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_LEN, len);
+    peer_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_CODE, code);
+    peer_wr16(out + at + IDEMIP_DHCP6_OPT_OFF_LEN, len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + at + IDEMIP_DHCP6_OPT_OFF_DATA, .src = data, .bytes = len);
     return at + IDEMIP_DHCP6_OPT_HDR_LEN + len;
 }
@@ -932,8 +954,8 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
     size_t at = IDEMIP_DHCP6_MSG_OFF_OPTIONS;
     while (at + IDEMIP_DHCP6_OPT_HDR_LEN <= len)
     {
-        const uint16_t code = idemip_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_CODE);
-        const uint16_t option_len = idemip_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_LEN);
+        const uint16_t code = peer_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_CODE);
+        const uint16_t option_len = peer_rd16(msg + at + IDEMIP_DHCP6_OPT_OFF_LEN);
         if (at + IDEMIP_DHCP6_OPT_HDR_LEN + option_len > len)
         {
             return;
@@ -945,7 +967,7 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
         }
         if (code == IDEMIP_DHCP6_OPT_IA_NA && option_len >= 4u)
         {
-            iaid = idemip_rd32(msg + at + IDEMIP_DHCP6_OPT_OFF_DATA);
+            iaid = peer_rd32(msg + at + IDEMIP_DHCP6_OPT_OFF_DATA);
             has_ia = EMBED_TRUE;
         }
         at += IDEMIP_DHCP6_OPT_HDR_LEN + option_len;
@@ -970,13 +992,13 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
         // Sec 21.4: the IAID, then T1 and T2 of 0, thus the client chooses the times. Sec 21.6: one IA Address
         // option follows, with a preferred lifetime of 3600 s and a valid lifetime of 7200 s.
         uint8_t ia[IDEMIP_DHCP6_IA_NA_FIXED_LEN + IDEMIP_DHCP6_OPT_HDR_LEN + IDEMIP_DHCP6_IAADDR_FIXED_LEN] = {0};
-        idemip_wr32(ia, iaid);
-        idemip_wr16(ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN, IDEMIP_DHCP6_OPT_IAADDR);
-        idemip_wr16(ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN + 2u, IDEMIP_DHCP6_IAADDR_FIXED_LEN);
+        peer_wr32(ia, iaid);
+        peer_wr16(ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN, IDEMIP_DHCP6_OPT_IAADDR);
+        peer_wr16(ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN + 2u, IDEMIP_DHCP6_IAADDR_FIXED_LEN);
         uint8_t *const address = ia + IDEMIP_DHCP6_IA_NA_FIXED_LEN + IDEMIP_DHCP6_OPT_HDR_LEN;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = address, .src = s_peer.dhcp6_address, .bytes = 16u);
-        idemip_wr32(address + 16u, 3600u);
-        idemip_wr32(address + 20u, 7200u);
+        peer_wr32(address + 16u, 3600u);
+        peer_wr32(address + 20u, 7200u);
         put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_IA_NA, ia, (uint16_t)sizeof(ia));
     }
     if (type == (uint8_t)IDEMIP_DHCP6_SOLICIT)
@@ -991,8 +1013,8 @@ static void peer6_dhcp6_in(const uint8_t *src, const uint8_t *msg, size_t len)
     if (type != (uint8_t)IDEMIP_DHCP6_SOLICIT && s_peer.dhcp6_has_ntp)
     {
         uint8_t ntp[IDEMIP_DHCP6_OPT_HDR_LEN + 16u] = {0};
-        idemip_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_CODE, IDEMIP_DHCP6_NTP_SRV_ADDR);
-        idemip_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_LEN, 16u);
+        peer_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_CODE, IDEMIP_DHCP6_NTP_SRV_ADDR);
+        peer_wr16(ntp + IDEMIP_DHCP6_OPT_OFF_LEN, 16u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = ntp + IDEMIP_DHCP6_OPT_OFF_DATA, .src = s_peer.dhcp6_ntp,
                    .bytes = 16u);
         put = peer6_dhcp6_option(out, put, IDEMIP_DHCP6_OPT_NTP_SERVER, ntp, (uint16_t)sizeof(ntp));
@@ -1372,15 +1394,15 @@ static void peer_igmp_in(const uint8_t *ip, size_t ip_len)
         return;
     }
     s_peer.igmp_reports++;
-    const uint16_t records = idemip_rd16(msg + IDEMIP_IGMP_OFF_V3_NREC);
+    const uint16_t records = peer_rd16(msg + IDEMIP_IGMP_OFF_V3_NREC);
     size_t at = IDEMIP_IGMP_V3_REPORT_HDR;
     for (uint16_t index = 0u; index < records && at + IDEMIP_IGMP_REC_HDR <= len; index++)
     {
         const uint8_t *const record = msg + at;
         s_peer.igmp_record = record[IDEMIP_IGMP_OFF_REC_TYPE];
-        s_peer.igmp_group = idemip_rd32(record + IDEMIP_IGMP_OFF_REC_ADDR);
+        s_peer.igmp_group = peer_rd32(record + IDEMIP_IGMP_OFF_REC_ADDR);
         // RFC 3376 sec 4.2.6: the Aux Data Len counts 32-bit words.
-        at += IDEMIP_IGMP_REC_HDR + (size_t)idemip_rd16(record + IDEMIP_IGMP_OFF_REC_NSRC) * IDEMIP_IGMP_ADDR_LEN +
+        at += IDEMIP_IGMP_REC_HDR + (size_t)peer_rd16(record + IDEMIP_IGMP_OFF_REC_NSRC) * IDEMIP_IGMP_ADDR_LEN +
               (size_t)record[IDEMIP_IGMP_OFF_REC_AUX] * 4u;
     }
 }
@@ -2514,7 +2536,7 @@ void host_peer_igmp_query(void)
     msg[IDEMIP_IGMP_OFF_MAX_RESP] = 10u;
     msg[IDEMIP_IGMP_OFF_QRV] = 2u;
     msg[IDEMIP_IGMP_OFF_QQIC] = 125u;
-    idemip_wr16(msg + IDEMIP_IGMP_OFF_CKSUM, idemip_cksum(msg, IDEMIP_IGMP_V3_QUERY_LEN));
+    peer_wr16(msg + IDEMIP_IGMP_OFF_CKSUM, idemip_cksum(msg, IDEMIP_IGMP_V3_QUERY_LEN));
     const size_t ip_len = IDEMIP_IPV4_HDR_LEN + IDEMIP_IGMP_RA_LEN + IDEMIP_IGMP_V3_QUERY_LEN;
     IdemIpIp4Fields fields = {0};
     fields.tos = IDEMIP_IGMP_TOS;

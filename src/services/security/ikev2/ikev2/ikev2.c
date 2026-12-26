@@ -1600,7 +1600,7 @@ static embed_bool ike_sk_aead_seal(const uint8_t *key, const uint8_t *salt, cons
                                .len = pt_len,
                                .out = out};
     const embed_bool ok = aes_gcm.seal(gcm, &record, out + pt_len);
-    aes_gcm.wipe(gcm);
+    mmgr_buf_zero(gcm, IDEMIP_AES_GCM_WORK_BYTES);
     protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
 }
@@ -1630,7 +1630,7 @@ static embed_bool ike_sk_aead_open(const uint8_t *key, const uint8_t *salt, cons
                                .len = ct_len,
                                .out = out};
     const embed_bool ok = aes_gcm.open(gcm, &record, icv);
-    aes_gcm.wipe(gcm);
+    mmgr_buf_zero(gcm, IDEMIP_AES_GCM_WORK_BYTES);
     protocore_secure_guard()->buf_release(gcm, protocore_secure_owner());
     return ok;
 }

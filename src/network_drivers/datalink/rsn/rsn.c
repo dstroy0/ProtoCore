@@ -176,7 +176,7 @@ embed_bool protocore_rsn_password(RsnLink *link, const char *password, const uin
     rsn_copy(pmk + IDEMIP_SHA1_LEN, link->block, PROTOCORE_RSN_PMK_LEN - IDEMIP_SHA1_LEN);
     mmgr_buf_zero(link->round, sizeof link->round);
     mmgr_buf_zero(link->block, sizeof link->block);
-    sha1.wipe(link->work);
+    mmgr_buf_zero(link->work, IDEMIP_SHA1_WORK_BYTES);
     return EMBED_TRUE;
 }
 
@@ -216,7 +216,7 @@ static void rsn_pairwise_make(RsnLink *link)
         sha1.take(link->work, &count, 1u);
         rsn_copy(out + at, sha1.hmac_finish(link->work), (left < IDEMIP_SHA1_LEN) ? left : IDEMIP_SHA1_LEN);
     }
-    sha1.wipe(link->work);
+    mmgr_buf_zero(link->work, IDEMIP_SHA1_WORK_BYTES);
     link->fresh_ready = EMBED_TRUE;
 }
 
@@ -357,7 +357,7 @@ static RsnAction rsn_answer(RsnLink *link, uint16_t info, const uint8_t *replay,
     rsn_wr16(reply + RSN_AT_DATA_LENGTH, (uint16_t)data_len);
     rsn_copy(reply + RSN_AT_DATA, data, data_len);
     rsn_copy(reply + RSN_AT_MIC, rsn_mic(link, confirm, reply, len), RSN_MIC_LEN);
-    sha1.wipe(link->work);
+    mmgr_buf_zero(link->work, IDEMIP_SHA1_WORK_BYTES);
     // Explicit cast narrows a length that PROTOCORE_RSN_FRAME_LEN holds
     link->reply_len = (uint8_t)len;
     return RSN_SEND;
@@ -512,7 +512,7 @@ RsnAction protocore_rsn_take(RsnLink *link, const uint8_t *frame, size_t len, co
     }
     const embed_bool genuine =
         span.eq(rsn_mic(link, pairwise->confirm, frame, frame_len), frame + RSN_AT_MIC, RSN_MIC_LEN);
-    sha1.wipe(link->work);
+    mmgr_buf_zero(link->work, IDEMIP_SHA1_WORK_BYTES);
     if (!genuine)
     {
         return RSN_NOTHING;

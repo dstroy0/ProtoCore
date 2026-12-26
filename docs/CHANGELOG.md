@@ -76,7 +76,7 @@ This file records each important change to ProtoCore.
 
 - The PlatformIO build has the source of the proven arithmetic library too. ([`2064056`](https://github.com/dstroy0/ProtoCore/commit/20640564bdd7c2340a6c96c3ddd3b50b34ad5f58))
 - An image of ESP-IDF 6 has no byte of the C library or of mbedTLS, and three examples call the sine of the proven library. ([`90c0c70`](https://github.com/dstroy0/ProtoCore/commit/90c0c708e8fa72540626173f96b5260427e453e8))
-- The version stamp keeps the copyright line of a library of orior. ([`4618868`](https://github.com/dstroy0/ProtoCore/commit/4618868bd80d1ff94ecdacd15fa7da98051db5df))
+- The version stamp does not change the copyright line of a library of orior. ([`4618868`](https://github.com/dstroy0/ProtoCore/commit/4618868bd80d1ff94ecdacd15fa7da98051db5df))
 - A host program links no C library, CI refuses a host object that calls it, and the arithmetic is the proven library of orior. ([`0822c0e`](https://github.com/dstroy0/ProtoCore/commit/0822c0e42b34a60efeee73e791859090d49d3f6a))
 - CI fails for one byte of the C library in an image, and the ESP file system calls the time and text functions of ProtoCore. ([`5375619`](https://github.com/dstroy0/ProtoCore/commit/5375619d4eec242fde162e759438d202e5bf6bb6))
 - The TCP server refuses the number of a listener that does not exist, and each host test links only the idemIP files that it calls. ([`c77ee88`](https://github.com/dstroy0/ProtoCore/commit/c77ee88fe4e8ecd195867d61925ce51d8a9a400a))

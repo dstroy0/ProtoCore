@@ -21,6 +21,7 @@
 
 #include "embed_atomic.h"                     // The done word of a marshaled call, and the grantor of the call ring.
 #include "embed_ticket_ring.h"                // The call ring and its turnstiles.
+#include "endian/endian.h"                    // The octets of a number (magna_extremitas).
 #include "memoria_operor/memoria_operor.h"    // The copies into the send storage and the frame buffers (memor).
 #include "ports/board_profiles/dram2_pools.h" // The zero of the pools of the stack.
 #include "server/core/worker/worker.h"        // mmgr_buf_zero, and the owners of the units.
@@ -1585,7 +1586,9 @@ static void net_duid_fill(struct IdemipNetStorage *n)
     n->duid[2] = 0u;
     n->duid[3] = 1u; // Ethernet, the hardware type of RFC 826
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n->duid + 4u, .src = mac, .bytes = IDEMIP_MAC_LEN);
-    n->iaid = idemip_rd32(mac + IDEMIP_MAC_LEN - 4u);
+    // Explicit cast keeps the 32 bits that the call reads
+    n->iaid =
+        (uint32_t)EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = mac + IDEMIP_MAC_LEN - 4u, .width = MMGR_ENDIAN_32);
 }
 
 // RFC 2131 sec 4.4.1: the client begins in INIT. RFC 4361 sec 6.1: each message carries the IAID and the DUID.
@@ -2373,7 +2376,7 @@ static protocore_net_err net_dns_tcp_receive(void *arg, protocore_pcb *pcb, prot
         q->reply = (uint8_t *)protocore_plain_body_alloc(IDEMIP_DNS_TCP_LEN_FIELD + (size_t)q->reply_whole);
         if (q->reply != NULL)
         {
-            idemip_wr16(q->reply, q->reply_whole);
+            EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = q->reply, .val = q->reply_whole, .width = MMGR_ENDIAN_16);
         }
     }
     if (q->reply != NULL)
@@ -2431,7 +2434,7 @@ static embed_bool net_dns_send(struct IdemipNetStorage *n, uint8_t query)
     else if (ni != NULL && ni->addr != 0u)
     {
         source.family = PROTOCORE_IP_V4;
-        idemip_wr32(source.bytes, ni->addr);
+        EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = source.bytes, .val = ni->addr, .width = MMGR_ENDIAN_32);
     }
     DnsIo *const io = IDEMIP_DNS_IO(n->u.dns);
     io->now_ms = n->now_ms;

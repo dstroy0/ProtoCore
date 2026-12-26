@@ -232,7 +232,7 @@ void protocore_quic_crypto_retry_integrity_tag(const uint8_t *work, const uint8_
     const AeadRecord record = {
         .nonce = RETRY_NONCE, .nonce_len = IDEMIP_AEAD_NONCE_LEN, .aad = aad, .aad_len = p, .out = tag};
     const embed_bool ok = aes_gcm.seal(rk, &record, tag);
-    aes_gcm.wipe(rk);
+    mmgr_buf_zero(rk, IDEMIP_AES_GCM_WORK_BYTES);
     protocore_secure_guard()->buf_release(rk, protocore_secure_owner());
     if (!ok)
     {
