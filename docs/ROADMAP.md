@@ -199,9 +199,7 @@ In sections by the area of each.
   that is on by default to set its flag explicitly. Then check the configurator and the FEATURES grid again.
     - _Delivered:_ each service is off by default. That includes WebSocket, SSE, auth, the file service,
       WebDAV, TCP, UDP, the L6/L7 protocols, each industrial and IoT bus, and storage.
-    - _Not done:_ the crypto primitives (`PROTOCORE_ENABLE_SHA1`, `_SHA256`, `_SHA512`, `_AESGCM`,
-      `_CHACHAPOLY`, ...) and the flag of some codec (`_HTTP_PARSER`, `_BASE64`, `_SSH_RSA`) are still on by
-      default.
+    - _Not done:_ the flag of some codec (`_HTTP_PARSER`, `_BASE64`, `_SSH_RSA`) is still on by default.
 - [ ] **A table of the flash cost of each base service** (M) - measure and document the flash (and the
       static RAM) that each base service adds to the minimal baseline. Thus a user can plan the budget of a
       build. `docs/FOOTPRINTS.md` gives the absolute size of each example. Extend
@@ -675,9 +673,7 @@ Each item has a working part in the tree and an explicit _Not done_ note.
     - _Delivered:_ the profiles set the connection counts (`MAX_CONNS`, `MAX_TLS_CONNS`, `MAX_WS_CONNS`,
       `MAX_SSE_CONNS`, `MAX_SSH_CONNS`), the buffers (`RX_BUF_SIZE`, `BODY_BUF_SIZE`,
       `PROTOCORE_CLIENT_RX_BUF`), the HTTP/2 and HTTP/3 stream counts, and the edge cache and mesh pools.
-    - _Not done:_ the code under `src/` does not read the hardware switches (`PROTOCORE_HW_AES`,
-      `PROTOCORE_HW_SHA`, ...) yet. Connect them to the crypto paths. Also, the flash size files set no value
-      yet. Fill that axis when a default that uses flash exists.
+    - _Not done:_ the flash size files set no value yet. Fill that axis when a default that uses flash exists.
 
 ### Other partial items
 

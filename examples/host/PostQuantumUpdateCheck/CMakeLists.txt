@@ -11,10 +11,8 @@ project(protocore_host_post_quantum_update_check C)
 
 # The two verifiers, and the hashes under them. No option states these flags. Thus the gate of each module reads these
 # variables, and the compiler gets the two verifiers as definitions. The C side takes SHA-3 from them.
-set(PROTOCORE_ENABLE_LMS ON)
 set(PROTOCORE_ENABLE_XMSS ON)
-set(PROTOCORE_ENABLE_SHA3 ON)
-add_compile_definitions(PROTOCORE_ENABLE_LMS=1 PROTOCORE_ENABLE_XMSS=1)
+add_compile_definitions(PROTOCORE_ENABLE_XMSS=1)
 # A body is the length of a signature, a signature of 2,644 bytes at most, then the image. The parser reads the body
 # from the receive ring of the connection, and so the ring holds a body too.
 add_compile_definitions(BODY_BUF_SIZE=4096 RX_BUF_SIZE=4096 MAX_CONNS=2)

@@ -19,9 +19,9 @@
 #include "verba_scribo/verba_scribo.h"
 
 #if PROTOCORE_ENABLE_WEBSOCKET
-#include "crypto/hash/sha1/sha1.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/http/websocket/websocket.h"
+#include "src/sha1.h" // sha1: the digest of the accept value
 
 #include "server/core/worker/worker.h" // the pool the digest borrow comes from
 #include "spatium/spatium.h"           // mmgr_span, spat.ok
@@ -75,22 +75,22 @@ static embed_bool ws_accept_key(const uint8_t *work, const char *client_key, cha
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat, .src = client_key, .bytes = key_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = concat + key_len, .src = WS_MAGIC, .bytes = magic_len);
 
-    uint8_t digest[PROTOCORE_SHA1_DIGEST_LEN];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_SHA1_BORROW,
+                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES,
                                                                                              protocore_secure_owner()),
-                             .cap = PROTOCORE_SHA1_BORROW);
+                             .cap = IDEMIP_SHA1_WORK_BYTES);
     if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
     {
         out[0] = '\0';
         return EMBED_FALSE;
     }
-    Sha1.hash(w.buf, (const uint8_t *)concat, key_len + magic_len, digest);
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
-    Base64V.encode_args.src = digest;
-    Base64V.encode_args.src_len = PROTOCORE_SHA1_DIGEST_LEN;
+    sha1.begin(w.buf);
+    sha1.take(w.buf, (const uint8_t *)concat, key_len + magic_len); // the octets of the text
+    Base64V.encode_args.src = sha1.finish(w.buf);
+    Base64V.encode_args.src_len = IDEMIP_SHA1_LEN;
     Base64V.encode_args.dst = out;
     Base64.encode(work);
+    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     return EMBED_TRUE;
 }
 

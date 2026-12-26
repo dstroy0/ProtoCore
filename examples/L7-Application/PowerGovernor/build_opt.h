@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_POWER_MGMT=1
+-flto=auto
+-ffat-lto-objects

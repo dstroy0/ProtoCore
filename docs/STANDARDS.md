@@ -33,7 +33,6 @@ and then the test proves nothing.
 Status legend:
 
 - **`impl`**: the library implements it.
-- **via mbedTLS**: the platform crypto or TLS stack that the library binds to supplies it.
 - **`roadmap`**: it is in the plan (see [ROADMAP.md](ROADMAP.md)).
 - **`ref`**: a reference for correctness, which a newer entry here replaces.
 
@@ -58,7 +57,7 @@ Status legend:
 - [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204) - QPACK (HTTP/3 header compression) - **`impl`** (the field section codec of the static table).
 - [RFC 9000](https://www.rfc-editor.org/rfc/rfc9000) - QUIC transport - **`impl`**. It has the varint, packet and frame codec code, and the codec of the transport parameters (sec 18). It also has the v1 server connection engine with state: AEAD for each level, CRYPTO / STREAM reassembly, ACKs, and packets combined in one datagram. Loss recovery and congestion control are **`roadmap`**.
 - [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001) - `Using TLS to Secure QUIC` - **`impl`**. It has the Initial / Handshake / 1-RTT packet protection, the header protection and the Retry integrity tag. It also has the TLS 1.3 handshake of this library, in CRYPTO frames.
-- [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) - TLS 1.3 - **`impl` for QUIC**. It is a server handshake for HTTP/3, written from zero: TLS_AES_128_GCM_SHA256 + X25519 + Ed25519, the key schedule of sec 7.1 and the messages of sec 4. The traces of RFC 8448 check it, and mbedTLS has no QUIC-TLS API. TLS over TCP uses the TLS engine of
+- [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) - TLS 1.3 - **`impl` for QUIC**. It is a server handshake for HTTP/3, written from zero: TLS_AES_128_GCM_SHA256 + X25519 + Ed25519, the key schedule of sec 7.1 and the messages of sec 4. The traces of RFC 8448 check it. TLS over TCP uses the TLS engine of
   this library (see [TLS](#tls)).
 - [RFC 9147](https://www.rfc-editor.org/rfc/rfc9147) - DTLS 1.3 - **`impl` (record layer + server
   handshake)**, with `PROTOCORE_ENABLE_DTLS`.
@@ -166,11 +165,11 @@ Status legend:
 - [RFC 3174](https://www.rfc-editor.org/rfc/rfc3174) - SHA-1 - **`impl`** (WebSocket handshake only).
 - [RFC 1320](https://www.rfc-editor.org/rfc/rfc1320) - MD4 - **`impl`** (SMB/NTLM only: the NT hash; legacy, KAT-verified).
 - [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) - MD5 - **`impl`** (SMB/NTLM only: HMAC-MD5 base; legacy, KAT-verified).
-- [FIPS 197](https://csrc.nist.gov/pubs/fips/197/final) - AES - **`impl`** (SNMP privacy; the QUIC AES-128 block and header protection) / **via mbedTLS** (TLS; QUIC AES block on ESP32).
+- [FIPS 197](https://csrc.nist.gov/pubs/fips/197/final) - AES - **`impl`** (SNMP privacy, TLS, SSH, and the QUIC AES-128 block and header protection).
 - [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final) - GCM (Galois/Counter Mode) - **`impl`** (QUIC packet protection AEAD_AES_128_GCM; software GHASH).
 - [FIPS 198-1](https://csrc.nist.gov/pubs/fips/198-1/final) / [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) - HMAC - **`impl`**.
 - [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869) - HKDF - **`impl`** (TLS 1.3 HKDF-Expand-Label; QUIC Initial key schedule).
-- [RFC 8017](https://www.rfc-editor.org/rfc/rfc8017) - PKCS#1 (RSA) - **`impl`** (RS256 verify) / **via mbedTLS**.
+- [RFC 8017](https://www.rfc-editor.org/rfc/rfc8017) - PKCS#1 (RSA) - **`impl`** (RS256 verify, and the SSH host key).
 - [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748) - Elliptic curves for security (X25519) - **`impl`** (SSH KEX; field inversion on the ESP32 MPI accelerator).
 - [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032) - EdDSA (Ed25519) - **`impl`** (SSH host key + client auth).
 - [RFC 5754](https://www.rfc-editor.org/rfc/rfc5754) - SHA-2 algorithm identifiers - **`ref`** (RS256 DigestInfo).

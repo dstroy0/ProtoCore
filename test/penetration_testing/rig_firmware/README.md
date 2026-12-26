@@ -67,7 +67,7 @@ Necessary: PlatformIO, and one of the two ESP32-S3 rig boards on the host (nativ
 ```sh
 cd penetration_testing/rig_firmware
 RIG_WIFI_SSID='your-ssid' RIG_WIFI_PASS='your-pass' \
-  pio run -e rig_s3 -t upload --upload-port /dev/ttyACM0
+  pio run -e rig_s3_tls -t upload --upload-port /dev/ttyACM0
 ```
 
 Record the exact toolchain of a build. Put it in the bug log when you record a finding:
@@ -87,11 +87,14 @@ git rev-parse HEAD            # library commit under test
 | `rig_s3_ssh`         | `main_ssh.cpp`         | the SSH server, with the `PROTOCORE_SSH_KEX_BENCH` wall time probe |
 | `rig_s3_smb`         | `main_smb.cpp`         | the SMB2 client                                                    |
 | `rig_s3_cryptobench` | `main_cryptobench.cpp` | the crypto benchmark sweep                                         |
-| `rig_s3_linktest`    | `main_linktest.cpp`    | the wired link test                                                |
+| `rig_s3_shim`        | `main_shim.cpp`        | the C library names of the ESP port, with no network               |
+| `rig_c6_shim`        | `main_shim.cpp`        | the same test on an ESP32-C6                                       |
+| `rig_s3_linktest`    | `main_linktest.cpp`    | the join of the station                                            |
 
-`main.cpp`, `main_tls.cpp`, `main_ssh.cpp` and `main_smb.cpp` use the `PC` class, which the library does
-not have. `main_cryptobench.cpp` uses `quic_hkdf_*` and `mlkem768_encaps`, which the library also does
-not have. Those five environments do not build until their mains use the current API.
+`main.cpp` uses the `PC` class, which the library does not have. `rig_s3` does not build until its main uses the
+current API.
+
+The network of the rig has WPA2 with a password, or no encryption and an empty `RIG_WIFI_PASS`.
 
 ## Read the rig's IP
 

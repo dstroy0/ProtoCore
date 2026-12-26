@@ -320,6 +320,58 @@ void test_a_record_larger_than_the_buffer_comes_in_parts(void)
 #endif
 }
 
+// RFC 8446 sec 5.2: a record holds up to 2^14 octets of data, and a client uploads in such records. The ring is smaller
+// than that. The read opens the record when its last part arrives. A protected record of one octet more is a
+// record_overflow.
+void test_the_largest_record_of_a_client_opens(void)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    static uint8_t data[PROTOCORE_TLS_MAX_PLAINTEXT];
+    static uint8_t record[PROTOCORE_TLS_MAX_PLAINTEXT + 22u];
+    const size_t finished_len = client_finished_make();
+    push(0, g_client_out, finished_len);
+    TEST_ASSERT_EQUAL_INT(1, protocore_tls_handshake(0));
+
+    for (size_t k = 0u; k < sizeof(data); k++)
+    {
+        data[k] = (uint8_t)(k * 13u + (k >> 8)); // the cast keeps the low octet
+    }
+    TlsConnectionV.conn = &g_client;
+    TlsConnectionV.io.data = data;
+    TlsConnectionV.io.len = sizeof(data);
+    TlsConnectionV.out_args.out = record;
+    TlsConnectionV.out_args.out_cap = sizeof(record);
+    TlsConnection.seal_app(NULL);
+    TEST_ASSERT_EQUAL_UINT(sizeof(record), TlsConnectionV.n);
+
+    uint8_t got[256];
+    size_t taken = 0u;
+    for (size_t at = 0u; at < sizeof(record); at += 512u)
+    {
+        push(0, record + at, sizeof(record) - at < 512u ? sizeof(record) - at : 512u);
+        int n = protocore_tls_read(0, got, sizeof(got));
+        TEST_ASSERT_TRUE_MESSAGE(n >= 0, "the server refused a legal record");
+        while (n > 0)
+        {
+            TEST_ASSERT_EQUAL_MEMORY(data + taken, got, (size_t)n);
+            taken += (size_t)n;
+            n = protocore_tls_read(0, got, sizeof(got));
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT(sizeof(data), taken);
+
+    static const uint8_t LONGER[5] = {0x17, 0x03, 0x03, 0x40, 0x12}; // 2^14 + 18
+    push(0, LONGER, sizeof(LONGER));
+    TEST_ASSERT_EQUAL_INT(-1, protocore_tls_read(0, got, sizeof(got)));
+    TEST_ASSERT_EQUAL_UINT8(22u, protocore_tls_conn_at(0)->alert);
+
+    TlsConnectionV.conn = &g_client;
+    TlsConnection.release(NULL);
+#else
+    TEST_IGNORE_MESSAGE("the build has no TLS client");
+#endif
+}
+
 // RFC 8446 sec 2: a client can send application data right after its Finished. OpenSSL sends both in one flight. The
 // pump ends the handshake at the Finished, and leaves the next record in the ring. The read then opens it under the
 // application keys.
@@ -402,53 +454,80 @@ void test_a_slot_outside_the_pool_is_refused(void)
 // The framing: whole records only
 // ---------------------------------------------------------------------------
 
-// RFC 8446 sec 5.1: the 5-byte header carries the fragment length. A record that did not fully arrive stays in the
-// ring. Thus the handshake never gets a partial one. A stub cannot pass this case, because it must tell "nothing yet"
-// from "failed".
-void test_a_partial_record_is_left_in_the_ring(void)
+// RFC 8446 sec 5.1: the 5-byte header carries the fragment length. A record can be larger than the ring. Thus each part
+// of it leaves the ring when it arrives, and the handshake gets the record when it is whole. Here each octet of the
+// ClientHello comes alone.
+void test_a_record_comes_in_parts_of_any_size(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
     arm_slot(0);
+    conn_pool[0].pcb = pcb;
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+    const TlsConn *const connection = protocore_tls_conn_at(0);
 
-    // A header that claims 64 octets, with only 8 of them delivered.
-    const uint8_t hdr[5] = {0x16, 0x03, 0x01, 0x00, 0x40};
-    push(0, hdr, sizeof(hdr));
-    const uint8_t part[8] = {0};
-    push(0, part, sizeof(part));
-
-    TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0)); // The handshake continues, and the seam consumes nothing.
-
-    ConnPoolV.slot = 0;
-    ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(13, ConnPoolV.n); // Every byte is still there, and waits for the rest.
-}
-
-// Fewer bytes than a header is the same answer, and consumes nothing.
-void test_less_than_a_header_consumes_nothing(void)
-{
-    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
-    arm_slot(0);
-    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
-
-    const uint8_t two[2] = {0x16, 0x03};
-    push(0, two, sizeof(two));
-
+    for (size_t at = 0u; at < sizeof(CLIENT_HELLO_RECORD) - 1u; at++)
+    {
+        push(0, CLIENT_HELLO_RECORD + at, 1u);
+        TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+        TEST_ASSERT_EQUAL_INT(TLS_CONN_START, connection->state);
+        ConnPoolV.slot = 0;
+        ConnPool.available(protocore_conn_pool_span());
+        TEST_ASSERT_EQUAL_UINT(0, ConnPoolV.n);
+    }
+    push(0, CLIENT_HELLO_RECORD + sizeof(CLIENT_HELLO_RECORD) - 1u, 1u);
     TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
-    ConnPoolV.slot = 0;
-    ConnPool.available(protocore_conn_pool_span());
-    TEST_ASSERT_EQUAL_UINT(2, ConnPoolV.n);
+    TEST_ASSERT_NOT_EQUAL(TLS_CONN_START, connection->state);
+    TEST_ASSERT_NOT_EQUAL(TLS_CONN_FAILED, connection->state);
 }
 
-// Sec 5.1: a record past the bound of the receiver ends the connection with a record_overflow. The seam sees the length
-// in the header, and it does not wait for octets that the receive region cannot hold.
+// The ClientHello of a browser is larger than 1024 octets: a post-quantum key share alone has 1216. An extension that
+// this end does not know has that size here.
+void test_a_client_hello_of_a_browser_draws_a_server_hello(void)
+{
+    static uint8_t record[1600];
+    TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
+    protocore_pcb *const pcb = host_peer_test_open();
+    TEST_ASSERT_NOT_NULL(pcb);
+    arm_slot(0);
+    conn_pool[0].pcb = pcb;
+    TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
+
+    // An extension of type 0xFA00 (RFC 8701) with 1400 octets goes behind the last extension of the ClientHello.
+    const size_t added = 1404u;
+    const size_t length = sizeof(CLIENT_HELLO_RECORD) + added;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = record, .src = CLIENT_HELLO_RECORD, .bytes = sizeof(CLIENT_HELLO_RECORD));
+    record[sizeof(CLIENT_HELLO_RECORD)] = 0xFAu;
+    record[sizeof(CLIENT_HELLO_RECORD) + 2u] = 0x05u;
+    record[sizeof(CLIENT_HELLO_RECORD) + 3u] = 0x78u;
+    // The lengths of the record, of the message, and of the extensions
+    static const size_t LENGTH_AT[3] = {3u, 7u, 50u};
+    static const size_t BEHIND[3] = {5u, 9u, 52u};
+    for (size_t k = 0u; k < 3u; k++)
+    {
+        const size_t value = length - BEHIND[k];
+        record[LENGTH_AT[k]] = (uint8_t)(value >> 8); // the high octet of the length
+        record[LENGTH_AT[k] + 1u] = (uint8_t)value;   // the cast keeps the low octet
+    }
+    for (size_t at = 0u; at < length; at += 400u)
+    {
+        push(0, record + at, length - at < 400u ? length - at : 400u);
+        TEST_ASSERT_EQUAL_INT(0, protocore_tls_handshake(0));
+    }
+    TEST_ASSERT_EQUAL_UINT8(0u, protocore_tls_conn_at(0)->alert);
+    TEST_ASSERT_TRUE(protocore_tls_conn_at(0)->hs_keys_ready);
+}
+
+// Sec 5.1: a record of more than 2^14 octets ends the connection with a record_overflow. The seam sees the length in
+// the header, and it does not wait for the octets.
 void test_a_record_past_the_receive_region_is_a_record_overflow(void)
 {
     TEST_ASSERT_TRUE(protocore_tls_global_init(SERVER_ED_PUB, 32, SERVER_ED_SEED, 32));
     arm_slot(0);
     TEST_ASSERT_TRUE(protocore_tls_conn_begin(0));
 
-    const uint8_t hdr[5] = {0x16, 0x03, 0x01, 0xFF, 0xFF}; // 65535, past the cap
+    const uint8_t hdr[5] = {0x16, 0x03, 0x01, 0x40, 0x01}; // 2^14 + 1
     push(0, hdr, sizeof(hdr));
 
     TEST_ASSERT_EQUAL_INT(-1, protocore_tls_handshake(0));

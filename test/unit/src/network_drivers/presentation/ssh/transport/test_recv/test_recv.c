@@ -9,16 +9,13 @@
 // OpenSSH reads and writes each of these modes against the host examples. These cases check the paths that a real peer
 // does not take: each packet that the receive side must refuse.
 
-#include "crypto/aead/aesgcm/aesgcm.h"
-#include "crypto/aead/chachapoly/chachapoly.h"
-#include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
-#include "crypto/mac/hmac_sha512/hmac_sha512.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/ssh.h" // the span of a connection
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "server/core/worker/worker.h" // protocore_plain_guard
+#include "src/crypto/aead/aes_gcm.h"
+#include "src/crypto/aead/chacha20_poly1305_ssh.h"
 #include <unity.h>
 
 #define SERVER 0u
@@ -294,7 +291,7 @@ static size_t tag_of(const RecvMode *mode)
     {
         return ssh_mac_len(mode->mac);
     }
-    return mode->cipher == SSH_CIPHER_AES256GCM ? PROTOCORE_AESGCM_TAG_LEN : PROTOCORE_CHACHAPOLY_TAG_LEN;
+    return mode->cipher == SSH_CIPHER_AES256GCM ? IDEMIP_AEAD_TAG_LEN : IDEMIP_POLY1305_LEN;
 }
 
 // Sec 6 and sec 6.1: a packet_length of zero, one off the cipher block and one past the largest packet each end the
@@ -336,16 +333,16 @@ static void mac_of(const RecvMode *mode, const uint8_t *key, uint32_t seq, const
     put_u32(number, seq);
     if (ssh_mac_len(mode->mac) == 64u)
     {
-        HmacSha512.init(work, key, 64u);
-        HmacSha512.update(work, number, sizeof(number));
-        HmacSha512.update(work, data, len);
-        HmacSha512.final(work, out);
+        sha512.hmac_begin(work, key, 64u);
+        sha512.take(work, number, sizeof(number));
+        sha512.take(work, data, len);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha512.hmac_finish(work), .bytes = IDEMIP_SHA512_LEN);
         return;
     }
-    HmacSha256.init(work, key, 32u);
-    HmacSha256.update(work, number, sizeof(number));
-    HmacSha256.update(work, data, len);
-    HmacSha256.final(work, out);
+    sha256.hmac_begin(work, key, 32u);
+    sha256.take(work, number, sizeof(number));
+    sha256.take(work, data, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = sha256.hmac_finish(work), .bytes = IDEMIP_SHA256_LEN);
 }
 
 // Seals one packet of the server in s_wire, with the padding_length @p pad_len, and with good keys and a
@@ -363,23 +360,19 @@ static size_t seal(const RecvMode *mode, uint8_t pad_len, uint32_t seq)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_wire + 5, .src = IGNORE, .bytes = sizeof(IGNORE));
     if (mode->cipher == SSH_CIPHER_CHACHA20POLY1305)
     {
-        ChachaPolyV.encrypt_args.key = km->chacha_key_s2c;
-        ChachaPolyV.encrypt_args.src = s_wire;
-        ChachaPolyV.encrypt_args.dest = s_wire;
-        ChachaPolyV.encrypt_args.seqnr = seq;
-        ChachaPolyV.encrypt_args.payload_len = packet_len;
-        ChachaPoly.encrypt(work);
+        chacha20_poly1305_ssh.seal(work, km->chacha_key_s2c, seq, s_wire, s_wire, 4u + packet_len);
     }
     else if (mode->cipher == SSH_CIPHER_AES256GCM)
     {
-        AesGcmV.seal_args.nonce = km->aes_iv_s2c;
-        AesGcmV.seal_args.aad = s_wire;
-        AesGcmV.seal_args.aad_len = 4u;
-        AesGcmV.seal_args.pt = s_wire + 4;
-        AesGcmV.seal_args.pt_len = packet_len;
-        AesGcmV.seal_args.ct_out = s_wire + 4;
-        AesGcmV.seal_args.tag_out = s_wire + 4u + packet_len;
-        AesGcm.seal(km->gcm_ctx_s2c);
+        const AeadRecord record = {.nonce = km->aes_iv_s2c,
+                                   .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                   .aad = s_wire,
+                                   .aad_len = 4u,
+                                   .in = s_wire + 4,
+                                   .len = packet_len,
+                                   .out = s_wire + 4};
+        TEST_ASSERT_TRUE(aes_gcm.key(work, km->aes_key_s2c, IDEMIP_AES256_KEY_LEN));
+        TEST_ASSERT_TRUE(aes_gcm.seal(work, &record, s_wire + 4u + packet_len));
     }
     else
     {
@@ -389,12 +382,9 @@ static size_t seal(const RecvMode *mode, uint8_t pad_len, uint32_t seq)
             mac_of(mode, km->mac_key_s2c, seq, s_wire, 4u + packet_len, mac);
         }
         uint8_t *const first = etm ? s_wire + 4 : s_wire;
-        Aes256CtrV.crypt_args.key = km->aes_key_s2c;
-        Aes256CtrV.crypt_args.counter = km->aes_iv_s2c;
-        Aes256CtrV.crypt_args.in = first;
-        Aes256CtrV.crypt_args.out = first;
-        Aes256CtrV.crypt_args.len = etm ? packet_len : 4u + packet_len;
-        Aes256Ctr.crypt(work);
+        TEST_ASSERT_TRUE(aes_ctr.key(work, km->aes_key_s2c, IDEMIP_AES256_KEY_LEN));
+        TEST_ASSERT_TRUE(
+            aes_ctr.crypt(work, km->aes_iv_s2c, IDEMIP_AES_BLOCK, first, first, etm ? packet_len : 4u + packet_len));
         if (etm)
         {
             mac_of(mode, km->mac_key_s2c, seq, s_wire, 4u + packet_len, mac);

@@ -8,6 +8,95 @@ Status key: **OPEN** (no fix yet) - **FIXED** (fixed and validated) - **SHIPPED*
 
 ---
 
+## An ESP32-C6 joins a Wi-Fi network and receives no data
+
+- **Status:** FIXED 2026-12-26. The ESP32-C6 rig on a home network found it.
+- **What happens:** the key exchange with the access point is good, and the link stays up. No data frame arrives, and the
+  device gets no address. The other RISC-V dies have the same code.
+- **Root cause:** the radio driver of Espressif copies each key into registers of the radio with `memcpy`. Those registers
+  take a write of 32 bits. `memcpy` of this library wrote one byte at a time, and the radio had another key.
+- **Fix:** `memcpy` in `src/ports/esp/esp_string.c` copies aligned data with one write for each word. The rig gets its
+  address, and it receives data.
+
+## The second PlatformIO build of a project links with no optimization
+
+- **Status:** FIXED 2026-12-26. The ESP32-C6 rig found it.
+- **What happens:** the first build of a project is good. A build with an older program in its directory makes a larger and
+  slower image. On a RISC-V die, that image stops with a cache error before `setup()`.
+- **Root cause:** the package script changed the link flags in an action on the program. PlatformIO loses such an action
+  when the program file exists already.
+- **Fix:** `tools/core_package/pio_library_build.py` puts the flags in the link command itself. On a RISC-V die, the script
+  also reads the image after the link. It stops the build when a string function in RAM uses an address in flash.
+
+## HTTP/2 puts its header table at an odd address
+
+- **Status:** FIXED 2026-12-26. The sanitizer of GCC found it.
+- **What happens:** the HTTP/2 server reads and writes words at an address that is not a multiple of 4. A die with no such
+  access stops there, and other dies do it slowly.
+- **Root cause:** the table is a byte array in the state of a connection, behind a field of one byte.
+- **Fix:** the array has an alignment of 8. `native_h2conn` covers it with the sanitizer.
+
+## A wake of a worker with no number reads in front of a table
+
+- **Status:** FIXED 2026-12-26. The sanitizer of GCC found it.
+- **What happens:** `Workers.wake` with a worker number of -1 reads one entry in front of the table of the tasks.
+- **Root cause:** the function did not compare the number with the count of the workers.
+- **Fix:** a number out of the table wakes no worker. `native_workers` covers it with the sanitizer.
+
+## TLS refuses the ClientHello of a browser, and a large upload stops
+
+- **Status:** FIXED 2026-12-25. OpenSSL 3.5 against the ESP32-S3 rig found it.
+- **What happens:** a client with a post-quantum key share sends a ClientHello of about 1500 bytes. A build without the
+  post-quantum key exchange ends the connection with the alert record_overflow. An upload in records above 1 KB (2 KB with
+  that key exchange) ends the same way. A record larger than the receive ring never arrives whole.
+- **Root cause:** the room for a received record was 1024 or 2048 bytes. RFC 8446 sec 5.1 lets a peer put 16384 bytes of
+  data in a record. The code also left a record in the receive ring until all of it was there.
+- **Fix:** `PROTOCORE_TLS_CONN_REC_CAP` is 16416 now, the largest record of sec 5.2. Each part of a record leaves the
+  ring when it arrives. A TLS connection takes about 15 KB more memory. `test_the_largest_record_of_a_client_opens` and
+  `test_a_client_hello_of_a_browser_draws_a_server_hello` cover it.
+
+## A device leaves an access point that announces a channel switch and never moves
+
+- **Status:** FIXED 2026-12-25. The ESP32-S3 rig on a home network found it.
+- **What happens:** the device joins the network and can get an address. After one second it changes to another
+  channel and hears nothing there. The link ends after 9.5 seconds with reason 200, and this occurs again without
+  end. A sketch with the Wi-Fi library of Arduino alone has the same fault.
+- **Root cause:** each beacon of the access point has a channel switch announcement with a count of 10. The count never
+  goes down, and the access point stays on its channel. The radio library of Espressif starts a timer at the first
+  announcement, and it does not read the count again.
+- **Fix:** `src/ports/esp/esp_wifi_start.c` reads each beacon before the radio library. It passes the announcement on
+  when the count is 2 or less. An access point that moves counts down to that, and the device moves with it.
+  `native_channel_switch` covers the count. The rig stays on the network, and it serves HTTPS there.
+
+## A PlatformIO image does not start on a RISC-V die
+
+- **Status:** FIXED 2026-12-25. The board test `rig_c6_shim` found it. The release before that date has it.
+- **What happens:** an ESP32-C6 stops with a cache error before `setup()`, and starts again without end. The ESP32-C3, C5,
+  H2 and P4 have the same link flags. The Xtensa dies have the functions in ROM, and they start.
+- **Root cause:** `memcpy` and six more functions came from the string shim of MMgr, and their code was in flash. The flash
+  driver of Espressif calls them while the die cannot read its flash.
+- **Fix:** `src/ports/esp/esp_string.c` includes the string shim of MMgr as it is, and puts the seven functions in RAM.
+  `rig_c6_shim` starts and passes each of its 40 cases on a board.
+
+## The PlatformIO build changes the installed packages of the ESP32 core
+
+- **Status:** FIXED 2026-12-25. Each release of version 2 to that date has it.
+- **What happens:** a build of the library changes the archives of the installed `framework-arduinoespressif32-libs`
+  package. Another project of the same computer then does not link, or it links the changed archives.
+- **Root cause:** the package script changed the names of the format calls in the vendor archives in place.
+- **Fix:** no script does that now. `src/ports/esp` defines the names that the vendor archives call, and no archive changes. To get
+  the original archives back, remove the package and install it again.
+
+## A format call of a vendor object gives a wrong value of 64 bits
+
+- **Status:** FIXED 2026-12-25. The probe of the format names on an ESP32-S3 found it.
+- **What happens:** a vendor object calls `printf` or `snprintf` with a value of 64 bits. The text shows another number, and
+  each argument after it is wrong too.
+- **Root cause:** the call puts such a value at an even register. MMgr reads it at an even entry of the word array. The first
+  word after the format is register 1 for `printf` and register 3 for `snprintf`.
+- **Fix:** `protocore_esp_words_align` copies each argument to its entry. `native_esp_format_words` covers it on the host, and
+  `rig_s3_shim` and `rig_c6_shim` cover it on the boards.
+
 ## An SSH client leaves the packets of a closed connection in memory
 
 - **Status:** FIXED 2026-12-25. A check of the entry on SSH packet state and keys against the code found it.
@@ -761,9 +850,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## The HkdfLabel scratch reserves 514 bytes for a 51-byte worst case, and the clamp is why
 
-- **Status:** OPEN. The resource audit of `src/` found it on 2026-08-08 (`crypto.md` F11). The `SRCBANNED #19` half has
-  its fix: the buffer moved out of function scope into the borrow of the caller. This entry is the rest. It needs a
-  contract decision, and not a patch.
+- **Status:** FIXED 2026-12-25. The resource audit of `src/` found it on 2026-08-08 (`crypto.md` F11).
 - **Symptom:** `crypto/kdf/hkdf.c:21` sets `HKDF_INFO_CAP` to `(2 + 1 + 255 + 1 + 255)` = 514, and the
   `PROTOCORE_HKDF_BORROW` of each consumer carries it. The comment of the file at `:71-73` bounds what
   this tree makes. The longest label is `tls13 client in` (15), and the context is a Transcript-Hash
@@ -772,11 +859,9 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   `:78-79` reads `strnlen(label_prefix, 255)` and `strnlen(label, 255 - prefix_len)`. Thus a caller
   with a long label can correctly fill the buffer. A smaller buffer with the same clamp makes an
   overflow from a reservation that is too large. The two change together, or not at all.
-- **The decision:** `TUNING.md:100` states that a pool size is the worst case of the TU, calculated
-  before, and not a number that someone selects. That is an argument to size for the real call sites of
-  this tree, and to clamp to match. Against that, `protocore_hkdf_expand_label_ctx` is a general RFC
-  8446 sec 7.1 primitive, whose label is `opaque<7..255>`. A narrower clamp makes it accept less.
-  About 460 bytes of each consumer borrow depend on the answer.
+- **Fix:** the HKDF of idemIP feeds the fields of the HkdfLabel to the HMAC one after the other. It has no buffer for
+  them. Thus a label can have each length that RFC 8446 sec 7.1 allows, and the borrow is the HMAC, one block and 8
+  bytes.
 
 ## Five crypto TUs carry PROTOCORE_CRYPTO_HOT against crypto_opt.h's own prohibition, and its own bench numbers
 
@@ -1718,7 +1803,7 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
 
 ## The AES-GCM vector corpus ships forty valid vectors and zero negatives
 
-- **Status:** OPEN. An audit of `test/vectors` found it on 2026-08-08
+- **Status:** FIXED 2026-12-25. An audit of `test/vectors` found it on 2026-08-08
   (`git_project/audit/crypto-primitives-and-vectors.md` #1).
 - **Symptom:** `test/vectors/wycheproof_aes_128_gcm.json` holds 40 vectors, all `result:"valid"`. The
   test program runs all 40, and thus no later step cuts them. The vector set has no changed tag, no changed AAD
@@ -1729,9 +1814,8 @@ return -1`. Thus the client limits the KEXINIT of the remote server to 704 bytes
   (35/3/2 = 40 exactly). Thus the cap fills with valid entries that have flags, before the first
   `invalid` entry. The HMAC vector files pass through the same code correctly only because of their
   order.
-- **Fix:** not written. Select `invalid` first and fill the rest with valid entries that have flags, or
-  set a separate cap for each of the two classes. A new run of the tool changes the committed vector set,
-  and thus it needs its own commit.
+- **Fix:** the tool has a cap of its own for each class: the invalid tests, the valid tests with flags, and the rest.
+  The file now holds each of the 27 invalid tests of the source, and 40 valid ones. `native_crypto_kat` runs them all.
 
 ## `protocore_ct_eq` has no test of any kind
 

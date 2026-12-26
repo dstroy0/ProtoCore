@@ -1,6 +1,6 @@
 """The design of a module, as the file shows it, and where it diverges from the design of the golden.
 
-This file does not describe the golden. It PARSES it: sha256.h and sha256.c go through the same reader as every target,
+This file does not describe the golden. It PARSES it: zigbee.h and zigbee.c go through the same reader as every target,
 and the result is the reference. A change to the golden moves every target with it. Thus no axis list in this file can
 become stale against the module that it describes.
 
@@ -15,7 +15,7 @@ is above the enable gate, and the gate exists for that order. Thus a design is t
 Each has a label of a kind that the reader can name, with no knowledge of the module. The design also has the traits
 that survive a rename.
 
-WHY THE READER SUBSTITUTES THE NAMES. The design of sha256 says `extern Sha256Ns Sha256;`, and that of dnp3 says `extern
+WHY THE READER SUBSTITUTES THE NAMES. The design of zigbee says `extern ZigbeeNs Zigbee;`, and that of dnp3 says `extern
 Dnp3Ns Dnp3;`. Those are the same design. The reader learns the identity of each file: module, object, gate, guard,
 borrow. It writes the identity of the target into the golden before the compare. Thus the rest is real divergence, and
 not the name of the module.
@@ -32,7 +32,7 @@ from codemask import code_mask
 WHOLE_WORD_PATTERN = "\\b%s\\b"
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GOLDEN = "src/crypto/hash/sha256/sha256.h"
+GOLDEN = "src/services/radio/zigbee/zigbee.h"
 
 
 # --- identity ---------------------------------------------------------------
@@ -164,11 +164,11 @@ def identity(htext, ctext, hpath):
     ident = {"module": mod, "own_flag": own_flag_of(hpath)}
     m = re.search(r"^\s*#\s*ifndef\s+(\w+)", htext, re.M)
     ident["guard"] = m.group(1) if m else ""
-    # A header with no gate of its own leaves the gate to its source. The golden sha256 pair has that shape.
+    # A header with no gate of its own leaves the gate to its source. The golden zigbee pair has that shape.
     ident["gate"] = module_gate(htext) or module_gate(ctext)
     # The object that the module publishes. Read the TABLE first. It is a `PROTOCORE_NS <X>Ns <X>` or a
     # `static const <X>Ns <X>` in the header, and the only `extern` is the operands. Thus the extern form gives
-    # ("Sha256Vars", "Sha256V"). A substitution of that wrong pair into the golden marks whole files divergent on a name.
+    # ("ZigbeeVars", "ZigbeeV"). A substitution of that wrong pair into the golden marks whole files divergent on a name.
     #
     # The extern form is still correct for a module that does not have the reshape. Thus the step reads each form, and
     # anchors each on `Ns`.
@@ -184,7 +184,7 @@ def identity(htext, ctext, hpath):
 def substitute(text, src, dst):
     """The golden's text with its identity rewritten into the target's.
 
-    Longest first. The step must replace PROTOCORE_SHA256_BORROW before SHA256. If not, it rewrites the tail of it in
+    Longest first. The step must replace PROTOCORE_ZIGBEE_BORROW before ZIGBEE. If not, it rewrites the tail of it in
     place, and the token is then not a token.
     """
     pairs = [(src[k], dst[k]) for k in ("borrow", "gate", "guard", "ns", "object", "module") if src.get(k)]
@@ -197,7 +197,7 @@ def substitute(text, src, dst):
 
 # --- the reader -------------------------------------------------------------
 
-# The kind of a top-level construct. The reader can decide every name here from the text alone. No name has "sha256" in
+# The kind of a top-level construct. The reader can decide every name here from the text alone. No name has "zigbee" in
 # it, and no name tells which module must have it.
 DIRECTIVE = re.compile(r"^[ \t]*#[ \t]*(\w+)", re.M)
 
@@ -280,7 +280,7 @@ STATIC_ASSERT = re.compile(r"\b(?:EMBED_STATIC_ASSERT|static_assert)\s*\(", re.M
 # The borrow tested against null, in any position. `pre` captures the text before the identifier. Thus the step tells a
 # `->work` / `.work` struct member apart from the borrow itself.
 #
-# A namespace through ANOTHER module. Not only two dots: the golden itself writes `Sha256V.update_args.len`, and so does
+# A namespace through ANOTHER module. Not only two dots: a module writes `XV.entry_args.len`, and so does
 # every converted module. An operand record is a member of the Vars object. Thus a read of a field of it IS a single
 # hop.
 #
@@ -482,9 +482,8 @@ def read_design(path):
         )
 
     # static_assert is a declaration that ends in ';'. Thus it matches the shape of a prototype exactly. This step
-    # claims its span, and every later reader steps over it. Without that, `static_assert(SHA256_OFF_STATE +
-    # sizeof(uint32_t) * 8 <= ..., "...")` of sha256 reads as a function with the name `sizeof`. The golden then
-    # diverges from itself.
+    # claims its span, and every later reader steps over it. Without that, `static_assert(X_OFF_STATE +
+    # sizeof(uint32_t) * 8 <= ..., "...")` of a module reads as a function with the name `sizeof`.
     for m in STATIC_ASSERT.finditer(code):
         end = code.find(";", close_paren(code, code.index("(", m.end() - 1)))
         end = len(code) if end == -1 else end + 1
@@ -812,7 +811,7 @@ def traits(design, which):
     # and takes nothing. It exists for a caller with no borrow of its own. That caller can then keep the guarantee that
     # a borrow is never null, as `HttpClient.post( protocore_http_client_span())` does.
     #
-    # The golden has none, because the caller of sha256 supplies the borrow. A module that owns an arena region has one.
+    # The golden has none, because the caller of zigbee supplies the borrow. A module that owns an arena region has one.
     # Such accessors must not count as flat declarations, because an accessor has the wrong shape for a table entry.
     t["borrow_accessors"] = sorted(
         d["name"]
@@ -833,7 +832,7 @@ def traits(design, which):
     # The OWN borrow pointer of the module is not stray state. A module that publishes `protocore_<x>_span()` holds its
     # bytes through one `static <X>OwnCtx s_own;`. That is the single pointer for each translation unit that the
     # doctrine of the golden allows, and the accessor uses that storage. If it counts, every such module answers no to a
-    # check about state that it does not keep. The golden has none only because the caller of sha256 supplies the
+    # check about state that it does not keep. The golden has none only because the caller of zigbee supplies the
     # borrow. For the same reason, it publishes no accessor.
     #
     # The step knows it by TYPE, and not by name: a `static SomethingElse s_own;` is ordinary file-scope state.
@@ -1077,7 +1076,7 @@ def _cross(h, c):
     """The traits that need BOTH files: what the header declares against what its table binds.
 
     The table is in the header, and the functions are in the .c. Thus neither file alone can say if the shape asks for a
-    declaration. Together they can, and the answer is a NAME. It is not a count. `protocore_sha256_update` has a
+    declaration. Together they can, and the answer is a NAME. It is not a count. An entry of the table has a
     declaration, a definition and a binding. A `protocore_foo_reset` that no table names is flat, for any count of
     entries beside it.
 
@@ -1243,16 +1242,15 @@ CHECKS = [
         "offsets aligned",
         "does every region reached through a cast assert its offset is aligned for that type?",
         # The size assert bounds the far end and says nothing about where a region begins. Thus this is a separate
-        # question. The golden answers zero cast regions with no assert, and it earns that answer with no exemption. The
-        # file sha256.c asserts SHA256_OFF_CTX against alignof(Sha256Ctx), and SHA256_OFF_STATE against
-        # alignof(uint32_t).
+        # question. The golden answers zero cast regions with no assert, and it earns that answer with no exemption. A
+        # module with a region asserts the offset of the region against alignof of its type.
         lambda h, c, gh, gc: len(c["cast_regions_unaligned"]) == len(gc["cast_regions_unaligned"]),
     ),
     (
         "no null-borrow test",
         "is the .c free of branches testing the borrow for null?",
         # A borrow comes from the arena. Thus the branch is dead on every call. The answer of the golden is zero, and
-        # sha256.c has no such branch. A test that asserts the refusal of a null borrow is stale. Delete the test, and
+        # zigbee.c has no such branch. A test that asserts the refusal of a null borrow is stale. Delete the test, and
         # never restore the branch.
         lambda h, c, gh, gc: c["null_borrow_tests"] == gc["null_borrow_tests"],
     ),

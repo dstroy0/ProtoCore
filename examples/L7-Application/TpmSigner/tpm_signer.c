@@ -18,10 +18,10 @@
 
 #include "tpm_signer.h"
 
-#include "crypto/pqc/mldsa/mldsa.h"        // The sizes of ML-DSA-65.
 #include "locus_carcerum/locus_carcerum.h" // The site of the signer: LocusCarcerum.
 #include "memoria_operor/memoria_operor.h" // The copy of a page of a reply: memor.cpy.
 #include "server/core/worker/worker.h"     // The zeroed persistent take.
+#include "src/crypto/pqc/ml_dsa.h"         // The sizes of ML-DSA-65.
 
 #if !PROTOCORE_ENABLE_TPM
 #error "TpmSigner needs PROTOCORE_ENABLE_TPM"
@@ -29,8 +29,8 @@
 
 /** @brief ML-DSA-65: NIST security category 3 (FIPS 204 Table 1). */
 #define TPM_SIGNER_SET PROTOCORE_TPM_MLDSA_65
-#define TPM_SIGNER_PK_BYTES PROTOCORE_MLDSA65_PK_BYTES
-#define TPM_SIGNER_SIG_BYTES PROTOCORE_MLDSA65_SIG_BYTES
+#define TPM_SIGNER_PK_BYTES IDEMIP_ML_DSA_65_PUBLIC_LEN
+#define TPM_SIGNER_SIG_BYTES IDEMIP_ML_DSA_65_SIGNATURE_LEN
 
 EMBED_STATIC_ASSERT(MAX_CONNS == 1, "TpmSigner has one reply cellblock for one connection: set MAX_CONNS to 1");
 

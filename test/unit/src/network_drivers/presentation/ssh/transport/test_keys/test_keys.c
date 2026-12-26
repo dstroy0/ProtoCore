@@ -65,7 +65,7 @@ static size_t signature_of(const char *name, const uint8_t *raw, size_t raw_len)
 // The ephemeral of this end for the method @p alg, with the private value @p priv.
 static SshKexEphemeral ephemeral(SshKexAlg alg, const uint8_t *priv)
 {
-    const SshKexEphemeral e = {.alg = alg, .priv = priv, .hybrid_sk = NULL, .work = ssh_pkt[0].crypto_work};
+    const SshKexEphemeral e = {.alg = alg, .priv = priv, .hybrid_sk = NULL};
     return e;
 }
 
@@ -109,18 +109,20 @@ void test_p256_refuses_a_point_off_the_curve_and_a_wrong_length(void)
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, P256_GR, 64u, s_k));
 }
 
-// RFC 4253 sec 8: K = f^x mod p. With x = 1 and f = 2, K is 2. RFC 4253 sec 8 also lets f range only over [1, p-1],
-// and this end refuses f = 1, because 1 < f < p - 1 (RFC 8268 sec 4).
+// RFC 4253 sec 8: K = f^x mod p. With x = 2 and f = 2, K is 4. RFC 4253 sec 8 also lets f range only over [1, p-1],
+// and this end refuses f = 1, because 1 < f < p - 1 (RFC 8268 sec 4). A peer value longer than p is a refusal.
 void test_group14_shared_secret_and_its_range(void)
 {
-    static const uint8_t X_ONE[32] = {[31] = 1u};
+    static const uint8_t X_TWO[32] = {[31] = 2u};
+    static const uint8_t F_LONG[257] = {[256] = 2u};
     static const uint8_t F_TWO[1] = {2u};
     static const uint8_t F_ONE[1] = {1u};
-    const SshKexEphemeral e = ephemeral(SSH_KEX_DH_GROUP14, X_ONE);
+    const SshKexEphemeral e = ephemeral(SSH_KEX_DH_GROUP14, X_TWO);
     TEST_ASSERT_TRUE(ssh_kex_shared_secret(&e, F_TWO, sizeof(F_TWO), s_k));
     TEST_ASSERT_EACH_EQUAL_HEX8(0u, s_k, 255);
-    TEST_ASSERT_EQUAL_HEX8(2u, s_k[255]);
+    TEST_ASSERT_EQUAL_HEX8(4u, s_k[255]);
     TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, F_ONE, sizeof(F_ONE), s_k));
+    TEST_ASSERT_FALSE(ssh_kex_shared_secret(&e, F_LONG, sizeof(F_LONG), s_k));
 }
 
 // A NULL ephemeral, a NULL peer value and a method that this build leaves out each give no K.

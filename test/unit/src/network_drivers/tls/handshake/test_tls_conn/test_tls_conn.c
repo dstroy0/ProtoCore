@@ -25,15 +25,15 @@
 // RFC 8446 sec 4.1.1 makes a HelloRetryRequest a MUST when the server selects a group that the client offered with no
 // matching key_share. test_a_missing_key_share_owes_a_hello_retry_request asserts that requirement.
 
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/hash/sha512/sha512.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/crypto/hash/sha512.h"
+#include "src/sha256.h"
 #include "x509_build.h"
 #include "x509_fixture.h"
 
@@ -101,11 +101,11 @@ static TlsConnConfig g_cfg;
 static uint8_t g_srv_out[2048];
 
 static uint8_t g_cli_ks_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
-static uint8_t g_cli_hash_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(4)));
-// Curve25519, Ed25519 and SHA-512 get it in turn. Thus its size fits the widest of them: PROTOCORE_ED25519_BORROW is
-// 768 + PROTOCORE_SHA512_BORROW, above PROTOCORE_CURVE25519_BORROW.
-static uint8_t g_sign_work[PROTOCORE_ED25519_BORROW > PROTOCORE_CURVE25519_BORROW ? PROTOCORE_ED25519_BORROW
-                                                                                  : PROTOCORE_CURVE25519_BORROW]
+static uint8_t g_cli_hash_work[IDEMIP_SHA256_STREAM_BYTES] __attribute__((aligned(4)));
+// Curve25519, Ed25519 and SHA-512 get it in turn. Thus its size fits the widest of them: IDEMIP_ED25519_WORK_BYTES is
+// 768 + IDEMIP_SHA512_WORK_BYTES, above IDEMIP_X25519_WORK_BYTES.
+static uint8_t g_sign_work[IDEMIP_ED25519_WORK_BYTES > IDEMIP_X25519_WORK_BYTES ? IDEMIP_ED25519_WORK_BYTES
+                                                                                : IDEMIP_X25519_WORK_BYTES]
     __attribute__((aligned(8)));
 static Tls13KeySchedule g_cli_ks;
 static uint8_t *g_cli_transcript;
@@ -387,23 +387,19 @@ void test_full_handshake_on_rfc8448_key_material(void)
     uint8_t scratch[32];
 
     // The two published pairs: base(priv) is the public half each document prints.
-    Curve25519V.x25519_base_args.out = scratch;
-    Curve25519V.x25519_base_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519.x25519_base(g_sign_work);
+    x25519.public_key(g_sign_work, CLIENT_X25519_PRIV, scratch);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(CLIENT_X25519_PUB, scratch, 32);
-    Curve25519V.x25519_base_args.out = scratch;
-    Curve25519V.x25519_base_args.scalar = SERVER_X25519_PRIV;
-    Curve25519.x25519_base(g_sign_work);
+    x25519.public_key(g_sign_work, SERVER_X25519_PRIV, scratch);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_X25519_PUB, scratch, 32);
-    Ed25519.pubkey(g_sign_work, SERVER_ED_SEED, scratch);
+    ed25519.public_key(g_sign_work, SERVER_ED_SEED, scratch);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_ED_PUB, scratch, 32);
 
     init_server();
     g_cli_transcript = g_cli_hash_work;
-    Sha256.init(g_cli_transcript);
+    sha256.begin(g_cli_transcript);
 
     size_t ch_len = build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
-    Sha256.update(g_cli_transcript, ch, ch_len);
+    sha256.take(g_cli_transcript, ch, ch_len);
 
     int wrote = feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec));
     TEST_ASSERT_TRUE_MESSAGE(wrote > 0, "the server owed a flight");
@@ -422,7 +418,7 @@ void test_full_handshake_on_rfc8448_key_material(void)
     size_t off = TlsRecordV.n;
     TEST_ASSERT_TRUE(off > 0);
     TEST_ASSERT_EQUAL_UINT8(PROTOCORE_TLS_CT_HANDSHAKE, view.content_type);
-    Sha256.update(g_cli_transcript, view.fragment, view.frag_len);
+    sha256.take(g_cli_transcript, view.fragment, view.frag_len);
 
     // ServerHello, sec 4.1.3: msg_type(1) legacy_version(2) random(32) legacy_session_id_echo<0..32>
     // cipher_suite(2) legacy_compression_method(1) extensions<6..2^16-1>. With an empty session id
@@ -458,14 +454,12 @@ void test_full_handshake_on_rfc8448_key_material(void)
 
     // The shared secret RFC 8448 sec 3 feeds into HKDF-Extract as the "handshake" IKM.
     uint8_t ecdhe[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_share;
-    Curve25519.x25519(g_sign_work);
+    (void)x25519.shared(g_sign_work, CLIENT_X25519_PRIV, server_share, ecdhe);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_ECDHE, ecdhe, 32);
 
     uint8_t ch_sh_hash[32];
-    Sha256.final(g_cli_transcript, ch_sh_hash);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh_hash, .at = sha256.finish(g_cli_transcript),
+               .size = (size_t)IDEMIP_SHA256_LEN);
 
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &g_cli_ks;
@@ -487,7 +481,7 @@ void test_full_handshake_on_rfc8448_key_material(void)
                                       TLS_HS_FINISHED};
     uint8_t cert_verify_hash[32];
     uint8_t peer_pub[32];
-    uint8_t cv_sig[PROTOCORE_ED25519_SIG_LEN];
+    uint8_t cv_sig[IDEMIP_ED25519_SIG_LEN];
     size_t seen = 0;
 
     while (off < (size_t)wrote)
@@ -547,18 +541,20 @@ void test_full_handshake_on_rfc8448_key_material(void)
             // sec 4.4.3: algorithm(2) then signature<0..2^16-1>, over
             // Transcript-Hash(Handshake Context, Certificate). ed25519 = 0x0807 (sec 4.2.3) and
             // RFC 8032 sec 5.1.6 makes an Ed25519 signature 64 octets.
-            Sha256.final(g_cli_transcript, cert_verify_hash);
+            EMBED_CALL(proxim.read, ProximusCfg, .dst = cert_verify_hash, .at = sha256.finish(g_cli_transcript),
+                       .size = (size_t)IDEMIP_SHA256_LEN);
             TEST_ASSERT_EQUAL_HEX16(TLS_SIG_ED25519, be16(msg + 4));
             TEST_ASSERT_EQUAL_UINT(64u, (size_t)be16(msg + 6));
-            TEST_ASSERT_EQUAL_UINT((size_t)PROTOCORE_ED25519_SIG_LEN, (size_t)be16(msg + 6));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cv_sig), .src = (msg + 8), .bytes = (PROTOCORE_ED25519_SIG_LEN));
+            TEST_ASSERT_EQUAL_UINT((size_t)IDEMIP_ED25519_SIG_LEN, (size_t)be16(msg + 6));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (cv_sig), .src = (msg + 8), .bytes = (IDEMIP_ED25519_SIG_LEN));
         }
         if (msg[0] == TLS_HS_FINISHED)
         {
             // sec 4.4.4: "struct { opaque verify_data[Hash.length]; } Finished", Hash = SHA-256.
             uint8_t hash[32];
             uint8_t expect[32];
-            Sha256.final(g_cli_transcript, hash);
+            EMBED_CALL(proxim.read, ProximusCfg, .dst = hash, .at = sha256.finish(g_cli_transcript),
+                       .size = (size_t)IDEMIP_SHA256_LEN);
             Tls13KsV.bind.ks = &g_cli_ks;
             Tls13KsV.finished_args.base_secret = g_cli_ks.s + TLS13_KS_SERVER_HS;
             Tls13KsV.finished_args.transcript_hash = hash;
@@ -567,7 +563,7 @@ void test_full_handshake_on_rfc8448_key_material(void)
             TEST_ASSERT_EQUAL_UINT(32u, body_len);
             TEST_ASSERT_EQUAL_UINT8_ARRAY(expect, msg + 4, 32);
         }
-        Sha256.update(g_cli_transcript, msg, info.pt_len);
+        sha256.take(g_cli_transcript, msg, info.pt_len);
         seen++;
     }
     TEST_ASSERT_EQUAL_UINT(sizeof(FLIGHT), seen);
@@ -581,11 +577,12 @@ void test_full_handshake_on_rfc8448_key_material(void)
     Tls13Msg.cert_verify_content(tls13_msg_work);
     size_t clen = Tls13MsgV.n;
     TEST_ASSERT_EQUAL_UINT(130u, clen);
-    embed_bool ed25519_ok = Ed25519.verify(g_sign_work, peer_pub, content, clen, cv_sig);
+    embed_bool ed25519_ok = ed25519.verify(g_sign_work, peer_pub, content, clen, cv_sig);
     TEST_ASSERT_TRUE_MESSAGE(ed25519_ok, "the server's CertificateVerify did not verify under the key it presented");
 
     uint8_t ch_sfin_hash[32];
-    Sha256.final(g_cli_transcript, ch_sfin_hash);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sfin_hash, .at = sha256.finish(g_cli_transcript),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &g_cli_ks;
     Tls13KsV.step.ch_sfin_hash = ch_sfin_hash;
     Tls13Ks.master(NULL);
@@ -804,9 +801,9 @@ void test_a_wrong_client_finished_is_decrypt_error(void)
 
     init_server();
     g_cli_transcript = g_cli_hash_work;
-    Sha256.init(g_cli_transcript);
+    sha256.begin(g_cli_transcript);
     size_t ch_len = build_client_hello(ch, EMBED_TRUE, EMBED_TRUE, EMBED_TRUE, PROTOCORE_TLS_SUITE_AES_128_GCM_SHA256);
-    Sha256.update(g_cli_transcript, ch, ch_len);
+    sha256.take(g_cli_transcript, ch, ch_len);
     int wrote = feed_plaintext(PROTOCORE_TLS_CT_HANDSHAKE, ch, ch_len, rec, sizeof(rec));
     TEST_ASSERT_TRUE(wrote > 0);
 
@@ -815,17 +812,15 @@ void test_a_wrong_client_finished_is_decrypt_error(void)
     TlsRecordV.sealed.rec_len = (size_t)wrote;
     TlsRecordV.plain.view = &view;
     TlsRecord.plaintext_parse(NULL);
-    Sha256.update(g_cli_transcript, view.fragment, view.frag_len);
+    sha256.take(g_cli_transcript, view.fragment, view.frag_len);
     const uint8_t *server_share = view.fragment + 52;
     TEST_ASSERT_EQUAL_UINT8_ARRAY(SERVER_X25519_PUB, server_share, 32);
 
     uint8_t ecdhe[32];
     uint8_t ch_sh_hash[32];
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_X25519_PRIV;
-    Curve25519V.x25519_args.point = server_share;
-    Curve25519.x25519(g_sign_work);
-    Sha256.final(g_cli_transcript, ch_sh_hash);
+    (void)x25519.shared(g_sign_work, CLIENT_X25519_PRIV, server_share, ecdhe);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh_hash, .at = sha256.finish(g_cli_transcript),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.kdf = &TLS13_KDF;
     Tls13KsV.bind.ks = &g_cli_ks;
     Tls13KsV.bind.s = g_cli_ks_bytes;
@@ -2062,7 +2057,7 @@ void test_rfc8446_s4_6_1_the_client_reads_only_tickets_after_the_handshake(void)
 // A CA and one leaf. The seed of the leaf of the fixture signs both.
 static uint8_t g_made_ca[X509_BUILD_MAX];
 static uint8_t g_made_leaf[X509_BUILD_MAX];
-static uint8_t g_sign_work[PROTOCORE_ED25519_BORROW] __attribute__((aligned(16)));
+static uint8_t g_sign_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(16)));
 
 // The SubjectPublicKeyInfo that the next certificate has, or none for the Ed25519 key of the leaf.
 static X509Bytes g_made_spki;
@@ -2075,7 +2070,7 @@ static size_t made_cert(uint8_t *out, const uint8_t *extensions, size_t len)
     uint8_t spki[sizeof(X509_BUILD_SPKI)];
     uint8_t sig[3u + 64u] = {0x03, 0x41, 0x00};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = spki, .src = X509_BUILD_SPKI, .bytes = sizeof(spki));
-    Ed25519.pubkey(g_sign_work, X509_ED25519_LEAF_SEED, spki + 12u);
+    ed25519.public_key(g_sign_work, X509_ED25519_LEAF_SEED, spki + 12u);
     X509Parts parts = x509_parts();
     parts.part[X509_PART_SPKI] = X509_BYTES(spki);
     if (g_made_spki.p != NULL)
@@ -2084,7 +2079,7 @@ static size_t made_cert(uint8_t *out, const uint8_t *extensions, size_t len)
     }
     parts.part[X509_PART_TAIL].p = tail;
     parts.part[X509_PART_TAIL].len = x509_extensions(tail, extensions, len);
-    Ed25519.sign(g_sign_work, X509_ED25519_LEAF_SEED, body, x509_tbs(body, &parts), sig + 3u);
+    ed25519.sign(g_sign_work, X509_ED25519_LEAF_SEED, body, x509_tbs(body, &parts), sig + 3u);
     parts.part[X509_PART_SIG] = X509_BYTES(sig);
     return x509_build(out, &parts);
 }

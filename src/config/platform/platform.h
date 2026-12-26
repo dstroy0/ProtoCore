@@ -101,9 +101,6 @@
 #include "config/platform/platform_prototypes.h"
 
 // Every width and ordering rule the above had to satisfy.
-// The accelerator HALs the selected arm answers with, in the types settled above.
-#include "ports/port_hal.h"
-
 #include "config/platform/platform_error.h"
 
 #endif // PROTOCORE_PLATFORM_H

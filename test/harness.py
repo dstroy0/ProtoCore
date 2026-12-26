@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 harness.py - the single entry point for the native test matrix.
@@ -1763,14 +1763,6 @@ def cmd_libs(a):
     return subprocess.run(cmd, cwd=ROOT).returncode
 
 
-def cmd_vectors(a):
-    """Fetch the pinned ACVP and RFC vectors and convert them into build/acvp, where the PQC suites read them."""
-    cmd = [sys.executable, "-I", os.path.join(ROOT, "tools", "crypto", "acvp_vectors.py")]
-    if a.offline:
-        cmd.append("--offline")
-    return subprocess.run(cmd, cwd=ROOT).returncode
-
-
 def unity_src():
     """Unity's own sources, from any env's libdeps."""
     base = os.path.join(ROOT, ".pio", "libdeps")
@@ -2242,7 +2234,7 @@ def cov_merge(gc, out_rel):
 
 
 # The files that set each build and each run of the harness. A change to one of them makes each kept measurement stale.
-COV_KEEP_FILES = ("test/harness.py", "test/yanked_includes.json", "tools/crypto/acvp_vectors.py")
+COV_KEEP_FILES = ("test/harness.py", "test/yanked_includes.json")
 
 # The target of a depfile, up to the colon after the object. An absolute target on Windows has a colon of its own.
 DEP_TARGET = re.compile(r"^.*?\.o:\s", re.S)
@@ -3017,13 +3009,6 @@ def build_parser():
         help="install the host build's libraries (Unity, littlefs) into .pio/libdeps/host",
     )
     p.set_defaults(fn=cmd_libs)
-
-    p = sub.add_parser(
-        "vectors",
-        help="fetch the pinned ACVP and RFC vectors of the PQC suites into build/acvp",
-    )
-    p.add_argument("--offline", action="store_true", help="use the local copies, and fail when one is wrong")
-    p.set_defaults(fn=cmd_vectors)
 
     p = sub.add_parser(
         "host-coverage",

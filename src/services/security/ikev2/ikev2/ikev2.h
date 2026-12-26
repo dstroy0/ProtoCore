@@ -386,9 +386,9 @@ typedef struct
     embed_bool is_initiator;                 ///< this side is the original initiator
     IkeSuite suite;                          ///< the negotiated transforms
     IkeKeyMaterial keys;                     ///< SK_d, SK_ai, SK_ar, SK_ei, SK_er, SK_pi, SK_pr
-    // The cookie hash, the prf+ chain, the AUTH MAC and the signature run in sequence. Thus one region
-    // sized for the largest serves them all.
-    uint8_t work[PROTOCORE_IKE_BORROW];
+    // The cookie hash, the prf+ chain and the AUTH MAC run in sequence in this region. A signature takes its own bytes
+    // from the secure pool.
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t work[PROTOCORE_IKE_BORROW];
 } IkeSa;
 
 /** @brief The salient contents of a parsed IKE_SA_INIT; slices point into the message (sec 1.2). */
@@ -906,7 +906,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *work;        ///< the caller's scratch region the hash, PRF and signature calls borrow
+    uint8_t *work;        ///< PROTOCORE_IKE_BORROW bytes of the caller, for the hash and the PRF
     IkeHeader hdr;        ///< the IKE header a build encodes and a parse decodes (sec 3.1)
     IkeOutArgs out;       ///< where a build writes
     IkeWireArgs wire;     ///< the octets a parse reads

@@ -342,6 +342,10 @@ void protocore_workers_defer(uint8_t *work)
 
 void protocore_workers_wake_id(int worker_id)
 {
+    if (worker_id < 0 || worker_id >= PROTOCORE_WORKER_COUNT)
+    {
+        return;
+    }
     protocore_platform_task t = WORKER_CTX(protocore_worker_span())->tasks[worker_id];
     if (t)
     {

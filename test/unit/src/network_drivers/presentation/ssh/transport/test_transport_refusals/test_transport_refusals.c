@@ -5,13 +5,13 @@
 // public value, or a packet with a bad frame. Each one fails and changes no more than its RFC
 // allows. Connection 0 is a server, and connection 1 is a client that builds its messages.
 
-#include "crypto/asymmetric/ecdsa/ecdsa.h"
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
 #include "network_drivers/presentation/ssh/transport/phase_machine/phase_machine.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h" // ssh_host_pubkey
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
 #include "ports/nvs.h"                 // the store of the RSA host key
 #include "server/core/worker/worker.h" // protocore_plain_guard
+#include "src/crypto/asymmetric/ecdsa_p256.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -509,7 +509,7 @@ void test_the_old_keys_go_after_both_newkeys(void)
         TEST_ASSERT_EQUAL_UINT8(1u - before, ssh_sess[SERVER_SLOT].in.epoch);
         TEST_ASSERT_TRUE(ssh_keys[SERVER_SLOT][1u - before].active);
         TEST_ASSERT_FALSE(ssh_keys[SERVER_SLOT][before].active);
-        TEST_ASSERT_EACH_EQUAL_HEX8(0u, ssh_keys[SERVER_SLOT][before].gcm_ctx_c2s, SSH_EPOCH_STRIDE);
+        TEST_ASSERT_EACH_EQUAL_HEX8(0u, ssh_keys[SERVER_SLOT][before].chacha_key_c2s, SSH_EPOCH_STRIDE);
     }
 }
 
@@ -778,12 +778,12 @@ void test_a_compressed_payload_with_no_room_is_not_sent(void)
 // with a key that it does not hold, thus the exchange fails. With the scalar 1, it signs.
 void test_an_ecdsa_host_key_out_of_range_is_refused(void)
 {
-    uint8_t scalar[PROTOCORE_ECDSA_P256_PRIV_LEN] = {0u};
+    uint8_t scalar[IDEMIP_ECDSA_P256_SECRET_LEN] = {0u};
     protocore_ssh_hostkey_ecdsa_set(scalar);
     TEST_ASSERT_FALSE(protocore_ssh_hostkey_ecdsa_available());
     kexdh_ready(SSH_KEX_CURVE25519, SSH_HOSTKEY_ECDSA_NISTP256);
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
-    scalar[PROTOCORE_ECDSA_P256_PRIV_LEN - 1u] = 1u;
+    scalar[IDEMIP_ECDSA_P256_SECRET_LEN - 1u] = 1u;
     protocore_ssh_hostkey_ecdsa_set(scalar);
     TEST_ASSERT_TRUE(protocore_ssh_hostkey_ecdsa_available());
     kexdh_ready(SSH_KEX_CURVE25519, SSH_HOSTKEY_ECDSA_NISTP256);
@@ -957,16 +957,17 @@ void test_half_of_an_rsa_key_fails_the_exchange(void)
 // good public value of the client.
 void test_a_p256_exchange_with_no_private_key_fails(void)
 {
-    static const uint8_t one[PROTOCORE_ECDSA_P256_PRIV_LEN] = {[PROTOCORE_ECDSA_P256_PRIV_LEN - 1u] = 1u};
-    uint8_t point[PROTOCORE_ECDSA_P256_PUB_LEN];
+    static const uint8_t one[IDEMIP_ECDSA_P256_SECRET_LEN] = {[IDEMIP_ECDSA_P256_SECRET_LEN - 1u] = 1u};
+    uint8_t point[IDEMIP_ECDSA_P256_PUBLIC_LEN];
     ssh_pkt_slot_storage(&ssh_pkt[SERVER_SLOT]);
-    TEST_ASSERT_TRUE(Ecdsa.pubkey(ssh_pkt[SERVER_SLOT].crypto_work, one, point));
+    EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t key_work[IDEMIP_ECDSA_P256_WORK_BYTES];
+    TEST_ASSERT_TRUE(ecdsa_p256.public_key(key_work, one, point));
     TEST_ASSERT_EQUAL_INT(0, kexdh_gives(SSH_KEX_ECDH_NISTP256, point, sizeof(point), sizeof(point), 0u));
     end_begins(SERVER_SLOT);
     ssh_sess[SERVER_SLOT].kex_alg = SSH_KEX_ECDH_NISTP256;
     ssh_sess[SERVER_SLOT].hostkey_alg = SSH_HOSTKEY_ED25519;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ssh_sess[SERVER_SLOT].ecdh_sk, .val = 0,
-               .bytes = PROTOCORE_ECDSA_P256_PRIV_LEN);
+               .bytes = IDEMIP_ECDSA_P256_SECRET_LEN);
     TEST_ASSERT_EQUAL_INT(-1, entry_gives(SshTransport.kexdh_reply, SERVER_SLOT));
 }
 

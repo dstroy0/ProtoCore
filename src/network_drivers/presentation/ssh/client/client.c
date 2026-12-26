@@ -11,11 +11,6 @@
 
 #if PROTOCORE_ENABLE_SSH_CLIENT
 
-#include "crypto/asymmetric/bignum/bignum.h"         // bn_expmod_group14 (dh-group14 client)
-#include "crypto/asymmetric/curve25519/curve25519.h" // Curve25519 (curve25519-sha256)
-#include "crypto/asymmetric/ecdsa/ecdsa.h"           // ecdh-sha2-nistp256 + ecdsa host-key verify
-#include "crypto/asymmetric/ed25519/ed25519.h"       // ssh-ed25519 host key + client auth
-#include "crypto/hash/sha256/sha256.h"
 #include "crypto/rng/rng.h"                // Rng
 #include "locus_carcerum/locus_carcerum.h" // protocore_worker_set_self (own scratch partition)
 #include "memoria_operor/memoria_operor.h"
@@ -28,6 +23,11 @@
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h" // SshKexHash (SHA-256/SHA-512 by method)
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"         // rsa-sha2-256/512 host-key verify
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "src/crypto/asymmetric/dh_group14.h" // dh_group14: diffie-hellman-group14-sha256
+#include "src/crypto/asymmetric/ecdh_p256.h"  // ecdh_p256: ecdh-sha2-nistp256
+#include "src/crypto/asymmetric/ed25519.h"    // ed25519: the login key
+#include "src/crypto/asymmetric/x25519.h"     // x25519: curve25519-sha256 and the two hybrids
+#include "src/sha256.h"                       // sha256: the pin of the host key
 #if PROTOCORE_ENABLE_SSH_ZLIB
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
 #endif
@@ -41,10 +41,10 @@
 #include "shared/log/log.h"
 
 #if PROTOCORE_ENABLE_PQC_KEX
-#include "crypto/pqc/mlkem/mlkem.h" // mlkem768x25519-sha256 hybrid (client: KeyGen + Decaps)
+#include "src/crypto/pqc/ml_kem.h" // ml_kem: mlkem768x25519-sha256
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-#include "crypto/pqc/sntrup761/sntrup761.h" // sntrup761x25519-sha512 hybrid (client: KeyGen + Decaps)
+#include "src/crypto/pqc/sntrup761.h" // sntrup761: sntrup761x25519-sha512
 #endif
 
 // ---------------------------------------------------------------------------
@@ -96,14 +96,14 @@ typedef struct
     // in the per-dispatch scratch arena. A session negotiates only one hybrid. Thus the dk of ML-KEM and the sk of
     // sntrup761 share storage.
     //
-    // Each embeds its public key (ek at [1152..], pk at PROTOCORE_SNTRUP761_SK_PK_OFFSET). Thus the C_INIT /
+    // Each embeds its public key (ek at [1152..], pk at IDEMIP_SNTRUP761_SECRET_AT_PUBLIC). Thus the C_INIT /
     // exchange-hash reconstruct it from here, and the code does not store it two times.
     union {
 #if PROTOCORE_ENABLE_PQC_KEX
-        uint8_t mlkem_dk[MLKEM768_DK_BYTES];
+        uint8_t mlkem_dk[IDEMIP_ML_KEM_SECRET_LEN];
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-        uint8_t sntrup_sk[PROTOCORE_SNTRUP761_SK_BYTES];
+        uint8_t sntrup_sk[IDEMIP_SNTRUP761_SECRET_LEN];
 #endif
     } hyb;
 #endif
@@ -205,8 +205,7 @@ static embed_bool compute_k(const uint8_t *srv_pub, uint32_t srv_pub_len, uint8_
 {
     SshKexEphemeral e = {.alg = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex,
                          .priv = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv,
-                         .hybrid_sk = NULL,
-                         .work = (cli_crypto_work(protocore_ssh_client_span()), SshClient.work)};
+                         .hybrid_sk = NULL};
 #if PROTOCORE_ENABLE_PQC_KEX
     if (SSH_CLIENT_CTX(protocore_ssh_client_span())->kex == SSH_KEX_MLKEM768_X25519)
     {
@@ -240,7 +239,9 @@ static embed_bool handle_kexdh_reply(const uint8_t *p, size_t len)
     // Pin the remote server by the SHA-256 fingerprint of its host-key blob (type-agnostic, as known_hosts is).
     uint8_t *fwork = (cli_crypto_work(protocore_ssh_client_span()), SshClient.work);
     uint8_t fp[32];
-    Sha256.hash(fwork, ks, ks_len, fp);
+    sha256.begin(fwork);
+    sha256.take(fwork, ks, ks_len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fp, .src = sha256.finish(fwork), .bytes = IDEMIP_SHA256_LEN);
     if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = fp, .other = SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.host_pin,
                    .bytes = 32) != 0)
     {
@@ -370,90 +371,67 @@ static embed_bool build_kexinit(void)
     return SshClient.ok;
 }
 
+// Draw the X25519 scalar of this end and make Q_C from it. A full secure pool gives EMBED_FALSE.
+static embed_bool build_x25519_public(void)
+{
+    uint8_t *const cell = protocore_ssh_work_take(IDEMIP_X25519_WORK_BYTES);
+    const embed_bool drawn =
+        (embed_bool)(cell != NULL && protocore_rng_octets(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv, 32u));
+    if (drawn)
+    {
+        x25519.public_key(cell, SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv,
+                          SSH_CLIENT_CTX(protocore_ssh_client_span())->qc);
+        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = 32;
+    }
+    protocore_ssh_work_end(cell);
+    return drawn;
+}
+
 // Generate our KEX ephemeral for the negotiated method and build Q_C / e into
 // SSH_CLIENT_CTX(protocore_ssh_client_span())->qc.
 static embed_bool build_kex_public(void)
 {
-    uint8_t *work = (cli_crypto_work(protocore_ssh_client_span()), SshClient.work);
+    embed_bool made = EMBED_FALSE;
     switch (SSH_CLIENT_CTX(protocore_ssh_client_span())->kex)
     {
     case SSH_KEX_CURVE25519:
-        RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        RngV.fill_args.len = 32;
-        Rng.fill(protocore_rng_span());
-        Curve25519V.x25519_base_args.scalar = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        Curve25519V.x25519_base_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc;
-        Curve25519.x25519_base(work);
-        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = 32;
-        return EMBED_TRUE;
-    case SSH_KEX_ECDH_NISTP256:
-        // Draw a valid P-256 scalar (pubkey derivation rejects 0 / >= group order).
-        for (int tries = 0; tries < 8; tries++)
-        {
-            RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-            RngV.fill_args.len = 32;
-            Rng.fill(protocore_rng_span());
-            embed_bool ecdsa_ok = Ecdsa.pubkey(work, SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv,
-                                               SSH_CLIENT_CTX(protocore_ssh_client_span())->qc);
-            if (ecdsa_ok)
-            {
-                SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = PROTOCORE_ECDSA_P256_PUB_LEN; // 65
-                return EMBED_TRUE;
-            }
-        }
-        return EMBED_FALSE;
+        return build_x25519_public();
+    case SSH_KEX_ECDH_NISTP256: {
+        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ECDH_P256_WORK_BYTES);
+        made = (embed_bool)(cell != NULL && ecdh_p256.generate(cell, protocore_rng_octets,
+                                                               SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv,
+                                                               SSH_CLIENT_CTX(protocore_ssh_client_span())->qc));
+        protocore_ssh_work_end(cell);
+        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = IDEMIP_ECDH_P256_PUBLIC_LEN;
+        return made;
+    }
     case SSH_KEX_DH_GROUP14: {
         // e = g^x mod p, g = 2 (RFC 3526 group 14). x is a 256-bit exponent.
-        RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        RngV.fill_args.len = 32;
-        Rng.fill(protocore_rng_span());
-        protocore_bignum g;
-        protocore_bignum x;
-        protocore_bignum e;
-        uint8_t two = 2;
-        BignumV.from_bytes_args.out = &g;
-        BignumV.from_bytes_args.bytes = &two;
-        BignumV.from_bytes_args.len = 1;
-        Bignum.from_bytes(work);
-        BignumV.from_bytes_args.out = &x;
-        BignumV.from_bytes_args.bytes = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        BignumV.from_bytes_args.len = 32;
-        Bignum.from_bytes(work);
-        BignumV.expmod_args.out = &e;
-        BignumV.expmod_args.base = &g;
-        BignumV.expmod_args.exp = &x;
-        Bignum.expmod_group14(work);
-        BignumV.to_bytes_args.bytes = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc;
-        BignumV.to_bytes_args.in = &e;
-        Bignum.to_bytes(work);
-        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = 256;
-        mmgr_buf_zero(&x, sizeof(x));
-        mmgr_buf_zero(&e, sizeof(e));
-        return EMBED_TRUE;
+        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_DH_GROUP14_WORK_BYTES);
+        made = (embed_bool)(cell != NULL &&
+                            protocore_rng_octets(SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv, 32u) &&
+                            dh_group14.public_key(cell, SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv, 32u,
+                                                  SSH_CLIENT_CTX(protocore_ssh_client_span())->qc));
+        protocore_ssh_work_end(cell);
+        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = IDEMIP_DH_GROUP14_LEN;
+        return made;
     }
 #if PROTOCORE_ENABLE_PQC_KEX
     case SSH_KEX_MLKEM768_X25519: {
         // ML-KEM-768 keypair (dk kept for Decaps; dk embeds ek) + an X25519 ephemeral. The code assembles C_INIT (ek ||
         // Q_C) at send time. Q_C is in qc[0..31].
-        uint8_t d[32], z[32], ek[MLKEM768_EK_BYTES];
-        RngV.fill_args.out = d;
-        RngV.fill_args.len = sizeof(d);
-        Rng.fill(protocore_rng_span());
-        RngV.fill_args.out = z;
-        RngV.fill_args.len = sizeof(z);
-        Rng.fill(protocore_rng_span());
-        MlKem.keygen(work, d, z, ek, SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.mlkem_dk);
-        mmgr_buf_zero(d, sizeof(d));
-        mmgr_buf_zero(z, sizeof(z));
-        mmgr_buf_zero(ek, sizeof(ek)); // ek persists inside mlkem_dk
-        RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        RngV.fill_args.len = 32;
-        Rng.fill(protocore_rng_span());
-        Curve25519V.x25519_base_args.scalar = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        Curve25519V.x25519_base_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc;
-        Curve25519.x25519_base(work);
-        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = 32;
-        return EMBED_TRUE;
+        uint8_t *const ek =
+            (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(IDEMIP_ML_KEM_PUBLIC_LEN, protocore_plain_owner());
+        if (!ek)
+        {
+            return EMBED_FALSE;
+        }
+        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_ML_KEM_WORK_BYTES);
+        made = (embed_bool)(cell != NULL && ml_kem.generate(cell, protocore_rng_octets, ek,
+                                                            SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.mlkem_dk));
+        protocore_ssh_work_end(cell);
+        protocore_plain_guard()->buf_release(ek, protocore_plain_owner()); // mlkem_dk has a copy of ek
+        return (embed_bool)(made && build_x25519_public());
     }
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
@@ -461,23 +439,19 @@ static embed_bool build_kex_public(void)
         // sntrup761 keypair (sk kept for Decaps; sk embeds pk) + an X25519 ephemeral. The code assembles C_INIT (pk ||
         // Q_C) at send time from sk. Q_C is in qc[0..31]. The code needs pk only for a short time here, because sk
         // embeds a copy. Thus it borrows the scratch arena.
-        uint8_t *pk = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(PROTOCORE_SNTRUP761_PK_BYTES,
+        uint8_t *pk = (uint8_t *)protocore_plain_guard()->temporary_buf_alloc(IDEMIP_SNTRUP761_PUBLIC_LEN,
                                                                               protocore_plain_owner());
         if (!pk)
         {
             return EMBED_FALSE;
         }
-        Sntrup761.keypair(work, pk, SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.sntrup_sk);
-        protocore_plain_guard()->buf_release(
-            pk, protocore_plain_owner()); // pk persists inside sntrup_sk at PROTOCORE_SNTRUP761_SK_PK_OFFSET
-        RngV.fill_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        RngV.fill_args.len = 32;
-        Rng.fill(protocore_rng_span());
-        Curve25519V.x25519_base_args.scalar = SSH_CLIENT_CTX(protocore_ssh_client_span())->kex_priv;
-        Curve25519V.x25519_base_args.out = SSH_CLIENT_CTX(protocore_ssh_client_span())->qc;
-        Curve25519.x25519_base(work);
-        SSH_CLIENT_CTX(protocore_ssh_client_span())->qc_len = 32;
-        return EMBED_TRUE;
+        uint8_t *const cell = protocore_ssh_work_take(IDEMIP_SNTRUP761_WORK_BYTES);
+        made = (embed_bool)(cell != NULL &&
+                            sntrup761.generate(cell, protocore_rng_octets, pk,
+                                               SSH_CLIENT_CTX(protocore_ssh_client_span())->hyb.sntrup_sk));
+        protocore_ssh_work_end(cell);
+        protocore_plain_guard()->buf_release(pk, protocore_plain_owner());
+        return (embed_bool)(made && build_x25519_public());
     }
 #endif
     default:
@@ -544,13 +518,13 @@ static embed_bool handle_server_kexinit(const uint8_t *p, size_t len)
     if (client->kex == SSH_KEX_MLKEM768_X25519)
     {
         // The encapsulation key follows the 1152 octets of dk_pke in the decapsulation key.
-        return send_hybrid_init(client->hyb.mlkem_dk + 1152, MLKEM768_EK_BYTES);
+        return send_hybrid_init(client->hyb.mlkem_dk + 1152, IDEMIP_ML_KEM_PUBLIC_LEN);
     }
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
     if (client->kex == SSH_KEX_SNTRUP761_X25519)
     {
-        return send_hybrid_init(client->hyb.sntrup_sk + PROTOCORE_SNTRUP761_SK_PK_OFFSET, PROTOCORE_SNTRUP761_PK_BYTES);
+        return send_hybrid_init(client->hyb.sntrup_sk + IDEMIP_SNTRUP761_SECRET_AT_PUBLIC, IDEMIP_SNTRUP761_PUBLIC_LEN);
     }
 #endif
 
@@ -593,10 +567,8 @@ static void cli_crypto_work(const uint8_t *work)
 // algorithm, and negotiates the ones that the remote server supports. It uses the transport crypto. Thus each primitive
 // uses the hardware of the target.
 //
-// RSA/DH use the MPI unit, and AES/SHA their own units where the HALs drive them. NIST P-256 (ecdh-sha2-nistp256 +
-// ecdsa-sha2-nistp256) and curve25519/ed25519 run each field multiply on the single-shot MODMULT of the MPI unit.
-// That is where the die has one (crypto/asymmetric/ecdsa and fe25519). On every other die, they run in software.
-// ML-KEM-768 runs in software on every variant.
+// idemIP has each primitive. The engine tables of the port give it the SHA block and the AES block of the die. They
+// also give it the products of RSA, group 14 and P-256. The curves 25519 and ML-KEM-768 run in software on every die.
 static const char NAME_ED25519[] = "ssh-ed25519";
 
 // Frame @p payload as a binary packet (encrypted after NEWKEYS), and write it to the remote server. The connection
@@ -701,9 +673,14 @@ static embed_bool send_tcpip_forward(void)
 static embed_bool send_userauth_publickey(void)
 {
     const char *user = SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.user;
-    uint8_t *work = (SshClient.crypto_work(protocore_ssh_client_span()), SshClient.work);
     uint8_t pub[32];
-    Ed25519.pubkey(work, SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.auth_seed, pub);
+    uint8_t *const key_work = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
+    if (key_work == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    ed25519.public_key(key_work, SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.auth_seed, pub);
+    protocore_ssh_work_end(key_work);
 
     // The device's public-key blob: string("ssh-ed25519") || string(pub32).
     uint8_t pkblob[4 + 11 + 4 + 32];
@@ -733,7 +710,13 @@ static embed_bool send_userauth_publickey(void)
     }
 
     uint8_t sig[64];
-    Ed25519.sign(work, SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.auth_seed, signed_data, sd.pos, sig);
+    uint8_t *const sign_work = protocore_ssh_work_take(IDEMIP_ED25519_WORK_BYTES);
+    if (sign_work == NULL)
+    {
+        return EMBED_FALSE;
+    }
+    ed25519.sign(sign_work, SSH_CLIENT_CTX(protocore_ssh_client_span())->cfg.auth_seed, signed_data, sd.pos, sig);
+    protocore_ssh_work_end(sign_work);
 
     // Signature blob: string("ssh-ed25519") || string(sig64).
     uint8_t sigblob[4 + 11 + 4 + 64];
@@ -757,7 +740,7 @@ static embed_bool send_userauth_publickey(void)
     protocore_ssh_wr_str(&w, sigblob, sg.pos);
     SshClient.msg.payload = out;
     SshClient.msg.len = w.pos;
-    SshClient.send(work);
+    SshClient.send(protocore_ssh_client_span());
     return SshClient.ok;
 }
 

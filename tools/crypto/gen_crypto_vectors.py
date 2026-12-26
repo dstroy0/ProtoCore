@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Compile the vendored external crypto KAT vectors (test/vectors/*.json, produced
@@ -18,8 +18,6 @@ ROOT = dr.repo_root(__file__)
 VEC_DIR = os.path.join(ROOT, "test", "vectors")
 OUT = os.path.join(ROOT, "test", "unit", "src", "crypto", "mac", "test_crypto_kat", "kat_data.inc")
 RSA_OUT = os.path.join(ROOT, "test", "unit", "src", "crypto", "asymmetric", "test_rsa_kat", "rsa_kat_data.inc")
-BN_OUT = os.path.join(ROOT, "test", "unit", "src", "crypto", "asymmetric", "test_bignum_group14", "bignum_kat_data.inc")
-HKDF384_OUT = os.path.join(ROOT, "test", "unit", "src", "crypto", "kdf", "test_hkdf_sha384", "hkdf_sha384_kat_data.inc")
 KS384_OUT = os.path.join(
     ROOT, "test", "unit", "src", "network_drivers", "tls", "key_schedule", "test_tls13_kdf", "sha384_schedule.inc"
 )
@@ -103,29 +101,6 @@ RSA_SPECS = [
     ),
 ]
 
-# HKDF-SHA384 is its own table because it is its own suite: RFC 5869 publishes HKDF only for SHA-256
-# and SHA-1. Thus these answers come from openssl over the RFC's inputs (tools/crypto/gen_hkdf_sha384_vectors.py).
-HKDF384_SPECS = [
-    (
-        "openssl_hkdf_sha384_extract.json",
-        "KAT_HKDF384_EXTRACT",
-        "KatHkdf384Extract",
-        [("salt", "hex"), ("ikm", "hex"), ("prk", "hex")],
-    ),
-    (
-        "openssl_hkdf_sha384_expand.json",
-        "KAT_HKDF384_EXPAND",
-        "KatHkdf384Expand",
-        [("prk", "hex"), ("info", "hex"), ("l", "int"), ("okm", "hex")],
-    ),
-    (
-        "openssl_hkdf_sha384_label.json",
-        "KAT_HKDF384_LABEL",
-        "KatHkdf384Label",
-        [("secret", "hex"), ("label", "str"), ("context", "hex"), ("l", "int"), ("out", "hex")],
-    ),
-]
-
 # The whole RFC 8446 sec 7.1 schedule at SHA-384, term by term, for the key schedule's own suite. The
 # SHA-256 arm is pinned by the RFC 8448 trace the suite already carries; there is no published SHA-384
 # trace. Thus this one is openssl's.
@@ -152,16 +127,6 @@ KS384_SPECS = [
             ("finished_key", "hex"),
             ("verify", "hex"),
         ],
-    ),
-]
-
-# The group-14 modexp is its own table for the same reason: three 256-octet operands a row.
-BN_SPECS = [
-    (
-        "rfc3526_group14_modexp.json",
-        "KAT_GROUP14",
-        "KatGroup14",
-        [("base", "hex"), ("exp", "hex"), ("out", "hex"), ("comment", "str")],
     ),
 ]
 
@@ -206,12 +171,6 @@ def emit(out, banner, specs):
 def main():
     emit(OUT, "External crypto known-answer vectors (Project Wycheproof + RFC appendices).", SPECS)
     emit(RSA_OUT, "RSASSA-PKCS1-v1.5 over RSA-2048 (Project Wycheproof verify + openssl sign).", RSA_SPECS)
-    emit(BN_OUT, "RFC 3526 group-14 modular exponentiation (residues from CPython pow()).", BN_SPECS)
-    emit(
-        HKDF384_OUT,
-        "HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label at SHA-384 (openssl over RFC 5869 inputs).",
-        HKDF384_SPECS,
-    )
     emit(KS384_OUT, "One RFC 8446 sec 7.1 key schedule at SHA-384, term by term (openssl).", KS384_SPECS)
 
 

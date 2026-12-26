@@ -6,9 +6,9 @@
  * @brief OpenID Connect ID Token validation, RS256 - implementation.
  *
  * The shared base64url decoder Base64.url_decode decodes each part (RFC 7515 sec 2). Bounded scans find the JSON
- * members of the JOSE Header and the JWS Payload. ::RsaNs::verify does the RSASSA-PKCS1-v1_5 SHA-256 check (RFC 7518
- * sec 3.3). The module reads the Claims only after the signature verifies. OIDC Core sec 3.1.3.7 puts steps 6 and 9 in
- * that order.
+ * members of the JOSE Header and the JWS Payload. ::ProtocoreRsaNs::verify does the RSASSA-PKCS1-v1_5 SHA-256 check
+ * (RFC 7518 sec 3.3). The module reads the Claims only after the signature verifies. OIDC Core sec 3.1.3.7 puts steps 6
+ * and 9 in that order.
  */
 
 #include "services/security/oidc/oidc.h"
@@ -17,10 +17,11 @@
 
 #if PROTOCORE_ENABLE_OIDC
 
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len / eq: the bounded walks, in place of <string.h>
-#include "crypto/asymmetric/rsa/rsa.h"
-#include "network_drivers/presentation/codec/base64/base64.h" // shared Base64.url_decode
-#include "server/core/worker/worker.h" // the temporary cells of the plaintext and secure cellblocks
+#include "cellularum_laboro/cellularum_laboro.h" // Uses cellul.len / eq: the bounded walks, in place of <string.h>.
+#include "network_drivers/presentation/codec/base64/base64.h" // Shared Base64.url_decode.
+#include "server/core/worker/worker.h" // The temporary cells of the plaintext and secure cellblocks.
+#include "src/crypto/asymmetric/rsa.h" // The RS256 check (rsa).
+#include "src/sha256.h"                // IDEMIP_SHA256_LEN.
 
 EMBED_BEGIN_DECLS
 
@@ -751,29 +752,24 @@ void protocore_oidc_jwks_find(const uint8_t *work)
 }
 
 // Step 6 of OIDC Core sec 3.1.3.7: check the signature @p sig over the JWS Signing Input, the header and payload parts
-// with their '.' (RFC 7515 sec 2). RS256 is SHA-256, and Rsa.verify hashes the input. Rsa.verify runs the digest and
-// the modular arithmetic out of one borrow of PROTOCORE_RSA_BORROW bytes. The borrow goes back before the call returns.
+// with their '.' (RFC 7515 sec 2). RS256 is SHA-256, and the check hashes the input.
 // A pool with no room gives false, and the token fails closed.
 static embed_bool signature_holds(const OidcCompact *parts, const protocore_oidc_key *key, const uint8_t *sig)
 {
-    mmgr_span vws = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_RSA_BORROW, protocore_secure_owner()),
-        .cap = PROTOCORE_RSA_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = vws))
+    uint8_t *const cell =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_RSA_VERIFY_BYTES, protocore_secure_owner());
+    if (cell == NULL)
     {
         return EMBED_FALSE;
     }
-    RsaV.verify_args.n = key->n;
-    RsaV.verify_args.e = key->e;
-    RsaV.verify_args.msg = (const uint8_t *)parts->header;
-    RsaV.verify_args.msg_len = (size_t)(parts->payload + parts->payload_len - parts->header);
-    RsaV.verify_args.sig = sig;
-    RsaV.verify_args.sig_len = PROTOCORE_OIDC_RSA_BYTES;
-    RsaV.verify_args.hash = PROTOCORE_RSA_HASH_SHA256;
-    Rsa.verify(vws.buf);
-    const embed_bool verified = RsaV.ok;
-    protocore_secure_guard()->buf_release(vws.buf, protocore_secure_owner());
+    const RsaKey rsa_key = {
+        .modulus = key->n, .modulus_len = sizeof(key->n), .exponent = key->e, .exponent_len = sizeof(key->e)};
+    // Explicit casts: the text of the token is octets, and its end comes after its start.
+    const RsaMessage message = {.text = (const uint8_t *)parts->header,
+                                .len = (size_t)(parts->payload + parts->payload_len - parts->header),
+                                .digest = IDEMIP_SHA256_LEN};
+    const embed_bool verified = rsa.pkcs1_verify(cell, &rsa_key, &message, sig, PROTOCORE_OIDC_RSA_BYTES);
+    protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
     return verified;
 }
 

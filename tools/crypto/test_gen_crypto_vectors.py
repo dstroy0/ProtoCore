@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for gen_crypto_vectors, the generator of the known-answer tables of the C crypto tests.
@@ -27,7 +27,7 @@ from tools.crypto import gen_crypto_vectors, gen_ssh_inflate_vectors
 WORK = os.path.join(ROOT, "build", "test_gen_crypto_vectors")
 # A Python that links zlib-ng writes other deflate bytes, and the inflate generator refuses it.
 ZLIB_NG = "zlib-ng" in zlib.ZLIB_RUNTIME_VERSION
-OUTPUTS = ("OUT", "RSA_OUT", "BN_OUT", "HKDF384_OUT", "KS384_OUT")
+OUTPUTS = ("OUT", "RSA_OUT", "KS384_OUT")
 
 
 def read(path):

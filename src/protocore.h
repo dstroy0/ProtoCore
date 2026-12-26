@@ -51,9 +51,6 @@ EMBED_BEGIN_DECLS
 #include "shared/log/log.h"
 #include "shared/mime/mime.h"
 
-#include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
-
 #include "network_drivers/physical/physical/physical.h"
 #include "network_drivers/presentation/http/auth/auth.h"
 

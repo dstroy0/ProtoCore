@@ -34,9 +34,9 @@
 #include <Arduino.h> // The clock of the stack on the host: millis and set_millis.
 
 #include "cellularum_laboro/cellularum_laboro.h" // The length of a line of the console: cellul.len.
-#include "crypto/asymmetric/ed25519/ed25519.h"   // The raw public key of a drawn seed: Ed25519.pubkey.
 #include "crypto/rng/rng.h"                      // The drawn seed: Rng.fill.
 #include "memoria_operor/memoria_operor.h"       // The wipe of the seed: memor.set.
+#include "src/crypto/asymmetric/ed25519.h"       // The raw public key of a drawn seed: ed25519.public_key.
 
 #include "ports/host/host_os.h"      // The console of the program.
 #include "ports/idemip/idemip_net.h" // The address and the pass of the stack.
@@ -59,7 +59,8 @@
 static uint8_t https_pq_cert[HTTPS_PQ_CERT_MAX + 1u];
 static size_t https_pq_cert_len;
 static uint8_t https_pq_seed[HTTPS_PQ_KEY_BYTES + 1u];
-static uint8_t https_pq_ed_work[PROTOCORE_ED25519_BORROW]; // The work of the derive of a raw public key.
+EMBED_ALIGN(IDEMIP_ALIGN)
+static uint8_t https_pq_ed_work[IDEMIP_ED25519_WORK_BYTES]; // The work of the derive of a raw public key.
 
 // Writes @p text to the output of the program.
 static void https_pq_say(const char *text)
@@ -129,7 +130,7 @@ static embed_bool https_pq_credential(void)
         RngV.fill_args.out = https_pq_seed;
         RngV.fill_args.len = HTTPS_PQ_KEY_BYTES;
         Rng.fill(protocore_rng_span());
-        Ed25519.pubkey(https_pq_ed_work, https_pq_seed, https_pq_cert);
+        ed25519.public_key(https_pq_ed_work, https_pq_seed, https_pq_cert);
         https_pq_cert_len = HTTPS_PQ_KEY_BYTES;
         return EMBED_TRUE;
     }

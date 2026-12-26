@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_RADIO_POWER=1
 -DPROTOCORE_RADIO_WIFI_PS=1
+-flto=auto
+-ffat-lto-objects

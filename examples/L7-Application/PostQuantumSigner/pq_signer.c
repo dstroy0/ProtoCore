@@ -18,10 +18,8 @@
  * library holds both buffers for each connection. An ESP32 with no PSRAM has room for one such connection beside WiFi,
  * and so the signer takes one connection.
  *
- * A port with no SP 800-90B noise source has no approved generator, and MlDsa.sign and SlhDsa.sign refuse on it. The
- * ESP32 and the host are such ports. Thus the key seeds come from the caller. The randomness of each signature comes
- * from the generator of rng.h, through MlDsa.sign_internal and SlhDsa.sign_internal. Each signature is the hedged
- * variant (FIPS 204 sec 3.4, FIPS 205 sec 10.2).
+ * The key seeds come from the caller. The randomness of each signature comes from the generator of rng.h. Each
+ * signature is the hedged variant (FIPS 204 sec 3.4, FIPS 205 sec 10.2).
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -29,22 +27,18 @@
 
 #include "pq_signer.h"
 
-#include "crypto/pqc/mldsa/mldsa.h"        // MlDsa: keygen_internal, sign_internal and verify.
-#include "crypto/pqc/slhdsa/slhdsa.h"      // SlhDsa: keygen_internal, sign_internal and verify.
-#include "crypto/rng/rng.h"                // The randomness of a signature: Rng.fill.
+#include "crypto/rng/rng.h"                // The randomness of a signature: protocore_rng_octets.
 #include "locus_carcerum/locus_carcerum.h" // The site of the signer: LocusCarcerum.
 #include "memoria_operor/memoria_operor.h" // The copy of a page of a reply: memor.cpy.
 #include "server/core/worker/worker.h"     // The owners of a take, and the zeroed persistent take.
-
-#if !PROTOCORE_ENABLE_MLDSA || !PROTOCORE_ENABLE_SLHDSA
-#error "PostQuantumSigner needs PROTOCORE_ENABLE_MLDSA and PROTOCORE_ENABLE_SLHDSA"
-#endif
+#include "src/crypto/pqc/ml_dsa.h"         // ml_dsa: expand, sign and verify.
+#include "src/crypto/pqc/slh_dsa.h"        // slh_dsa: generate, sign and verify.
 
 /** @brief ML-DSA-65: NIST security category 3 (FIPS 204 Table 1). */
-#define PQ_SIGNER_MLDSA_SET PROTOCORE_MLDSA_65
-#define PQ_SIGNER_MLDSA_PK_BYTES PROTOCORE_MLDSA65_PK_BYTES
-#define PQ_SIGNER_MLDSA_SK_BYTES PROTOCORE_MLDSA65_SK_BYTES
-#define PQ_SIGNER_MLDSA_SIG_BYTES PROTOCORE_MLDSA65_SIG_BYTES
+#define PQ_SIGNER_MLDSA_SET IDEMIP_ML_DSA_65
+#define PQ_SIGNER_MLDSA_PK_BYTES IDEMIP_ML_DSA_65_PUBLIC_LEN
+#define PQ_SIGNER_MLDSA_SK_BYTES IDEMIP_ML_DSA_65_SECRET_LEN
+#define PQ_SIGNER_MLDSA_SIG_BYTES IDEMIP_ML_DSA_65_SIGNATURE_LEN
 
 /**
  * @brief SLH-DSA-SHA2-128f: NIST security category 1, and the fast set (FIPS 205 Table 2).
@@ -52,28 +46,24 @@
  * The small set 128s gives a signature of 7,856 octets, but it signs about 20 times slower. On an ESP32 that is many
  * seconds, and the watchdog of the task ends it.
  */
-#define PQ_SIGNER_SLHDSA_SET PROTOCORE_SLHDSA_SHA2_128F
+#define PQ_SIGNER_SLHDSA_SET IDEMIP_SLH_DSA_SHA2_128F
 #define PQ_SIGNER_SLHDSA_N 16u
 #define PQ_SIGNER_SLHDSA_PK_BYTES (2u * PQ_SIGNER_SLHDSA_N)
 #define PQ_SIGNER_SLHDSA_SK_BYTES (4u * PQ_SIGNER_SLHDSA_N)
 #define PQ_SIGNER_SLHDSA_SIG_BYTES 17088u
 
 /** @brief The work of one call: the wider of the two borrows. A verification of ML-DSA needs less than a signature. */
-#if PROTOCORE_MLDSA_BORROW > PROTOCORE_SLHDSA_BORROW
-#define PQ_SIGNER_WORK_BYTES PROTOCORE_MLDSA_BORROW
+#if IDEMIP_ML_DSA_WORK_BYTES > IDEMIP_SLH_DSA_WORK_BYTES
+#define PQ_SIGNER_WORK_BYTES IDEMIP_ML_DSA_WORK_BYTES
 #else
-#define PQ_SIGNER_WORK_BYTES PROTOCORE_SLHDSA_BORROW
+#define PQ_SIGNER_WORK_BYTES IDEMIP_SLH_DSA_WORK_BYTES
 #endif
-
-/** @brief The randomness of one call: the rnd of ML-DSA, or the opt_rand of SLH-DSA. */
-#define PQ_SIGNER_RANDOM_BYTES PROTOCORE_MLDSA_RND_BYTES
 
 /** @brief The longest signature of the two sets. */
 #define PQ_SIGNER_SIG_MAX PQ_SIGNER_SLHDSA_SIG_BYTES
 
 EMBED_STATIC_ASSERT(PQ_SIGNER_MLDSA_SIG_BYTES <= PQ_SIGNER_SIG_MAX, "the ML-DSA-65 signature must fit a reply cell");
-EMBED_STATIC_ASSERT(PQ_SIGNER_SLHDSA_N <= PQ_SIGNER_RANDOM_BYTES, "opt_rand of SLH-DSA must fit the random cell");
-EMBED_STATIC_ASSERT(PQ_SIGNER_SEED_BYTES == PROTOCORE_MLDSA_SEED_BYTES + 3u * PQ_SIGNER_SLHDSA_N,
+EMBED_STATIC_ASSERT(PQ_SIGNER_SEED_BYTES == IDEMIP_ML_DSA_SEED_LEN + 3u * PQ_SIGNER_SLHDSA_N,
                     "the seeds are xi of ML-DSA, then SK.seed, SK.prf and PK.seed of SLH-DSA");
 EMBED_STATIC_ASSERT(BODY_BUF_SIZE >= PQ_SIGNER_SLHDSA_PK_BYTES + PQ_SIGNER_SLHDSA_SIG_BYTES + 256u,
                     "a verify body of SLH-DSA holds the key, the signature and a message: set BODY_BUF_SIZE to 18432");
@@ -82,7 +72,7 @@ EMBED_STATIC_ASSERT(MAX_CONNS == 1, "PostQuantumSigner has one reply cellblock f
 /** @brief The cellblocks of the signer. Each cell costs PROTOCORE_CELL_COST, and PROTOCORE_CELLBLOCK_BYTES adds it. */
 #define PQ_SIGNER_SECRET_BYTES                                                                                         \
     (PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_MLDSA_SK_BYTES) + PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_SLHDSA_SK_BYTES) +      \
-     PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_WORK_BYTES) + PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_RANDOM_BYTES))
+     PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_WORK_BYTES))
 #define PQ_SIGNER_PUBLIC_BYTES                                                                                         \
     (PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_MLDSA_PK_BYTES) + PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_SLHDSA_PK_BYTES))
 #define PQ_SIGNER_REPLY_BYTES PROTOCORE_CELLBLOCK_BYTES(PQ_SIGNER_SIG_MAX)
@@ -112,43 +102,30 @@ typedef struct
 } PqSignerReply;
 static PqSignerReply s_replies[MAX_CONNS];
 
-/** @brief The secret cells of one call. A NULL cell is a take that the cellblock refused. */
-typedef struct
+// Takes the work of one call from the secret cellblock. NULL is a take that the cellblock refused.
+static uint8_t *pq_signer_work_take(void)
 {
-    uint8_t *work;
-    uint8_t *random;
-} PqSignerSecrets;
-
-// Takes the work and the randomness of one call. The result is EMBED_FALSE when the cellblock refuses one of them. Then
-// pq_signer_secrets_give gives back the cell that the call took.
-static embed_bool pq_signer_secrets_take(PqSignerSecrets *secrets)
-{
-    const MaxSecurityGuard *const secret = &pq_signer_site.pq_signer_secret_cells;
-    secrets->work = (uint8_t *)secret->temporary_buf_alloc(PQ_SIGNER_WORK_BYTES, protocore_secure_owner());
-    secrets->random = (uint8_t *)secret->temporary_buf_alloc(PQ_SIGNER_RANDOM_BYTES, protocore_secure_owner());
-    return secrets->work != NULL && secrets->random != NULL;
+    return (uint8_t *)pq_signer_site.pq_signer_secret_cells.temporary_buf_alloc(PQ_SIGNER_WORK_BYTES,
+                                                                                protocore_secure_owner());
 }
 
-// Gives back each cell that pq_signer_secrets_take took, newest first. The secret cellblock wipes each one.
-static void pq_signer_secrets_give(const PqSignerSecrets *secrets)
+// Gives the work back. The secret cellblock wipes it.
+static void pq_signer_work_give(uint8_t *work)
 {
-    const MaxSecurityGuard *const secret = &pq_signer_site.pq_signer_secret_cells;
-    if (secrets->random != NULL)
+    if (work != NULL)
     {
-        secret->buf_release(secrets->random, protocore_secure_owner());
-    }
-    if (secrets->work != NULL)
-    {
-        secret->buf_release(secrets->work, protocore_secure_owner());
+        pq_signer_site.pq_signer_secret_cells.buf_release(work, protocore_secure_owner());
     }
 }
 
-// Fills @p out with @p len octets from the generator of the library.
-static void pq_signer_random(uint8_t *out, size_t len)
+// The seeds of the SLH-DSA key, in the order that its key generation draws them: SK.seed, SK.prf and PK.seed (FIPS 205
+// Algorithm 21). The pointer moves with each draw, and it is NULL outside pq_signer_begin.
+static const uint8_t *s_slhdsa_seeds;
+static embed_bool pq_signer_seed_octets(uint8_t *out, size_t len)
 {
-    RngV.fill_args.out = out;
-    RngV.fill_args.len = len;
-    Rng.fill(protocore_rng_span());
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = s_slhdsa_seeds, .bytes = len);
+    s_slhdsa_seeds += len;
+    return EMBED_TRUE;
 }
 
 // The ChunkSource of a signature: the next page of the reply that @p context points at, at most @p cap octets. The
@@ -194,19 +171,17 @@ static void pq_signer_slhdsa_pk(uint8_t slot, HttpReq *request)
 // POST /mldsa/sign: the ML-DSA-65 signature of the body, with an empty context and a fresh rnd.
 static void pq_signer_mldsa_sign(uint8_t slot, HttpReq *request)
 {
-    PqSignerSecrets secrets = {0};
-    const embed_bool secrets_held = pq_signer_secrets_take(&secrets);
-    if (slot >= MAX_CONNS || !secrets_held)
+    uint8_t *const work = pq_signer_work_take();
+    if (slot >= MAX_CONNS || work == NULL)
     {
-        pq_signer_secrets_give(&secrets);
+        pq_signer_work_give(work);
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
-    const MlDsaMessage message = {.msg = request->body, .msg_len = request->body_len, .form = PROTOCORE_MLDSA_PURE};
-    pq_signer_random(secrets.random, PROTOCORE_MLDSA_RND_BYTES);
-    const embed_bool signed_ok = MlDsa.sign_internal(secrets.work, PQ_SIGNER_MLDSA_SET, s_keys.mldsa_sk, &message,
-                                                     secrets.random, s_replies[slot].sig);
-    pq_signer_secrets_give(&secrets);
+    const MlDsaMessage message = {.octets = request->body, .len = request->body_len, .form = IDEMIP_ML_DSA_PURE};
+    const embed_bool signed_ok = ml_dsa.sign(work, PQ_SIGNER_MLDSA_SET, protocore_rng_octets, s_keys.mldsa_sk,
+                                             PQ_SIGNER_MLDSA_SK_BYTES, &message, s_replies[slot].sig);
+    pq_signer_work_give(work);
     if (!signed_ok)
     {
         send_text(slot, 500, "text/plain", "ML-DSA-65 did not sign\n");
@@ -218,19 +193,17 @@ static void pq_signer_mldsa_sign(uint8_t slot, HttpReq *request)
 // POST /slhdsa/sign: the SLH-DSA-SHA2-128f signature of the body, with an empty context and a fresh opt_rand.
 static void pq_signer_slhdsa_sign(uint8_t slot, HttpReq *request)
 {
-    PqSignerSecrets secrets = {0};
-    const embed_bool secrets_held = pq_signer_secrets_take(&secrets);
-    if (slot >= MAX_CONNS || !secrets_held)
+    uint8_t *const work = pq_signer_work_take();
+    if (slot >= MAX_CONNS || work == NULL)
     {
-        pq_signer_secrets_give(&secrets);
+        pq_signer_work_give(work);
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
-    const SlhDsaMessage message = {.msg = request->body, .msg_len = request->body_len, .form = PROTOCORE_SLHDSA_PURE};
-    pq_signer_random(secrets.random, PQ_SIGNER_SLHDSA_N);
-    const embed_bool signed_ok = SlhDsa.sign_internal(secrets.work, PQ_SIGNER_SLHDSA_SET, s_keys.slhdsa_sk, &message,
-                                                      secrets.random, s_replies[slot].sig);
-    pq_signer_secrets_give(&secrets);
+    const SlhDsaMessage message = {.octets = request->body, .len = request->body_len, .form = IDEMIP_SLH_DSA_PURE};
+    const embed_bool signed_ok = slh_dsa.sign(work, PQ_SIGNER_SLHDSA_SET, protocore_rng_octets, s_keys.slhdsa_sk,
+                                              PQ_SIGNER_SLHDSA_SK_BYTES, &message, s_replies[slot].sig);
+    pq_signer_work_give(work);
     if (!signed_ok)
     {
         send_text(slot, 500, "text/plain", "SLH-DSA-SHA2-128f did not sign\n");
@@ -263,21 +236,19 @@ static void pq_signer_mldsa_verify(uint8_t slot, HttpReq *request)
                   "message\n");
         return;
     }
-    PqSignerSecrets secrets = {0};
-    const embed_bool secrets_held = pq_signer_secrets_take(&secrets);
-    if (!secrets_held)
+    uint8_t *const work = pq_signer_work_take();
+    if (work == NULL)
     {
-        pq_signer_secrets_give(&secrets);
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
     const uint8_t *const key = request->body;
     const uint8_t *const sig = request->body + PQ_SIGNER_MLDSA_PK_BYTES;
     const MlDsaMessage message = {
-        .msg = request->body + head, .msg_len = request->body_len - head, .form = PROTOCORE_MLDSA_PURE};
-    const embed_bool valid = MlDsa.verify(secrets.work, PQ_SIGNER_MLDSA_SET, key, PQ_SIGNER_MLDSA_PK_BYTES, &message,
-                                          sig, PQ_SIGNER_MLDSA_SIG_BYTES);
-    pq_signer_secrets_give(&secrets);
+        .octets = request->body + head, .len = request->body_len - head, .form = IDEMIP_ML_DSA_PURE};
+    const embed_bool valid = ml_dsa.verify(work, PQ_SIGNER_MLDSA_SET, key, PQ_SIGNER_MLDSA_PK_BYTES, &message, sig,
+                                           PQ_SIGNER_MLDSA_SIG_BYTES);
+    pq_signer_work_give(work);
     pq_signer_verdict(slot, valid);
 }
 
@@ -292,21 +263,19 @@ static void pq_signer_slhdsa_verify(uint8_t slot, HttpReq *request)
                   "message\n");
         return;
     }
-    PqSignerSecrets secrets = {0};
-    const embed_bool secrets_held = pq_signer_secrets_take(&secrets);
-    if (!secrets_held)
+    uint8_t *const work = pq_signer_work_take();
+    if (work == NULL)
     {
-        pq_signer_secrets_give(&secrets);
         send_text(slot, 500, "text/plain", "the signer has no room for this request\n");
         return;
     }
     const uint8_t *const key = request->body;
     const uint8_t *const sig = request->body + PQ_SIGNER_SLHDSA_PK_BYTES;
     const SlhDsaMessage message = {
-        .msg = request->body + head, .msg_len = request->body_len - head, .form = PROTOCORE_SLHDSA_PURE};
-    const embed_bool valid = SlhDsa.verify(secrets.work, PQ_SIGNER_SLHDSA_SET, key, PQ_SIGNER_SLHDSA_PK_BYTES, &message,
-                                           sig, PQ_SIGNER_SLHDSA_SIG_BYTES);
-    pq_signer_secrets_give(&secrets);
+        .octets = request->body + head, .len = request->body_len - head, .form = IDEMIP_SLH_DSA_PURE};
+    const embed_bool valid = slh_dsa.verify(work, PQ_SIGNER_SLHDSA_SET, key, PQ_SIGNER_SLHDSA_PK_BYTES, &message, sig,
+                                            PQ_SIGNER_SLHDSA_SIG_BYTES);
+    pq_signer_work_give(work);
     pq_signer_verdict(slot, valid);
 }
 
@@ -336,21 +305,18 @@ embed_bool pq_signer_begin(const uint8_t *seeds)
         return EMBED_FALSE;
     }
     const embed_bool cells_held = pq_signer_cells_take();
-    PqSignerSecrets secrets = {0};
-    const embed_bool secrets_held = pq_signer_secrets_take(&secrets);
-    if (!cells_held || !secrets_held)
+    uint8_t *const work = pq_signer_work_take();
+    if (!cells_held || work == NULL)
     {
-        pq_signer_secrets_give(&secrets);
+        pq_signer_work_give(work);
         return EMBED_FALSE;
     }
-    const uint8_t *const sk_seed = seeds + PROTOCORE_MLDSA_SEED_BYTES;
-    const uint8_t *const sk_prf = sk_seed + PQ_SIGNER_SLHDSA_N;
-    const uint8_t *const pk_seed = sk_prf + PQ_SIGNER_SLHDSA_N;
-    const embed_bool mldsa_made =
-        MlDsa.keygen_internal(secrets.work, PQ_SIGNER_MLDSA_SET, seeds, s_keys.mldsa_pk, s_keys.mldsa_sk);
-    const embed_bool slhdsa_made = SlhDsa.keygen_internal(secrets.work, PQ_SIGNER_SLHDSA_SET, sk_seed, sk_prf, pk_seed,
-                                                          s_keys.slhdsa_pk, s_keys.slhdsa_sk);
-    pq_signer_secrets_give(&secrets);
+    const embed_bool mldsa_made = ml_dsa.expand(work, PQ_SIGNER_MLDSA_SET, seeds, s_keys.mldsa_pk, s_keys.mldsa_sk);
+    s_slhdsa_seeds = seeds + IDEMIP_ML_DSA_SEED_LEN;
+    const embed_bool slhdsa_made =
+        slh_dsa.generate(work, PQ_SIGNER_SLHDSA_SET, pq_signer_seed_octets, s_keys.slhdsa_pk, s_keys.slhdsa_sk);
+    s_slhdsa_seeds = NULL;
+    pq_signer_work_give(work);
     if (!mldsa_made || !slhdsa_made)
     {
         return EMBED_FALSE;

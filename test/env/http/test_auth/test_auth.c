@@ -1,13 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
+#include "src/sha256.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -342,10 +342,12 @@ static const char *kDPass = "s3cret";
 
 static void sha256_hex_str(const char *s, char out[65])
 {
-    uint8_t d[PROTOCORE_SHA256_DIGEST_LEN];
-    Sha256.hash(tw, (const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), d);
+    uint8_t d[IDEMIP_SHA256_LEN];
+    sha256.begin(tw);
+    sha256.take(tw, (const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = d, .at = sha256.finish(tw), .size = (size_t)IDEMIP_SHA256_LEN);
     static const char *hx = "0123456789abcdef";
-    for (int i = 0; i < PROTOCORE_SHA256_DIGEST_LEN; i++)
+    for (int i = 0; i < IDEMIP_SHA256_LEN; i++)
     {
         out[i * 2] = hx[d[i] >> 4];
         out[i * 2 + 1] = hx[d[i] & 0x0f];

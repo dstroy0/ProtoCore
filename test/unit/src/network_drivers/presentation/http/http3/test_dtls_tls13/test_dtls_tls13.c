@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TLS 1.3 messages the DTLS 1.3 handshake adds to the shared message codec
@@ -10,10 +10,10 @@
 // a complete Ed25519 SubjectPublicKeyInfo, which is the RFC 7250 RawPublicKey credential this module
 // emits. test_rfc8446_hello_retry_request_random and test_rfc8410_ed25519_spki are those two.
 
-#include "crypto/asymmetric/ed25519/ed25519.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
 #include "network_drivers/tls/tls13_rpk/tls13_rpk.h"
+#include "src/crypto/asymmetric/ed25519.h"
 
 #include <unity.h>
 

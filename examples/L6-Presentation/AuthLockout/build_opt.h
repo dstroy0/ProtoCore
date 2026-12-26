@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_AUTH=1
 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1
+-flto=auto
+-ffat-lto-objects

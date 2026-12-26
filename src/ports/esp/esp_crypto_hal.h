@@ -5,11 +5,9 @@
  * @file esp_crypto_hal.h
  * @brief Single owner of the ESP32 RSA/MPI accelerator, by DIRECT register access - a self-contained HAL.
  *
- * A hardware-abstraction layer, deliberately outside `crypto/` (very distinct, register-level code). It drives two
- * operations of the RSA accelerator. The big-field crypto (the GF(2^255-19) layer in @ref fe25519.h for X25519 /
- * Ed25519, the NIST P-256 field/scalar layer in @ref ecdsa.c, and the RSA ladder) takes the single-shot modular
- * multiply `Z = X*Y mod M`. The group-14 bignum backend takes the constant-time modular exponentiation
- * `Z = X^Y mod M`.
+ * A hardware-abstraction layer. It drives one operation of the RSA accelerator, the product of two numbers in the
+ * form of Montgomery. The table of engines in esp_crypto_engines.c gives that product to idemIP, which has RSA,
+ * group 14 and P-256.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * SELF-CONTAINED - our own register map, no vendor headers or symbols
@@ -25,15 +23,13 @@
  *
  * Register generations: S3/S2 = "hw_ver1", ESP32-P4 and newer = "hw_ver3". The RSA block's own register
  * offsets are identical across both; only the peripheral base and the clock/reset/power control registers
- * differ. The classic ESP32 has an older block that this HAL does not drive. Thus esp_answers.h leaves
- * PROTOCORE_RSA_MODMUL_HW undefined there, and callers use their software paths.
+ * differ. The classic ESP32 has an older block with a Montgomery multiply, whose length is a multiple of 512 bits.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * EXCLUSIVITY
  * ═══════════════════════════════════════════════════════════════════════════
- * The accelerator is shared state. This HAL owns a single PC recursive mutex (see esp_crypto_hal.c) taken
- * by @ref protocore_rsa_hw_acquire and dropped by @ref protocore_rsa_hw_release; a scalar-mult holds it across its
- * whole run of multiplies.
+ * The accelerator is shared state. The function protocore_rsa_hw_acquire takes the lock that the
+ * crypto library of the vendor takes for the RSA block. A run of products keeps it to its end.
  */
 
 #ifndef PROTOCORE_ESP_CRYPTO_HAL_H
@@ -41,18 +37,19 @@
 
 #include "protocore_config.h" // the entry point: embed_bool and the widths this HAL is written in
 
-#ifdef ARDUINO
+#include "src/crypto/asymmetric/modn_engine.h" // IDEMIP_MODN_ENGINE
+
+#if IDEMIP_MODN_ENGINE
+
 #include "sdkconfig.h" // CONFIG_IDF_TARGET_* : which die we build for (the build target, not a register header)
+
+// The classic ESP32 has the older block, whose one operation is a Montgomery multiply.
+#if defined(CONFIG_IDF_TARGET_ESP32)
+#define PROTOCORE_RSA_CLASSIC 1
 #endif
 
-// src/ports/esp/esp_answers.h states PROTOCORE_RSA_HW for each die whose block this HAL drives, and
-// PROTOCORE_RSA_CLASSIC for the classic ESP32.
-#ifdef PROTOCORE_RSA_HW
-
-// Raw memory-mapped register access - the only primitive; no vendor REG_* macro. A read and a write
-// and not one lvalue, because a host build models the bus that carries them and a narrow or
-// byte-swapped access cannot be a dereference. The guard lets a host build, which has no peripheral
-// window, keep the modeled accessors from the host arm.
+// Raw memory-mapped register access - the only primitive; no vendor REG_* macro. The AES and SHA HALs have the same
+// pair.
 #ifndef PROTOCORE_HW_RD
 #define PROTOCORE_HW_RD(a) (*(volatile const uint32_t *)(uintptr_t)(a))
 #endif
@@ -196,7 +193,7 @@ static inline uint32_t protocore_dport_read(uint32_t address)
 #define PROTOCORE_RSA_PD_DOWN_BIT (1u << 0) // DPORT_RSA_PD reads 1 when powered down
 #define PROTOCORE_RSA_POWER_FIRST 1         // the vendor powers the memory up before the reset pulse
 #else
-#error "esp_crypto_hal: PROTOCORE_RSA_HW is on but no RSA register map for this die - add its bases/bits"
+#error "esp_crypto_hal: IDEMIP_MODN_ENGINE is on but no RSA register map for this die - add its bases/bits"
 #endif
 
 // ── RSA block register offsets ──────────────────────────────────────────────────────────────────────────
@@ -219,13 +216,10 @@ static inline uint32_t protocore_dport_read(uint32_t address)
 #define PROTOCORE_RSA_CLEAN                                                                                            \
     (PROTOCORE_RSA_BASE + 0x808u) // memory-init: reads non-zero while initializing, 0 when ready
 #define PROTOCORE_RSA_CLEAN_READY(value_) ((value_) == 0u)
-#define PROTOCORE_RSA_MODEXP_START (PROTOCORE_RSA_BASE + 0x80Cu) // write 1 to start the modular exponentiation
-#define PROTOCORE_RSA_START (PROTOCORE_RSA_BASE + 0x810u)        // write 1 to start the modular multiply
-#define PROTOCORE_RSA_DONE (PROTOCORE_RSA_BASE + 0x818u)         // reads 1 once the op is complete (interrupt/idle bit)
-#define PROTOCORE_RSA_INTCLR (PROTOCORE_RSA_BASE + 0x81Cu)       // write 1 to clear the completion flag
-#define PROTOCORE_RSA_CONSTANT_TIME (PROTOCORE_RSA_BASE + 0x820u) // 1: no acceleration; thus the time is constant
-#define PROTOCORE_RSA_SEARCH_OPEN (PROTOCORE_RSA_BASE + 0x824u)   // 0: no skip of the exponent's top zero bits
-#define PROTOCORE_RSA_INTENA (PROTOCORE_RSA_BASE + 0x82Cu)        // completion-interrupt enable (we poll: keep 0)
+#define PROTOCORE_RSA_START (PROTOCORE_RSA_BASE + 0x810u)  // write 1 to start the modular multiply
+#define PROTOCORE_RSA_DONE (PROTOCORE_RSA_BASE + 0x818u)   // reads 1 once the op is complete (interrupt/idle bit)
+#define PROTOCORE_RSA_INTCLR (PROTOCORE_RSA_BASE + 0x81Cu) // write 1 to clear the completion flag
+#define PROTOCORE_RSA_INTENA (PROTOCORE_RSA_BASE + 0x82Cu) // completion-interrupt enable (we poll: keep 0)
 #endif
 
 /** @brief Iterations a hardware status poll takes before it gives up and the modmul zeroes its result. */
@@ -234,84 +228,126 @@ static inline uint32_t protocore_dport_read(uint32_t address)
 #endif
 
 /**
- * @brief Iterations a status poll takes before it gives up and the modexp zeroes its result.
- * @note One constant-time 2048-bit modexp holds the block for some hundreds of milliseconds. The bound sits above
- *       that, and below the task watchdog.
- */
-#ifndef PROTOCORE_RSA_MODEXP_SPIN_MAX
-#define PROTOCORE_RSA_MODEXP_SPIN_MAX 50000000u
-#endif
-
-/**
- * @brief Acquire the RSA accelerator for a run of modular multiplies (PC lock + direct-register bring-up).
- * @note  Bracket every batch of @ref protocore_rsa_modmul with acquire/release. Implemented in esp_crypto_hal.c
- *        (the exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
+ * @brief Acquire the RSA accelerator for a run of modular multiplies (the lock and the start of the block).
+ * @note  Do not take it two times in one task: the lock is not recursive.
  */
 EMBED_BEGIN_DECLS
 void protocore_rsa_hw_acquire(void);
 
-/** @brief Release the RSA accelerator (drop the PC lock). */
+/** @brief Release the RSA accelerator (give the lock back). */
 void protocore_rsa_hw_release(void);
 EMBED_END_DECLS
 
-#ifdef PROTOCORE_RSA_CLASSIC
-/**
- * @brief `z = x*y*R^-1 mod m`, R = 2^(32 * @p words), on the Montgomery multiply of the classic block. Requires
- *        @ref protocore_rsa_hw_acquire first.
- * @param z      result, @p words little-endian limbs (safe to alias @p x or @p y). It is below 2m, and the caller
- *               reduces it.
- * @param x,y    operands, canonical (< m).
- * @param m      the modulus (canonical @p words limbs, odd).
- * @param mprime Montgomery m' = -m^-1 mod 2^32.
- * @param words  limbs per operand, a multiple of 16.
- * @note The sequence is the vendor's esp_mont_hw_op: m, m' and the length, then x into X and y into Z, then the
- *       multiply. Every read of the block goes through the DPORT-safe read.
- * @warning A poll that passes PROTOCORE_RSA_SPIN_MAX zeroes z. A zero result fails every downstream check.
- */
-static inline void protocore_rsa_montmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
-                                         uint32_t mprime, unsigned words)
+// Wait for the end of the operation, and clear its flag. EMBED_FALSE says that the poll passed its bound.
+static inline embed_bool protocore_rsa_wait(void)
 {
-    PROTOCORE_HW_WR(PROTOCORE_RSA_MULT_MODE, words / 16u - 1u);
-    PROTOCORE_HW_WR(PROTOCORE_RSA_MPRIME, mprime);
-    for (unsigned i = 0; i < words; i++)
-    {
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_M + 4u * i, m[i]);
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_X + 4u * i, x[i]);
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, y[i]);
-    }
-    PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u);
-    PROTOCORE_HW_WR(PROTOCORE_RSA_START, 1u);
     uint32_t spins = 0u;
     while (PROTOCORE_RSA_RD(PROTOCORE_RSA_DONE) == 0u)
     {
         spins++;
         if (spins >= PROTOCORE_RSA_SPIN_MAX)
         {
-            for (unsigned i = 0; i < words; i++)
-            {
-                z[i] = 0u;
-            }
-            return;
+            return EMBED_FALSE;
         }
     }
     PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u);
+    return EMBED_TRUE;
+}
+
+#ifdef PROTOCORE_RSA_CLASSIC
+/**
+ * @brief `z = x*y*R^-1 mod m`, R = 2^(32 * @p words), on the Montgomery multiply of the classic block. Requires
+ *        @ref protocore_rsa_hw_acquire first.
+ * @param z      result, @p words little-endian limbs (safe to alias @p x or @p y). It is below 2m with the word that
+ *               returns above it, and the caller reduces it.
+ * @param x,y    operands, canonical (< m).
+ * @param m      the modulus (@p words limbs, odd).
+ * @param mprime Montgomery m' = -m^-1 mod 2^32.
+ * @param words  limbs per operand, 128 at most.
+ * @return the word above z.
+ * @note The block takes a multiple of 16 limbs, thus its own R is larger for a shorter modulus. The operand x goes in
+ *       with zero limbs below it, one for each limb that the block has more. Their weight takes the larger R away.
+ * @note The sequence is the vendor's esp_mont_hw_op: m, m' and the length, then x into X and y into Z, then the
+ *       multiply. Every read of the block goes through the DPORT-safe read.
+ * @warning A poll that passes PROTOCORE_RSA_SPIN_MAX zeroes z. A zero result fails every downstream check.
+ */
+static inline uint32_t protocore_rsa_montmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
+                                             uint32_t mprime, unsigned words)
+{
+    const unsigned block_words = (words + 15u) / 16u * 16u;
+    const unsigned more = block_words - words;
+    PROTOCORE_HW_WR(PROTOCORE_RSA_MULT_MODE, block_words / 16u - 1u);
+    PROTOCORE_HW_WR(PROTOCORE_RSA_MPRIME, mprime);
+    for (unsigned i = 0; i < block_words; i++)
+    {
+        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_M + 4u * i, i < words ? m[i] : 0u);
+        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_X + 4u * i, i < more ? 0u : x[i - more]);
+        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, i < words ? y[i] : 0u);
+    }
+    PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u);
+    PROTOCORE_HW_WR(PROTOCORE_RSA_START, 1u);
+    const embed_bool good = protocore_rsa_wait();
     for (unsigned i = 0; i < words; i++)
     {
-        z[i] = PROTOCORE_RSA_RD(PROTOCORE_RSA_MEM_Z + 4u * i);
+        z[i] = good ? PROTOCORE_RSA_RD(PROTOCORE_RSA_MEM_Z + 4u * i) : 0u;
     }
+    return good && more != 0u ? PROTOCORE_RSA_RD(PROTOCORE_RSA_MEM_Z + 4u * words) : 0u;
 }
 #else
 /**
- * @brief `z = x*y mod m` (@p words limbs) on the RSA accelerator. Requires @ref protocore_rsa_hw_acquire first.
- * @param z      result, @p words little-endian limbs (safe to alias @p x or @p y).
- * @param x,y    operands, canonical (< m).
- * @param m      the modulus (canonical @p words limbs).
- * @param mprime Montgomery m' = -m^-1 mod 2^32.
- * @param rinv   R^2 mod m; preloaded into the result block so MODMULT returns the plain residue x*y mod m
- *               and not a Montgomery form. Output is canonical (< m).
+ * @brief Put R mod m, R = 2^(32 * @p words), in the result block, for @p m with @p bits bits.
+ * @note 2^bits - m is the residue of 2^bits, because m has its top bit. Each turn then doubles it modulo m, in the
+ *       block itself. A mask selects the subtract. Thus the time depends on the size of m alone, and not on its value.
  */
-static inline void protocore_rsa_modmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
-                                        uint32_t mprime, const uint32_t *rinv, unsigned words)
+static inline void protocore_rsa_put_one(const uint32_t *m, unsigned words, unsigned bits)
+{
+    const unsigned spare = 32u * words - bits;
+    uint32_t borrow = 0u;
+    for (unsigned i = 0; i < words; i++)
+    {
+        const uint64_t v = (uint64_t)0u - m[i] - borrow;
+        borrow = (uint32_t)(v >> 32) & 1u; // the bit that the word borrows from the next one
+        // Explicit cast keeps the low word. The top word loses the bits above those of m.
+        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, i + 1u == words ? ((uint32_t)v << spare) >> spare : (uint32_t)v);
+    }
+    for (unsigned turn = 0; turn < spare; turn++)
+    {
+        uint32_t carry = 0u;
+        borrow = 0u;
+        for (unsigned i = 0; i < words; i++)
+        {
+            const uint32_t word = PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i);
+            const uint32_t twice = (word << 1) | carry;
+            carry = word >> 31;
+            borrow = (uint32_t)(((uint64_t)twice - m[i] - borrow) >> 32) & 1u; // the borrow of this word
+            PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, twice);
+        }
+        const uint32_t take = borrow - 1u; // all ones where the double is not less than m
+        borrow = 0u;
+        for (unsigned i = 0; i < words; i++)
+        {
+            const uint64_t v = (uint64_t)PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i) - (m[i] & take) - borrow;
+            borrow = (uint32_t)(v >> 32) & 1u; // the borrow of this word
+            PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, (uint32_t)v);
+        }
+    }
+}
+
+/**
+ * @brief `z = x*y*R^-1 mod m`, R = 2^(32 * @p words), on the modular multiply of the newer block. Requires
+ *        @ref protocore_rsa_hw_acquire first.
+ * @param z      result, @p words little-endian limbs, canonical (< m) (safe to alias @p x or @p y).
+ * @param x,y    operands, canonical (< m).
+ * @param m      the modulus (@p words limbs, odd).
+ * @param mprime Montgomery m' = -m^-1 mod 2^32.
+ * @param words  limbs per operand.
+ * @param bits   the bits of m, in the last limb.
+ * @note The block does two Montgomery products: x with its result block, and that with y. R^2 mod m in the result
+ *       block gives the plain residue. R mod m there leaves x as it is, and z has the form of Montgomery.
+ * @warning A poll that passes PROTOCORE_RSA_SPIN_MAX zeroes z. A zero result fails every downstream check.
+ */
+static inline void protocore_rsa_montmul(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
+                                         uint32_t mprime, unsigned words, unsigned bits)
 {
     PROTOCORE_HW_WR(PROTOCORE_RSA_MODE, words - 1u); // mode = words - 1
     PROTOCORE_HW_WR(PROTOCORE_RSA_MPRIME, mprime);
@@ -320,80 +356,17 @@ static inline void protocore_rsa_modmul(uint32_t *z, const uint32_t *x, const ui
         PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_M + 4u * i, m[i]);
         PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_X + 4u * i, x[i]);
         PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Y + 4u * i, y[i]);
-        // R^2 mod m in the result block -> plain (non-Montgomery) output
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, rinv[i]);
     }
+    protocore_rsa_put_one(m, words, bits);
     PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u); // clear any stale done flag before starting
     PROTOCORE_HW_WR(PROTOCORE_RSA_START, 1u);
-    uint32_t spins = 0u;
-    while (PROTOCORE_HW_RD(PROTOCORE_RSA_DONE) == 0u) // wait until the done bit reads 1, bounded
-    {
-        spins++;
-        if (spins >= PROTOCORE_RSA_SPIN_MAX)
-        {
-            for (unsigned i = 0; i < words; i++)
-            {
-                z[i] = 0u; // a zero result fails every downstream check
-            }
-            return;
-        }
-    }
-    PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u);
+    const embed_bool good = protocore_rsa_wait();
     for (unsigned i = 0; i < words; i++)
     {
-        z[i] = PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i);
-    }
-}
-
-/**
- * @brief `z = x^y mod m` (@p words limbs) on the RSA accelerator, in constant time. Requires
- *        @ref protocore_rsa_hw_acquire first.
- * @param z      result, @p words little-endian limbs.
- * @param x      the base, canonical (< m).
- * @param y      the exponent, @p words limbs.
- * @param m      the modulus (canonical @p words limbs, odd).
- * @param mprime Montgomery m' = -m^-1 mod 2^32.
- * @param rinv   R^2 mod m, R = 2^(32 * words). It goes into the result block before the start.
- * @note The block runs with its constant-time option on and its search option off. Thus the time does not depend on
- *       the exponent's bits or its length. The exponent is a secret where this runs a DH share.
- * @warning A poll that passes PROTOCORE_RSA_MODEXP_SPIN_MAX zeroes z. A zero result fails every downstream check.
- */
-static inline void protocore_rsa_modexp(uint32_t *z, const uint32_t *x, const uint32_t *y, const uint32_t *m,
-                                        uint32_t mprime, const uint32_t *rinv, unsigned words)
-{
-    PROTOCORE_HW_WR(PROTOCORE_RSA_MODE, words - 1u);
-    PROTOCORE_HW_WR(PROTOCORE_RSA_MPRIME, mprime);
-    for (unsigned i = 0; i < words; i++)
-    {
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_M + 4u * i, m[i]);
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_X + 4u * i, x[i]);
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Y + 4u * i, y[i]);
-        PROTOCORE_HW_WR(PROTOCORE_RSA_MEM_Z + 4u * i, rinv[i]);
-    }
-    PROTOCORE_HW_WR(PROTOCORE_RSA_CONSTANT_TIME, 1u);
-    PROTOCORE_HW_WR(PROTOCORE_RSA_SEARCH_OPEN, 0u);
-    PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u);
-    PROTOCORE_HW_WR(PROTOCORE_RSA_MODEXP_START, 1u);
-    uint32_t spins = 0u;
-    while (PROTOCORE_HW_RD(PROTOCORE_RSA_DONE) == 0u)
-    {
-        spins++;
-        if (spins >= PROTOCORE_RSA_MODEXP_SPIN_MAX)
-        {
-            for (unsigned i = 0; i < words; i++)
-            {
-                z[i] = 0u;
-            }
-            return;
-        }
-    }
-    PROTOCORE_HW_WR(PROTOCORE_RSA_INTCLR, 1u);
-    for (unsigned i = 0; i < words; i++)
-    {
-        z[i] = PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i);
+        z[i] = good ? PROTOCORE_HW_RD(PROTOCORE_RSA_MEM_Z + 4u * i) : 0u;
     }
 }
 #endif // PROTOCORE_RSA_CLASSIC
 
-#endif // PROTOCORE_RSA_HW
+#endif // IDEMIP_MODN_ENGINE
 #endif // PROTOCORE_ESP_CRYPTO_HAL_H

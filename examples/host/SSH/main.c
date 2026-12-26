@@ -46,8 +46,8 @@
 
 #include "cellularum_laboro/cellularum_laboro.h" // The text compares and lengths: cellul.eq and cellul.len.
 #include "config/mmgr_config.h"                  // MMGR_CARCER_MAX: the read bound of a text with no length of its own.
-#include "crypto/hash/sha256/sha256.h"           // The digest of a public key blob: Sha256.hash.
 #include "crypto/rng/rng.h"                      // The host key seeds: Rng.fill.
+#include "src/sha256.h"                          // The digest of a public key blob: sha256.
 
 #include "memoria_operor/memoria_operor.h" // The wipe of a seed and the compare of a pin: memor.
 #include "ports/host/host_os.h"            // The console of the program.
@@ -78,7 +78,8 @@
 
 static uint8_t ssh_host_pins[SSH_HOST_PINS][SSH_HOST_PIN_BYTES]; // The pins, in ascending order.
 static size_t ssh_host_pin_count;                                // The count of pins in ssh_host_pins.
-static uint8_t ssh_host_sha_work[PROTOCORE_SHA256_BORROW];       // The region of the digest of a key blob.
+EMBED_ALIGN(IDEMIP_ALIGN)
+static uint8_t ssh_host_sha_work[IDEMIP_SHA256_STREAM_BYTES]; // The region of the digest of a key blob.
 static uint8_t ssh_host_borrow[16]; // The borrow that an entry of Hex takes. The entry does not read it.
 
 // The DER of the RSA host key, and one octet more. A file that fills the buffer is too long.
@@ -156,13 +157,14 @@ static embed_bool ssh_host_read_pins(const char *text)
 // is a binary search.
 static embed_bool ssh_host_publickey(const char *user, const uint8_t *blob, size_t blob_len)
 {
-    uint8_t digest[SSH_HOST_PIN_BYTES];
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = user, .cap = MMGR_CARCER_MAX, .other = "admin",
-                    .ci = EMBED_FALSE) ||
-        !Sha256.hash(ssh_host_sha_work, blob, blob_len, digest))
+                    .ci = EMBED_FALSE))
     {
         return EMBED_FALSE;
     }
+    sha256.begin(ssh_host_sha_work);
+    sha256.take(ssh_host_sha_work, blob, blob_len);
+    const uint8_t *const digest = sha256.finish(ssh_host_sha_work);
     size_t low = 0u;
     size_t high = ssh_host_pin_count;
     while (low < high)

@@ -37,7 +37,7 @@ codeql database analyze cpp-db \
 ```
 
 The native environments compile the host portable code: the parser, codec and software crypto paths.
-The wrapper code for the ESP32 only (NVS, the mbedTLS glue, the WiFi link, mDNS) is a thin SDK adapter. The
+The wrapper code for the ESP32 only (NVS, the crypto accelerators, the WiFi link) is a thin SDK adapter. The
 trace does not cover it. A local run gives the same result as the hosted GitHub CodeQL run, byte
 for byte. It has the same engine, the same suite and the same traced build.
 

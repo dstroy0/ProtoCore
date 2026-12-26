@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -187,73 +187,16 @@
  * clients, and the TLS origin fetch of the edge cache (persistent sessions). That is the client code of the TLS of
  * ProtoCore in protocore_tls: the CA/pin trust config, the BIO typedefs, and the session API. This flag gates it.
  */
-// Derived: each flag below is an expression of the features that use it.
-#ifndef PROTOCORE_ENABLE_AES128GCM
-#define PROTOCORE_ENABLE_AES128GCM                                                                                     \
-    (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_SMB || PROTOCORE_ENABLE_TLS)
-#endif
-#ifndef PROTOCORE_ENABLE_AESCCM
-#define PROTOCORE_ENABLE_AESCCM PROTOCORE_ENABLE_SMB
-#endif
-#ifndef PROTOCORE_ENABLE_HKDF
-#define PROTOCORE_ENABLE_HKDF (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
-#endif
 // The HPACK/QPACK integer and Huffman string primitives (RFC 7541 sec 5), read by the HTTP/2 header
 // table and the HTTP/3 QPACK encoder.
 #ifndef PROTOCORE_ENABLE_HPACK_PRIM
 #define PROTOCORE_ENABLE_HPACK_PRIM (PROTOCORE_ENABLE_HTTP2 || PROTOCORE_ENABLE_HTTP3)
 #endif
-#ifndef PROTOCORE_ENABLE_SHA384
-#define PROTOCORE_ENABLE_SHA384                                                                                        \
-    (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS || PROTOCORE_ENABLE_PQC_PREHASH)
-#endif
-#ifndef PROTOCORE_ENABLE_HMAC_SHA384
-#define PROTOCORE_ENABLE_HMAC_SHA384 (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
-#endif
-#ifndef PROTOCORE_ENABLE_HKDF_SHA384
-#define PROTOCORE_ENABLE_HKDF_SHA384 (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
-#endif
 /**
- * @brief The post-quantum signature modules (default: each follows ::PROTOCORE_ENABLE_PQC_SIG).
- *
- * LMS and HSS (RFC 8554, RFC 9858) and XMSS and XMSS^MT (RFC 8391) verify only. SP 800-208 sec 8.1 puts the signer of
- * a stateful scheme in a hardware cryptographic module. ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) generate keys, sign
- * and verify. A build can take one of them and leave the others out.
+ * @brief The XMSS and XMSS^MT verifier of RFC 8391 (default: it follows ::PROTOCORE_ENABLE_PQC_SIG).
  */
-#ifndef PROTOCORE_ENABLE_LMS
-#define PROTOCORE_ENABLE_LMS PROTOCORE_ENABLE_PQC_SIG
-#endif
 #ifndef PROTOCORE_ENABLE_XMSS
 #define PROTOCORE_ENABLE_XMSS PROTOCORE_ENABLE_PQC_SIG
-#endif
-#ifndef PROTOCORE_ENABLE_MLDSA
-#define PROTOCORE_ENABLE_MLDSA PROTOCORE_ENABLE_PQC_SIG
-#endif
-#ifndef PROTOCORE_ENABLE_SLHDSA
-#define PROTOCORE_ENABLE_SLHDSA PROTOCORE_ENABLE_PQC_SIG
-#endif
-// The pre-hash of HashML-DSA and HashSLH-DSA. It reaches SHA-224 to SHA-512, SHA-512/t and SHA-3, and thus SHA-384.
-#ifndef PROTOCORE_ENABLE_PQC_PREHASH
-#define PROTOCORE_ENABLE_PQC_PREHASH (PROTOCORE_ENABLE_MLDSA || PROTOCORE_ENABLE_SLHDSA)
-#endif
-// The approved generator of SP 800-90A. ML-DSA and SLH-DSA draw their key seeds and their signature randomness from it.
-#ifndef PROTOCORE_ENABLE_HMAC_DRBG
-#define PROTOCORE_ENABLE_HMAC_DRBG (PROTOCORE_ENABLE_MLDSA || PROTOCORE_ENABLE_SLHDSA)
-#endif
-// The entropy source of SP 800-90B. It seeds and reseeds the approved generator (SP 800-90C sec 5).
-#ifndef PROTOCORE_ENABLE_ENTROPY_SOURCE
-#define PROTOCORE_ENABLE_ENTROPY_SOURCE PROTOCORE_ENABLE_HMAC_DRBG
-#endif
-#ifndef PROTOCORE_ENABLE_SHA3
-#define PROTOCORE_ENABLE_SHA3                                                                                          \
-    (PROTOCORE_ENABLE_PQC_KEX || PROTOCORE_ENABLE_LMS || PROTOCORE_ENABLE_XMSS || PROTOCORE_ENABLE_MLDSA ||            \
-     PROTOCORE_ENABLE_SLHDSA)
-#endif
-#ifndef PROTOCORE_ENABLE_MLKEM
-#define PROTOCORE_ENABLE_MLKEM PROTOCORE_ENABLE_PQC_KEX
-#endif
-#ifndef PROTOCORE_ENABLE_SNTRUP761
-#define PROTOCORE_ENABLE_SNTRUP761 PROTOCORE_ENABLE_SSH_SNTRUP761
 #endif
 
 // The file-transfer servers and the file service all get to storage through the filesystem accessor. That accessor is

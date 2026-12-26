@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_MODBUS=1
+-flto=auto
+-ffat-lto-objects

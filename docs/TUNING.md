@@ -200,6 +200,8 @@ axes. [`board_profile.h`](../src/ports/board_profiles/board_profile.h) selects t
       `_RSA` / `_ECC` / `_ECDSA` / `_HMAC` / `_DS`. These are really different across the dies. For
       example, C2/C61 have no AES peripheral for general use and no RSA/MPI, C6 has no ECDSA, and H4 has no
       RSA/DS.
+    - `engine_profile.h` states the engines that idemIP uses on each die: `IDEMIP_SHA_ENGINE`, `IDEMIP_AES_ENGINE` and
+      `IDEMIP_MODN_ENGINE`. Set one to 0 to run that part in software.
     - Thus put a hardware path behind the specific flag, and never behind "it is an ESP32". The values
       follow the `soc_caps.h` of ESP-IDF for each target.
 - **PSRAM size**: `esp/2mbpsram.h` / `4mbpsram.h` / `8mbpsram.h` / `16mbpsram.h` / `32mbpsram.h`. A given

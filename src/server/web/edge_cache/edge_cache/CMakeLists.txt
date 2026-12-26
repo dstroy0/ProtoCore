@@ -5,7 +5,7 @@ protocore_add_module(server/web/edge_cache/edge_cache
   GATE PROTOCORE_ENABLE_EDGE_CACHE
   SOURCES edge_cache.c
   PRIVATE_DEPS
-    crypto/hash/sha256
+    idemip
     server/core/worker
     mmgr
     network_drivers/presentation/http/httpcache

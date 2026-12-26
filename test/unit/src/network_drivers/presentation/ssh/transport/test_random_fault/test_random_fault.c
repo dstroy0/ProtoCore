@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The SSH transport with a random source that fails. This suite does not compile crypto/rng/rng.c. It defines the
-// random source itself, and a case can make the source give only zeros. A P-256 private key is in 1 to n - 1 (FIPS
-// 186-4 sec B.4), thus zero is not one. An exchange with ecdh-sha2-nistp256 must then fail closed, and it must not go
-// on with a bad key.
+// random source itself, and a case can make the source give only one bits. FIPS 186-5 sec A.2.2 tests such a number and
+// refuses it, because it is not below n - 1. An exchange with ecdh-sha2-nistp256 must then fail closed. A source that
+// reports a failure must end each exchange that needs its octets.
 
 #include "crypto/rng/rng.h"
 #include "memoria_operor/memoria_operor.h"
@@ -16,10 +16,12 @@
 
 #define SLOT 0u
 
-// The random source of this suite. It gives a count, or only zeros while s_fault is true.
+// The random source of this suite. It gives one value, or only one bits while s_fault is true. While s_broken is true
+// it reports a failure.
 RngVars RngV;
 static uint8_t s_rng_work[PROTOCORE_RNG_BORROW];
 static embed_bool s_fault;
+static embed_bool s_broken;
 static uint32_t s_draws;
 
 uint8_t *protocore_rng_span(void)
@@ -31,9 +33,17 @@ void protocore_rng_fill(uint8_t *work)
 {
     (void)work;
     s_draws++;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = RngV.fill_args.out, .val = s_fault ? 0 : 0x42,
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = RngV.fill_args.out, .val = s_fault ? 0xFF : 0x42,
                .bytes = RngV.fill_args.len);
-    RngV.ok = EMBED_TRUE;
+    RngV.ok = (embed_bool)!s_broken;
+}
+
+embed_bool protocore_rng_octets(uint8_t *out, size_t len)
+{
+    RngV.fill_args.out = out;
+    RngV.fill_args.len = len;
+    protocore_rng_fill(s_rng_work);
+    return RngV.ok;
 }
 
 void protocore_rng_reseed(uint8_t *work)
@@ -48,6 +58,7 @@ void setUp(void)
 {
     static const uint8_t seed[32] = {0x9Du, 0x61u};
     s_fault = EMBED_FALSE;
+    s_broken = EMBED_FALSE;
     ssh_transport_init(SLOT);
     ssh_pkt_init(SLOT);
     ssh_pkt_slot_storage(&ssh_pkt[SLOT]);
@@ -102,7 +113,26 @@ void test_a_source_of_zeros_gives_no_p256_key(void)
     SshTransportV.slot = SLOT;
     SshTransport.kex_generate(protocore_ssh_transport_span());
     TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
-    TEST_ASSERT_EQUAL_UINT32(8u, s_draws);
+    TEST_ASSERT_EQUAL_UINT32(1u, s_draws);
+}
+
+// A source that reports a failure gives no key to any of the classical methods (RFC 4253 sec 8, RFC 5656 sec 4, RFC
+// 8731).
+void test_a_broken_source_gives_no_key(void)
+{
+    static const SshKexAlg METHODS[] = {SSH_KEX_CURVE25519, SSH_KEX_ECDH_NISTP256, SSH_KEX_DH_GROUP14};
+    for (size_t at = 0u; at < sizeof(METHODS) / sizeof(METHODS[0]); at++)
+    {
+        ssh_sess[SLOT].kex_alg = METHODS[at];
+        s_broken = EMBED_FALSE;
+        SshTransportV.slot = SLOT;
+        SshTransport.kex_generate(protocore_ssh_transport_span());
+        TEST_ASSERT_EQUAL_INT(0, SshTransportV.i32);
+        s_broken = EMBED_TRUE;
+        SshTransportV.slot = SLOT;
+        SshTransport.kex_generate(protocore_ssh_transport_span());
+        TEST_ASSERT_EQUAL_INT(-1, SshTransportV.i32);
+    }
 }
 
 // A KEXINIT of the client can start an exchange, or it can reply to the KEXINIT of the server. Each one ends the

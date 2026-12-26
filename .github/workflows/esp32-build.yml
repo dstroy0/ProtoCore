@@ -1,7 +1,7 @@
 name: ESP32 Build
 
 # Compiles every example for the real ESP32 / Arduino target (the native suite is
-# host-only, so this is the only thing that catches ARDUINO-only breaks: mbedTLS,
+# host-only, so this is the only thing that catches ARDUINO-only breaks: the shim of the C library,
 # FreeRTOS, WiFi, idemIP). Each build's flash + RAM size report is harvested into
 # docs/footprints.json (keyed by feature, overwrite-if-exists) and the per-feature
 # table docs/FOOTPRINTS.md is regenerated from it. The example list + flags are

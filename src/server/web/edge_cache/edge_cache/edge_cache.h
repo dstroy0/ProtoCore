@@ -99,7 +99,7 @@ typedef struct
     void *evict_ctx;                          ///< opaque context passed to on_evict
     embed_bool (*in_use)(const EdgeEntry *e); ///< true while a fetch or a response reads e; nullptr = never
     // The bytes the key digest works out of. Live with the store. Thus hashing a key costs no borrow.
-    uint8_t digest_work[PROTOCORE_SHA256_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t digest_work[IDEMIP_SHA256_STREAM_BYTES];
 } EdgeCacheStore;
 
 /** @brief protocore_cache_control, as the caller already knows it. */

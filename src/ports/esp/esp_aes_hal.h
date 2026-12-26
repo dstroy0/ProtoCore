@@ -1,14 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_aes_hal.h
  * @brief Single owner of the ESP32 AES accelerator, by DIRECT register access - a self-contained HAL.
  *
- * The sibling of @ref esp_sha_hal.h, same construction and same reasons. crypto/cipher, crypto/aead
- * and crypto/mac drive ONE primitive here: encrypt one 16-byte block under the loaded key. Every mode
- * built on that block - CTR, GCM's GCTR and GHASH, CCM's CBC-MAC, CMAC's subkeys - is software on both
- * arms and stays in its own module. Thus this file is the block step and nothing else.
+ * The sibling of @ref esp_sha_hal.h, same construction and same reasons. The engine table of
+ * esp_crypto_engines.c drives one primitive here: encrypt one 16-byte block under the loaded key. Each mode on that
+ * block (CTR, GCM, CCM and CMAC) stays in idemIP.
  *
  * SELF-CONTAINED - no vendor headers or symbols
  * The die is identified in its board profile, which is where PROTOCORE_AES_BASE and the clock and reset
@@ -19,28 +18,22 @@
  *
  * EXCLUSIVITY
  * The accelerator is shared state: the key and mode registers persist between blocks. Thus a run of
- * blocks under one key is a critical section. This HAL owns a single PC recursive mutex (see
- * esp_aes_hal.c) taken by @ref protocore_aes_hw_acquire and dropped by @ref protocore_aes_hw_release;
- * a keyed operation holds it across its whole run of blocks, which is what keeps two keys from
- * interleaving into one key bank.
+ * blocks under one key is a critical section. The function protocore_aes_hw_acquire takes the
+ * lock that the crypto library of the vendor takes for the SHA and AES blocks. A run of blocks keeps it to its end.
+ * Thus two keys do not mix in one key bank.
  */
 
 #ifndef PROTOCORE_ESP_AES_HAL_H
 #define PROTOCORE_ESP_AES_HAL_H
 
 #include "protocore_config.h" // the entry point: the board profile's PROTOCORE_AES_* and the widths
+#include "src/aes_engine.h"   // IDEMIP_AES_ENGINE
 
-#if PROTOCORE_HAS_HW_AES
+#if IDEMIP_AES_ENGINE
 
 #ifndef PROTOCORE_AES_BASE
 #error                                                                                                                 \
-    "esp_aes_hal: PROTOCORE_HAS_HW_AES is on but this die states no AES register map - add its base and clock/reset bits to its board profile"
-#endif
-
-// A host build has no peripheral window. Thus the accessor comes from the host arm and this file's own
-// definition below is skipped - which is what lets the capability be compiled and run off-target.
-#if PROTOCORE_HOST
-#include "ports/host/host_hw_reg.h"
+    "esp_aes_hal: IDEMIP_AES_ENGINE is on but this die states no AES register map - add its base and clock/reset bits to its board profile"
 #endif
 
 #include "proximus_operor/proximus_operor.h" // proto_raw_u32 - the aliasing-permitted word load at any alignment
@@ -80,13 +73,12 @@ EMBED_BEGIN_DECLS
 #endif
 
 /**
- * @brief Acquire the AES accelerator for a run of blocks (PC lock + direct-register bring-up).
- * @note  Bracket every keyed operation with acquire/release. Implemented in esp_aes_hal.c (the
- *        exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
+ * @brief Acquire the AES accelerator for a run of blocks (the lock and the start of the block).
+ * @note  Do not take it two times in one task: the lock is not recursive.
  */
 void protocore_aes_hw_acquire(void);
 
-/** @brief Release the AES accelerator (drop the PC lock). */
+/** @brief Release the AES accelerator (give the lock back). */
 void protocore_aes_hw_release(void);
 
 /**
@@ -104,6 +96,13 @@ static inline void protocore_aes_hw_setkey(const uint8_t *key, unsigned key_byte
     }
     PROTOCORE_HW_WR(PROTOCORE_AES_MODE, PROTOCORE_AES_MODE_ENCRYPT + (key_bytes / 8u - 2u));
 }
+
+/**
+ * @brief Restart the chip: the AES block did not end its work.
+ *
+ * A key stream of zeros sends the plaintext. Thus no caller gets a wrong block.
+ */
+void protocore_aes_hw_stuck(void);
 
 /**
  * @brief Encrypt one block under the loaded key. Requires @ref protocore_aes_hw_setkey first.
@@ -124,11 +123,7 @@ static inline void protocore_aes_hw_block(const uint8_t *in, uint8_t *out)
         spins++;
         if (spins >= PROTOCORE_AES_SPIN_MAX)
         {
-            for (unsigned i = 0; i < PROTOCORE_AES_HW_BLOCK_LEN; i++)
-            {
-                out[i] = 0u; // a zero block fails every downstream comparison
-            }
-            return;
+            protocore_aes_hw_stuck();
         }
     }
     for (unsigned i = 0; i < 4u; i++)
@@ -140,6 +135,6 @@ static inline void protocore_aes_hw_block(const uint8_t *in, uint8_t *out)
 
 EMBED_END_DECLS
 
-#endif // PROTOCORE_HAS_HW_AES
+#endif // IDEMIP_AES_ENGINE
 
 #endif // PROTOCORE_ESP_AES_HAL_H

@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_GPIO_MAP=1
+-flto=auto
+-ffat-lto-objects

@@ -13,15 +13,19 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 
-#include "crypto/hash/md/md.h"
 #include "server/core/worker/worker.h"
 #include "shared/utf8/utf8.h" // Utf8.to_utf16le: the form of each text in a digest
 #include "spatium/spatium.h"
+#include "src/crypto/hash/md4.h" // md4: the NT hash
+#include "src/md5.h"             // md5: HMAC-MD5
 
-// The bytes of one digest over a text. The secure pool clears them at the release.
+EMBED_STATIC_ASSERT(IDEMIP_MD4_WORK_BYTES <= IDEMIP_MD5_WORK_BYTES,
+                    "the digest of an NtlmCell must have room for MD4 and for HMAC-MD5");
+
+// The working set of one digest, and the text that it reads. The secure pool clears them at the release.
 typedef struct
 {
-    uint8_t digest[PROTOCORE_MD_BORROW];
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t digest[IDEMIP_MD5_WORK_BYTES];
     uint8_t text[PROTOCORE_NTLM_TEXT_MAX];
 } NtlmCell;
 
@@ -61,12 +65,10 @@ embed_bool protocore_ntlm_nt_hash(const uint8_t *work, const char *password, uin
     const embed_bool made = ntlm_text(work, cell, &length, password, EMBED_FALSE);
     if (made)
     {
-        Md.md4_init(cell->digest);
-        MdV.update_args.data = cell->text;
-        MdV.update_args.len = length;
-        Md.update(cell->digest);
-        MdV.final_args.out = nt_hash;
-        Md.final(cell->digest);
+        md4.begin(cell->digest);
+        md4.take(cell->digest, cell->text, length);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = nt_hash, .at = md4.finish(cell->digest),
+                   .size = (size_t)IDEMIP_MD4_LEN);
     }
     protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
     return made;
@@ -86,52 +88,13 @@ embed_bool protocore_ntlm_ntowfv2(const uint8_t *work, const uint8_t *nt_hash, c
                                          ntlm_text(work, cell, &length, domain, EMBED_FALSE));
     if (made)
     {
-        MdV.hmac_args.key = nt_hash;
-        MdV.hmac_args.key_len = 16;
-        MdV.hmac_args.msg = cell->text;
-        MdV.hmac_args.msg_len = length;
-        MdV.hmac_args.out = owf;
-        Md.hmac_md5(cell->digest);
+        md5.hmac_begin(cell->digest, nt_hash, IDEMIP_MD4_LEN);
+        md5.take(cell->digest, cell->text, length);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = owf, .at = md5.hmac_finish(cell->digest),
+                   .size = (size_t)IDEMIP_MD5_LEN);
     }
     protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
     return made;
-}
-
-// HMAC-MD5 over a message of two parts. The key is the NTOWFv2 of 16 octets, which fits one MD5 block as it is. The
-// digest runs in @p digest_work, a borrow of PROTOCORE_MD_BORROW octets.
-static void protocore_hmac_md5_2(uint8_t *digest_work, const uint8_t key[16], const uint8_t *m1, size_t l1,
-                                 const uint8_t *m2, size_t l2, uint8_t out[16])
-{
-    uint8_t ipad[64];
-    uint8_t opad[64];
-    for (int i = 0; i < 64; i++)
-    {
-        uint8_t k = (i < 16) ? key[i] : 0;
-        ipad[i] = (uint8_t)(k ^ 0x36);
-        opad[i] = (uint8_t)(k ^ 0x5c);
-    }
-    uint8_t inner[16];
-    Md.md5_init(digest_work);
-    MdV.update_args.data = ipad;
-    MdV.update_args.len = 64;
-    Md.update(digest_work);
-    MdV.update_args.data = m1;
-    MdV.update_args.len = l1;
-    Md.update(digest_work);
-    MdV.update_args.data = m2;
-    MdV.update_args.len = l2;
-    Md.update(digest_work);
-    MdV.final_args.out = inner;
-    Md.final(digest_work);
-    Md.md5_init(digest_work);
-    MdV.update_args.data = opad;
-    MdV.update_args.len = 64;
-    Md.update(digest_work);
-    MdV.update_args.data = inner;
-    MdV.update_args.len = 16;
-    Md.update(digest_work);
-    MdV.final_args.out = out;
-    Md.final(digest_work);
 }
 
 size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const uint8_t *server_challenge,
@@ -167,18 +130,24 @@ size_t protocore_ntlm_v2_response(const uint8_t *work, const uint8_t *owf, const
 
     // A full pool gives no proof and no session key. Then there is no response.
     uint8_t *const digest_work =
-        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_MD_BORROW, protocore_secure_owner());
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_MD5_WORK_BYTES, protocore_secure_owner());
     if (digest_work == NULL)
     {
         return 0;
     }
-    uint8_t ntproof[16];
-    protocore_hmac_md5_2(digest_work, owf, server_challenge, 8, temp, temp_len, ntproof);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = ntproof, .bytes = 16); // out = NTProofStr || temp
+    // NTProofStr = HMAC-MD5(NTOWFv2, ServerChallenge || temp), and it goes in front of temp
+    md5.hmac_begin(digest_work, owf, IDEMIP_MD5_LEN);
+    md5.take(digest_work, server_challenge, 8u);
+    md5.take(digest_work, temp, temp_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = md5.hmac_finish(digest_work),
+               .size = (size_t)IDEMIP_MD5_LEN);
     // SessionBaseKey = HMAC-MD5(NTOWFv2, NTProofStr) (MS-NLMP sec 3.3.2)
     if (session_key)
     {
-        protocore_hmac_md5_2(digest_work, owf, ntproof, 8, ntproof + 8, 8, session_key);
+        md5.hmac_begin(digest_work, owf, IDEMIP_MD5_LEN);
+        md5.take(digest_work, out, IDEMIP_MD5_LEN);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = session_key, .at = md5.hmac_finish(digest_work),
+                   .size = (size_t)IDEMIP_MD5_LEN);
     }
     protocore_secure_guard()->buf_release(digest_work, protocore_secure_owner());
     return protocore_resp_len;
@@ -257,49 +226,20 @@ void protocore_ntlm_mic(const uint8_t *work, const uint8_t *session_key, const u
 {
     (void)work;
 
-    // HMAC-MD5(session_key, neg || chal || auth), as a stream. The key of 16 octets fits one MD5 block as it is.
-    uint8_t ipad[64];
-    uint8_t opad[64];
-    for (int i = 0; i < 64; i++)
-    {
-        uint8_t k = i < 16 ? session_key[i] : 0;
-        ipad[i] = (uint8_t)(k ^ 0x36);
-        opad[i] = (uint8_t)(k ^ 0x5c);
-    }
-    mmgr_span w = EMBED_CALL(
-        spat.from, SpatiumCfg,
-        .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_MD_BORROW, protocore_secure_owner()),
-        .cap = PROTOCORE_MD_BORROW);
-    if (!EMBED_CALL(spat.ok, SpatiumCfg, .span = w))
+    // HMAC-MD5(session_key, neg || chal || auth), as a stream
+    uint8_t *const digest_work =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_MD5_WORK_BYTES, protocore_secure_owner());
+    if (digest_work == NULL)
     {
         return;
     }
-    uint8_t inner[16];
-    Md.md5_init(w.buf);
-    MdV.update_args.data = ipad;
-    MdV.update_args.len = 64;
-    Md.update(w.buf);
-    MdV.update_args.data = neg;
-    MdV.update_args.len = neg_len;
-    Md.update(w.buf);
-    MdV.update_args.data = chal;
-    MdV.update_args.len = chal_len;
-    Md.update(w.buf);
-    MdV.update_args.data = auth;
-    MdV.update_args.len = auth_len;
-    Md.update(w.buf);
-    MdV.final_args.out = inner;
-    Md.final(w.buf);
-    Md.md5_init(w.buf);
-    MdV.update_args.data = opad;
-    MdV.update_args.len = 64;
-    Md.update(w.buf);
-    MdV.update_args.data = inner;
-    MdV.update_args.len = 16;
-    Md.update(w.buf);
-    MdV.final_args.out = out;
-    Md.final(w.buf);
-    protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
+    md5.hmac_begin(digest_work, session_key, IDEMIP_MD5_LEN);
+    md5.take(digest_work, neg, neg_len);
+    md5.take(digest_work, chal, chal_len);
+    md5.take(digest_work, auth, auth_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = out, .at = md5.hmac_finish(digest_work),
+               .size = (size_t)IDEMIP_MD5_LEN);
+    protocore_secure_guard()->buf_release(digest_work, protocore_secure_owner());
 }
 
 #endif // PROTOCORE_ENABLE_SMB

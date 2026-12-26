@@ -25,8 +25,8 @@
  *
  * CFB is a stream mode. Thus the output length equals the input length and no padding is added, and
  * decryption is the same construction with the feedback taken from the ciphertext. The transform
- * is safe in place. SHA-256 and HMAC-SHA-256 come from the shared hash and MAC modules. This
- * software AES is not constant time.
+ * is safe in place. SHA-256, HMAC-SHA-256 and AES come from idemIP. Its AES reads no table at an
+ * address that depends on a secret.
  *
  * @author  Douglas Quigg (dstroy0)
  * @date    2026
@@ -43,6 +43,9 @@ EMBED_BEGIN_DECLS
 
 /** @brief Localized-key length: the SHA-256 digest size (RFC 7860 sec 9.3). */
 #define SNMP_USM_KEY_LEN 32
+
+/** @brief Octets of the working set of the two transforms: a SHA-256 stream, which is wider than the AES-128 cipher. */
+#define PROTOCORE_SNMP_USM_WORK IDEMIP_SHA256_STREAM_BYTES
 
 /** @brief RFC 7860 sec 9.3: what a password-to-key derivation reads, and where the key lands. */
 typedef struct
@@ -74,7 +77,7 @@ typedef struct
  * module holds no key and no state between calls.
  *
  * @var SnmpCryptoVars::work
- *                                    the caller's scratch region the hash borrows
+ *                                    the caller's working set for the hash and the cipher
  * @var SnmpCryptoVars::key
  *                                    what a password-to-key derivation reads, and where its key lands
  * @var SnmpCryptoVars::priv
@@ -88,7 +91,7 @@ typedef struct
  */
 typedef struct
 {
-    uint8_t *work;        ///< PROTOCORE_HMAC_SHA256_BORROW octets, aligned for uint32_t, alive across the call
+    uint8_t *work;        ///< ::PROTOCORE_SNMP_USM_WORK octets that start on IDEMIP_ALIGN, alive across the call
     SnmpUsmKeyArgs key;   ///< what a derivation reads and writes
     SnmpUsmPrivArgs priv; ///< what the privacy transform reads and writes
     embed_bool ok;

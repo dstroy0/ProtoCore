@@ -8,8 +8,6 @@
 // RFC 4254 sec 7.1 with their own packets. The build selects the key exchange: the client names the best method first.
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "crypto/asymmetric/ed25519/ed25519.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/ssh_forward/ssh_forward.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
@@ -18,6 +16,8 @@
 #include "network_drivers/presentation/ssh/network/network.h"
 #include "network_drivers/presentation/ssh/ssh.h"
 #include "network_drivers/presentation/ssh/transport/transport/transport.h"
+#include "src/crypto/asymmetric/ed25519.h"
+#include "src/sha256.h"
 #if PROTOCORE_ENABLE_SSH_ZLIB
 #include "network_drivers/presentation/ssh/transport/comp/comp.h"
 #endif
@@ -86,13 +86,14 @@ static void pin_of_the_host_key(void)
     static const uint8_t NAME[15] = {0, 0, 0, 11, 's', 's', 'h', '-', 'e', 'd', '2', '5', '5', '1', '9'};
     static const uint8_t KEY_LEN[4] = {0, 0, 0, 32};
     uint8_t *const blob = s_host_blob;
-    uint8_t *const work = (SshClient.crypto_work(protocore_ssh_client_span()), SshClient.work);
-    TEST_ASSERT_NOT_NULL(work);
+    EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t work[IDEMIP_ED25519_WORK_BYTES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob, .src = NAME, .bytes = sizeof(NAME));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = blob + 15u, .src = KEY_LEN, .bytes = sizeof(KEY_LEN));
-    Ed25519.pubkey(work, HOST_SEED, blob + 19u);
-    Sha256.hash(work, blob, sizeof(s_host_blob), s_pin);
-    Ed25519.pubkey(work, LOGIN_SEED, s_login_pub);
+    ed25519.public_key(work, HOST_SEED, blob + 19u);
+    ed25519.public_key(work, LOGIN_SEED, s_login_pub);
+    sha256.begin(work);
+    sha256.take(work, blob, sizeof(s_host_blob));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_pin, .src = sha256.finish(work), .bytes = IDEMIP_SHA256_LEN);
 }
 
 void setUp(void)

@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_CONFIG_STORE=1
 -DPROTOCORE_ENABLE_CONFIG_IO=1
+-flto=auto
+-ffat-lto-objects

@@ -1,14 +1,12 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file totp.c
  * @brief HOTP (RFC 4226) and TOTP (RFC 6238) over HMAC-SHA-1, and the base32 secret (RFC 4648).
  *
- * HMAC-SHA-1 is RFC 2104 sec 2 H(K XOR opad, H(K XOR ipad, text)) built on the platform's one-shot
- * SHA-1. The text is always the 8-byte counter of RFC 4226 sec 5.2. Thus every working buffer is a
- * fixed size and stack-local. RFC 4226 sec 5.3 truncates the MAC and reduces it mod 10^Digit;
- * RFC 6238 sec 4.2 supplies the counter as T = (Current Unix time - T0) / X.
+ * The text of the MAC is the 8-byte counter of RFC 4226 sec 5.2. RFC 4226 sec 5.3 truncates the MAC and reduces
+ * it mod 10^Digit. RFC 6238 sec 4.2 gives the counter as T = (Current Unix time - T0) / X.
  */
 
 #include "protocore_config.h" // the entry point: the enable gate below, and the widths
@@ -18,13 +16,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include "services/security/totp/totp.h"
 
-#include "crypto/hash/sha1/sha1.h"
 #include "server/core/worker/worker.h" // the cellblock guards the temporary borrows go through
+#include "src/sha1.h"                  // sha1: HMAC-SHA-1
 
 EMBED_BEGIN_DECLS
-
-/** @brief B: the block length HMAC pads K out to for SHA-1 (RFC 2104 sec 2). */
-#define PROTOCORE_TOTP_HMAC_B 64
 
 /** @brief The counter C occupies 8 bytes, high-order byte first (RFC 4226 sec 5.2). */
 #define PROTOCORE_TOTP_C_LEN 8
@@ -40,51 +35,6 @@ static uint32_t pow10u(uint8_t n)
     return v;
 }
 
-// RFC 2104 sec 2 H(K XOR opad, H(K XOR ipad, text)), with the 8-byte counter C as the text. Zeros pad K to B bytes.
-// H(K) replaces a K longer than B. Each SHA-1 runs in one borrow of the secure pool. A full pool gives FALSE, and the
-// call writes nothing to @p out.
-static embed_bool hmac_sha1_counter(const uint8_t *key, size_t keylen, const uint8_t c[PROTOCORE_TOTP_C_LEN],
-                                    uint8_t out[PROTOCORE_SHA1_DIGEST_LEN])
-{
-    const MaxSecurityGuard *const secure_guard = protocore_secure_guard();
-    uint8_t *const w = (uint8_t *)secure_guard->temporary_buf_alloc(PROTOCORE_SHA1_BORROW, protocore_secure_owner());
-    if (w == NULL)
-    {
-        return EMBED_FALSE;
-    }
-    uint8_t k[PROTOCORE_TOTP_HMAC_B] = {0};
-    if (keylen > PROTOCORE_TOTP_HMAC_B)
-    {
-        uint8_t kh[PROTOCORE_SHA1_DIGEST_LEN];
-        Sha1.hash(w, key, keylen, kh);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = k, .src = kh, .bytes = PROTOCORE_SHA1_DIGEST_LEN);
-    }
-    else
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = k, .src = key, .bytes = keylen);
-    }
-
-    uint8_t inner_in[PROTOCORE_TOTP_HMAC_B + PROTOCORE_TOTP_C_LEN];
-    for (int i = 0; i < PROTOCORE_TOTP_HMAC_B; i++)
-    {
-        inner_in[i] = k[i] ^ 0x36; // ipad
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = inner_in + PROTOCORE_TOTP_HMAC_B, .src = c, .bytes = PROTOCORE_TOTP_C_LEN);
-    uint8_t inner[PROTOCORE_SHA1_DIGEST_LEN];
-    Sha1.hash(w, inner_in, sizeof(inner_in), inner);
-
-    uint8_t outer_in[PROTOCORE_TOTP_HMAC_B + PROTOCORE_SHA1_DIGEST_LEN];
-    for (int i = 0; i < PROTOCORE_TOTP_HMAC_B; i++)
-    {
-        outer_in[i] = k[i] ^ 0x5c; // opad
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = outer_in + PROTOCORE_TOTP_HMAC_B, .src = inner,
-               .bytes = PROTOCORE_SHA1_DIGEST_LEN);
-    Sha1.hash(w, outer_in, sizeof(outer_in), out);
-    secure_guard->buf_release(w, protocore_secure_owner());
-    return EMBED_TRUE;
-}
-
 // RFC 4226 sec 5.2 HOTP(K,C) = Truncate(HMAC-SHA-1(K,C)). C goes in high-order byte first. DT takes the low 4 bits
 // of the last MAC byte as an offset, reads 4 bytes there and masks the top bit. That 31-bit number reduces mod
 // 10^Digit (RFC 4226 sec 5.3). A MAC with no room gives FALSE, and the call writes nothing to @p value.
@@ -96,16 +46,21 @@ static embed_bool hotp_value(const uint8_t *key, size_t keylen, uint64_t counter
         c[i] = (uint8_t)(counter & 0xFF);
         counter >>= 8;
     }
-    uint8_t hs[PROTOCORE_SHA1_DIGEST_LEN];
-    if (!hmac_sha1_counter(key, keylen, c, hs))
+    const MaxSecurityGuard *const secure_guard = protocore_secure_guard();
+    uint8_t *const w = (uint8_t *)secure_guard->temporary_buf_alloc(IDEMIP_SHA1_WORK_BYTES, protocore_secure_owner());
+    if (w == NULL)
     {
         return EMBED_FALSE;
     }
+    sha1.hmac_begin(w, key, keylen);
+    sha1.take(w, c, PROTOCORE_TOTP_C_LEN);
+    const uint8_t *const hs = sha1.hmac_finish(w);
 
-    int offset = hs[PROTOCORE_SHA1_DIGEST_LEN - 1] & 0x0F;
+    const uint32_t offset = hs[IDEMIP_SHA1_LEN - 1u] & 0x0Fu;
     uint32_t sbits = ((uint32_t)(hs[offset] & 0x7F) << 24) | ((uint32_t)hs[offset + 1] << 16) |
                      ((uint32_t)hs[offset + 2] << 8) | (uint32_t)hs[offset + 3];
     *value = sbits % pow10u(digit);
+    secure_guard->buf_release(w, protocore_secure_owner());
     return EMBED_TRUE;
 }
 

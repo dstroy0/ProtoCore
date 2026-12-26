@@ -1,4 +1,4 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Curate external crypto known-answer-test (KAT) vectors into compact, auditable
@@ -13,9 +13,9 @@
 # Run this only to fetch the vendored subsets again. It needs the network and git. Then
 # tools/crypto/gen_crypto_vectors.py reads the committed test/vectors/*.json offline.
 #
-# The selection is deterministic. The tool keeps each vector whose result is "invalid", or that
-# carries a Wycheproof flag, up to CAP_FLAGGED. These are the edge cases that matter for security.
-# It then adds the first CAP_PLAIN plain "valid" vectors. Thus each set holds both outcomes.
+# The selection is deterministic. The tool keeps the first CAP_INVALID vectors whose result is "invalid", and the first
+# CAP_FLAGGED of the others that carry a Wycheproof flag. These are the edge cases that matter for security. It then
+# adds the first CAP_PLAIN plain "valid" vectors. Each kind has its own cap. Thus one kind cannot push another one out.
 #
 # Usage:  python3 tools/crypto/curate_crypto_vectors.py [path-to-wycheproof-checkout]
 # With no path, the tool fetches the commit of each file in WYCHEPROOF_PINS into
@@ -50,8 +50,9 @@ WYCHEPROOF_PINS = {
     RSA_SHA512_FILE: "5722833ca004983abd1a91bcb6c24596d50ac0f9",
 }
 
-CAP_FLAGGED = 40  # adversarial / edge-case vectors kept per primitive
-CAP_PLAIN = 12  # plain happy-path vectors kept per primitive
+CAP_INVALID = 40  # vectors that a primitive must refuse, kept per group
+CAP_FLAGGED = 40  # other edge-case vectors kept per group
+CAP_PLAIN = 12  # plain happy-path vectors kept per group
 
 ROOT = dr.repo_root(__file__)
 OUT_DIR = os.path.join(ROOT, "test", "vectors")
@@ -84,16 +85,16 @@ def _find(checkout, name):
 
 
 def _select(tests):
-    """Keep the interesting edge cases first, then a few plain-valid ones."""
-    flagged, plain = [], []
+    """Keep the vectors to refuse first, then the other edge cases, then a few plain-valid ones."""
+    invalid, flagged, plain = [], [], []
     for t in tests:
-        if t["result"] == "invalid" or t.get("flags"):
-            flagged.append(t)
-        elif t["result"] == "valid":
+        if t["result"] == "invalid":
+            invalid.append(t)
+        elif t["result"] == "valid" and not t.get("flags"):
             plain.append(t)
-        else:  # "acceptable"
+        else:  # a flag, or the result "acceptable"
             flagged.append(t)
-    return flagged[:CAP_FLAGGED] + plain[:CAP_PLAIN]
+    return invalid[:CAP_INVALID] + flagged[:CAP_FLAGGED] + plain[:CAP_PLAIN]
 
 
 def curate_wycheproof(checkout, filename, group_filter, field_map):
@@ -131,7 +132,7 @@ def write(name, doc):
     os.makedirs(OUT_DIR, exist_ok=True)
     p = os.path.join(OUT_DIR, name)
     with open(p, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(doc, f, indent=1, sort_keys=False)
+        json.dump(doc, f, indent=2, sort_keys=False)
         f.write("\n")
     print("wrote %s (%d vectors)" % (os.path.relpath(p, ROOT), len(doc["vectors"])))
 
@@ -220,72 +221,6 @@ def curate_openssl_rsa_sign(p_hex, q_hex, e=65537):
             )
             tc += 1
     return {"source": "openssl dgst -sign (%s)" % ver, "commit": "", "file": "openssl", "vectors": out}
-
-
-# --- RFC 3526 group-14 modular exponentiation ------------------------------
-#
-# The prime and the generator are copies from RFC 3526 section 3. The RFC publishes no residues.
-# Thus the expected answers come from CPython's pow(), an implementation outside this tree. A second
-# run computes them again, and does not copy the committed file.
-#
-# The cases are the identities that a modexp must satisfy:
-#   - a small power,
-#   - Fermat's little theorem over a prime modulus,
-#   - an exponent at the full width of the group,
-#   - the two halves of a Diffie-Hellman exchange, whose shared secrets must agree.
-
-GROUP14_P_HEX = (
-    "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74"
-    "020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F1437"
-    "4FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED"
-    "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF05"
-    "98DA48361C55D39A69163FA8FD24CF5F83655D23DCA3AD961C62F356208552BB"
-    "9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3B"
-    "E39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF695581718"
-    "3995497CEA956AE515D2261898FA051015728E5A8AACAA68FFFFFFFFFFFFFFFF"
-)
-
-
-def group14_vectors():
-    p = int(GROUP14_P_HEX, 16)
-    g = 2
-
-    def be(v):
-        return v.to_bytes(256, "big").hex()
-
-    # Two deterministic full-width private scalars. Thus the pair below is a real exchange and not
-    # two small numbers, and a second run gives the same file.
-    a = int.from_bytes(bytes((i * 7 + 3) & 0xFF for i in range(256)), "big") % (p - 2) + 1
-    b = int.from_bytes(bytes((i * 251 + 17) & 0xFF for i in range(256)), "big") % (p - 2) + 1
-
-    cases = [
-        (g, 1, "g^1 is the generator"),
-        (g, 2, "g^2 is 4"),
-        (g, p - 1, "Fermat over a prime modulus: g^(p-1) is 1"),
-        (p - 1, 2, "(p-1)^2 is 1"),
-        (g, 0, "an exponent of zero is 1"),
-        (g, a, "the generator at a full-width exponent"),
-        (g, b, "the generator at a second full-width exponent"),
-        (pow(g, b, p), a, "one half of a Diffie-Hellman exchange"),
-        (pow(g, a, p), b, "the other half, which must land on the same secret"),
-    ]
-    return {
-        "source": "RFC 3526 Section 3 prime and generator; residues from CPython pow()",
-        "commit": "",
-        "file": "rfc3526",
-        "vectors": [
-            {
-                "tcId": i + 1,
-                "comment": c,
-                "result": "valid",
-                "flags": [],
-                "base": be(base),
-                "exp": be(exp),
-                "out": be(pow(base, exp, p)),
-            }
-            for i, (base, exp, c) in enumerate(cases)
-        ],
-    }
 
 
 # --- RFC appendix vectors (small, canonical; transcribed from the RFC text and
@@ -553,7 +488,6 @@ def main(argv=None):
     with open(os.path.join(OUT_DIR, "openssl_rsa_2048_sign.json")) as f:
         prev = json.load(f)["vectors"][0]
     write("openssl_rsa_2048_sign.json", curate_openssl_rsa_sign(prev["p"], prev["q"]))
-    write("rfc3526_group14_modexp.json", group14_vectors())
 
     hkdf, chacha, poly, ed_sign = rfc_vectors()
     write("rfc5869_hkdf_sha256.json", hkdf)

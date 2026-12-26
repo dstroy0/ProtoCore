@@ -14,6 +14,8 @@
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_server/quic_server.h"
 
+#include "crypto/rng/rng.h" // protocore_rng_octets
+
 #include "memoria_anularis/memoria_anularis.h" // protocore_atomic
 #include "network_drivers/presentation/http/http3/quic_packet/quic_packet.h"
 #include "network_drivers/presentation/http/http3/quic_tls/quic_tls.h" // QuicTlsConfig
@@ -333,7 +335,7 @@ static QuicSlot *open_conn(uint8_t *work, const QuicLongHeader *lh, const char *
     QSRV_CTX(work)->cfg.rng(tc.ephemeral_priv, sizeof tc.ephemeral_priv);
     QSRV_CTX(work)->cfg.rng(tc.random, sizeof tc.random);
 #if PROTOCORE_ENABLE_PQC_KEX
-    QSRV_CTX(work)->cfg.rng(tc.mlkem_m, sizeof tc.mlkem_m); // fresh ML-KEM Encaps randomness per handshake
+    tc.draw = protocore_rng_octets;
 #endif
 
     uint8_t our_scid[PROTOCORE_QUIC_SCID_LEN];

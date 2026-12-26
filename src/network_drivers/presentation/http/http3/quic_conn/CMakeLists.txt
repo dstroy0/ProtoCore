@@ -6,7 +6,7 @@ protocore_add_module(network_drivers/presentation/http/http3/quic_conn
   SOURCES quic_conn.c
   PRIVATE_DEPS
     server/core/worker
-    crypto/aead/aes128gcm
+    idemip
     mmgr
     network_drivers/presentation/http/http3/quic_crypto
     network_drivers/presentation/http/http3/quic_frame

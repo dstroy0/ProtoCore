@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -37,9 +37,8 @@
 #ifndef PROTOCORE_TLS_RECORD_H
 #define PROTOCORE_TLS_RECORD_H
 
-#include "crypto/aead/aes128gcm/aes128gcm.h" // Aes128Gcm, the 0x1301 record AEAD
-#include "crypto/aead/aesgcm/aesgcm.h"       // AesGcm, the 0x1302 record AEAD
-#include "protocore_config.h"                // the entry point: the enable gate below, and the widths
+#include "protocore_config.h"        // the entry point: the enable gate below, and the widths
+#include "src/crypto/aead/aes_gcm.h" // IDEMIP_AES_GCM_WORK_BYTES
 
 #if PROTOCORE_ENABLE_TLS
 
@@ -103,15 +102,15 @@ uint16_t protocore_tls_cipher_code(TlsCipher c);
  */
 typedef struct
 {
-    TlsCipher cipher;                              ///< the AEAD this key is under
-    uint8_t gcm[PROTOCORE_TLS_RECORD_AEAD_BORROW]; ///< the AEAD's borrow, keyed once per key.
-                                                   ///< Replaces the raw key: the schedule is what
-                                                   ///< the AEAD needs. Thus no raw key stays resident.
-                                                   ///< Sized at the wider of the two suites.
-    uint8_t iv[PROTOCORE_TLS_RECORD_IV_LEN];       ///< AEAD write IV (nonce = iv XOR seq)
-    uint8_t nonce[PROTOCORE_TLS_RECORD_IV_LEN];    ///< this record's nonce, rebuilt from iv and seq
-    uint64_t seq;                                  ///< records sealed/opened under this key, never sent
-    embed_bool ready;                              ///< the AEAD context holds a key
+    TlsCipher cipher; ///< the AEAD this key is under
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t gcm[IDEMIP_AES_GCM_WORK_BYTES];     ///< the AEAD's working set, keyed once per key.
+                                                ///< Replaces the raw key: the schedule is what
+                                                ///< the AEAD needs. Thus no raw key stays resident.
+    uint8_t iv[PROTOCORE_TLS_RECORD_IV_LEN];    ///< AEAD write IV (nonce = iv XOR seq)
+    uint8_t nonce[PROTOCORE_TLS_RECORD_IV_LEN]; ///< this record's nonce, rebuilt from iv and seq
+    uint64_t seq;                               ///< records sealed/opened under this key, never sent
+    embed_bool ready;                           ///< the AEAD context holds a key
 } TlsRecordKeys;
 
 /** @brief Parsed view of a TLSPlaintext record (fields point into the caller's buffer). */

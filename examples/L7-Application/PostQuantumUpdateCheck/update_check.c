@@ -20,22 +20,22 @@
 
 #include "update_check.h"
 
-#include "crypto/pqc/lms/lms.h"            // Lms.hss_verify.
 #include "crypto/pqc/xmss/xmss.h"          // Xmss.xmss_verify.
 #include "endian/endian.h"                 // The length of the signature: magna_extremitas.rd.
 #include "locus_carcerum/locus_carcerum.h" // The site of the check: LocusCarcerum.
 #include "server/core/worker/worker.h"     // The owner of a take: protocore_plain_owner.
+#include "src/crypto/pqc/lms.h"            // lms.verify_hss.
 
-#if !PROTOCORE_ENABLE_LMS || !PROTOCORE_ENABLE_XMSS
-#error "PostQuantumUpdateCheck needs PROTOCORE_ENABLE_LMS and PROTOCORE_ENABLE_XMSS"
+#if !PROTOCORE_ENABLE_XMSS
+#error "PostQuantumUpdateCheck needs PROTOCORE_ENABLE_XMSS"
 #endif
 
 /** @brief The bytes of the length in front of the signature. */
 #define UPDATE_CHECK_LENGTH_BYTES 4u
 
 /** @brief The work of one call: the wider of the two borrows. */
-#if PROTOCORE_LMS_BORROW > PROTOCORE_XMSS_BORROW
-#define UPDATE_CHECK_WORK_BYTES PROTOCORE_LMS_BORROW
+#if IDEMIP_LMS_WORK_BYTES > PROTOCORE_XMSS_BORROW
+#define UPDATE_CHECK_WORK_BYTES IDEMIP_LMS_WORK_BYTES
 #else
 #define UPDATE_CHECK_WORK_BYTES PROTOCORE_XMSS_BORROW
 #endif
@@ -109,7 +109,7 @@ static void update_check_answer(uint8_t slot, const HttpReq *request, const uint
 // POST /update/hss: the body under the HSS key of RFC 8554 Test Case 1.
 static void update_check_hss(uint8_t slot, HttpReq *request)
 {
-    update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, sizeof(UPDATE_CHECK_HSS_KEY), Lms.hss_verify);
+    update_check_answer(slot, request, UPDATE_CHECK_HSS_KEY, sizeof(UPDATE_CHECK_HSS_KEY), lms.verify_hss);
 }
 
 // POST /update/xmss: the body under the XMSS-SHA2_10_256 key of the KAT files.

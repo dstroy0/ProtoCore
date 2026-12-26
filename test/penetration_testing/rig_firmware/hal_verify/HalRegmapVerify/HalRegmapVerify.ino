@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Ground-truth cross-check for the self-contained RSA/MPI HAL (src/ports/esp/esp_crypto_hal.h): every
@@ -9,10 +9,11 @@
 // implementation, even for dies we have no board for. Boards we DO have are additionally KAT'd on-device
 // (main_cryptobench). esp_crypto_hal.h is staged next to this sketch by verify_regmaps.sh - the HAL is self-contained,
 // so this needs no library attach (and thus no WiFi, which the H2 lacks).
+#define IDEMIP_MODN_ENGINE 1 // the HAL gives its map to a build with the engine alone
 #include "esp_crypto_hal.h"
 
-#ifndef PROTOCORE_RSA_MODMUL_HW
-#error "HalRegmapVerify: PROTOCORE_RSA_MODMUL_HW not set for this die - it has no HAL map to check"
+#ifndef PROTOCORE_RSA_BASE
+#error "HalRegmapVerify: this die has no HAL map to check"
 #endif
 
 #include "soc/hwcrypto_reg.h" // manufacturer RSA register map (RSA_*)

@@ -6,8 +6,7 @@ protocore_add_module(services/security/jwt
   SOURCES jwt.c
   PRIVATE_DEPS
     server/core/worker
-    crypto/ct_eq
-    crypto/mac/hmac_sha256
+    idemip
     mmgr
     network_drivers/presentation/codec/base64
     network_drivers/presentation/codec/json

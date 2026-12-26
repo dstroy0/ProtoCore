@@ -1,12 +1,10 @@
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
-# HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label answers from openssl, for crypto/kdf/hkdf_sha384.h.
+# One TLS 1.3 key schedule at SHA-384 (RFC 8446 sec 7.1) from openssl, for test_tls13_kdf.
 #
-# RFC 5869 tabulates HKDF only for SHA-256 and SHA-1, and RFC 8448's worked TLS 1.3 trace is
-# SHA-256 throughout. Thus there is no published SHA-384 vector to read. The inputs here are still
-# the RFC's - Appendix A's three SHA-256 input triples, re-run at SHA-384 - and the answers come
-# from openssl, an implementation outside this tree.
+# The worked TLS 1.3 trace of RFC 8448 is SHA-256 throughout. Thus there is no published SHA-384 schedule to read.
+# The answers come from openssl, an implementation outside this tree.
 #
 # The invocation is calibrated before it is trusted: --check re-runs the SHA-256 forms and compares
 # them to the two published values this tree can verify against - RFC 5869 A.1's OKM for the HKDF
@@ -25,47 +23,11 @@ HEXKEY_LABEL = "hexkey:"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.path.join(ROOT, "test", "vectors")
 
-# RFC 5869 Appendix A.1 - A.3: the salt / IKM / info triples, verbatim. The RFC runs them at
-# SHA-256; the digest below is the only thing that changes.
-RFC5869 = [
-    {
-        "comment": "RFC 5869 A.1 inputs at SHA-384",
-        "ikm": "0b" * 22,
-        "salt": "000102030405060708090a0b0c",
-        "info": "f0f1f2f3f4f5f6f7f8f9",
-        "l": 42,
-    },
-    {
-        "comment": "RFC 5869 A.2 inputs at SHA-384 (80-octet salt, IKM and info)",
-        "ikm": "".join("%02x" % i for i in range(0x00, 0x50)),
-        "salt": "".join("%02x" % i for i in range(0x60, 0xB0)),
-        "info": "".join("%02x" % i for i in range(0xB0, 0x100)),
-        "l": 82,
-    },
-    {
-        "comment": "RFC 5869 A.3 inputs at SHA-384 (zero-length salt and info)",
-        "ikm": "0b" * 22,
-        "salt": "",
-        "info": "",
-        "l": 42,
-    },
-]
-
-# The labels TLS 1.3 actually derives under (RFC 8446 sec 7.1 and sec 7.3), at the lengths the
-# SHA-384 suites use: a 48-octet secret, a 48-octet Transcript-Hash context, and the AES-256-GCM
-# key and IV widths for the two record-key labels.
-SECRET48 = "".join("%02x" % ((i * 7 + 3) & 0xFF) for i in range(48))
-CONTEXT48 = "".join("%02x" % ((i * 11 + 5) & 0xFF) for i in range(48))
-LABELS = [
-    ("derived", CONTEXT48, 48),
-    ("c hs traffic", CONTEXT48, 48),
-    ("s hs traffic", CONTEXT48, 48),
-    ("c ap traffic", CONTEXT48, 48),
-    ("s ap traffic", CONTEXT48, 48),
-    ("finished", "", 48),
-    ("key", "", 32),
-    ("iv", "", 12),
-]
+# RFC 5869 Appendix A.1, which calibrates the HKDF of the CLI: the IKM, the salt, the info and the length.
+CAL_IKM = "0b" * 22
+CAL_SALT = "000102030405060708090a0b0c"
+CAL_INFO = "f0f1f2f3f4f5f6f7f8f9"
+CAL_LEN = 42
 
 # The inputs to one whole RFC 8446 sec 7.1 schedule at SHA-384: an X25519 shared secret and the three
 # Transcript-Hash values a handshake feeds it. Arbitrary but fixed. Thus the trace is reproducible.
@@ -197,7 +159,7 @@ def schedule_sha384():
 
 def calibrate():
     """Refuse to emit anything unless the CLI reproduces both published SHA-256 answers."""
-    got = hkdf("EXTRACT_AND_EXPAND", "SHA256", 42, RFC5869[0]["ikm"], RFC5869[0]["salt"], RFC5869[0]["info"])
+    got = hkdf("EXTRACT_AND_EXPAND", "SHA256", CAL_LEN, CAL_IKM, CAL_SALT, CAL_INFO)
     if got != CAL_HKDF:
         raise SystemExit("openssl kdf HKDF disagrees with RFC 5869 A.1:\n  got %s\n  want %s" % (got, CAL_HKDF))
     got = expand_label("SHA256", 32, CAL_TLS13_SECRET, "derived", CAL_TLS13_CTX)
@@ -226,51 +188,6 @@ def main():
     if "--check" in sys.argv[1:]:
         return
 
-    extract, expand, label = [], [], []
-    for i, v in enumerate(RFC5869, 1):
-        prk = hkdf("EXTRACT_ONLY", "SHA384", 48, v["ikm"], v["salt"])
-        extract.append(
-            {
-                "tcId": i,
-                "comment": v["comment"],
-                "result": "valid",
-                "flags": [],
-                "salt": v["salt"],
-                "ikm": v["ikm"],
-                "prk": prk,
-            }
-        )
-        expand.append(
-            {
-                "tcId": i,
-                "comment": v["comment"],
-                "result": "valid",
-                "flags": [],
-                "prk": prk,
-                "info": v["info"],
-                "l": v["l"],
-                "okm": hkdf("EXPAND_ONLY", "SHA384", v["l"], prk, info=v["info"]),
-            }
-        )
-
-    for i, (name, ctx, l) in enumerate(LABELS, 1):
-        label.append(
-            {
-                "tcId": i,
-                "comment": 'HKDF-Expand-Label "%s" at SHA-384' % name,
-                "result": "valid",
-                "flags": [],
-                "secret": SECRET48,
-                "label": name,
-                "context": ctx,
-                "l": l,
-                "out": expand_label("SHA384", l, SECRET48, name, ctx),
-            }
-        )
-
-    write("openssl_hkdf_sha384_extract.json", extract, "HKDF-SHA384 mode EXTRACT_ONLY over the RFC 5869 A.1-A.3 inputs")
-    write("openssl_hkdf_sha384_expand.json", expand, "HKDF-SHA384 mode EXPAND_ONLY over the same inputs")
-    write("openssl_hkdf_sha384_label.json", label, "TLS13-KDF HKDF-Expand-Label at SHA-384 (RFC 8446 sec 7.1)")
     write(
         "openssl_tls13_sha384_schedule.json",
         schedule_sha384(),

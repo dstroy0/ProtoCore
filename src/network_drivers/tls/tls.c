@@ -26,16 +26,16 @@
 
 #include "crypto/rng/rng.h" // Rng.fill: the ephemeral and the random of a handshake.
 #if PROTOCORE_ENABLE_X509
-#include "crypto/asymmetric/ed25519/ed25519.h" // Ed25519.pubkey: the key of the seed, against the certificate
-#include "crypto/x509/x509/x509.h"             // X509.parse: the certificate that this end presents
+#include "crypto/x509/x509/x509.h" // X509.parse: the certificate that this end presents
+#include "src/crypto/asymmetric/ed25519.h"
 #endif
 #include "network_drivers/tls/record/record.h"               // PROTOCORE_TLS_PLAINTEXT_HDR_LEN: the frame this reads.
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"         // TLS_ALERT_RECORD_OVERFLOW
 #include "network_drivers/transport/tcp/protocol/protocol.h" // ConnPool: the ring and the raw write.
 #include "server/core/worker/worker.h"                       // The persistent end that holds the state of this module.
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-#include "crypto/aead/aesgcm/aesgcm.h" // AesGcm: the keys that seal and open the session tickets
-#include "server/clock/clock.h"        // Clock.millis: the ticket lifetime and the key period
+#include "server/clock/clock.h"      // Clock.millis: the ticket lifetime and the key period
+#include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
 #endif
 
 EMBED_BEGIN_DECLS
@@ -55,18 +55,16 @@ struct TlsStorage
     embed_bool begun[MAX_CONNS];   ///< the connection has its handshake state, from begin until free
     uint8_t eph[MAX_CONNS][32];    ///< X25519 ephemeral private key, fresh per handshake (RFC 8446 sec 4.2.8)
     uint8_t rnd[MAX_CONNS][32];    ///< Hello random, fresh per handshake (sec 4.1.2)
-#if PROTOCORE_ENABLE_PQC_KEX
-    uint8_t mlkem_m[MAX_CONNS][32]; ///< the message m of ML-KEM-768 Encaps, fresh per handshake (FIPS 203 sec 7.2)
-#endif
-    uint8_t out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< what one pump owes the wire, built then sent
-    uint8_t ed_seed[32];                     ///< the Ed25519 signing seed this end presents (RFC 7250)
-    uint8_t ed_pub[32];                      ///< the raw public key that matches it
-    const uint8_t *cert_der;                 ///< the caller's DER certificate of that key, or NULL for the raw key
-    size_t cert_len;                         ///< its length
-    embed_bool ready;                        ///< true when this end has a credential
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t out[PROTOCORE_TLS_SEAM_OUT_CAP]; ///< what one pump owes the wire, built then sent
+    uint8_t ed_seed[32];     ///< the Ed25519 signing seed this end presents (RFC 7250)
+    uint8_t ed_pub[32];      ///< the raw public key that matches it
+    const uint8_t *cert_der; ///< the caller's DER certificate of that key, or NULL for the raw key
+    size_t cert_len;         ///< its length
+    embed_bool ready;        ///< true when this end has a credential
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
-    uint8_t ticket_key[2][PROTOCORE_AESGCM_BORROW];    ///< the AES-256-GCM contexts of the two ticket keys
-    uint8_t ticket_key_seed[PROTOCORE_AESGCM_KEY_LEN]; ///< the fresh key that keys a context, then zero
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t ticket_key[2][IDEMIP_AES_GCM_WORK_BYTES]; ///< the AES-256-GCM contexts of the two ticket keys
+    uint8_t ticket_key_seed[IDEMIP_AES256_KEY_LEN];   ///< the fresh key that keys a context, then zero
     uint8_t ticket_random[MAX_CONNS][PROTOCORE_TLS_TICKET_RANDOM_LEN]; ///< per connection: for its ticket
     uint32_t ticket_period;           ///< the period of the current key, in key lifetimes
     uint8_t ticket_current;           ///< the index of the current key, 0 or 1
@@ -129,50 +127,53 @@ const char *protocore_tls_alpn(uint8_t slot)
 // The BIO: ciphertext out of the ring of the connection, and back through the raw write
 // ---------------------------------------------------------------------------
 
-// One whole TLS record out of the receive ring into the RX region of the connection, behind the octets
-// that RX holds of a message. The header carries the fragment length (RFC 8446 sec 5.1). Thus a partial
-// record stays where it is, and the next pump reads it again. The ring keeps its bytes until the whole
-// record is there. Report the total length of the record, or 0 when it is not complete. A record that RX
-// has no room for fails the connection.
+// RFC 8446 sec 5.2: the longest fragment of a protected record. The data is in it with its type octet and the tag.
+#define TLS_CIPHERTEXT_MAX (PROTOCORE_TLS_MAX_PLAINTEXT + 1u + PROTOCORE_TLS_TAG_LEN)
+
+// Moves octets of the ring behind the part of a record that RX has, up to @p want octets of the record. The result says
+// if the record has that many now.
+static embed_bool record_fill(uint8_t slot, TlsConn *c, size_t want)
+{
+    if (c->rx_got < want)
+    {
+        ConnPoolV.slot = slot;
+        ConnPoolV.io.buf = c->rx + c->rx_held + c->rx_got;
+        ConnPoolV.io.cap = want - c->rx_got;
+        ConnPool.read(protocore_conn_pool_span());
+        c->rx_got += ConnPoolV.n;
+    }
+    return c->rx_got >= want;
+}
+
+// One TLS record out of the receive ring into the RX region of the connection, behind the octets that RX holds of a
+// message. The header has the length of the fragment (RFC 8446 sec 5.1). A record can be larger than the ring. Thus
+// each part of it goes to RX as it arrives, and the ring opens its window for the next part.
+//
+// The result is the length of the record, or 0 when it is not whole. A record past the bound of sec 5.1 or 5.2, and
+// one that RX has no room for, fail the connection.
 static size_t frame_one(const uint8_t *work, uint8_t slot, TlsConn *c)
 {
-    const size_t room = PROTOCORE_TLS_CONN_REC_CAP - c->rx_held;
-    ConnPoolV.slot = slot;
-    ConnPool.available(protocore_conn_pool_span());
-    size_t have = ConnPoolV.n;
-    if (have < PROTOCORE_TLS_PLAINTEXT_HDR_LEN)
+    if (!record_fill(slot, c, PROTOCORE_TLS_PLAINTEXT_HDR_LEN))
     {
-        return 0; // not even a header yet
+        return 0u;
     }
-
-    uint8_t hdr[PROTOCORE_TLS_PLAINTEXT_HDR_LEN];
-    ConnPoolV.slot = slot;
-    ConnPoolV.io.off = 0;
-    ConnPoolV.io.buf = hdr;
-    ConnPoolV.io.count = sizeof(hdr);
-    ConnPool.peek(protocore_conn_pool_span()); // peek: the ring keeps them until the whole record is in
-
-    const size_t frag = ((size_t)hdr[3] << 8) | (size_t)hdr[4];
-    const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + frag;
-    if (total > room)
+    const uint8_t *const header = c->rx + c->rx_held;
+    const size_t fragment = ((size_t)header[3] << 8) | (size_t)header[4];
+    const size_t total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + fragment;
+    const size_t longest = c->hs_keys_ready ? TLS_CIPHERTEXT_MAX : PROTOCORE_TLS_MAX_PLAINTEXT;
+    if (fragment > longest || total > PROTOCORE_TLS_CONN_REC_CAP - c->rx_held)
     {
-        // Sec 5.1: a record past the bound of the receiver is a record_overflow.
         TlsConnectionV.conn = c;
         TlsConnectionV.u8 = TLS_ALERT_RECORD_OVERFLOW;
         TlsConnection.fail(work);
-        return 0;
+        return 0u;
     }
-    if (have < total)
+    if (!record_fill(slot, c, total))
     {
-        return 0; // the rest is still in flight
+        return 0u;
     }
-
-    ConnPoolV.slot = slot;
-    ConnPoolV.io.buf = c->rx + c->rx_held;
-    ConnPoolV.io.cap = total;
-    ConnPool.read(protocore_conn_pool_span());
-    (void)work;
-    return ConnPoolV.n;
+    c->rx_got = 0u;
+    return total;
 }
 
 // The bytes that the handshake owes, through the context-safe raw write of the transport. The pump
@@ -223,7 +224,7 @@ static const TcpSecureLayer s_tcp_secure_layer = {
 
 #if PROTOCORE_ENABLE_X509
 // The flight buffer holds no flight before the install. Thus the derive of the public key of the seed works in it.
-EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP >= PROTOCORE_ED25519_BORROW,
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_SEAM_OUT_CAP >= IDEMIP_ED25519_WORK_BYTES,
                     "PROTOCORE_TLS_SEAM_OUT_CAP must hold the work of the Ed25519 key derive");
 
 // The DER certificate @p cert speaks for the key of the seed @p key. The certificate parses (RFC 5280 sec 4.1), its key
@@ -239,7 +240,7 @@ static embed_bool tls_cert_of_seed(uint8_t *work, const uint8_t *cert, size_t ce
         return EMBED_FALSE;
     }
     // The work of the derive holds the hash of the seed. Thus the wipe follows the derive.
-    Ed25519.pubkey(storage->out, key, storage->ed_pub);
+    ed25519.public_key(storage->out, key, storage->ed_pub);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->out, .val = 0u, .bytes = sizeof(storage->out));
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = storage->ed_pub, .other = X509V.cert.key.p, .bytes = 32u) == 0;
 }
@@ -305,18 +306,18 @@ static void ticket_keys_rotate(uint8_t *work, uint32_t now_seconds)
     const embed_bool previous_kept = storage->ticket_current_ready && period == storage->ticket_period + 1u;
     if (storage->ticket_previous_ready)
     {
-        AesGcm.key_wipe(storage->ticket_key[next]);
+        aes_gcm.wipe(storage->ticket_key[next]);
     }
     if (storage->ticket_current_ready && !previous_kept)
     {
-        AesGcm.key_wipe(storage->ticket_key[storage->ticket_current]);
+        aes_gcm.wipe(storage->ticket_key[storage->ticket_current]);
     }
     storage->ticket_previous_ready = previous_kept;
     RngV.fill_args.out = storage->ticket_key_seed;
     RngV.fill_args.len = sizeof(storage->ticket_key_seed);
     Rng.fill(protocore_rng_span());
-    AesGcmV.key_args.key = storage->ticket_key_seed;
-    AesGcm.key_init(storage->ticket_key[next]);
+    // The key length is right, thus the call has no refusal.
+    (void)aes_gcm.key(storage->ticket_key[next], storage->ticket_key_seed, IDEMIP_AES256_KEY_LEN);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = storage->ticket_key_seed, .val = 0u,
                .bytes = sizeof(storage->ticket_key_seed));
     storage->ticket_current = next;
@@ -341,12 +342,6 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     RngV.fill_args.out = TLS_CTX(work)->rnd[slot];
     RngV.fill_args.len = 32u;
     Rng.fill(protocore_rng_span());
-#if PROTOCORE_ENABLE_PQC_KEX
-    // FIPS 203 sec 7.2: Encaps draws m fresh from an approved generator. A repeat of m repeats the shared secret.
-    RngV.fill_args.out = TLS_CTX(work)->mlkem_m[slot];
-    RngV.fill_args.len = 32u;
-    Rng.fill(protocore_rng_span());
-#endif
 
     TlsConnConfig *cfg = &TLS_CTX(work)->cfg[slot];
     cfg->ed25519_seed = TLS_CTX(work)->ed_seed;
@@ -357,7 +352,7 @@ embed_bool protocore_tls_conn_begin(uint8_t slot)
     cfg->ephemeral_priv = TLS_CTX(work)->eph[slot];
     cfg->random = TLS_CTX(work)->rnd[slot];
 #if PROTOCORE_ENABLE_PQC_KEX
-    cfg->mlkem_m = TLS_CTX(work)->mlkem_m[slot];
+    cfg->draw = protocore_rng_octets;
 #endif
     cfg->hostname = NULL; // server: the SNI is the client's to offer
 
@@ -636,9 +631,6 @@ void protocore_tls_conn_free(uint8_t slot)
                .bytes = sizeof(TLS_CTX(work)->cfg[slot]));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->eph[slot], .val = 0, .bytes = 32u);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->rnd[slot], .val = 0, .bytes = 32u);
-#if PROTOCORE_ENABLE_PQC_KEX
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = TLS_CTX(work)->mlkem_m[slot], .val = 0, .bytes = 32u);
-#endif
     TLS_CTX(work)->pcb[slot] = NULL;
     TLS_CTX(work)->begun[slot] = EMBED_FALSE;
 #if PROTOCORE_ENABLE_TLS_RESUMPTION

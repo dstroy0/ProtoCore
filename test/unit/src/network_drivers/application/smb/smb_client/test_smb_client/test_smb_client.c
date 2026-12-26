@@ -1,7 +1,6 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-#include "crypto/hash/md/md.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/application/smb/ntlm/ntlm.h"
 #include "network_drivers/application/smb/ntlmssp/ntlmssp.h"
@@ -10,6 +9,7 @@
 #include "network_drivers/application/smb/spnego/spnego.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "server/core/worker/worker.h" // protocore_secure_guard: the pool of the KDF and of each AEAD
+#include "src/md5.h"
 
 #include <unity.h>
 
@@ -215,12 +215,9 @@ static embed_bool mock_derive_key(const uint8_t *msg, size_t mlen, const SmbConf
     {
         return EMBED_FALSE;
     }
-    MdV.hmac_args.key = owf;
-    MdV.hmac_args.key_len = 16;
-    MdV.hmac_args.msg = auth + nt_off;
-    MdV.hmac_args.msg_len = 16;
-    MdV.hmac_args.out = key;
-    Md.hmac_md5(tw);
+    md5.hmac_begin(tw, owf, IDEMIP_MD5_LEN);
+    md5.take(tw, auth + nt_off, IDEMIP_MD5_LEN);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = key, .at = md5.hmac_finish(tw), .size = (size_t)IDEMIP_MD5_LEN);
     return EMBED_TRUE;
 }
 
@@ -2328,7 +2325,7 @@ void test_a_full_secure_pool_ends_the_open()
 {
     SmbConfig cfg = make_cfg();
     // The digests of NTLM fit in the room that stays, and the KDF does not.
-    static const size_t ROOM[3] = {0u, PROTOCORE_MD_BORROW + 64u, 0u};
+    static const size_t ROOM[3] = {0u, IDEMIP_KDF_COUNTER_WORK_BYTES - 32u, 0u};
     static const int AT[3] = {2, 2, 3};
     for (int i = 0; i < 3; i++)
     {

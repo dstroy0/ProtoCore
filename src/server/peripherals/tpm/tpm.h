@@ -48,7 +48,7 @@ EMBED_BEGIN_DECLS
 /** @brief The I2C address of an I2C TPM out of reset (PTP sec 8.1.2). */
 #define PROTOCORE_TPM_I2C_ADDR 0x2Eu
 
-/** @brief The ML-DSA parameter sets, as PROTOCORE_MLDSA_44, _65 and _87 of mldsa.h number them. */
+/** @brief The ML-DSA parameter sets, with the numbers of ml_dsa of idemIP: 44, 65 and 87. */
 #define PROTOCORE_TPM_MLDSA_44 0u
 #define PROTOCORE_TPM_MLDSA_65 1u
 #define PROTOCORE_TPM_MLDSA_87 2u

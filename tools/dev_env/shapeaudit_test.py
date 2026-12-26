@@ -49,16 +49,16 @@ for name, ans in S.answers(gh, gc, gh, gc, gid):
 print()
 
 print("identity is read off the pair, not guessed")
-check("module", gid["module"] == "sha256")
-check("object", gid["object"] == "Sha256")
-check("namespace type", gid["ns"] == "Sha256Ns")
-check("gate", gid["gate"] == "PROTOCORE_ENABLE_SHA256")
-check("borrow", gid["borrow"] == "PROTOCORE_SHA256_BORROW")
+check("module", gid["module"] == "zigbee")
+check("object", gid["object"] == "Zigbee")
+check("namespace type", gid["ns"] == "ZigbeeNs")
+check("gate", gid["gate"] == "PROTOCORE_ENABLE_ZIGBEE")
+check("borrow", gid["borrow"] == "PROTOCORE_ZIGBEE_BORROW")
 print()
 
 print("substitution rewrites the longest token first")
 out = S.substitute(
-    "PROTOCORE_SHA256_BORROW Sha256Ns Sha256 sha256",
+    "PROTOCORE_ZIGBEE_BORROW ZigbeeNs Zigbee zigbee",
     gid,
     {"module": "dnp3", "object": "Dnp3", "ns": "Dnp3Ns", "gate": "G", "guard": "H", "borrow": "PROTOCORE_DNP3_BORROW"},
 )
@@ -196,12 +196,12 @@ print()
 
 print("a namespace is reached in one hop, and the reader can tell which hop it is")
 gsrc = io.open(
-    S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/crypto/hash/sha256/sha256.c", encoding="utf-8"
+    S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/services/radio/zigbee/zigbee.c", encoding="utf-8"
 ).read()
 
 
 # The probe goes on the line after the gate of the golden source. The .c has no BEGIN_DECLS.
-GOLDEN_GATE = "#if PROTOCORE_ENABLE_SHA256\n"
+GOLDEN_GATE = "#if PROTOCORE_ENABLE_ZIGBEE\n"
 
 
 def deep(inject):
@@ -213,7 +213,7 @@ check("the golden reaches nothing at depth two", deep("")["deep_ns_accesses"] ==
 # no to the question, and the result of the check has no value.
 check(
     "an operand read is not a detour",
-    deep("static void probe(void) { Sha256V.update_args.len = 1; }")["deep_ns_accesses"] == 0,
+    deep("static void probe(void) { ZigbeeV.update_args.len = 1; }")["deep_ns_accesses"] == 0,
 )
 # A REAL pair: session.h declares `WorkerNs *workers;` in SessionVars. The pair must be real. The
 # check reads from that declaration if the hop goes into the table of another module. It does not
@@ -230,18 +230,18 @@ check(
 )
 check(
     "so is a nested Vars",
-    deep("static void probe(void) { Sha256V.OtherV.slot = 1; }")["deep_ns_accesses"] == 1,
+    deep("static void probe(void) { ZigbeeV.OtherV.slot = 1; }")["deep_ns_accesses"] == 1,
 )
 # Every regex over this tree goes through the code mask or it reads the prose above the code.
 check(
     "the same chain in a comment is prose",
-    deep("// was Sha256V.workers->pump = 1;")["deep_ns_accesses"] == 0,
+    deep("// was ZigbeeV.workers->pump = 1;")["deep_ns_accesses"] == 0,
 )
 print()
 
 print("an entry declared in the Ns struct is bound by the table")
 ghsrc = io.open(
-    S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/crypto/hash/sha256/sha256.h", encoding="utf-8"
+    S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/services/radio/zigbee/zigbee.h", encoding="utf-8"
 ).read()
 check("the golden leaves none unbound", S.traits(design(ghsrc, ".h"), "header")["unbound_entries"] == [])
 victim = re.search(r"\(\*(?:const )?(\w+)\)", ghsrc).group(1)
@@ -320,10 +320,10 @@ check(
     "the golden's own gate is read",
     S.module_gate(
         io.open(
-            S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/crypto/hash/sha256/sha256.c", encoding="utf-8"
+            S.__file__.rsplit(SHAPEAUDIT_PY, 1)[0] + "../../src/services/radio/zigbee/zigbee.c", encoding="utf-8"
         ).read()
     )
-    == "PROTOCORE_ENABLE_SHA256",
+    == "PROTOCORE_ENABLE_ZIGBEE",
 )
 # A source has no include guard. Thus the body ends at EOF.
 check(
@@ -489,11 +489,11 @@ no_flag = dict(gid, own_flag="")
 check("ungated with no flag of its own is n/a", ask("guarded", ng, ngc, no_flag) is None)
 check(
     "ungated WITH a flag is still a finding",
-    ask("guarded", ng, ngc, dict(gid, own_flag="PROTOCORE_ENABLE_SHA256")) is False,
+    ask("guarded", ng, ngc, dict(gid, own_flag="PROTOCORE_ENABLE_ZIGBEE")) is False,
 )
 check(
     "a gated module with a flag still passes",
-    ask("guarded", gh, gc, dict(gid, own_flag="PROTOCORE_ENABLE_SHA256")) is True,
+    ask("guarded", gh, gc, dict(gid, own_flag="PROTOCORE_ENABLE_ZIGBEE")) is True,
 )
 # The exemption needs both halves. A module can have a gate on a flag that does NOT carry its name:
 # mnt_ram behind PROTOCORE_ENABLE_MNT, tls_record behind PROTOCORE_ENABLE_TLS. It has no own_flag,
@@ -506,14 +506,14 @@ check("no flag does not excuse the rest", ask("namespace", gh, gc, no_flag) is T
 check("nor does it turn a real divergence n/a", ask(INCLUDES_PLACED, gh, gc, no_flag) is True)
 
 # The flag lookup itself: read off the config and not assumed, and loose by choice.
-check("the config's own flags are found", "PROTOCORE_ENABLE_SHA256" in S.enable_flags())
+check("the config's own flags are found", "PROTOCORE_ENABLE_ZIGBEE" in S.enable_flags())
 check(
     "a module named by its file matches",
-    S.own_flag_of(os.path.join(S.R, "src", "x", "sha256.h")) == "PROTOCORE_ENABLE_SHA256",
+    S.own_flag_of(os.path.join(S.R, "src", "x", "zigbee.h")) == "PROTOCORE_ENABLE_ZIGBEE",
 )
 check(
     "a module named by its directory matches",
-    S.own_flag_of(os.path.join(S.R, "src", "sha256", "impl.h")) == "PROTOCORE_ENABLE_SHA256",
+    S.own_flag_of(os.path.join(S.R, "src", "zigbee", "impl.h")) == "PROTOCORE_ENABLE_ZIGBEE",
 )
 check("substrate with no flag reports none", S.own_flag_of(os.path.join(S.R, "src", "mmgr", "arena", "arena.h")) == "")
 print()
@@ -526,7 +526,7 @@ check(
 )
 saved = (S.CONFIG_HEADERS, S._ENABLE_FLAGS)
 S.CONFIG_HEADERS, S._ENABLE_FLAGS = ("src/absent_config.h", "src/protocore_config.h"), None
-check("a config header that is absent adds no flag", "PROTOCORE_ENABLE_SHA256" in S.enable_flags())
+check("a config header that is absent adds no flag", "PROTOCORE_ENABLE_ZIGBEE" in S.enable_flags())
 S.CONFIG_HEADERS, S._ENABLE_FLAGS = saved
 text = "extern Foo bar;\nextern int arr[4];\nextern int;\nextern int a[\nextern x];\n"
 check(
@@ -610,7 +610,7 @@ for name in ("a", "b", "c", "d"):
     put_tree("flat/%s.h" % name, "int %s_value;\n" % name)
 put_tree("bad/bad.h", b"\xff\xfe not utf-8\n")
 golden_dir = os.path.dirname(os.path.join(S.R, S.GOLDEN))
-for name in ("sha256.h", "sha256.c"):
+for name in ("zigbee.h", "zigbee.c"):
     with open(os.path.join(golden_dir, name), encoding="utf-8") as fh:
         put_tree("copy/" + name, fh.read())
 
@@ -623,10 +623,13 @@ def run(*argv):
 
 
 code, out = run("design", S.GOLDEN)
-check("design prints the identity of the golden", code == 0 and '"module": "sha256"' in out)
-code, out = run("diff", S.GOLDEN, "src/crypto/hash/sha1/sha1.h")
-check("the golden does not diverge from itself", code == 0 and "[sha256]\n   golden\n" in out)
-check("another module diverges", "src/crypto/hash/sha1/sha1.h  [sha1]\n   header " in out)
+check("design prints the identity of the golden", code == 0 and '"module": "zigbee"' in out)
+code, out = run("diff", S.GOLDEN, "src/network_drivers/application/http_range/http_range.h")
+check("the golden does not diverge from itself", code == 0 and "[zigbee]\n   golden\n" in out)
+check(
+    "another module diverges",
+    "src/network_drivers/application/http_range/http_range.h  [http_range]\n   header " in out,
+)
 code, out = run("diff", TREE + "/flat/a.h")
 check("a header with no source diverges on the source", "   source  exists" in out)
 code, out = run("selfcheck")

@@ -21,6 +21,7 @@
 #include "esp_timer.h"       // esp_timer_get_time: the microsecond clock since boot
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "locus_carcerum/locus_carcerum.h" // mmgr_buf_zero
 
 uintptr_t protocore_platform_context_id(void)
 {

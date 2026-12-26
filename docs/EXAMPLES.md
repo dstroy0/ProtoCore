@@ -16,6 +16,10 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L6-Presentation/WebSocket/WebSocket.ino
 ```
 
+> **A sketch of your own in the Arduino IDE.** Copy `build_opt.h` and `protocore_lto.specs` from an example into the
+> directory of your sketch. ProtoCore builds with optimization at the link: `build_opt.h` turns it on for each file, and
+> `protocore_lto.specs` turns it on for the link. Without `protocore_lto.specs` the link stops, and it names the file.
+
 > **The build_flags pitfall.** The `#define PROTOCORE_ENABLE_X 1` of a sketch affects only the
 > translation unit of the sketch. The library builds separately and does not see the define, and thus
 > the link fails with errors such as `undefined reference to begin_tls`. For a build with

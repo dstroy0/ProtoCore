@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -148,7 +148,8 @@ static int64_t l11_mantissa_at(int32_t micro, int32_t n)
     {
         return (int64_t)micro / ((int64_t)PROTOCORE_PMBUS_MICRO << n);
     }
-    return ((int64_t)micro << (-n)) / PROTOCORE_PMBUS_MICRO;
+    // A product: a shift of a negative value has no defined result
+    return (int64_t)micro * ((int64_t)1 << (-n)) / PROTOCORE_PMBUS_MICRO;
 }
 
 static void pmbus_linear11_encode(const uint8_t *work)

@@ -17,9 +17,10 @@
 
 #if PROTOCORE_ENABLE_SSH
 
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/hash/sha512/sha512.h"
+#include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h"
+#include "src/crypto/hash/sha512.h"
+#include "src/sha256.h"
 
 EMBED_BEGIN_DECLS
 
@@ -38,11 +39,11 @@ typedef struct
 // wider of the two. Thus its borrow is the region and a SHA-256 digest leaves the tail unused. The hash
 // takes the front so its own alignment is the borrow's.
 #define KEXHASH_OFF_HASH 0u
-#define KEXHASH_OFF_CTX (KEXHASH_OFF_HASH + PROTOCORE_SHA512_BORROW)
+#define KEXHASH_OFF_CTX (KEXHASH_OFF_HASH + IDEMIP_SHA512_WORK_BYTES)
 EMBED_STATIC_ASSERT(KEXHASH_OFF_CTX + sizeof(SshKexHashCtx) <= PROTOCORE_SSH_KEXHASH_BORROW,
                     "PROTOCORE_SSH_KEXHASH_BORROW is short of the SHA-512 region and the selection - raise it "
                     "in protocore_config.h, which derives PROTOCORE_SECURE_ARENA_SIZE from it");
-EMBED_STATIC_ASSERT(PROTOCORE_SHA256_BORROW <= PROTOCORE_SHA512_BORROW,
+EMBED_STATIC_ASSERT(IDEMIP_SHA256_STREAM_BYTES <= IDEMIP_SHA512_WORK_BYTES,
                     "the SHA-256 arm runs in the SHA-512 region, so it must be the narrower of the two");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock gives each cell on a MMGR_CARCER_ALIGN boundary.
@@ -71,13 +72,13 @@ void protocore_ssh_kex_hash_init(uint8_t *work)
     ctx->is512 = SshKexHashV.init_args.is512;
     if (ctx->is512)
     {
-        Sha512.init(KEXHASH_HASH(work));
-        SshKexHashV.len = PROTOCORE_SHA512_DIGEST_LEN;
+        sha512.begin(KEXHASH_HASH(work));
+        SshKexHashV.len = IDEMIP_SHA512_LEN;
     }
     else
     {
-        Sha256.init(KEXHASH_HASH(work));
-        SshKexHashV.len = PROTOCORE_SHA256_DIGEST_LEN;
+        sha256.begin(KEXHASH_HASH(work));
+        SshKexHashV.len = IDEMIP_SHA256_LEN;
     }
     SshKexHashV.ok = EMBED_TRUE;
 }
@@ -88,11 +89,11 @@ void protocore_ssh_kex_hash_update(uint8_t *work)
     const SshKexHashCtx *ctx = KEXHASH_CTX(work);
     if (ctx->is512)
     {
-        Sha512.update(KEXHASH_HASH(work), SshKexHashV.update_args.data, SshKexHashV.update_args.len);
+        sha512.take(KEXHASH_HASH(work), SshKexHashV.update_args.data, SshKexHashV.update_args.len);
     }
     else
     {
-        Sha256.update(KEXHASH_HASH(work), SshKexHashV.update_args.data, SshKexHashV.update_args.len);
+        sha256.take(KEXHASH_HASH(work), SshKexHashV.update_args.data, SshKexHashV.update_args.len);
     }
     SshKexHashV.ok = EMBED_TRUE;
 }
@@ -107,13 +108,15 @@ void protocore_ssh_kex_hash_final(uint8_t *work)
     const SshKexHashCtx *ctx = KEXHASH_CTX(work);
     if (ctx->is512)
     {
-        Sha512.final(KEXHASH_HASH(work), SshKexHashV.final_args.out);
-        SshKexHashV.len = PROTOCORE_SHA512_DIGEST_LEN;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SshKexHashV.final_args.out, .src = sha512.finish(KEXHASH_HASH(work)),
+                   .bytes = IDEMIP_SHA512_LEN);
+        SshKexHashV.len = IDEMIP_SHA512_LEN;
     }
     else
     {
-        Sha256.final(KEXHASH_HASH(work), SshKexHashV.final_args.out);
-        SshKexHashV.len = PROTOCORE_SHA256_DIGEST_LEN;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = SshKexHashV.final_args.out, .src = sha256.finish(KEXHASH_HASH(work)),
+                   .bytes = IDEMIP_SHA256_LEN);
+        SshKexHashV.len = IDEMIP_SHA256_LEN;
     }
     SshKexHashV.ok = EMBED_TRUE;
 }

@@ -5,30 +5,32 @@
 // crypto): SHA-256 and the ChaCha20 stream cipher (bulk). The full crypto suite is
 // exercised in depth by penetration_testing/rig_firmware/main_cryptobench; this is the performance_benching/
 // counterpart. Build/flash: pio run -d performance_benching/network_drivers/presentation/ssh -t upload
-#include "crypto/cipher/chacha20/chacha20.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "device_bench.h"
 #include "memoria_operor/memoria_operor.h"
+#include "protocore_config.h"
+#include "src/crypto/cipher/chacha20.h"
+#include "src/sha256.h"
 
-static uint8_t tw[4096]; // test-side working bytes for the crypto entry points
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t g_work[1024]; // the working set of each call, one at a time
 
 void dbench_run(void)
 {
     static uint8_t buf[1024];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = (buf), .val = (uint8_t)(0xA5), .bytes = (sizeof(buf)));
-    static const uint8_t key[PROTOCORE_CHACHA20_KEY_LEN] = {0};
-    static const uint8_t iv[8] = {0};
+    static const uint8_t KEY[IDEMIP_CHACHA20_KEY_LEN] = {0};
+    static const uint8_t NONCE[IDEMIP_CHACHA20_NONCE64_LEN] = {0};
     for (;;)
     {
         DBENCH_BANNER("ssh");
         volatile uint32_t sink = 0;
-        uint8_t digest[PROTOCORE_SHA256_DIGEST_LEN];
-        DBENCH_BULK("Sha256.hash (1 KiB)", 2000, 1024, {
-            Sha256.hash(tw, buf, 1024, digest);
-            sink += digest[0];
+        DBENCH_BULK("sha256 (1 KiB)", 2000, 1024, {
+            sha256.begin(g_work);
+            sha256.take(g_work, buf, sizeof(buf));
+            sink += sha256.finish(g_work)[0];
         });
-        DBENCH_BULK("Chacha20.xor_ (1 KiB)", 1000, 1024, {
-            Chacha20.xor_(tw, key, iv, 1, buf, buf, 1024);
+        (void)chacha20.key(g_work, KEY, NONCE, sizeof(NONCE));
+        DBENCH_BULK("chacha20 (1 KiB)", 1000, 1024, {
+            (void)chacha20.crypt(g_work, 1u, buf, buf, sizeof(buf));
             sink += buf[0];
         });
         (void)sink;

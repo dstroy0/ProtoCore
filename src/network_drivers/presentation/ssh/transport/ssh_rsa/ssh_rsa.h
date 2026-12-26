@@ -5,20 +5,19 @@
  * @file ssh_rsa.h
  * @brief SSH RSA host-key layer: NVS-backed host key, host-key signing, and "ssh-rsa" blob encoding.
  *
- * This is the SSH-specific wrapper around the shared RSA primitive (crypto/rsa). It owns the RSA-2048
+ * This is the SSH-specific wrapper around the RSA of idemIP. It owns the RSA-2048
  * host key of the device, which it loads from NVS. It signs handshake data with that key. It writes
  * the public key as the RFC 4253 / RFC 8332 "ssh-rsa" blob.
  *
- * The protocol-agnostic RSASSA-PKCS1-v1.5 math (verify, sign, PKCS#1 encoding, modexp) is ::Rsa in
- * crypto/rsa. A part with an RSA accelerator takes the arm of its modular multiply. The same
- * namespace verifies the signatures of peers.
+ * The RSASSA-PKCS1-v1.5 math (verify, sign, PKCS#1 encoding, modexp) is the table ::rsa of idemIP. The same table
+ * verifies the signatures of peers.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * SECURITY MODEL - PRIVATE KEY LIFETIME
  * ═══════════════════════════════════════════════════════════════════════════
  * The RSA-2048 private key MUST NEVER live in static or global memory. The private exponent is a
  * secure-pool borrow (worker.h). The load wipes and releases its source DER before it returns,
- * and ::RsaNs::sign wipes its own temporaries. The signature scheme is PKCS#1 v1.5
+ * and the signature takes its working set from the same pool. The signature scheme is PKCS#1 v1.5
  * (RFC 8017 §8.2), "rsa-sha2-256" / "rsa-sha2-512" (RFC 8332) - only the hash and its DigestInfo OID
  * differ.
  *
@@ -36,7 +35,8 @@
 
 #if PROTOCORE_ENABLE_SSH_RSA
 
-#include "crypto/asymmetric/rsa/rsa.h" // the complete type a public struct below holds by value
+#include "src/crypto/hash/sha512.h" // IDEMIP_SHA512_LEN: the digest of rsa-sha2-512
+#include "src/sha256.h"             // IDEMIP_SHA256_LEN: the digest of rsa-sha2-256
 
 EMBED_BEGIN_DECLS
 
@@ -79,14 +79,13 @@ typedef struct
     embed_bool loaded;                  ///< True after protocore_ssh_rsa_load_pubkey() succeeds.
 } SshRsaPubKey;
 
-/** @brief What sign takes: crypto_work, msg, msg_len, hash, sig. */
+/** @brief What sign takes: msg, msg_len, hash, sig. */
 typedef struct
 {
-    uint8_t *crypto_work;
     const uint8_t *msg;
     size_t msg_len;
-    protocore_rsa_hash hash;
-    uint8_t *sig; ///< PROTOCORE_RSA_SIG_BYTES bytes.
+    size_t hash;  ///< the octets of the digest: IDEMIP_SHA256_LEN or IDEMIP_SHA512_LEN
+    uint8_t *sig; ///< PROTOCORE_RSA_KEY_BYTES bytes.
 } SshRsaSignArgs;
 
 /** @brief What encode_pubkey takes: out, out_len, out_cap. */

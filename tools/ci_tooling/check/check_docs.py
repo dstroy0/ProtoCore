@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The check of the citations of the docs: it fails when a doc cites a thing that the tree does not have.
 
@@ -73,7 +73,7 @@ def main() -> int:
     # member, and a struct of static constexpr can hold a PROTOCORE_ name. The question is whether the name exists.
     #
     # The library, its entry header and the ports are in src/. The ports hold PROTOCORE_VENDOR_* and the
-    # PROTOCORE_HW_* of the board profiles. The tests in test/ hold names such as PROTOCORE_SSH_BENCH. The programs in
+    # PROTOCORE_HW_* of the board profiles. The tests in test/ hold names of their own. The programs in
     # examples/ hold their variables, such as PROTOCORE_SSH_KEY_PINS of the SSH host example.
     src_blob = "".join(
         read(f)

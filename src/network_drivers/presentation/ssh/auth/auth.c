@@ -13,22 +13,21 @@
 #if PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT
 
 #include "cellularum_laboro/cellularum_laboro.h" // The bounded string compare of the wire fields (cellul.eq()).
-#include "crypto/asymmetric/ecdsa/ecdsa.h"       // Ecdsa (ecdsa-sha2-nistp256).
-#include "crypto/asymmetric/ed25519/ed25519.h"   // Ed25519 (ssh-ed25519 client keys).
 #include "endian/endian.h"                       // The single source of wire integers (endian.wr32be()).
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/auth/auth.h"
 #include "network_drivers/presentation/ssh/common/common.h"
-#include "network_drivers/presentation/ssh/connection/connection.h"         // ssh_connection_dispatch()
-#include "network_drivers/presentation/ssh/network/network.h"               // SshNetwork.emit()
-#include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"     // Rsa, PROTOCORE_RSA_KEY_BYTES
-#include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess[], SshPhase
-#include "octetus_introitus_exitus/octetus_introitus_exitus.h" // protocore_ssh_read_string_at() - the RFC 4251 sec 5 string reader
-#include "server/clock/clock.h"                                // protocore_millis(): the password-change cooldown clock
-#include "server/core/worker/worker.h"                         // temporary_buf_alloc() for the verify buffers
+#include "network_drivers/presentation/ssh/connection/connection.h"         // ssh_connection_dispatch().
+#include "network_drivers/presentation/ssh/network/network.h"               // SshNetwork.emit().
+#include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"     // Rsa, PROTOCORE_RSA_KEY_BYTES.
+#include "network_drivers/presentation/ssh/transport/transport/transport.h" // ssh_sess[], SshPhase.
+#include "octetus_introitus_exitus/octetus_introitus_exitus.h" // protocore_ssh_read_string_at() - the RFC 4251 sec 5 string reader.
+#include "server/clock/clock.h"               // protocore_millis(): the password-change cooldown clock.
+#include "server/core/worker/worker.h"        // temporary_buf_alloc() for the verify buffers.
+#include "src/crypto/asymmetric/ecdsa_p256.h" // The size of an ecdsa-sha2-nistp256 key.
 
 #if PROTOCORE_ENABLE_SSH_ZLIB
-#include "network_drivers/presentation/ssh/transport/comp/comp.h" // ssh_comp_on_auth_success()
+#include "network_drivers/presentation/ssh/transport/comp/comp.h" // ssh_comp_on_auth_success().
 #endif
 
 // Defined below; the RFC 4252 sec 7 handler above it frames a PK_OK through this.

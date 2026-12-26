@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_PER_IP_THROTTLE=1
+-flto=auto
+-ffat-lto-objects

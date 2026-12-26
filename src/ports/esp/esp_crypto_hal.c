@@ -1,40 +1,26 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_crypto_hal.c
- * @brief Real-HAL implementation: single-owner RSA/MPI accelerator, brought up by DIRECT register writes.
+ * @brief The RSA block: the lock and the direct-register start.
  *
- * Self-contained: uses only this HAL's own register map (esp_crypto_hal.h) and FreeRTOS for the one shared
- * exclusivity mutex - no `soc/` header, no `esp_mpi_*` / `mpi_hal_*` / `mpi_ll_*` symbol. The exclusivity
- * mutex must be ONE global instance shared by every translation unit that drives the accelerator. Thus
- * acquire/release live here (a header-only `static` would give each TU its own copy - not a lock).
+ * The crypto library of the vendor drives the same block, for Wi-Fi among others. It takes one
+ * lock for it, and it stops the clock of the block at the end. Thus this file takes that same lock. The start runs
+ * again where the clock is off.
  *
- * Bring-up is ON DEMAND and the peripheral is then LEFT running: a run of MODMULTs is stateless (each reloads
- * all operands). Thus re-resetting/power-cycling between ops is unnecessary - and, measured on-device, a per-op
- * power-cycle is not even deterministic (a re-init right after a teardown can return a wrong first result). We
- * bring up only when the peripheral is not already clocked+powered: at cold boot, or after another RSA-
- * peripheral user powered it down on its own teardown. Detection reads the clock-domain
- * registers (always accessible), never the possibly-unclocked RSA block.
+ * The lock is not recursive. A task that has it must not take it again.
+ *
+ * The clock and reset registers have bits of other blocks too. The start takes the lock that each driver of the
+ * vendor takes for them.
  */
 
 #include "ports/esp/esp_crypto_hal.h"
 
-#ifdef PROTOCORE_RSA_HW
+#if IDEMIP_MODN_ENGINE
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
-
-// All RSA/MPI-accelerator ownership state in one owned context (internal linkage): the PC exclusivity mutex
-// (one global instance, shared across every TU that drives the accelerator) and the spinlock guarding both its
-// lazy creation and the clock/reset register-modify-write (those clock-domain registers are shared with other
-// peripherals). One named owner, unreachable cross-TU.
-typedef struct
-{
-    SemaphoreHandle_t lock; // PC recursive mutex; held across a whole scalar-mult run
-    portMUX_TYPE hw_mux;    // guards lazy mutex creation and the shared clock/reset RMW + memory-init
-} HalRsaCtx;
-static HalRsaCtx s_rsa = {NULL, portMUX_INITIALIZER_UNLOCKED};
+#include "esp_crypto_lock.h"         // the lock that the crypto library of the vendor takes
+#include "esp_private/periph_ctrl.h" // the lock of the clock and reset registers
 
 // Is the accelerator already clocked (and, where applicable, powered)? Reads clock-domain registers only,
 // which are always accessible even when the RSA block itself is unclocked.
@@ -49,10 +35,9 @@ static embed_bool rsa_is_up(void)
 #endif
 }
 
-// Bring the accelerator up by direct register writes: enable the bus clock, pulse the RSA reset (and release
-// the sibling resets that would otherwise hold RSA in reset), power up the RSA memory (hw_ver1 only), then
-// spin until the memory-init completes. The clock/reset registers are RMW-shared with other peripherals. Thus
-// the caller holds s_rsa.hw_mux. Each RMW is an explicit read-modify-write of one bit.
+// Start the block: its clock, then a pulse of its reset. It ends each other reset that
+// keeps the block in reset, starts its memory, and polls until that memory is clean.
+// The caller has the lock of periph_rcc_enter, because these registers have bits of other blocks.
 static void rsa_bring_up(void)
 {
     uint32_t v = PROTOCORE_RSA_RD(PROTOCORE_RSA_CLK_REG);
@@ -103,36 +88,22 @@ static void rsa_bring_up(void)
 
 void protocore_rsa_hw_acquire(void)
 {
-    if (s_rsa.lock == NULL)
-    {
-        portENTER_CRITICAL(&s_rsa.hw_mux);
-        if (s_rsa.lock == NULL)
-        {
-            s_rsa.lock = xSemaphoreCreateRecursiveMutex();
-        }
-        portEXIT_CRITICAL(&s_rsa.hw_mux);
-    }
-    xSemaphoreTakeRecursive(s_rsa.lock, portMAX_DELAY);
-
+    esp_crypto_mpi_lock_acquire();
     if (!rsa_is_up())
     {
-        // Bring-up runs interrupts-off: the memory-init must not be preempted, or the idle task can gate the
-        // RSA clock mid-init and the clean bit never clears.
-        portENTER_CRITICAL(&s_rsa.hw_mux);
+        periph_rcc_enter();
         rsa_bring_up();
-        portEXIT_CRITICAL(&s_rsa.hw_mux);
+        periph_rcc_exit();
     }
 #ifndef PROTOCORE_RSA_CLASSIC
-    PROTOCORE_HW_WR(PROTOCORE_RSA_INTENA, 0u); // poll only, no completion IRQ
+    PROTOCORE_HW_WR(PROTOCORE_RSA_INTENA, 0u); // the end of a product comes from a poll
 #endif
 }
 
 void protocore_rsa_hw_release(void)
 {
-    // Leave the peripheral clocked+powered for the next op (a MODMULT run is stateless; a per-op power-cycle is
-    // both wasteful and, measured, non-deterministic). It is re-brought-up on the next acquire only if some
-    // other user powered it down meanwhile.
-    (void)xSemaphoreGiveRecursive(s_rsa.lock); // a give on a mutex this task holds has no failure to report
+    // The clock stays on for the next operation of this library.
+    esp_crypto_mpi_lock_release();
 }
 
-#endif // PROTOCORE_RSA_HW
+#endif // IDEMIP_MODN_ENGINE

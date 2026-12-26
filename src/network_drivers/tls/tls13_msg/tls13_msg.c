@@ -11,12 +11,12 @@
 #if (PROTOCORE_ENABLE_HTTP3 || PROTOCORE_ENABLE_DTLS || PROTOCORE_ENABLE_TLS)
 
 #if PROTOCORE_ENABLE_PQC_KEX
-#include "crypto/pqc/mlkem/mlkem.h" // MLKEM768_EK_BYTES (X25519MLKEM768 share sizing)
+#include "src/crypto/pqc/ml_kem.h"
 #endif
 #include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the selected ProtocolName's length
-#include "crypto/asymmetric/ed25519/ed25519.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/tls13_msg/tls13_msg.h"
+#include "src/crypto/asymmetric/ed25519.h"
 
 EMBED_BEGIN_DECLS
 
@@ -250,12 +250,12 @@ static void parse_key_share(const uint8_t *body, size_t blen, Tls13ClientHello *
             out->has_key_share = EMBED_TRUE;
         }
 #if PROTOCORE_ENABLE_PQC_KEX
-        else if (group == TLS_GROUP_X25519MLKEM768 && klen == MLKEM768_EK_BYTES + 32)
+        else if (group == TLS_GROUP_X25519MLKEM768 && klen == IDEMIP_ML_KEM_PUBLIC_LEN + 32)
         {
             // draft-ietf-tls-ecdhe-mlkem sec 4.1: the ML-KEM-768 key, then the X25519 key. A client can send an X25519
             // share of its own beside it, with a different key. Thus the X25519 half has a field of its own.
             out->client_mlkem_ek = body + i;
-            out->client_hybrid_x25519 = body + i + MLKEM768_EK_BYTES;
+            out->client_hybrid_x25519 = body + i + IDEMIP_ML_KEM_PUBLIC_LEN;
             out->has_hybrid_share = EMBED_TRUE;
         }
 #endif
@@ -1480,15 +1480,15 @@ void protocore_tls13_msg_build_cert_verify(const uint8_t *work)
         Tls13MsgV.n = 0;
         return;
     }
-    uint8_t sig[PROTOCORE_ED25519_SIG_LEN];
-    Ed25519.sign(sign_work, seed, content, clen, sig);
+    uint8_t sig[IDEMIP_ED25519_SIG_LEN];
+    ed25519.sign(sign_work, seed, content, clen, sig);
 
     Writer w = {out, cap, 0, EMBED_TRUE};
     w_u8(&w, TLS_HS_CERTIFICATE_VERIFY);
     size_t hs_len = w_mark(&w, 3);
     w_u16(&w, TLS_SIG_ED25519);
-    w_u16(&w, PROTOCORE_ED25519_SIG_LEN);
-    w_bytes(&w, sig, PROTOCORE_ED25519_SIG_LEN);
+    w_u16(&w, IDEMIP_ED25519_SIG_LEN);
+    w_bytes(&w, sig, IDEMIP_ED25519_SIG_LEN);
     w_patch24(&w, hs_len);
     Tls13MsgV.n = w.ok ? w.pos : 0;
 }

@@ -1,14 +1,13 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
  * @file esp_sha_hal.h
  * @brief Single owner of the ESP32 SHA accelerator, by DIRECT register access - a self-contained HAL.
  *
- * The sibling of @ref esp_crypto_hal.h, same construction and same reasons. crypto/hash drives ONE
- * primitive here: compress one message block into a running hash state. Padding, block buffering and
- * the finalize-into-a-copy that keeps a context running are software on both arms and stay in
- * sha256.c / sha512.c. Thus this file is the compression step and nothing else.
+ * The sibling of @ref esp_crypto_hal.h, same construction and same reasons. The engine table of
+ * esp_crypto_engines.c drives one primitive here: compress one message block into a hash state. The padding and the
+ * partial block stay in idemIP.
  *
  * SELF-CONTAINED - no vendor headers or symbols
  * The die is identified in its board profile, which is where PROTOCORE_SHA_BASE and the clock, reset
@@ -19,29 +18,25 @@
  * come from the profile.
  *
  * EXCLUSIVITY
- * The accelerator is a state that all callers share, and a running hash lives in its H registers between blocks. This
- * HAL owns a single PC recursive mutex (see esp_sha_hal.c) taken by @ref protocore_sha_hw_acquire and
- * dropped by @ref protocore_sha_hw_release; a streaming digest holds it across its whole run of
- * blocks, which is what keeps two contexts from interleaving into one H bank.
+ * All callers share the accelerator. The function protocore_sha_hw_acquire takes the lock that the crypto library
+ * of the vendor takes for the SHA and AES blocks, and protocore_sha_hw_release gives it back. Each block writes its
+ * state and reads it back under that lock. Thus two digests do not mix.
  */
 
 #ifndef PROTOCORE_ESP_SHA_HAL_H
 #define PROTOCORE_ESP_SHA_HAL_H
 
 #include "protocore_config.h" // the entry point: the board profile's PROTOCORE_SHA_* and the widths
+#include "src/sha_engine.h"   // IDEMIP_SHA_ENGINE
 
-#if PROTOCORE_HAS_HW_SHA
+#if IDEMIP_SHA_ENGINE
 
 #ifndef PROTOCORE_SHA_BASE
 #error                                                                                                                 \
-    "esp_sha_hal: PROTOCORE_HAS_HW_SHA is on but this die states no SHA register map - add its base and clock/reset bits to its board profile"
+    "esp_sha_hal: IDEMIP_SHA_ENGINE is on but this die states no SHA register map - add its base and clock/reset bits to its board profile"
 #endif
 
-// A host build has no peripheral window. Thus the accessor comes from the host arm and this file's own
-// definition below is skipped - which is what lets the capability be compiled and run off-target.
-#if PROTOCORE_HOST
-#include "ports/host/host_hw_reg.h"
-#endif
+#include "proximus_operor/proximus_operor.h" // proxim.load32: a word at any alignment
 
 EMBED_BEGIN_DECLS
 
@@ -78,31 +73,36 @@ EMBED_BEGIN_DECLS
 #define PROTOCORE_SHA_MODE_384 3u
 #define PROTOCORE_SHA_MODE_512 4u
 
-/** @brief Iterations a busy poll takes before it gives up and the block zeroes the state. */
+/** @brief Iterations of a busy poll before protocore_sha_hw_stuck. */
 #ifndef PROTOCORE_SHA_SPIN_MAX
 #define PROTOCORE_SHA_SPIN_MAX 100000u
 #endif
 
 /**
- * @brief Acquire the SHA accelerator for a run of blocks (PC lock + direct-register bring-up).
- * @note  Bracket every streaming digest with acquire/release. Implemented in esp_sha_hal.c (the
- *        exclusivity mutex must be one global instance. Thus it cannot live in this header). Poll-only.
+ * @brief Acquire the SHA accelerator for a run of blocks (the lock and the start of the block).
+ * @note  Do not take it two times in one task: the lock is not recursive.
  */
 void protocore_sha_hw_acquire(void);
 
-/** @brief Release the SHA accelerator (drop the PC lock). */
+/** @brief Release the SHA accelerator (give the lock back). */
 void protocore_sha_hw_release(void);
 
 /**
- * @brief Compress one message block into @p h. Requires @ref protocore_sha_hw_acquire first.
+ * @brief Restart the chip: the SHA block did not end its work.
+ *
+ * A digest of a wrong state can be a key that an attacker knows. Thus no caller gets one.
+ */
+void protocore_sha_hw_stuck(void);
+
+/**
+ * @brief Compress @p blocks message blocks into @p h. Requires @ref protocore_sha_hw_acquire first.
  *
  * @param mode    one of the PROTOCORE_SHA_MODE_* values.
- * @param h       running state, @p hwords words; read back from the accelerator on return.
- * @param hwords  state words: 8 for SHA-256, 16 for SHA-512.
- * @param blk     one message block, @p bwords words.
- * @param bwords  block words: 16 for SHA-256, 32 for SHA-512.
- * @param first   true for the first block of a digest (the accelerator supplies the standard IV),
- *                false to compress onto the state written back from @p h.
+ * @param h       the state, @p hwords words.
+ * @param hwords  state words: 5 for SHA-1, 8 for SHA-256, 16 for SHA-512.
+ * @param blk     the blocks, one behind the other, at any alignment.
+ * @param bwords  block words: 16 for SHA-1 and SHA-256, 32 for SHA-512.
+ * @param blocks  the count of blocks.
  */
 // The H bank holds the state in the byte order of the digest: each word big-endian, and the high half of a 64-bit
 // lane before its low half. The caller holds each word as a number, and each 64-bit lane as two words in the order
@@ -113,36 +113,34 @@ static inline unsigned protocore_sha_hw_h_place(uint32_t mode, unsigned i)
     return lanes64 ? (i ^ 1u) : i;
 }
 
-static inline void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned hwords, const uint32_t *blk,
-                                          unsigned bwords, embed_bool first)
+static inline void protocore_sha_hw_run(uint32_t mode, uint32_t *h, unsigned hwords, const uint8_t *blk,
+                                        unsigned bwords, size_t blocks)
 {
     PROTOCORE_HW_WR(PROTOCORE_SHA_MODE, mode);
-    if (!first)
+    for (unsigned i = 0; i < hwords; i++)
     {
-        for (unsigned i = 0; i < hwords; i++)
+        // The bank keeps the state from one block to the next, because the lock is for the run.
+        PROTOCORE_HW_WR(PROTOCORE_SHA_H_MEM + 4u * protocore_sha_hw_h_place(mode, i), __builtin_bswap32(h[i]));
+    }
+    const uint8_t *at = blk;
+    for (size_t block = 0u; block < blocks; block++)
+    {
+        for (unsigned i = 0; i < bwords; i++)
         {
-            // this context's running state. Thus two digests do not interleave in one bank
-            PROTOCORE_HW_WR(PROTOCORE_SHA_H_MEM + 4u * protocore_sha_hw_h_place(mode, i), __builtin_bswap32(h[i]));
+            PROTOCORE_HW_WR(PROTOCORE_SHA_M_MEM + 4u * i, EMBED_CALL(proxim.load32, ProximusCfg, .at = at + 4u * i));
         }
-    }
-    for (unsigned i = 0; i < bwords; i++)
-    {
-        PROTOCORE_HW_WR(PROTOCORE_SHA_M_MEM + 4u * i, blk[i]);
-    }
-    PROTOCORE_HW_WR(PROTOCORE_SHA_CLEAR_IRQ, 1u); // clear any stale completion flag before starting
-    PROTOCORE_HW_WR(first ? PROTOCORE_SHA_START : PROTOCORE_SHA_CONTINUE, 1u);
-    uint32_t spins = 0u;
-    while (PROTOCORE_HW_RD(PROTOCORE_SHA_BUSY) != 0u)
-    {
-        spins++;
-        if (spins >= PROTOCORE_SHA_SPIN_MAX)
+        PROTOCORE_HW_WR(PROTOCORE_SHA_CLEAR_IRQ, 1u); // clear any stale completion flag before starting
+        PROTOCORE_HW_WR(PROTOCORE_SHA_CONTINUE, 1u);
+        uint32_t spins = 0u;
+        while (PROTOCORE_HW_RD(PROTOCORE_SHA_BUSY) != 0u)
         {
-            for (unsigned i = 0; i < hwords; i++)
+            spins++;
+            if (spins >= PROTOCORE_SHA_SPIN_MAX)
             {
-                h[i] = 0u; // a zero state fails every downstream comparison
+                protocore_sha_hw_stuck();
             }
-            return;
         }
+        at += 4u * bwords;
     }
     for (unsigned i = 0; i < hwords; i++)
     {
@@ -152,6 +150,6 @@ static inline void protocore_sha_hw_block(uint32_t mode, uint32_t *h, unsigned h
 
 EMBED_END_DECLS
 
-#endif // PROTOCORE_HAS_HW_SHA
+#endif // IDEMIP_SHA_ENGINE
 
 #endif // PROTOCORE_ESP_SHA_HAL_H

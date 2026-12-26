@@ -3,13 +3,13 @@
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/tcp/common/common.h"
 #include "numeros_scribo/numeros_scribo.h"
 #include "protocore.h"
 #include "server/clock/clock.h"
 #include "server/security/auth_lockout/auth_lockout.h"
+#include "src/sha256.h"
 
 #include "network_drivers/transport/tcp/tcp.h"
 #include "rx_feed.h"
@@ -38,10 +38,12 @@ static void h_secure(uint8_t slot, HttpReq *req)
 
 static void sha256_hex(const char *s, char out[65])
 {
-    uint8_t d[PROTOCORE_SHA256_DIGEST_LEN];
-    Sha256.hash(tw, (const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX), d);
+    uint8_t d[IDEMIP_SHA256_LEN];
+    sha256.begin(tw);
+    sha256.take(tw, (const uint8_t *)s, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (s), .cap = MMGR_CARCER_MAX));
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = d, .at = sha256.finish(tw), .size = (size_t)IDEMIP_SHA256_LEN);
     static const char *hx = "0123456789abcdef";
-    for (int i = 0; i < PROTOCORE_SHA256_DIGEST_LEN; i++)
+    for (int i = 0; i < IDEMIP_SHA256_LEN; i++)
     {
         out[i * 2] = hx[d[i] >> 4];
         out[i * 2 + 1] = hx[d[i] & 0x0f];

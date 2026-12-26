@@ -35,11 +35,11 @@
 #include "protocore_config.h"
 #include "protocore_net_host.h" // protocore_bus_host_attach, protocore_gpio_host_level
 
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/hash/sha3/sha3.h"
-#include "crypto/pqc/mldsa/mldsa.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
+#include "src/crypto/hash/sha3.h"
+#include "src/crypto/pqc/ml_dsa.h"
+#include "src/sha256.h"
 
 // Part 2: the tags, the command codes, the handles, the algorithms and the response codes.
 #define PROTOCORE_TPM_DEV_ST_NO_SESSIONS 0x8001u
@@ -129,15 +129,15 @@
 typedef struct
 {
     uint8_t used;
-    uint8_t set; /**< PROTOCORE_MLDSA_44, _65 or _87 */
+    uint8_t set; /**< IDEMIP_ML_DSA_44, _65 or _87 */
     uint32_t attributes;
     uint16_t policy_len;
     uint16_t auth_len;
     uint8_t policy[PROTOCORE_TPM_DEV_AUTH_MAX];
     uint8_t auth[PROTOCORE_TPM_DEV_AUTH_MAX];
     uint8_t name[PROTOCORE_TPM_DEV_NAME_BYTES];
-    uint8_t pk[PROTOCORE_MLDSA87_PK_BYTES];
-    uint8_t sk[PROTOCORE_MLDSA87_SK_BYTES];
+    uint8_t pk[IDEMIP_ML_DSA_87_PUBLIC_LEN];
+    uint8_t sk[IDEMIP_ML_DSA_87_SECRET_LEN];
 } protocore_tpm_dev_object;
 
 typedef struct
@@ -146,7 +146,7 @@ typedef struct
     uint32_t key;
     uint16_t auth_len;
     uint8_t auth[PROTOCORE_TPM_DEV_AUTH_MAX];
-    uint8_t sponge[PROTOCORE_SHA3_BORROW] __attribute__((aligned(8)));
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t sponge[IDEMIP_SHA3_WORK_BYTES];
 } protocore_tpm_dev_sequence;
 
 typedef struct
@@ -201,11 +201,11 @@ typedef struct
     uint32_t at;   /**< the parse position in the command */
     protocore_tpm_dev_object objects[PROTOCORE_TPM_DEV_OBJECTS];
     protocore_tpm_dev_sequence sequences[PROTOCORE_TPM_DEV_SEQUENCES];
-    uint8_t mldsa_work[PROTOCORE_MLDSA_BORROW] __attribute__((aligned(8)));
-    uint8_t sha3_work[PROTOCORE_SHA3_BORROW] __attribute__((aligned(8)));
-    uint8_t sha256_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(8)));
-    uint8_t tr[PROTOCORE_MLDSA_MU_BYTES];
-    uint8_t mu[PROTOCORE_MLDSA_MU_BYTES];
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t mldsa_work[IDEMIP_ML_DSA_WORK_BYTES];
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t sha3_work[IDEMIP_SHA3_WORK_BYTES];
+    EMBED_ALIGN(IDEMIP_ALIGN) uint8_t sha256_work[IDEMIP_SHA256_STREAM_BYTES];
+    uint8_t tr[IDEMIP_ML_DSA_REPRESENT_LEN];
+    uint8_t mu[IDEMIP_ML_DSA_REPRESENT_LEN];
 } protocore_tpm_dev;
 
 // --- the command parse and the response -------------------------------------------------------------------------
@@ -338,12 +338,18 @@ static inline protocore_tpm_dev_sequence *protocore_tpm_dev_sequence_at(protocor
     return &d->sequences[slot];
 }
 
+// The random octets of the deterministic variant of FIPS 204 sec 3.4, which are zeros
+static inline embed_bool protocore_tpm_dev_zeros(uint8_t *out, size_t len)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = len);
+    return EMBED_TRUE;
+}
+
 // The TPM2B_PUBLIC of an object (Part 2 Table 236). The TPMT_PUBLIC in it starts at the returned position.
 static inline uint32_t protocore_tpm_dev_put_public(protocore_tpm_dev *d, const protocore_tpm_dev_object *object)
 {
-    size_t pk_len = 0u;
-    (void)MlDsa.sizes(object->set, &pk_len, (size_t *)0, (size_t *)0);
-    protocore_tpm_dev_put(d, 2u + 2u + 4u + 2u + object->policy_len + 2u + 1u + 2u + (uint32_t)pk_len, 2u);
+    const uint32_t pk_len = ml_dsa.sizes(object->set)->public_len;
+    protocore_tpm_dev_put(d, 2u + 2u + 4u + 2u + object->policy_len + 2u + 1u + 2u + pk_len, 2u);
     const uint32_t start = d->response_len;
     protocore_tpm_dev_put(d, PROTOCORE_TPM_DEV_ALG_MLDSA, 2u);
     protocore_tpm_dev_put(d, PROTOCORE_TPM_DEV_ALG_SHA256, 2u);
@@ -352,8 +358,8 @@ static inline uint32_t protocore_tpm_dev_put_public(protocore_tpm_dev *d, const 
     protocore_tpm_dev_put_bytes(d, object->policy, object->policy_len);
     protocore_tpm_dev_put(d, (uint32_t)object->set + 1u, 2u);
     protocore_tpm_dev_put(d, 0u, 1u);
-    protocore_tpm_dev_put(d, (uint32_t)pk_len, 2u);
-    protocore_tpm_dev_put_bytes(d, object->pk, (uint32_t)pk_len);
+    protocore_tpm_dev_put(d, pk_len, 2u);
+    protocore_tpm_dev_put_bytes(d, object->pk, pk_len);
     return start;
 }
 
@@ -362,7 +368,10 @@ static inline void protocore_tpm_dev_name(protocore_tpm_dev *d, const uint8_t *b
 {
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = name, .val = PROTOCORE_TPM_DEV_ALG_SHA256,
                .width = MMGR_ENDIAN_16);
-    (void)protocore_sha256_hash(d->sha256_work, bytes, len, name + 2u);
+    sha256.begin(d->sha256_work);
+    sha256.take(d->sha256_work, bytes, len);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name + 2u, .src = sha256.finish(d->sha256_work),
+               .bytes = IDEMIP_SHA256_LEN);
 }
 
 // --- the commands -----------------------------------------------------------------------------------------------
@@ -471,22 +480,14 @@ static inline uint32_t protocore_tpm_dev_create_primary(protocore_tpm_dev *d, ui
     }
 
     // The seed of the key: SHAKE256 of the primary seed and the template.
-    uint8_t xi[PROTOCORE_MLDSA_SEED_BYTES];
-    Sha3V.stream_args.rate = KECCAK_RATE_SHAKE256;
-    Sha3V.stream_args.domain = PROTOCORE_KECCAK_DOMAIN_SHAKE;
-    Sha3.stream_begin(d->sha3_work);
-    Sha3V.feed_args.in = d->seed;
-    Sha3V.feed_args.inlen = sizeof(d->seed);
-    Sha3.stream_feed(d->sha3_work);
-    Sha3V.feed_args.in = d->command + public_start;
-    Sha3V.feed_args.inlen = public_size;
-    Sha3.stream_feed(d->sha3_work);
-    Sha3.stream_close(d->sha3_work);
-    Sha3V.squeeze_args.out = xi;
-    Sha3V.squeeze_args.outlen = sizeof(xi);
-    Sha3.squeeze(d->sha3_work);
+    uint8_t xi[IDEMIP_ML_DSA_SEED_LEN];
+    (void)sha3.begin(d->sha3_work, IDEMIP_SHAKE256_RATE, IDEMIP_SHAKE_DOMAIN);
+    (void)sha3.take(d->sha3_work, d->seed, sizeof(d->seed));
+    (void)sha3.take(d->sha3_work, d->command + public_start, public_size);
+    (void)sha3.close(d->sha3_work);
+    (void)sha3.squeeze(d->sha3_work, xi, sizeof(xi));
     object->set = (uint8_t)(parameter_set - 1u);
-    if (!MlDsa.keygen_internal(d->mldsa_work, object->set, xi, object->pk, object->sk))
+    if (!ml_dsa.expand(d->mldsa_work, object->set, xi, object->pk, object->sk))
     {
         return PROTOCORE_TPM_DEV_RC_PARMS;
     }
@@ -540,9 +541,7 @@ static inline uint32_t protocore_tpm_dev_read_public(protocore_tpm_dev *d)
 
 static inline void protocore_tpm_dev_feed(protocore_tpm_dev_sequence *sequence, const uint8_t *bytes, uint32_t len)
 {
-    Sha3V.feed_args.in = bytes;
-    Sha3V.feed_args.inlen = len;
-    Sha3.stream_feed(sequence->sponge);
+    (void)sha3.take(sequence->sponge, bytes, len);
 }
 
 static inline uint32_t protocore_tpm_dev_sign_start(protocore_tpm_dev *d)
@@ -576,16 +575,9 @@ static inline uint32_t protocore_tpm_dev_sign_start(protocore_tpm_dev *d)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = sequence->auth, .src = auth, .bytes = auth_len);
 
     // tr = H(pk, 64), then M' = 0 || |ctx| || ctx in front of the message (FIPS 204 Algorithm 2 and Algorithm 7).
-    size_t pk_len = 0u;
-    (void)MlDsa.sizes(key->set, &pk_len, (size_t *)0, (size_t *)0);
-    Sha3V.xof_args.out = d->tr;
-    Sha3V.xof_args.outlen = sizeof(d->tr);
-    Sha3V.xof_args.in = key->pk;
-    Sha3V.xof_args.inlen = pk_len;
-    Sha3.shake256(d->sha3_work);
-    Sha3V.stream_args.rate = KECCAK_RATE_SHAKE256;
-    Sha3V.stream_args.domain = PROTOCORE_KECCAK_DOMAIN_SHAKE;
-    Sha3.stream_begin(sequence->sponge);
+    (void)sha3.xof(d->sha3_work, IDEMIP_SHAKE256_RATE, key->pk, ml_dsa.sizes(key->set)->public_len, d->tr,
+                   sizeof(d->tr));
+    (void)sha3.begin(sequence->sponge, IDEMIP_SHAKE256_RATE, IDEMIP_SHAKE_DOMAIN);
     protocore_tpm_dev_feed(sequence, d->tr, sizeof(d->tr));
     const uint8_t prefix[2] = {0u, (uint8_t)ctx_len};
     protocore_tpm_dev_feed(sequence, prefix, sizeof(prefix));
@@ -661,29 +653,27 @@ static inline uint32_t protocore_tpm_dev_sign_complete(protocore_tpm_dev *d, uin
     {
         return part;
     }
-    Sha3.stream_close(sequence->sponge);
-    Sha3V.squeeze_args.out = d->mu;
-    Sha3V.squeeze_args.outlen = sizeof(d->mu);
-    Sha3.squeeze(sequence->sponge);
+    (void)sha3.close(sequence->sponge);
+    (void)sha3.squeeze(sequence->sponge, d->mu, sizeof(d->mu));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sequence, .val = 0, .bytes = sizeof(*sequence));
 
-    size_t sig_len = 0u;
-    (void)MlDsa.sizes(key->set, (size_t *)0, (size_t *)0, &sig_len);
+    const MlDsaSizes *const sizes = ml_dsa.sizes(key->set);
+    const uint32_t sig_len = sizes->signature_len;
     const uint32_t parameters = d->response_len;
     protocore_tpm_dev_put(d, 0u, 4u);
     protocore_tpm_dev_put(d, PROTOCORE_TPM_DEV_ALG_MLDSA, 2u);
-    protocore_tpm_dev_put(d, (uint32_t)sig_len, 2u);
+    protocore_tpm_dev_put(d, sig_len, 2u);
     if (d->fault != 0u || d->response_len + sig_len > PROTOCORE_TPM_DEV_RESPONSE_MAX)
     {
         return PROTOCORE_TPM_DEV_RC_SIZE;
     }
-    const MlDsaMessage message = {.msg = d->mu, .msg_len = sizeof(d->mu), .form = PROTOCORE_MLDSA_MU};
-    if (!MlDsa.sign_internal(d->mldsa_work, key->set, key->sk, &message, (const uint8_t *)0,
-                             d->response + d->response_len))
+    const MlDsaMessage message = {.octets = d->mu, .len = sizeof(d->mu), .form = IDEMIP_ML_DSA_REPRESENT};
+    if (!ml_dsa.sign(d->mldsa_work, key->set, protocore_tpm_dev_zeros, key->sk, sizes->secret_len, &message,
+                     d->response + d->response_len))
     {
         return PROTOCORE_TPM_DEV_RC_PARMS;
     }
-    d->response_len += (uint32_t)sig_len;
+    d->response_len += sig_len;
     EMBED_CALL(magna_extremitas.wr, EndianCfg, .dst = d->response + parameters,
                .val = d->response_len - parameters - 4u, .width = MMGR_ENDIAN_32);
     protocore_tpm_dev_put_ack(d);

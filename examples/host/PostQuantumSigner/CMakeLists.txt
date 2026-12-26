@@ -12,16 +12,7 @@ project(protocore_host_post_quantum_signer C)
 set(PROTOCORE_ENABLE_PQC_SIG ON CACHE BOOL "" FORCE)
 # The modules of the two signatures, and the modules under them. The C side takes each of these flags from
 # PROTOCORE_ENABLE_PQC_SIG. No option states them. Thus the gate of each module reads these variables.
-set(PROTOCORE_ENABLE_MLDSA ON)
-set(PROTOCORE_ENABLE_SLHDSA ON)
-set(PROTOCORE_ENABLE_SHA3 ON)
-set(PROTOCORE_ENABLE_SHA384 ON)
-set(PROTOCORE_ENABLE_SHA512 ON)
-set(PROTOCORE_ENABLE_HMAC_SHA256 ON)
-set(PROTOCORE_ENABLE_HMAC_SHA512 ON)
-set(PROTOCORE_ENABLE_PQC_PREHASH ON)
-set(PROTOCORE_ENABLE_HMAC_DRBG ON)
-set(PROTOCORE_ENABLE_ENTROPY_SOURCE ON)
+#
 # A verify body of SLH-DSA-SHA2-128f is a key of 32 octets and a signature of 17,088, then the message. The parser reads
 # the body from the receive ring of the connection, and so the ring holds a body too. A ring index wraps with a mask, and
 # so the ring is a power of two. Each connection holds one ring and one body. The board twin has room for one

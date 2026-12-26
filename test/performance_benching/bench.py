@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """
 bench.py - the one entry point for the microbenchmark matrix.
@@ -235,18 +235,17 @@ def cmd_list(a):
 
 
 # The host branch of the platform seam. These answer the calls that src/ makes through protocore_platform.h, and through
-# the crypto, NVS and PHY seams. The vendor chooses the arm. Thus it is far from the header, and no include closure gets
+# the NVS and PHY seams. The vendor chooses the arm. Thus it is far from the header, and no include closure gets
 # to it.
 #
 # The unit envs name the same files in their build_src_filter. The code derives the src list of a bench. Thus this
 # code names them here.
 #
 # They go in an archive, and not on the link line. Thus the linker takes only the members that resolve a symbol. A bench
-# that never gets to the crypto seam does not pull the AES arm in. It also does not link the needs of the AES arm. Built
+# that never gets to the PHY seam does not pull that arm in. It also does not link the needs of that arm. Built
 # per bench: a body behind a PROTOCORE_ENABLE_* flag is present or empty, by the definitions of that bench.
 HOST_ARMS = [
     "src/ports/portable/portable_platform.c",
-    "src/ports/portable/portable_bignum.c",
     "test/core_setup/hal/host/host_platform.c",
     "src/ports/host/host_nvs.c",
     "test/core_setup/hal/host/physical/physical_mock.c",

@@ -14,11 +14,11 @@
 
 #if PROTOCORE_ENABLE_SSH_RSA
 
-#include "crypto/asymmetric/rsa/rsa.h" // Rsa: the signer, and the key widths
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.h"
 #include "ports/nvs.h" // the load reads the host key from non-volatile storage
 #include "server/core/worker/worker.h"
+#include "src/crypto/asymmetric/rsa.h" // rsa: the signer
 
 EMBED_BEGIN_DECLS
 
@@ -257,10 +257,9 @@ void protocore_ssh_rsa_load_pubkey(uint8_t *work)
 
 void protocore_ssh_rsa_sign(uint8_t *work)
 {
-    uint8_t *crypto_work = SshRsaV.sign_args.crypto_work;
     const uint8_t *msg = SshRsaV.sign_args.msg;
     size_t msg_len = SshRsaV.sign_args.msg_len;
-    protocore_rsa_hash hash = SshRsaV.sign_args.hash;
+    size_t hash = SshRsaV.sign_args.hash;
     uint8_t *sig = SshRsaV.sign_args.sig;
 
     // Use the key that the startup parsed. Load it here if the sketch did not. The load sits inside
@@ -274,14 +273,21 @@ void protocore_ssh_rsa_sign(uint8_t *work)
             return;
         }
     }
-    RsaV.sign_args.n = ssh_host_pubkey.n;
-    RsaV.sign_args.d = SSH_RSA_CTX(work)->d.buf;
-    RsaV.sign_args.msg = msg;
-    RsaV.sign_args.msg_len = msg_len;
-    RsaV.sign_args.hash = hash;
-    RsaV.sign_args.sig = sig;
-    Rsa.sign(crypto_work);
-    if (!RsaV.ok)
+    uint8_t *const cell =
+        (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_RSA_SIGN_BYTES, protocore_secure_owner());
+    if (cell == NULL)
+    {
+        SshRsaV.n = -1;
+        return;
+    }
+    const RsaKey key = {.modulus = ssh_host_pubkey.n,
+                        .modulus_len = PROTOCORE_RSA_KEY_BYTES,
+                        .exponent = SSH_RSA_CTX(work)->d.buf,
+                        .exponent_len = PROTOCORE_RSA_KEY_BYTES};
+    const RsaMessage message = {.text = msg, .len = msg_len, .digest = hash};
+    const embed_bool made = rsa.pkcs1_sign(cell, &key, &message, sig);
+    protocore_secure_guard()->buf_release(cell, protocore_secure_owner());
+    if (!made)
     {
         SshRsaV.n = -1;
         return;

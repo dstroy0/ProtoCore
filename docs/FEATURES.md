@@ -3013,7 +3013,7 @@ They carry typed values (`bool` / `byte` / `u16` / `u32` / `octets`). It is a pu
 
 The check of an OpenID Connect ID token, with RS256. Default off. `services/security/oidc` verifies an OIDC ID token (JWT) as the party that relies on it (the RP of OIDC). It requires the alg RS256, and it selects the issuer key by `kid` from a JWKS.
 
-It verifies the RSASSA-PKCS1-v1.5 SHA-256 signature. The RSA math is real `modexp` through `ssh_rsa`, and mbedTLS makes it faster on the ESP32. It checks `iss` / `aud` / `exp` / `nbf`, and it gets `sub` / `email`.
+It verifies the RSASSA-PKCS1-v1.5 SHA-256 signature. The RSA math is real `modexp` through `ssh_rsa`, and the RSA block of the ESP32 makes it faster. It checks `iss` / `aud` / `exp` / `nbf`, and it gets `sub` / `email`.
 
 It is pure, and a host test covers it. The caller gets the JWKS over HTTPS and holds it in a cache, away
 from the hot path of the request. It gives the JSON to the check. It uses the SSH RSA primitive, and
@@ -3318,7 +3318,7 @@ full Fujisaki-Okamoto transform in constant time (FIPS 203 sec 6.3). It encrypts
 embedded `ek`. A ciphertext compare in constant time then selects the real key or the implicit reject key
 `J(z || ct)`.
 
-The ML-KEM core (`crypto/pqc`) is a software NTT over q=3329, with Montgomery
+The ML-KEM core of idemIP (`crypto/pqc/ml_kem.h`) is a software NTT over q=3329, with Montgomery
 reduction. It also has a `Keccak`/SHA-3/SHAKE sponge (FIPS 202). It uses no heap. It needs a worker stack of
 ~7 KB (Encaps) to ~9 KB (Decaps) at its peak. Set `PROTOCORE_WORKER_TASK_STACK` to
 `PROTOCORE_WORKER_STACK_PQC_MIN` = 16384 or more.
@@ -3358,7 +3358,7 @@ method name (RFC 4253 sec 8) means that the exchange hash and the key derivation
 SHA-512. The shared exchange hash and KDF path of the library selects SHA-256 or SHA-512 by the method
 from the negotiation. Thus the classical and ML-KEM methods do not change.
 
-The sntrup761 core (`crypto/pqc/sntrup761`) is a software KEM with no heap, over
+The sntrup761 core of idemIP (`crypto/pqc/sntrup761.h`) is a software KEM with no heap, over
 `Z_q[x]/(x^761-x-1)` (q=4591, w=286). It runs in constant time for each width. KeyGen uses a recursive base
 conversion for Encode/Decode, and the GCD inversions `R3_recip`/`Rq_recip3`. It gives the same bytes, in
 both directions, as the public domain OpenSSH/Bernstein reference.
@@ -3385,32 +3385,33 @@ the hardware test verified. No test of its tunnel through a remote server agains
 
 `PROTOCORE_ENABLE_PQC_SIG`
 
-The post-quantum signatures: ML-DSA (FIPS 204), and the verification of the stateful hash-based schemes that NIST
-SP 800-208 approves. Each scheme has its own flag, and the default of each flag follows this one. Default off.
+The post-quantum signatures. They are ML-DSA (FIPS 204), SLH-DSA (FIPS 205), and the stateful hash-based schemes of
+NIST SP 800-208. The library idemIP has ML-DSA, SLH-DSA, LMS and HSS, and each build can call them. This flag turns on
+XMSS. Default off.
 
-`PROTOCORE_ENABLE_MLDSA` makes keys, signs and verifies with ML-DSA-44, ML-DSA-65 and ML-DSA-87. It takes the message
+`ml_dsa` of idemIP makes keys, signs and verifies with ML-DSA-44, ML-DSA-65 and ML-DSA-87. It takes the message
 in the pure form, the form of HashML-DSA, the internal form, or as the message representative mu. The hash of HashML-DSA
 must give at least lambda bits of strength: 128, 192 or 256 for the three sets. Each entry refuses a weaker hash. A
 caller can make mu from the public key alone, as RFC 9881 Appendix D does. A key check makes the public key from an
 expanded private key, and refuses a key whose parts disagree (RFC 9881 sec 8.2).
 
-`PROTOCORE_ENABLE_SLHDSA` makes keys, signs and verifies with the 12 sets of SLH-DSA (FIPS 205). The sets are SHA2 and
+`slh_dsa` of idemIP makes keys, signs and verifies with the 12 sets of SLH-DSA (FIPS 205). The sets are SHA2 and
 SHAKE at 128, 192 and 256 bits, each in the small form and the fast form. It takes the message in the pure form, the form of
 HashSLH-DSA, or the internal form. The hash of HashSLH-DSA must give at least 8n bits of strength, and each entry refuses
 a weaker hash. The deterministic variant of the internal form signs with PK.seed in place of the randomness (FIPS 205
 sec 9.2).
 
 The key generation and the signature take their seed and randomness from an approved generator (FIPS 204 sec 3.6.1).
-That generator is `PROTOCORE_ENABLE_HMAC_DRBG`, HMAC_DRBG with SHA-512 of SP 800-90A at a strength of 256 bits. Its
-flag follows ML-DSA and SLH-DSA. Thus each signature takes new randomness.
+That generator is `hmac_drbg` of idemIP, HMAC_DRBG with SHA-512 of SP 800-90A at a strength of 256 bits.
+Thus each signature takes new randomness.
 
 The generator and its entropy source make the RBG2(P) construction of SP 800-90C sec 5:
 
 - Before the first output, the generator runs the test of SP 800-90A sec 11.3, which compares its output with a known
   answer. A wrong answer puts it in the error state of sec 11.4.2, and it gives no more output.
 - It takes 384 bits of min-entropy to seed, and 256 bits for each new seed after that.
-- It takes a new seed after `PROTOCORE_HMAC_DRBG_RESEED_INTERVAL` requests, and after 2^17 bits of output.
-- The entropy source, `PROTOCORE_ENABLE_ENTROPY_SOURCE`, runs the Repetition Count Test and the Adaptive Proportion Test
+- It takes a new seed after 2^17 bits of output.
+- The entropy source, `entropy_source` of idemIP, runs the Repetition Count Test and the Adaptive Proportion Test
   of SP 800-90B sec 4.4 on each raw sample. Each test has a false positive rate of 2^-40. The source runs a startup
   test over 1024 samples before its first output. After a failed test it gives no output until its on-demand test
   passes.
@@ -3423,27 +3424,16 @@ samples and the RNG has no SP 800-90B assessment.
 The internal forms take the seed and the randomness from the caller, for a key from a stored seed and for the NIST
 vectors.
 
-ML-DSA uses no heap. A key generation or a signature takes a borrow of `PROTOCORE_MLDSA_BORROW` (12,832 bytes). A
-verification takes `PROTOCORE_MLDSA_VERIFY_BORROW` (5,664 bytes). The module holds no matrix, and samples each entry
+ML-DSA uses no heap. A key generation or a signature takes `IDEMIP_ML_DSA_WORK_BYTES` from the caller, and a
+verification takes `IDEMIP_ML_DSA_VERIFY_WORK_BYTES`. The module holds no matrix, and samples each entry
 of A when a product needs it.
 
-SLH-DSA uses no heap. A key generation, a signature or a verification takes a borrow of `PROTOCORE_SLHDSA_BORROW`
-(4,544 bytes on the host). The module holds no tree. A root comes from one stack of nodes.
+SLH-DSA uses no heap. A key generation, a signature or a verification takes `IDEMIP_SLH_DSA_WORK_BYTES`. The module holds no tree. A root comes from one stack of nodes.
 
-The ML-DSA tests run every case of the NIST ACVP `keyGen`, `sigGen` and `sigVer` vectors at a fixed commit: 615 cases.
-`test/harness.py vectors` gets them, and stops when a SHA-256 differs. The tests also use the examples of RFC 9881
-Appendix C: the keys of one seed, three self-signed certificates and three bad private keys.
+The tests of these modules are in idemIP. They run each case of the NIST ACVP vectors of ML-DSA, SLH-DSA and
+HMAC_DRBG, the CAVP DRBG vectors, and the examples of RFC 9881 Appendix C.
 
-The SLH-DSA tests run every case of the ACVP `keyGen`, `sigGen` and `sigVer` vectors of FIPS 205 at a fixed commit:
-1,248 cases. One test environment runs the cases of one set, and the 12 environments run in parallel.
-
-The HMAC_DRBG tests run
-each SHA-512 case of the ACVP `hmacDRBG` vectors and of the CAVP DRBG vectors: 750 cases, with and without prediction
-resistance. The entropy source tests compute each cutoff again from the binomial distribution, and check that
-computation against SP 800-90B Table 2. A host model of the noise source then gives a stuck, a biased and a silent
-source, and each must fail.
-
-`PROTOCORE_ENABLE_LMS` verifies LMS and HSS signatures (RFC 8554, RFC 9858). It knows each LMS and LM-OTS type of
+`lms` of idemIP verifies LMS and HSS signatures (RFC 8554, RFC 9858). It knows each LMS and LM-OTS type of
 SHA-256, SHA-256/192, SHAKE256/256 and SHAKE256/192. An HSS key has one to eight levels.
 
 `PROTOCORE_ENABLE_XMSS` verifies XMSS and XMSS^MT signatures (RFC 8391). It knows each parameter set of SP 800-208
@@ -3457,7 +3447,7 @@ A platform with such a module states `PROTOCORE_HAS_VENDOR_XMSS_SIGN` 1 and supp
 verifies each signature under the public key of the key before it gives the signature out. It writes zeros over a
 signature that does not verify. Where the platform states 0, the sign entries refuse.
 
-Each module uses no heap. The caller gives it a borrow of `PROTOCORE_LMS_BORROW` (752 bytes) or
+Each module uses no heap. The caller gives it `IDEMIP_LMS_WORK_BYTES` or
 `PROTOCORE_XMSS_BORROW` (2,864 bytes).
 
 The LMS tests use the RFC 8554 Appendix F and RFC 9858 Appendix A test cases, and the NIST ACVP signature verification
@@ -4146,7 +4136,7 @@ TREE_CONNECT -> CREATE -> READ / WRITE -> CLOSE. All fields are little-endian, a
 A check against MS-SMB2 §2.2.1.2 / §2.2.3 / §2.2.4 and the request and response structures verifies the
 field layout.
 
-**The NTLM digests** (`src/crypto/hash/md`). They are MD4 (RFC 1320, the NT hash primitive,
+**The NTLM digests** (`md4` and `md5` of idemIP). They are MD4 (RFC 1320, the NT hash primitive,
 `MD4(UTF-16LE(password))`), MD5 (RFC 1321) and HMAC-MD5 (RFC 2104, the NTLMv2 MAC). They work as a stream,
 with no heap. A known answer test checks them against the RFC test vectors, and the known NT hash of
 "password". MD4 and MD5 are broken as cryptography. The library includes them only because NTLM needs
@@ -4215,7 +4205,7 @@ with a scripted mock SMB2 server covers the whole exchange from end to end: the 
 transfer. That is `native_smb`. One case is a write and then a read of the same bytes. On
 the device, it runs over `protocore_client`.
 
-**SMB 2.x message signatures.** The shared `protocore_sha256` / `protocore_hmac_sha256` (FIPS 180-4 + RFC 2104) come from `src/crypto`. A known answer test checks them against the FIPS and RFC 4231 vectors.
+**SMB 2.x message signatures.** SHA-256 and its HMAC (FIPS 180-4 + RFC 2104) come from idemIP. A known answer test checks them against the FIPS and RFC 4231 vectors.
 `protocore_smb2_sign` / `protocore_smb2_verify` (MS-SMB2 §3.1.4.1/§3.1.5.1) set the `SMB2_FLAGS_SIGNED`
 flag. They calculate the HMAC-SHA256 of the message, with its 16-byte Signature field set to zero. They
 write the first 16 bytes of the MAC, or verify them in constant time.
@@ -4244,7 +4234,7 @@ server does not require signatures.
   algorithm and the cipher that the negotiation selected. It checks the bounds of each context header and
   its data (`test_smb2`).
 
-**The SP800-108 KDF in counter mode** (`src/crypto/kdf`, `protocore_kdf_ctr_hmac_sha256`). It uses
+**The SP800-108 KDF in counter mode** (`kdf_counter` of idemIP). It uses
 HMAC-SHA256 as the PRF, with a 32-bit counter before the fixed input (NIST SP800-108 §5.1). SMB 3.x uses
 this primitive to derive its signature and encryption keys (MS-SMB2 §3.1.4.2).
 
@@ -4252,11 +4242,9 @@ The caller gives the fixed input, `Label || 0x00 || Context || [L]`, put togethe
 not depend on the label of each key. A check against the NIST CAVP KBKDF (KDFCTR) vectors verifies it. One
 case has two blocks, and it tests the counter loop and the cut to length.
 
-**SHA-512** (`src/crypto/hash/sha512`, FIPS 180-4). It has the stream calls `protocore_sha512_init` /
-`_update` / `_final`, and the single call `protocore_sha512`. The preauth integrity chain of SMB 3.1.1 runs
+**SHA-512** (`sha512` of idemIP, FIPS 180-4). It has the stream calls `begin`, `take` and `finish`. The preauth integrity chain of SMB 3.1.1 runs
 this hash over the handshake messages. A known answer test checks it against the FIPS 180-4 vectors, with
-the 112-byte example of two blocks. A test also checks that the stream calls and the single call give the
-same result.
+the 112-byte example of two blocks.
 
 The full 3.1.1 flow puts these primitives together. It has the preauth integrity hash chain over the
 NEGOTIATE / SESSION_SETUP messages, one after the other. It puts the label and context of each key together
@@ -4264,8 +4252,8 @@ for the KDF, and signs with AES-CMAC. It also has the NTLMSSP MIC. A test agains
 verified it.
 
 **SMB 3.x transport encryption** (MS-SMB2 §2.2.41 / §3.1.4.3-4). It has all four SMB 3.1.1 cipher types:
-AES-128-GCM / AES-256-GCM (`src/crypto/aead/aes128gcm`, `src/crypto/aead/aesgcm`) and AES-128-CCM / AES-256-CCM
-(`src/crypto/aead/aesccm`, NIST SP800-38C). They connect to these parts:
+AES-128-GCM / AES-256-GCM (`aes_gcm` of idemIP) and AES-128-CCM / AES-256-CCM
+(`aes_ccm`, NIST SP800-38C). They connect to these parts:
 
 - The TRANSFORM_HEADER codec. `protocore_smb2_encrypt` / `protocore_smb2_decrypt` select the cipher from
   the negotiation. That selects the 16-byte or 32-byte key, and the 12-byte GCM or 11-byte CCM nonce.

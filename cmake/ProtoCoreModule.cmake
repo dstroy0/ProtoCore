@@ -5,10 +5,10 @@
 #
 # A module directory says WHAT IT IS and WHAT IT NEEDS, and nothing about how it is built:
 #
-#   protocore_add_module(crypto/hash/sha256
-#     GATE PROTOCORE_ENABLE_SHA256
-#     SOURCES sha256.c
-#     DEPS crypto/crypto_opt mmgr/endian mmgr/protomem)
+#   protocore_add_module(crypto/pqc/xmss
+#     GATE PROTOCORE_ENABLE_XMSS
+#     SOURCES xmss.c
+#     DEPS crypto/pqc/hbs_hash idemip mmgr)
 #
 #   protocore_add_module(mmgr/span SOURCES span.c)            # no gate: substrate, always built
 #   protocore_add_module(crypto/x509/x509_types HEADER_ONLY)  # no .c beside the .h
@@ -23,6 +23,8 @@
 #
 # DEPS name MODULES BY PATH, not targets. The target name is derived here. Thus a module never spells
 # `pc_mmgr_protomem` and cannot depend on something that is not a module.
+
+include(ProtoCoreLto)
 
 # The target that builds module <path>: its path with the separators flattened.
 #

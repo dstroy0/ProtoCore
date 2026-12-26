@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC packet protection
@@ -13,12 +13,13 @@
 // of the header-protection sample and the mask must all be right at once. FIPS 197 Appendix C.1 and Test Case 4 of
 // the GCM specification check the AES and GCM primitives under them.
 
-#include "crypto/aead/aes128gcm/aes128gcm.h"
-#include "crypto/kdf/hkdf/hkdf.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/presentation/http/http3/quic_crypto/quic_crypto.h"
 #include "server/core/worker/worker.h"
 #include "spatium/spatium.h"
+#include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
+#include "src/crypto/kdf/hkdf.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -76,20 +77,22 @@ static size_t hx(const char *s, uint8_t *buf, size_t cap)
     return n;
 }
 
+// The outcome of the last call of the AEAD.
+static embed_bool g_aead_ok;
+
 // One AEAD context for the tests, with a new key for each use. Thus a backend that attaches vendor state to a
 // context does not collect one for each vector.
-static uint8_t g_gcm_ws[PROTOCORE_WORK_AES128GCM] __attribute__((aligned(8)));
+static uint8_t g_gcm_ws[IDEMIP_AES_GCM_WORK_BYTES] __attribute__((aligned(8)));
 static embed_bool g_gcm_live = EMBED_FALSE;
 
 static uint8_t *gcm(const uint8_t *key)
 {
     if (g_gcm_live)
     {
-        Aes128Gcm.key_wipe(g_gcm_ws);
+        aes_gcm.wipe(g_gcm_ws);
     }
     g_gcm_live = EMBED_TRUE;
-    Aes128GcmV.key_args.key = key;
-    Aes128Gcm.key_init(g_gcm_ws);
+    g_aead_ok = aes_gcm.key(g_gcm_ws, key, IDEMIP_AES128_KEY_LEN);
     return g_gcm_ws;
 }
 
@@ -97,50 +100,46 @@ static uint8_t *gcm(const uint8_t *key)
 // from the key that the RFC publishes.
 static void same_aead_key(const uint8_t expect_key[16], uint8_t *derived_ctx)
 {
-    static uint8_t ref_ws[PROTOCORE_WORK_AES128GCM] __attribute__((aligned(8)));
+    static uint8_t ref_ws[IDEMIP_AES_GCM_WORK_BYTES] __attribute__((aligned(8)));
     uint8_t nonce[12] = {0};
     uint8_t pt[16] = {0};
     uint8_t c1[16], t1[16], c2[16], t2[16];
-    Aes128GcmV.key_args.key = expect_key;
-    Aes128Gcm.key_init(ref_ws);
+    g_aead_ok = aes_gcm.key(ref_ws, expect_key, IDEMIP_AES128_KEY_LEN);
     uint8_t *ref = ref_ws;
-    Aes128GcmV.seal_args.nonce = nonce;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = pt;
-    Aes128GcmV.seal_args.pt_len = sizeof(pt);
-    Aes128GcmV.seal_args.ct_out = c1;
-    Aes128GcmV.seal_args.tag_out = t1;
-    Aes128Gcm.seal(ref);
-    Aes128GcmV.seal_args.nonce = nonce;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = pt;
-    Aes128GcmV.seal_args.pt_len = sizeof(pt);
-    Aes128GcmV.seal_args.ct_out = c2;
-    Aes128GcmV.seal_args.tag_out = t2;
-    Aes128Gcm.seal(derived_ctx);
+    g_aead_ok = aes_gcm.seal(ref,
+                             &(AeadRecord){.nonce = nonce,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0,
+                                           .in = pt,
+                                           .len = sizeof(pt),
+                                           .out = c1},
+                             t1);
+    g_aead_ok = aes_gcm.seal(derived_ctx,
+                             &(AeadRecord){.nonce = nonce,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0,
+                                           .in = pt,
+                                           .len = sizeof(pt),
+                                           .out = c2},
+                             t2);
     TEST_ASSERT_EQUAL_MEMORY(c1, c2, 16);
     TEST_ASSERT_EQUAL_MEMORY(t1, t2, 16);
-    Aes128Gcm.key_wipe(ref);
+    aes_gcm.wipe(ref);
 }
 
 // The header-protection context likewise: compare the mask block it produces.
 static void same_hp_key(const uint8_t expect_key[16], uint8_t *derived_ctx)
 {
-    static uint8_t ref[PROTOCORE_AES128GCM_BORROW] __attribute__((aligned(8)));
+    static uint8_t ref[IDEMIP_AES_GCM_WORK_BYTES] __attribute__((aligned(8)));
     uint8_t block[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     uint8_t m1[16], m2[16];
-    Aes128GcmV.block_key_args.key = expect_key;
-    Aes128Gcm.block_init(ref);
-    Aes128GcmV.block_args.in = block;
-    Aes128GcmV.block_args.out = m1;
-    Aes128Gcm.block_encrypt(ref);
-    Aes128GcmV.block_args.in = block;
-    Aes128GcmV.block_args.out = m2;
-    Aes128Gcm.block_encrypt(derived_ctx);
+    (void)aes.key(ref, expect_key, IDEMIP_AES128_KEY_LEN); // the key length is right
+    aes.encrypt(ref, block, m1, 1u);
+    aes.encrypt(derived_ctx, block, m2, 1u);
     TEST_ASSERT_EQUAL_MEMORY(m1, m2, 16);
-    Aes128Gcm.block_wipe(ref);
+    aes.wipe(ref, IDEMIP_AES128_WORK_BYTES);
 }
 
 // FIPS 197 Appendix C.1 (AES-128) publishes one worked example: PLAINTEXT
@@ -154,16 +153,13 @@ void test_fips197_aes128_block(void)
     hx("69c4e0d86a7b0430d8cdb78070b4c55a", want, sizeof(want));
 
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg,
-                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(PROTOCORE_AES128GCM_BORROW,
+                             .buf = (uint8_t *)protocore_secure_guard()->temporary_buf_alloc(IDEMIP_AES_GCM_WORK_BYTES,
                                                                                              protocore_secure_owner()),
-                             .cap = PROTOCORE_AES128GCM_BORROW);
+                             .cap = IDEMIP_AES_GCM_WORK_BYTES);
     TEST_ASSERT_TRUE(EMBED_CALL(spat.ok, SpatiumCfg, .span = w));
-    Aes128GcmV.block_key_args.key = key;
-    Aes128Gcm.block_init(w.buf);
-    Aes128GcmV.block_args.in = in;
-    Aes128GcmV.block_args.out = out;
-    Aes128Gcm.block_encrypt(w.buf);
-    Aes128Gcm.block_wipe(w.buf);
+    (void)aes.key(w.buf, key, IDEMIP_AES128_KEY_LEN); // the key length is right
+    aes.encrypt(w.buf, in, out, 1u);
+    aes.wipe(w.buf, IDEMIP_AES128_WORK_BYTES);
     protocore_secure_guard()->buf_release(w.buf, protocore_secure_owner());
     TEST_ASSERT_EQUAL_MEMORY(want, out, 16);
 }
@@ -186,52 +182,56 @@ void test_gcm_test_case_4(void)
     hx("5bc94fbc3221a5db94fae95ae7121a47", want_tag, sizeof(want_tag));
 
     uint8_t sealed[60 + 16];
-    Aes128GcmV.seal_args.nonce = iv;
-    Aes128GcmV.seal_args.aad = aad;
-    Aes128GcmV.seal_args.aad_len = sizeof(aad);
-    Aes128GcmV.seal_args.pt = pt;
-    Aes128GcmV.seal_args.pt_len = sizeof(pt);
-    Aes128GcmV.seal_args.ct_out = sealed;
-    Aes128GcmV.seal_args.tag_out = sealed + 60;
-    Aes128Gcm.seal(gcm(key));
+    g_aead_ok = aes_gcm.seal(gcm(key),
+                             &(AeadRecord){.nonce = iv,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = aad,
+                                           .aad_len = sizeof(aad),
+                                           .in = pt,
+                                           .len = sizeof(pt),
+                                           .out = sealed},
+                             sealed + 60);
     TEST_ASSERT_EQUAL_MEMORY(want_ct, sealed, 60);
     TEST_ASSERT_EQUAL_MEMORY(want_tag, sealed + 60, 16);
 
     uint8_t opened[60];
-    Aes128GcmV.open_args.nonce = iv;
-    Aes128GcmV.open_args.aad = aad;
-    Aes128GcmV.open_args.aad_len = sizeof(aad);
-    Aes128GcmV.open_args.ct = sealed;
-    Aes128GcmV.open_args.ct_len = 60;
-    Aes128GcmV.open_args.tag = sealed + 60;
-    Aes128GcmV.open_args.out = opened;
-    Aes128Gcm.open(gcm(key));
-    TEST_ASSERT_TRUE(Aes128GcmV.ok);
+    g_aead_ok = aes_gcm.open(gcm(key),
+                             &(AeadRecord){.nonce = iv,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = aad,
+                                           .aad_len = sizeof(aad),
+                                           .in = sealed,
+                                           .len = 60,
+                                           .out = opened},
+                             sealed + 60);
+    TEST_ASSERT_TRUE(g_aead_ok);
     TEST_ASSERT_EQUAL_MEMORY(pt, opened, 60);
 
     // one flipped ciphertext bit must fail the tag check, and a failed open must write nothing
     sealed[0] ^= 0x01;
-    Aes128GcmV.open_args.nonce = iv;
-    Aes128GcmV.open_args.aad = aad;
-    Aes128GcmV.open_args.aad_len = sizeof(aad);
-    Aes128GcmV.open_args.ct = sealed;
-    Aes128GcmV.open_args.ct_len = 60;
-    Aes128GcmV.open_args.tag = sealed + 60;
-    Aes128GcmV.open_args.out = opened;
-    Aes128Gcm.open(gcm(key));
-    TEST_ASSERT_FALSE(Aes128GcmV.ok);
+    g_aead_ok = aes_gcm.open(gcm(key),
+                             &(AeadRecord){.nonce = iv,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = aad,
+                                           .aad_len = sizeof(aad),
+                                           .in = sealed,
+                                           .len = 60,
+                                           .out = opened},
+                             sealed + 60);
+    TEST_ASSERT_FALSE(g_aead_ok);
     // and one flipped associated-data bit too, because the tag covers the header
     sealed[0] ^= 0x01;
     aad[0] ^= 0x01;
-    Aes128GcmV.open_args.nonce = iv;
-    Aes128GcmV.open_args.aad = aad;
-    Aes128GcmV.open_args.aad_len = sizeof(aad);
-    Aes128GcmV.open_args.ct = sealed;
-    Aes128GcmV.open_args.ct_len = 60;
-    Aes128GcmV.open_args.tag = sealed + 60;
-    Aes128GcmV.open_args.out = opened;
-    Aes128Gcm.open(gcm(key));
-    TEST_ASSERT_FALSE(Aes128GcmV.ok);
+    g_aead_ok = aes_gcm.open(gcm(key),
+                             &(AeadRecord){.nonce = iv,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = aad,
+                                           .aad_len = sizeof(aad),
+                                           .in = sealed,
+                                           .len = 60,
+                                           .out = opened},
+                             sealed + 60);
+    TEST_ASSERT_FALSE(g_aead_ok);
 }
 
 // RFC 9001 sec 5.2 gives the version-1 Initial salt. Appendix A.1 gives the value of its extract for
@@ -246,11 +246,15 @@ void test_rfc9001_a1_initial_secret_chain(void)
     hx("3c199828fd139efd216c155ad844cc81fb82fa8d7446fa7d78be803acdda951b", want_server, 32);
 
     uint8_t initial[32], client[32], server[32];
-    Hkdf.extract(g_work, salt, sizeof(salt), dcid, sizeof(dcid), initial);
+    (void)hkdf.extract(g_work, IDEMIP_SHA256_LEN, salt, sizeof(salt), dcid, sizeof(dcid), initial);
     TEST_ASSERT_EQUAL_MEMORY(want_initial, initial, 32);
 
-    Hkdf.expand_label(g_work, initial, "client in", client, 32, PROTOCORE_HKDF_LABEL_PREFIX);
-    Hkdf.expand_label(g_work, initial, "server in", server, 32, PROTOCORE_HKDF_LABEL_PREFIX);
+    TEST_ASSERT_TRUE(hkdf.expand_label(g_work, IDEMIP_SHA256_LEN,
+                                       &(HkdfLabel){.secret = initial, .prefix = "tls13 ", .label = "client in"},
+                                       client, 32u));
+    TEST_ASSERT_TRUE(hkdf.expand_label(g_work, IDEMIP_SHA256_LEN,
+                                       &(HkdfLabel){.secret = initial, .prefix = "tls13 ", .label = "server in"},
+                                       server, 32u));
     TEST_ASSERT_EQUAL_MEMORY(want_client, client, 32);
     TEST_ASSERT_EQUAL_MEMORY(want_server, server, 32);
 }
@@ -274,8 +278,8 @@ void test_rfc9001_a1_packet_keys(void)
     TEST_ASSERT_EQUAL_MEMORY(siv, s.server.iv, 12);
     same_aead_key(ck, s.client.gcm);
     same_aead_key(sk, s.server.gcm);
-    same_hp_key(chp, s.client.gcm);
-    same_hp_key(shp, s.server.gcm);
+    same_hp_key(chp, s.client.header_key);
+    same_hp_key(shp, s.server.header_key);
 }
 
 // RFC 9001 A.3, whole. It prints the unprotected header, the frames that the server sends and the

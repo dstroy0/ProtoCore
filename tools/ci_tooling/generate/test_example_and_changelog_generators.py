@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for gen_build_opt and decorate_changelog.
 
@@ -99,24 +99,22 @@ class TheBuildOpt(unittest.TestCase):
         self.assertEqual([], gbo.flags_for(os.path.join(self.ex, "Bare")))
         self.assertEqual([], gbo.flags_for(os.path.join(self.ex, "Plain")))
         want = gbo.wanted()
-        self.assertEqual(
-            {
-                os.path.join(self.ex, "Flags"): "-DPROTOCORE_ENABLE_A=1\n-DB\n",
-                os.path.join(self.ex, "Plain"): "",
-                os.path.join(self.ex, "Bare"): "",
-            },
-            want,
-        )
+        lto = "-flto=auto\n-ffat-lto-objects\n"
+        texts = {"Flags": "-DPROTOCORE_ENABLE_A=1\n-DB\n" + lto, "Plain": lto, "Bare": lto}
+        opts = {os.path.join(self.ex, name, "build_opt.h"): text for name, text in texts.items()}
+        specs = {os.path.join(self.ex, name, "protocore_lto.specs"): gbo.LTO_SPECS for name in texts}
+        self.assertEqual({**opts, **specs}, want)
 
-    def test_check_write_prune_and_check_again(self):
+    def test_check_write_and_check_again(self):
         with argv("--check"), self.assertRaises(SystemExit) as stopped:
             _, out, _ = said(gbo.main)
         self.assertEqual(1, stopped.exception.code)
         with argv():
-            self.assertEqual((None, "build_opt.h: wrote 1, pruned 1\n", ""), said(gbo.main))
-        self.assertEqual("-DPROTOCORE_ENABLE_A=1\n-DB\n", read(os.path.join(self.ex, "Flags", "build_opt.h")))
-        self.assertFalse(os.path.exists(os.path.join(self.ex, "Plain", "build_opt.h")))
-        put(os.path.join(self.ex, "Flags", "build_opt.h"), "-DPROTOCORE_ENABLE_A=1\r\n-DB\r\n")
+            self.assertEqual((None, "build_opt.h: wrote 6 files\n", ""), said(gbo.main))
+        flags = os.path.join(self.ex, "Flags", "build_opt.h")
+        self.assertEqual("-DPROTOCORE_ENABLE_A=1\n-DB\n-flto=auto\n-ffat-lto-objects\n", read(flags))
+        self.assertEqual("-flto=auto\n-ffat-lto-objects\n", read(os.path.join(self.ex, "Plain", "build_opt.h")))
+        put(flags, read(flags).replace("\n", "\r\n"))
         with argv("--check"):
             self.assertEqual((None, "build_opt.h files up to date\n", ""), said(gbo.main))
 

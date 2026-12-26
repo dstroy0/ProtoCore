@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the TPM 2.0 driver (server/peripherals/tpm/tpm.h), on SPI and on I2C. The TPM is the model of
@@ -12,8 +12,8 @@
 // the FIFO drops. It must not clock SPI with the chip select high, or send an SPI frame of the wrong length. It must
 // not start an I2C transfer before the guard time ends. Each flow asserts that these counts stay zero.
 
-#include "crypto/pqc/mldsa/mldsa.h"
 #include "server/peripherals/tpm/tpm.h"
+#include "src/crypto/pqc/ml_dsa.h"
 
 #include "devices/tpm_device.h"
 
@@ -25,13 +25,13 @@
 
 static protocore_tpm_dev s_part;
 static uint8_t s_message[TEST_TPM_MESSAGE_BYTES];
-static uint8_t s_pk[PROTOCORE_MLDSA87_PK_BYTES];
-static uint8_t s_pk_again[PROTOCORE_MLDSA87_PK_BYTES];
-static uint8_t s_sig[PROTOCORE_MLDSA87_SIG_BYTES];
-static uint8_t s_expected[PROTOCORE_MLDSA87_SIG_BYTES];
-static uint8_t s_sk[PROTOCORE_MLDSA87_SK_BYTES];
-static uint8_t s_pk_lib[PROTOCORE_MLDSA87_PK_BYTES];
-static uint8_t s_work[PROTOCORE_MLDSA_BORROW] __attribute__((aligned(8)));
+static uint8_t s_pk[IDEMIP_ML_DSA_87_PUBLIC_LEN];
+static uint8_t s_pk_again[IDEMIP_ML_DSA_87_PUBLIC_LEN];
+static uint8_t s_sig[IDEMIP_ML_DSA_87_SIGNATURE_LEN];
+static uint8_t s_expected[IDEMIP_ML_DSA_87_SIGNATURE_LEN];
+static uint8_t s_sk[IDEMIP_ML_DSA_87_SECRET_LEN];
+static uint8_t s_pk_lib[IDEMIP_ML_DSA_87_PUBLIC_LEN];
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t s_work[IDEMIP_ML_DSA_WORK_BYTES];
 static const uint8_t s_context[] = {'f', 'i', 'r', 'm', 'w', 'a', 'r', 'e'};
 
 static const TpmLink s_spi = {.bus = PROTOCORE_TPM_BUS_SPI, .spi_host = TEST_TPM_SPI_HOST, .cs_pin = TEST_TPM_CS_PIN};
@@ -66,10 +66,11 @@ static void assert_clean_bus(void)
 static void sign_and_check(uint8_t set)
 {
     uint8_t *const work = protocore_tpm_span();
-    size_t pk_len = 0u;
-    size_t sk_len = 0u;
-    size_t sig_len = 0u;
-    TEST_ASSERT_TRUE(MlDsa.sizes(set, &pk_len, &sk_len, &sig_len));
+    const MlDsaSizes *const sizes = ml_dsa.sizes(set);
+    TEST_ASSERT_NOT_NULL(sizes);
+    const size_t pk_len = sizes->public_len;
+    const size_t sk_len = sizes->secret_len;
+    const size_t sig_len = sizes->signature_len;
 
     TEST_ASSERT_TRUE(Tpm.startup(work));
     uint32_t key = 0u;
@@ -93,17 +94,17 @@ static void sign_and_check(uint8_t set)
 
     // The key of the model is the private key of the same seed. Thus the library makes the expected signature from
     // that seed, and the public key must match too.
-    const MlDsaMessage whole = {.msg = s_message,
-                                .msg_len = sizeof(s_message),
-                                .ctx = s_context,
-                                .ctx_len = sizeof(s_context),
-                                .form = PROTOCORE_MLDSA_PURE};
-    TEST_ASSERT_TRUE(MlDsa.verify(s_work, set, s_pk, pk_len, &whole, s_sig, sig_got));
+    const MlDsaMessage whole = {.octets = s_message,
+                                .len = sizeof(s_message),
+                                .context = s_context,
+                                .context_len = sizeof(s_context),
+                                .form = IDEMIP_ML_DSA_PURE};
+    TEST_ASSERT_TRUE(ml_dsa.verify(s_work, set, s_pk, pk_len, &whole, s_sig, sig_got));
     const protocore_tpm_dev_object *const object = &s_part.objects[key - PROTOCORE_TPM_DEV_OBJECT_BASE];
-    TEST_ASSERT_TRUE(MlDsa.key_check(s_work, set, object->sk, s_pk_lib));
+    TEST_ASSERT_TRUE(ml_dsa.check(s_work, set, object->sk, sk_len, s_pk_lib));
     TEST_ASSERT_EQUAL_MEMORY(s_pk, s_pk_lib, pk_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_sk, .src = object->sk, .bytes = sk_len);
-    TEST_ASSERT_TRUE(MlDsa.sign_internal(s_work, set, s_sk, &whole, NULL, s_expected));
+    TEST_ASSERT_TRUE(ml_dsa.sign(s_work, set, protocore_tpm_dev_zeros, s_sk, sk_len, &whole, s_expected));
     TEST_ASSERT_EQUAL_MEMORY(s_expected, s_sig, sig_len);
 
     // The driver split the part of 1500 bytes at the bound of TPM2B_MAX_BUFFER.

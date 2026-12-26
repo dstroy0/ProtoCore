@@ -906,7 +906,7 @@ static void test_sec7_null_arguments_are_rejected(void)
 
 static void test_sec7_signed_data_field_order(void)
 {
-    uint8_t pk[16];
+    uint8_t pk[32];
     const size_t pkn = blob_of(pk, "ssh-ed25519", 11);
     const uint8_t sid[4] = {0xDE, 0xAD, 0xBE, 0xEF};
 
@@ -939,7 +939,7 @@ static void test_sec7_signed_data_field_order(void)
 
 static void test_sec7_request_is_the_signed_data_without_the_session_id(void)
 {
-    uint8_t pk[16];
+    uint8_t pk[32];
     const size_t pkn = blob_of(pk, "ssh-ed25519", 11);
     const uint8_t sid[8] = {1, 2, 3, 4, 5, 6, 7, 8};
 
@@ -964,7 +964,7 @@ static void test_sec7_request_is_the_signed_data_without_the_session_id(void)
 
 static void test_sec7_long_session_identifier_is_carried_whole(void)
 {
-    uint8_t pk[16];
+    uint8_t pk[32];
     const size_t pkn = blob_of(pk, "ssh-ed25519", 11);
     uint8_t sid[64];
     for (size_t k = 0; k < sizeof(sid); k++)
@@ -982,7 +982,7 @@ static void test_sec7_long_session_identifier_is_carried_whole(void)
 
 static void test_sec7_undersized_span_is_reported(void)
 {
-    uint8_t pk[16];
+    uint8_t pk[32];
     const size_t pkn = blob_of(pk, "ssh-ed25519", 11);
     uint8_t buf[16];
     mmgr_span w = EMBED_CALL(spat.from, SpatiumCfg, .buf = buf, .cap = sizeof(buf));

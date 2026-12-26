@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 #
 # Tests for curate_crypto_vectors, the tool that takes the Wycheproof, openssl and RFC vectors into test/vectors/.
@@ -136,11 +136,16 @@ class TheSelection(unittest.TestCase):
     def test_the_edge_cases_come_first_and_each_kind_has_a_cap(self):
         tests = [case(i, "valid") for i in range(20)]
         tests += [case(100, "invalid"), case(101, "valid", ["Flag"]), case(102, "acceptable")]
-        tests += [case(200 + i, "invalid") for i in range(50)]
-        picked = ccv._select(tests)
-        self.assertEqual(ccv.CAP_FLAGGED + ccv.CAP_PLAIN, len(picked))
-        self.assertEqual([100, 101, 102], [t["tcId"] for t in picked[:3]])
-        self.assertEqual(list(range(ccv.CAP_PLAIN)), [t["tcId"] for t in picked[ccv.CAP_FLAGGED :]])
+        tests += [case(200 + i, "invalid") for i in range(50)] + [case(300 + i, "valid", ["Flag"]) for i in range(50)]
+        picked = [t["tcId"] for t in ccv._select(tests)]
+        self.assertEqual(ccv.CAP_INVALID + ccv.CAP_FLAGGED + ccv.CAP_PLAIN, len(picked))
+        self.assertEqual([100, 200], picked[:2])
+        self.assertEqual([101, 102, 300], picked[ccv.CAP_INVALID :][:3])
+        self.assertEqual(list(range(ccv.CAP_PLAIN)), picked[ccv.CAP_INVALID + ccv.CAP_FLAGGED :])
+
+    def test_many_flagged_valid_vectors_leave_room_for_the_refused_ones(self):
+        tests = [case(i, "valid", ["Flag"]) for i in range(ccv.CAP_FLAGGED + 1)] + [case(100, "invalid")]
+        self.assertIn(100, [t["tcId"] for t in ccv._select(tests)])
 
     def test_a_field_comes_from_the_test_or_the_group(self):
         root = fresh("curate")
@@ -171,8 +176,7 @@ class TheComputedVectors(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "do not make a 2048-bit modulus"):
             ccv.curate_openssl_rsa_sign("0b", "0d")
 
-    def test_the_group14_and_rfc_vectors_match_the_tree(self):
-        self.assertEqual(tracked("rfc3526_group14_modexp.json"), ccv.group14_vectors())
+    def test_the_rfc_vectors_match_the_tree(self):
         names = (
             "rfc5869_hkdf_sha256.json",
             "rfc8439_chacha20.json",
@@ -196,7 +200,7 @@ class TheTool(unittest.TestCase):
         out_dir = fresh("main_given")
         text = self.run_main([checkout], out_dir)
         self.assertIn("wycheproof @ %s for every file" % commit, text)
-        self.assertEqual(13, text.count("wrote "))
+        self.assertEqual(12, text.count("wrote "))
         with open(os.path.join(out_dir, "wycheproof_ed25519.json"), encoding="utf-8") as fh:
             ed = json.load(fh)
         self.assertEqual(("testvectors_v1/eddsa_test.json", "aa"), (ed["file"], ed["vectors"][0]["public"]))
@@ -237,6 +241,10 @@ class TheTool(unittest.TestCase):
             doc = tracked(name)
             self.assertEqual(ccv.WYCHEPROOF_PINS[source], doc["commit"], name)
             self.assertEqual("testvectors_v1/" + source, doc["file"], name)
+
+    def test_the_aead_vectors_of_the_tree_have_both_outcomes(self):
+        results = {vector["result"] for vector in tracked("wycheproof_aes_128_gcm.json")["vectors"]}
+        self.assertEqual({"valid", "invalid"}, results)
 
     def test_the_script_stops_before_it_writes(self):
         missing = os.path.join(fresh("main_missing"), "absent")

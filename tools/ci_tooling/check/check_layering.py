@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The `check_layering` guard: fail if a file includes a header from a higher layer.
 
@@ -79,6 +79,12 @@ ORPHAN_ALLOW = {
     "network_drivers/datalink/datalink/datalink.h": (
         "the L2 seam the real datalink functions extend; no env or caller yet - native_datalink is owed"
     ),
+    "network_drivers/datalink/channel_switch/channel_switch.h": (
+        "the Wi-Fi link of an ESP die calls it (src/ports/esp/esp_wifi_start.c), and this guard reads no port"
+    ),
+    "network_drivers/datalink/rsn/rsn.h": (
+        "the Wi-Fi link of an ESP die calls it (src/ports/esp/esp_wifi_start.c), and this guard reads no port"
+    ),
     "server/storage/mnt_ram/mnt_ram.h": (
         "a mnt backend the application registers itself (mnt.h); nothing in src/ mounts one by design"
     ),
@@ -89,18 +95,6 @@ ORPHAN_ALLOW = {
     "shared/console/console.h": (
         "a public API that a program includes to write its text to the console"
         " (examples/esp-idf/conversion_canary, test/interop)"
-    ),
-    "crypto/pqc/lms/lms.h": (
-        "a public API that a program includes to check an LMS signature"
-        " (examples/L7-Application/PostQuantumUpdateCheck)"
-    ),
-    "crypto/pqc/mldsa/mldsa.h": (
-        "a public API that a program includes to sign and check with ML-DSA"
-        " (examples/L7-Application/PostQuantumSigner, examples/L7-Application/TpmSigner)"
-    ),
-    "crypto/pqc/slhdsa/slhdsa.h": (
-        "a public API that a program includes to sign and check with SLH-DSA"
-        " (examples/L7-Application/PostQuantumSigner)"
     ),
     "crypto/pqc/xmss/xmss.h": (
         "a public API that a program includes to check an XMSS signature"

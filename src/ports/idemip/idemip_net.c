@@ -71,6 +71,11 @@ EMBED_BEGIN_DECLS
 #endif
 #endif
 
+EMBED_STATIC_ASSERT(3u * IDEMIP_IID_SECRET_BYTES <= PROTOCORE_SECURE_WORK_NET,
+                    "PROTOCORE_SECURE_WORK_NET must hold the kept key and the two keys of a start");
+EMBED_STATIC_ASSERT(IDEMIP_IID_SECRET_BYTES + IDEMIP_PERMUTE_KEY_BYTES <= PROTOCORE_SECURE_WORK_NET,
+                    "PROTOCORE_SECURE_WORK_NET must hold the kept key and the key of the source ports");
+
 /** @brief The stack of the stack task, in octets. */
 #ifndef PROTOCORE_NET_TASK_STACK
 #define PROTOCORE_NET_TASK_STACK 8192u
@@ -1312,7 +1317,7 @@ static void net_udp_act(struct IdemipNetStorage *n, const uint8_t *frame)
         return;
     }
     const uint8_t *const ip = frame + di->ip_off;
-    const uint8_t *const dgram = frame + di->payload_off;
+    const uint8_t *const dgram = di->udp;
     protocore_net_ip src = {PROTOCORE_IP_NONE, {0}};
     if (v6)
     {
@@ -1349,9 +1354,13 @@ static embed_bool net_udp_send(struct IdemipNetStorage *n, uint32_t src, uint16_
     idemip_udp_build(dgram, src_port, dst_port, udp_len);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = dgram + IDEMIP_UDP_HDR_LEN, .src = data, .bytes = len);
     idemip_udp_cksum_write(dgram, udp_len, src, dst);
-    return net_ip4_send(
-        n, (OutputSend4Args){
-               .dst = dst, .src = src, .payload_len = udp_len, .proto = IDEMIP_IP4_PROTO_UDP, .tos = tos, .ttl = ttl});
+    return net_ip4_send(n, (OutputSend4Args){.dst = dst,
+                                             .src = src,
+                                             .payload_len = udp_len,
+                                             .proto = IDEMIP_IP4_PROTO_UDP,
+                                             .tos = tos,
+                                             .ttl = ttl,
+                                             .no_source = (embed_bool)(src == 0u)});
 }
 
 // ---------------------------------------------------------------------------
@@ -1361,11 +1370,11 @@ static embed_bool net_udp_send(struct IdemipNetStorage *n, uint32_t src, uint16_
 // The ARP Probe or the ARP Announcement that the last call of the ACD unit asked for (RFC 5227 sec 2.1.1, sec 2.3 and
 // sec 2.4). Each one is a REQUEST for the address, and its sender is the address of interface 0. Sec 1.1: a sender of 0
 // makes it a probe, and a sender equal to the target makes it an announcement.
-static void net_acd_send(struct IdemipNetStorage *n, uint32_t address)
+static void net_acd_send(struct IdemipNetStorage *n, uint32_t address, embed_bool probe)
 {
     OutputIo *const oi = IDEMIP_OUTPUT_IO(n->u.output);
     oi->now_ms = n->now_ms;
-    oi->arp_args = (OutputArpArgs){.tpa = address, .netif = 0u};
+    oi->arp_args = (OutputArpArgs){.tpa = address, .netif = 0u, .probe = probe};
     Output.arp(n->u.output);
 }
 
@@ -1397,7 +1406,7 @@ static void net_acd_arp(struct IdemipNetStorage *n, const uint8_t *frame, size_t
     Acd.arp_in(n->u.acd[0]);
     if (ai->send_probe || ai->send_announce)
     {
-        net_acd_send(n, ai->ipaddr);
+        net_acd_send(n, ai->ipaddr, ai->send_probe);
     }
     if (ai->abandon)
     {
@@ -1487,6 +1496,7 @@ static void net_dhcp_receive(void *arg, protocore_udp_pcb *pcb, protocore_pbuf *
     io->input_args.msg = (const uint8_t *)p->payload;
     io->input_args.len = p->len;
     io->input_args.src = (src != NULL && protocore_net_ip_is_v4(src)) ? net_ip4_word(src->bytes) : 0u;
+    io->input_args.rand = protocore_platform_rand_u32();
     Dhcp4.input(n->u.dhcp4[0]);
     // RFC 2132 sec 3.8: option 6 lists the name servers "in order of preference". The first server of each DHCPACK
     // that binds the unit takes the place of the server that the resolver asks. Sec 8.3 lists the NTP servers of
@@ -1702,7 +1712,8 @@ static void net_acd_pass(struct IdemipNetStorage *n)
     AcdIo *const ai = IDEMIP_ACD_IO(n->u.acd[0]);
     ai->tick_args = (AcdTickArgs){.now_ms = n->now_ms, .rand = protocore_platform_rand_u32()};
     Acd.tick(n->u.acd[0]);
-    const embed_bool due = (embed_bool)(ai->send_probe || ai->send_announce);
+    const embed_bool probe = ai->send_probe;
+    const embed_bool due = (embed_bool)(probe || ai->send_announce);
     const uint32_t address = ai->ipaddr;
     if (n->static_addr)
     {
@@ -1715,7 +1726,7 @@ static void net_acd_pass(struct IdemipNetStorage *n)
     }
     if (due)
     {
-        net_acd_send(n, address);
+        net_acd_send(n, address, probe);
     }
 }
 
@@ -3342,7 +3353,7 @@ protocore_pcb *protocore_net_listen(protocore_pcb *p, uint8_t backlog)
         tp->listen_args.ip = own ? p->local_ip.bytes : any;
         tp->listen_args.port = p->local_port;
         tp->listen_args.zone = 0u;
-        tp->listen_args.netif = 0u;
+        tp->listen_args.pin = 0u;
         tp->listen_args.backlog = backlog != 0u ? backlog : 1u;
         tp->listen_args.ip_version = version;
         tp->listen_args.rcv_wnd = PROTOCORE_NET_RCV_WND;

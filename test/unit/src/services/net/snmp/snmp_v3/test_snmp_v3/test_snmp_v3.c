@@ -1,9 +1,8 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "config/mmgr_config.h" // MMGR_CARCER_MAX: the read bound of a text with no length of its own
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/transport/udp/udp.h"
 #include "services/net/snmp/snmp_agent/snmp_agent.h"
@@ -11,6 +10,7 @@
 #include "services/net/snmp/snmp_crypto/snmp_crypto.h"
 #include "services/net/snmp/snmp_notify/snmp_notify.h"
 #include "services/net/snmp/snmp_v3/snmp_v3.h"
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -313,7 +313,7 @@ static embed_bool snmp_aes_cfb(const uint8_t *key, const uint8_t *iv, const uint
     return SnmpCryptoV.ok;
 }
 
-static uint8_t tw[4096];
+EMBED_ALIGN(IDEMIP_ALIGN) static uint8_t tw[4096];
 
 static const uint8_t *udp_cap(void)
 {
@@ -537,8 +537,9 @@ static size_t build_get(uint8_t *out, size_t cap, embed_bool auth, embed_bool pr
 
     if (auth)
     {
-        uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-        HmacSha256.mac(tw, authkey, SNMP_USM_KEY_LEN, out, e.len, mac);
+        sha256.hmac_begin(tw, authkey, SNMP_USM_KEY_LEN);
+        sha256.take(tw, out, e.len);
+        const uint8_t *const mac = sha256.hmac_finish(tw);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac),
                    .bytes = (SNMP_V3_AUTH_PARAM_LEN));
     }
@@ -1055,8 +1056,9 @@ static size_t build_v3_raw_scoped(uint8_t *out, size_t cap, embed_bool auth, con
     }
     if (digest)
     {
-        uint8_t mac[PROTOCORE_HMAC_SHA256_LEN];
-        HmacSha256.mac(tw, authkey, SNMP_USM_KEY_LEN, out, e.len, mac);
+        sha256.hmac_begin(tw, authkey, SNMP_USM_KEY_LEN);
+        sha256.take(tw, out, e.len);
+        const uint8_t *const mac = sha256.hmac_finish(tw);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (out + sec_value_pos + auth_off), .src = (mac),
                    .bytes = (SNMP_V3_AUTH_PARAM_LEN));
     }

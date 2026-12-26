@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_DEVICE_ID=1
+-flto=auto
+-ffat-lto-objects

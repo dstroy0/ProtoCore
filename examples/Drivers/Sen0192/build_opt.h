@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_SEN0192=1
+-flto=auto
+-ffat-lto-objects

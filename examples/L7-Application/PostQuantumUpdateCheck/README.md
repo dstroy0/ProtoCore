@@ -1,6 +1,6 @@
 # PostQuantumUpdateCheck - the check of an update image with HSS and XMSS
 
-**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_LMS`, `PROTOCORE_ENABLE_XMSS`, `BODY_BUF_SIZE`,
+**Layer:** L7 Application · **Build flags:** `PROTOCORE_ENABLE_XMSS`, `BODY_BUF_SIZE`,
 `RX_BUF_SIZE`, `MAX_CONNS`
 
 ## What this example teaches
@@ -38,7 +38,7 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_LMS=1 -DPROTOCORE_ENABLE_XMSS=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=4096 -DMAX_CONNS=2" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_XMSS=1 -DBODY_BUF_SIZE=4096 -DRX_BUF_SIZE=4096 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/PostQuantumUpdateCheck/PostQuantumUpdateCheck.ino \
   examples/L7-Application/PostQuantumUpdateCheck/update_check.c examples/L7-Application/PostQuantumUpdateCheck/update_check.h
 ```

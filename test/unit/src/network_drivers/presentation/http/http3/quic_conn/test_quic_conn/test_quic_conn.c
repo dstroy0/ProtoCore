@@ -1,8 +1,8 @@
 // ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
-#include "crypto/asymmetric/curve25519/curve25519.h"
-#include "crypto/hash/sha256/sha256.h"
+#include "src/crypto/asymmetric/x25519.h"
+#include "src/sha256.h"
 // The packet number spaces, the stream table and the Probe Timeout are private to quic_conn.c. This suite reads them.
 // Thus it compiles that file into itself, and quic_conn.h stays the public contract. The src list of the env does not
 // have quic_conn.c.
@@ -41,6 +41,9 @@ static uint8_t g_qc2_b[PROTOCORE_QUIC_CONN_BORROW];
 #define g_qc (*QUIC_CTX(g_qc_ctx))
 #define g_qc2 (*QUIC_CTX(g_qc2_ctx))
 
+// The outcome of the last call of the AEAD.
+static embed_bool g_aead_ok;
+
 // The byte span that goes with the context span of a connection. A helper gets the context, and it must bind both.
 static uint8_t *qc_span(const QuicConnCtx *qc)
 {
@@ -54,24 +57,24 @@ static uint8_t tw_tctx[4096];
 static void assert_ctx_match(uint8_t *a, uint8_t *b)
 {
     uint8_t n12[12] = {0}, zpt[16] = {0}, c1[16], t1[16], c2[16], t2[16];
-    Aes128GcmV.seal_args.nonce = n12;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = zpt;
-    Aes128GcmV.seal_args.pt_len = sizeof zpt;
-    Aes128GcmV.seal_args.ct_out = c1;
-    Aes128GcmV.seal_args.tag_out = t1;
-    Aes128Gcm.seal(a);
-    (void)Aes128GcmV.ok;
-    Aes128GcmV.seal_args.nonce = n12;
-    Aes128GcmV.seal_args.aad = NULL;
-    Aes128GcmV.seal_args.aad_len = 0;
-    Aes128GcmV.seal_args.pt = zpt;
-    Aes128GcmV.seal_args.pt_len = sizeof zpt;
-    Aes128GcmV.seal_args.ct_out = c2;
-    Aes128GcmV.seal_args.tag_out = t2;
-    Aes128Gcm.seal(b);
-    (void)Aes128GcmV.ok;
+    g_aead_ok = aes_gcm.seal(a,
+                             &(AeadRecord){.nonce = n12,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0,
+                                           .in = zpt,
+                                           .len = sizeof zpt,
+                                           .out = c1},
+                             t1);
+    g_aead_ok = aes_gcm.seal(b,
+                             &(AeadRecord){.nonce = n12,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0,
+                                           .in = zpt,
+                                           .len = sizeof zpt,
+                                           .out = c2},
+                             t2);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(c1, c2, sizeof c1);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(t1, t2, sizeof t1);
 }
@@ -505,9 +508,7 @@ void test_full_handshake_and_stream()
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t ch[512];
     size_t ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
 
@@ -542,21 +543,16 @@ void test_full_handshake_and_stream()
     TEST_ASSERT_EQUAL_UINT8(TLS_HS_SERVER_HELLO, sh[0]);
 
     uint8_t server_pub[32], ecdhe[32];
-    Curve25519V.x25519_base_args.out = server_pub;
-    Curve25519V.x25519_base_args.scalar = SERVER_PRIV;
-    Curve25519.x25519_base(tw);
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    x25519.public_key(tw, SERVER_PRIV, server_pub);
+    (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
     uint8_t *t;
     uint8_t ch_sh[32], ch_sf[32];
     t = tw_t;
-    Sha256.init(t);
-    Sha256.update(t, ch, ch_len);
-    Sha256.update(t, sh, sh_len);
+    sha256.begin(t);
+    sha256.take(t, ch, ch_len);
+    sha256.take(t, sh, sh_len);
     {
-        Sha256.final(t, ch_sh);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     }
     Tls13KeySchedule cks;
     static uint8_t ks_store_340[PROTOCORE_TLS13_KS_BORROW];
@@ -580,8 +576,8 @@ void test_full_handshake_and_stream()
     size_t hsflen = extract_crypto(plain, hpt, hsflight);
     TEST_ASSERT_EQUAL_UINT8(TLS_HS_ENCRYPTED_EXTENSIONS, hsflight[0]);
 
-    Sha256.update(t, hsflight, hsflen);
-    Sha256.final(t, ch_sf);
+    sha256.take(t, hsflight, hsflen);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sf, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = ch_sf;
     Tls13Ks.master(NULL);
@@ -806,9 +802,7 @@ void test_pto_retransmits_flight()
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t ch[512];
     size_t ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
     uint8_t frames[1200];
@@ -911,9 +905,7 @@ static void feed_client_initial(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicInit
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     *ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
     uint8_t frames[1200];
     size_t quic_frame_n = QuicFrame.build_crypto(quic_frame_work, frames, sizeof(frames), 0, ch, *ch_len);
@@ -979,20 +971,15 @@ void test_connection_close_on_malformed_frame()
     size_t pt = open_long(sdg, sl, &init.server, plain, &wire, &type);
     size_t sh_len = extract_crypto(plain, pt, sh);
     uint8_t server_pub[32], ecdhe[32];
-    Curve25519V.x25519_base_args.out = server_pub;
-    Curve25519V.x25519_base_args.scalar = SERVER_PRIV;
-    Curve25519.x25519_base(tw);
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    x25519.public_key(tw, SERVER_PRIV, server_pub);
+    (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
     uint8_t *tctx;
     uint8_t ch_sh[32];
     tctx = tw_tctx;
-    Sha256.init(tctx);
-    Sha256.update(tctx, ch, ch_len);
-    Sha256.update(tctx, sh, sh_len);
-    Sha256.final(tctx, ch_sh);
+    sha256.begin(tctx);
+    sha256.take(tctx, ch, ch_len);
+    sha256.take(tctx, sh, sh_len);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh, .at = sha256.finish(tctx), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KeySchedule cks;
     static uint8_t ks_store_652[PROTOCORE_TLS13_KS_BORROW];
     Tls13KsV.bind.kdf = &TLS13_KDF;
@@ -1619,9 +1606,7 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t ch[512];
     size_t ch_len = build_client_hello(ch, client_pub, ctp_enc, ctp_len);
     uint8_t frames[1200];
@@ -1650,21 +1635,16 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     size_t sh_len = extract_crypto(plain, pt, sh);
 
     uint8_t server_pub[32], ecdhe[32];
-    Curve25519V.x25519_base_args.out = server_pub;
-    Curve25519V.x25519_base_args.scalar = SERVER_PRIV;
-    Curve25519.x25519_base(tw);
-    Curve25519V.x25519_args.out = ecdhe;
-    Curve25519V.x25519_args.scalar = CLIENT_PRIV;
-    Curve25519V.x25519_args.point = server_pub;
-    Curve25519.x25519(tw);
+    x25519.public_key(tw, SERVER_PRIV, server_pub);
+    (void)x25519.shared(tw, CLIENT_PRIV, server_pub, ecdhe);
     uint8_t *t;
     uint8_t ch_sh[32], ch_sf[32];
     t = tw_t;
-    Sha256.init(t);
-    Sha256.update(t, ch, ch_len);
-    Sha256.update(t, sh, sh_len);
+    sha256.begin(t);
+    sha256.take(t, ch, ch_len);
+    sha256.take(t, sh, sh_len);
     {
-        Sha256.final(t, ch_sh);
+        EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sh, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     }
     Tls13KeySchedule cks;
     static uint8_t ks_store_1181[PROTOCORE_TLS13_KS_BORROW];
@@ -1684,8 +1664,8 @@ static void complete_handshake(QuicConnCtx *qc, QuicConnCallbacks *cb, QuicIniti
     uint8_t hstype = 0;
     size_t hpt = open_long(sdg + wire, sl - wire, &hs_server_keys, plain, &hswire, &hstype);
     size_t hsflen = extract_crypto(plain, hpt, hsflight);
-    Sha256.update(t, hsflight, hsflen);
-    Sha256.final(t, ch_sf);
+    sha256.take(t, hsflight, hsflen);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = ch_sf, .at = sha256.finish(t), .size = (size_t)IDEMIP_SHA256_LEN);
     Tls13KsV.bind.ks = &cks;
     Tls13KsV.step.ch_sfin_hash = ch_sf;
     Tls13Ks.master(NULL);
@@ -2591,9 +2571,7 @@ void test_quic_conn_crypto_flight_fragmented()
     size_t quic_tp_n = QuicTp.encode(quic_tp_work, &ctp, ctp_enc, sizeof(ctp_enc));
     size_t ctp_len = quic_tp_n;
     uint8_t client_pub[32];
-    Curve25519V.x25519_base_args.out = client_pub;
-    Curve25519V.x25519_base_args.scalar = CLIENT_PRIV;
-    Curve25519.x25519_base(tw);
+    x25519.public_key(tw, CLIENT_PRIV, client_pub);
     uint8_t chb[512];
     size_t ch_len = build_client_hello(chb, client_pub, ctp_enc, ctp_len);
     uint8_t frames[1200];

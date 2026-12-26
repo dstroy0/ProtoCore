@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -56,7 +56,8 @@ EMBED_BEGIN_DECLS
  * Returns immediately; association and address configuration are asynchronous. Poll wifi_ready().
  *
  * @param ssid     network SSID, null-terminated (IEEE 802.11-2020 9.4.2.2, at most 32 octets).
- * @param password WPA2 passphrase, null-terminated (IEEE 802.11i, not an IETF protocol).
+ * @param password WPA2 password of 8 to 63 characters, or the key as 64 hexadecimal digits (IEEE Std 802.11-2020
+ *                 sec 12.7). NULL or "" for a network with no encryption.
  */
 embed_bool init_wifi_physical(const char *ssid, const char *password);
 
@@ -256,7 +257,7 @@ typedef embed_bool (*protocore_if_send_fn)(uint8_t if_id, const uint8_t *data, u
 typedef struct
 {
     const char *ssid;     ///< SSID a join or a softAP names (IEEE 802.11-2020 9.4.2.2, <= 32 octets)
-    const char *password; ///< WPA2 passphrase; "" opens the softAP
+    const char *password; ///< WPA2 password of the network, or "" for a network with no encryption
     uint8_t channel;      ///< channel a radio-only start pins (1..14); 0 leaves it to a capture layer
 } PhysicalWifiArgs;
 

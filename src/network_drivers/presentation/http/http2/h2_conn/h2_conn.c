@@ -55,7 +55,7 @@ typedef struct
     uint8_t hblock_frames;      ///< CONTINUATION frames this block spanned
     embed_bool in_header_block; ///< between a non-END_HEADERS HEADERS and its END_HEADERS CONTINUATION
 
-    uint8_t hdec[PROTOCORE_HPACK_BORROW]; ///< HPACK decoder table (the peer encoder's state)
+    EMBED_ALIGN(8) uint8_t hdec[PROTOCORE_HPACK_BORROW]; ///< HPACK decoder table, on the alignment of its words
 
     H2Settings peer;          ///< the peer's settings (affect how we send)
     int32_t conn_send_window; ///< our connection-level DATA flow window

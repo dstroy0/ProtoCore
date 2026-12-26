@@ -8,7 +8,7 @@ This is not a server. It is a self-test at power on. It runs the streaming SHA-2
 AES-256-CTR primitives of the SSH stack against published known answer vectors. It writes PASS/FAIL over
 Serial.
 
-On a part with `PROTOCORE_HAS_HW_SHA` and `PROTOCORE_HAS_HW_AES`, those primitives use the SHA and AES
+On a part with `IDEMIP_SHA_ENGINE` and `IDEMIP_AES_ENGINE`, those primitives use the SHA and AES
 accelerators. Thus this shows that the hardware crypto path of the device matches the specifications.
 The native tests use the same vectors on the host. Thus it is important to
 [verify the expected vectors against real tools](../../../docs/SSH.md).
@@ -21,15 +21,14 @@ source, runs the primitive, and compares the bytes:
 - AES-256-CTR - NIST SP 800-38A F.5.5 (first block)
 
 **The test uses the stream path, and that is the design.** The SHA test gives the message in two parts
-(`"a"` then `"bc"`). Thus it covers the incremental `init`/`update`/`final` path, and not only a hash in
+(`"a"` then `"bc"`). Thus it covers the incremental `begin`/`take`/`finish` path, and not only a hash in
 one call:
 
 ```cpp
-protocore_sha256_init(&c);
-protocore_sha256_update(&c, (const uint8_t *)"a", 1);
-protocore_sha256_update(&c, (const uint8_t *)"bc", 2); // chunked -> exercises streaming
-protocore_sha256_final(&c, out);
-report("sha256 streaming", eq(out, want, 32), all_ok);
+sha256.begin(work);
+sha256.take(work, (const uint8_t *)"a", 1);
+sha256.take(work, (const uint8_t *)"bc", 2); // chunked -> exercises streaming
+report("sha256 streaming", eq(sha256.finish(work), want, 32), all_ok);
 ```
 
 **The release sets the keys to zero.** The AES-256-CTR primitive has no state. It makes its key schedule again
@@ -41,11 +40,8 @@ the primitives give the correct bytes on your silicon.
 
 ## Build and run
 
-The build turns on the AES-256-CTR cipher. Without SSH, the board profile of a classic ESP32 leaves it out:
-
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AES256CTR=1 -DPROTOCORE_ENABLE_SHA256=1 -DPROTOCORE_ENABLE_HMAC_SHA256=1" \
   --lib="." examples/L5-Session/SSHCryptoSelfTest/SSHCryptoSelfTest.ino
 ```
 
@@ -65,7 +61,7 @@ The complete sketch ([`SSHCryptoSelfTest.ino`](SSHCryptoSelfTest.ino)), the same
  *
  * Runs the streaming SHA-256, HMAC-SHA-256 and AES-256-CTR primitives against
  * published known answer vectors, and writes PASS/FAIL over Serial. On a part with
- * PROTOCORE_HAS_HW_SHA and PROTOCORE_HAS_HW_AES, the primitives use the SHA and
+ * IDEMIP_SHA_ENGINE and IDEMIP_AES_ENGINE, the primitives use the SHA and
  * AES accelerators. Run it after a change to the hardware paths, to confirm that
  * the device matches the specifications.
  *
@@ -80,9 +76,8 @@ The complete sketch ([`SSHCryptoSelfTest.ino`](SSHCryptoSelfTest.ino)), the same
 #include "protocore.h" // discovers the library (adds src/ to the include path) - MUST come first
 #include "memoria_operor/memoria_operor.h"
 
-#include "crypto/cipher/aes256ctr/aes256ctr.h"
-#include "crypto/hash/sha256/sha256.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
+#include "src/crypto/cipher/aes_ctr.h"
+#include "src/sha256.h"
 
 
 static bool eq(const uint8_t *a, const uint8_t *b, size_t n)
@@ -107,23 +102,28 @@ void setup()
 
     bool all_ok = true;
 
-    // Each primitive runs out of a key-material borrow, taken from the secure cellblock and handed back
-    // (wiped) when the checks are done.
+    // Each primitive runs out of a key-material borrow from the secure cellblock. Each check gives its borrow back,
+    // and the guard wipes it. A refused borrow fails its check.
     const MaxSecurityGuard *guard = protocore_secure_guard();
-    const size_t mark = guard->temporary_buf_mark();
 
     // --- SHA-256("abc") streaming ---
     {
         static const uint8_t want[32] = {0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40,
                                          0xde, 0x5d, 0xae, 0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17,
                                          0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
-        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_SHA256_BORROW, protocore_secure_owner());
-        uint8_t out[32];
-        Sha256.init(work);
-        Sha256.update(work, (const uint8_t *)"a", 1);
-        Sha256.update(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
-        Sha256.final(work, out);
-        report("sha256 streaming", eq(out, want, 32), all_ok);
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner());
+        if (work == NULL)
+        {
+            report("sha256 streaming", false, all_ok);
+        }
+        else
+        {
+            sha256.begin(work);
+            sha256.take(work, (const uint8_t *)"a", 1);
+            sha256.take(work, (const uint8_t *)"bc", 2); // chunked → exercises streaming
+            report("sha256 streaming", eq(sha256.finish(work), want, 32), all_ok);
+            guard->buf_release(work, protocore_secure_owner());
+        }
     }
 
     // --- HMAC-SHA-256 RFC 4231 test case 1 ---
@@ -133,10 +133,18 @@ void setup()
         static const uint8_t want[32] = {0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53, 0x5c, 0xa8, 0xaf,
                                          0xce, 0xaf, 0x0b, 0xf1, 0x2b, 0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83,
                                          0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7};
-        uint8_t mac[32];
-        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_HMAC_SHA256_BORROW, protocore_secure_owner());
-        HmacSha256.mac(work, key, sizeof(key), (const uint8_t *)"Hi There", 8, mac);
-        report("hmac-sha256 rfc4231", eq(mac, want, 32), all_ok);
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_SHA256_STREAM_BYTES, protocore_secure_owner());
+        if (work == NULL)
+        {
+            report("hmac-sha256 rfc4231", false, all_ok);
+        }
+        else
+        {
+            sha256.hmac_begin(work, key, sizeof(key));
+            sha256.take(work, (const uint8_t *)"Hi There", 8);
+            report("hmac-sha256 rfc4231", eq(sha256.hmac_finish(work), want, 32), all_ok);
+            guard->buf_release(work, protocore_secure_owner());
+        }
     }
 
     // --- AES-256-CTR NIST SP 800-38A F.5.5 (first block) ---
@@ -154,17 +162,20 @@ void setup()
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (counter), .src = (iv), .bytes = (sizeof(counter)));
         uint8_t out[16];
         // Key schedule and keystream ride the wiped crypto scratch; no cipher state persists on the stack.
-        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(PROTOCORE_AES256CTR_BORROW, protocore_secure_owner());
-        Aes256CtrV.crypt_args.key = key;
-        Aes256CtrV.crypt_args.counter = counter;
-        Aes256CtrV.crypt_args.in = pt;
-        Aes256CtrV.crypt_args.out = out;
-        Aes256CtrV.crypt_args.len = 16;
-        Aes256Ctr.crypt(work);
-        report("aes256-ctr nist", eq(out, want, 16), all_ok);
+        uint8_t *work = (uint8_t *)guard->temporary_buf_alloc(IDEMIP_AES_CTR_WORK_BYTES, protocore_secure_owner());
+        if (work == NULL)
+        {
+            report("aes256-ctr nist", false, all_ok);
+        }
+        else
+        {
+            // The counter is the whole block of 16 octets (RFC 4344 sec 4).
+            const bool made = aes_ctr.key(work, key, sizeof(key)) && aes_ctr.crypt(work, counter, 16u, pt, out, sizeof(out));
+            report("aes256-ctr nist", made && eq(out, want, 16), all_ok);
+            guard->buf_release(work, protocore_secure_owner());
+        }
     }
 
-    guard->temporary_buf_release(mark);
     Serial.println(all_ok ? "ALL TESTS PASSED" : "SOME TESTS FAILED");
 }
 

@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_WIFI_SNIFFER=1
 -DPROTOCORE_ENABLE_PROMISC=1
+-flto=auto
+-ffat-lto-objects

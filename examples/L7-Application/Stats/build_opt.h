@@ -1,2 +1,4 @@
 -DPROTOCORE_ENABLE_STATS=1
 -DPROTOCORE_ENABLE_WEB_ASSETS=1
+-flto=auto
+-ffat-lto-objects

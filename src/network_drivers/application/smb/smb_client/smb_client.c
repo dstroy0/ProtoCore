@@ -156,7 +156,8 @@ typedef struct
     uint8_t sp2[PROTOCORE_SMB_BUF / 2];
     uint8_t utf16[PROTOCORE_SMB_BUF / 2];
     uint8_t ti[PROTOCORE_SMB_BUF / 2]; ///< the CHALLENGE target-info with the MsvAvFlags MIC bit set (NTLMv2 input)
-    uint8_t crypto_work[PROTOCORE_CRYPTO_BORROW_MAX]; ///< the bytes this connection's crypto calls work out of
+    EMBED_ALIGN(IDEMIP_ALIGN)
+    uint8_t crypto_work[IDEMIP_SHA512_WORK_BYTES]; ///< the preauth hash, or the MAC of a message: one at a time
 } SmbClientCtx;
 // The caller's borrow, split: the context at its offset. One pointer arrives and every
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
@@ -283,16 +284,19 @@ static int smb_reply(uint8_t *work, SmbRecvFn recv, void *ctx, const SmbCrypt *s
     {
         return length;
     }
-    // Smb2.decrypt reads the whole ciphertext for the tag before it writes the text. Thus the two can share a buffer. A
-    // bad tag gives no text, and an answer with no TRANSFORM_HEADER gives none.
+    // The text takes the place of its ciphertext. A bad tag gives no text, and an answer with no TRANSFORM_HEADER gives
+    // none. An answer shorter than that header is a refusal, and thus the room behind it needs no check here.
     // Explicit cast takes a length that is not negative
     const size_t plain_length = Smb2.decrypt(work, seal->cipher, seal->s2c, SMB_CLIENT_CTX(work)->rx, (size_t)length,
-                                             SMB_CLIENT_CTX(work)->rx, sizeof(SMB_CLIENT_CTX(work)->rx));
+                                             SMB_CLIENT_CTX(work)->rx + PROTOCORE_SMB2_TRANSFORM_HDR_LEN,
+                                             sizeof(SMB_CLIENT_CTX(work)->rx) - PROTOCORE_SMB2_TRANSFORM_HDR_LEN);
     if (plain_length == 0)
     {
         *res = SMB_ERR_PROTOCOL;
         return -1;
     }
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = SMB_CLIENT_CTX(work)->rx,
+               .src = SMB_CLIENT_CTX(work)->rx + PROTOCORE_SMB2_TRANSFORM_HDR_LEN, .bytes = plain_length);
     return (int)plain_length; // Explicit cast keeps the length, which PROTOCORE_SMB_BUF bounds
 }
 

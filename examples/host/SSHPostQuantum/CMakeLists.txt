@@ -14,9 +14,6 @@ set(PROTOCORE_ENABLE_SSH ON CACHE BOOL "" FORCE)
 set(PROTOCORE_ENABLE_PQC_KEX ON CACHE BOOL "" FORCE)
 # The modules of the two hybrids. The C side takes each of these flags from PROTOCORE_ENABLE_PQC_KEX. No option states
 # them. Thus the gate of each module reads these variables.
-set(PROTOCORE_ENABLE_SHA3 ON)
-set(PROTOCORE_ENABLE_MLKEM ON)
-set(PROTOCORE_ENABLE_SNTRUP761 ON)
 
 # The key exchange offers and accepts only the two hybrids. A client with no hybrid gets no session.
 add_compile_definitions(PROTOCORE_SSH_KEX_HYBRID_ONLY=1)

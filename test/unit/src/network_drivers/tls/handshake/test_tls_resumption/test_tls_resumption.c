@@ -9,13 +9,13 @@
 // pre_shared_key and its binder of sec 4.2.11 and 4.2.11.2, and the psk_dhe_ke mode of sec 4.2.9. The
 // flight of sec 2.2 leaves out the Certificate and the CertificateVerify.
 
-#include "crypto/aead/aesgcm/aesgcm.h"
-#include "crypto/hash/sha256/sha256.h"
 #include "memoria_operor/memoria_operor.h"
 #include "network_drivers/tls/key_schedule/key_schedule.h"
 #include "network_drivers/tls/record/record.h"
 #include "network_drivers/tls/tls.h"
 #include "rfc8448_resumption_vectors.h"
+#include "src/crypto/aead/aes_gcm.h" // aes_gcm: the AEAD of the records
+#include "src/sha256.h"
 
 #include <unity.h>
 
@@ -41,10 +41,10 @@ static const uint8_t HELLO_RANDOM[32] = {0xa6, 0xaf, 0x06, 0xa4, 0x12, 0x18, 0x6
                                          0x34, 0xda, 0xc1, 0x55, 0x77, 0x2e, 0xd3, 0xe2, 0x69, 0x28};
 
 // Two AES-256-GCM ticket keys and the fresh bytes of a ticket. The values are arbitrary test values.
-static const uint8_t TICKET_KEY_ONE[PROTOCORE_AESGCM_KEY_LEN] = {
+static const uint8_t TICKET_KEY_ONE[IDEMIP_AES256_KEY_LEN] = {
     0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u, 0x08u, 0x09u, 0x0au, 0x0bu, 0x0cu, 0x0du, 0x0eu, 0x0fu, 0x10u,
     0x11u, 0x12u, 0x13u, 0x14u, 0x15u, 0x16u, 0x17u, 0x18u, 0x19u, 0x1au, 0x1bu, 0x1cu, 0x1du, 0x1eu, 0x1fu, 0x20u};
-static const uint8_t TICKET_KEY_TWO[PROTOCORE_AESGCM_KEY_LEN] = {
+static const uint8_t TICKET_KEY_TWO[IDEMIP_AES256_KEY_LEN] = {
     0xa1u, 0xa2u, 0xa3u, 0xa4u, 0xa5u, 0xa6u, 0xa7u, 0xa8u, 0xa9u, 0xaau, 0xabu, 0xacu, 0xadu, 0xaeu, 0xafu, 0xb0u,
     0xb1u, 0xb2u, 0xb3u, 0xb4u, 0xb5u, 0xb6u, 0xb7u, 0xb8u, 0xb9u, 0xbau, 0xbbu, 0xbcu, 0xbdu, 0xbeu, 0xbfu, 0xc0u};
 static const uint8_t TICKET_RANDOM[PROTOCORE_TLS_TICKET_RANDOM_LEN] = {
@@ -62,15 +62,17 @@ static TlsConn g_client_conn;
 static TlsConnConfig g_client_config;
 static uint8_t g_server_out[2048];
 static uint8_t g_client_out[2048];
-static uint8_t g_ticket_key_one[PROTOCORE_AESGCM_BORROW] __attribute__((aligned(8)));
-static uint8_t g_ticket_key_two[PROTOCORE_AESGCM_BORROW] __attribute__((aligned(8)));
+static uint8_t g_ticket_key_one[IDEMIP_AES_GCM_WORK_BYTES] __attribute__((aligned(8)));
+static uint8_t g_ticket_key_two[IDEMIP_AES_GCM_WORK_BYTES] __attribute__((aligned(8)));
 static TlsTicket g_ticket;
 static TlsTicket g_next_ticket;
 
+// The outcome of the last call of the AEAD.
+static embed_bool g_aead_ok;
+
 static void ticket_key_init(uint8_t *context, const uint8_t *key)
 {
-    AesGcmV.key_args.key = key;
-    AesGcm.key_init(context);
+    g_aead_ok = aes_gcm.key(context, key, IDEMIP_AES256_KEY_LEN);
 }
 
 void setUp(void)
@@ -100,8 +102,8 @@ void setUp(void)
 
 void tearDown(void)
 {
-    AesGcm.key_wipe(g_ticket_key_one);
-    AesGcm.key_wipe(g_ticket_key_two);
+    aes_gcm.wipe(g_ticket_key_one);
+    aes_gcm.wipe(g_ticket_key_two);
 }
 
 // A TLS record is content_type(1) legacy_record_version(2) length(2), then that many bytes (RFC 8446
@@ -420,7 +422,7 @@ void test_rfc8448_resumption_key_schedule(void)
 // binder key over the hash of that prefix (RFC 8446 sec 4.2.11.2).
 void test_rfc8448_resumed_client_hello_binder(void)
 {
-    static uint8_t hash_work[PROTOCORE_SHA256_BORROW] __attribute__((aligned(4)));
+    static uint8_t hash_work[IDEMIP_SHA256_STREAM_BYTES] __attribute__((aligned(4)));
     static uint8_t schedule_bytes[PROTOCORE_TLS13_KS_BORROW] __attribute__((aligned(8)));
     static Tls13KeySchedule schedule;
     static Tls13ClientHello hello;
@@ -443,7 +445,10 @@ void test_rfc8448_resumed_client_hello_binder(void)
     TEST_ASSERT_EQUAL_UINT(32u, hello.psk_binder_length);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER, hello.psk_binder, 32u);
 
-    Sha256.hash(hash_work, RFC8448_RESUMED_CLIENT_HELLO, hello.psk_binders_offset, prefix_hash);
+    sha256.begin(hash_work);
+    sha256.take(hash_work, RFC8448_RESUMED_CLIENT_HELLO, hello.psk_binders_offset);
+    EMBED_CALL(proxim.read, ProximusCfg, .dst = prefix_hash, .at = sha256.finish(hash_work),
+               .size = (size_t)IDEMIP_SHA256_LEN);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(RFC8448_BINDER_HASH, prefix_hash, sizeof(prefix_hash));
 
     Tls13KsV.bind.kdf = &TLS13_KDF;
@@ -903,17 +908,18 @@ static void ticket_forge(size_t psk_length, uint8_t named)
     plain[10] = named;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = plain + 11, .src = g_ticket.psk, .bytes = 32u);
     const size_t length = 11u + psk_length;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_ticket.ticket, .src = TICKET_RANDOM, .bytes = PROTOCORE_AESGCM_IV_LEN);
-    AesGcmV.seal_args.nonce = g_ticket.ticket;
-    AesGcmV.seal_args.aad = NULL;
-    AesGcmV.seal_args.aad_len = 0u;
-    AesGcmV.seal_args.pt = plain;
-    AesGcmV.seal_args.pt_len = length;
-    AesGcmV.seal_args.ct_out = g_ticket.ticket + PROTOCORE_AESGCM_IV_LEN;
-    AesGcmV.seal_args.tag_out = g_ticket.ticket + PROTOCORE_AESGCM_IV_LEN + length;
-    AesGcm.seal(g_ticket_key_one);
-    TEST_ASSERT_TRUE(AesGcmV.ok);
-    g_ticket.ticket_length = PROTOCORE_AESGCM_IV_LEN + length + PROTOCORE_AESGCM_TAG_LEN;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = g_ticket.ticket, .src = TICKET_RANDOM, .bytes = IDEMIP_AEAD_NONCE_LEN);
+    g_aead_ok = aes_gcm.seal(g_ticket_key_one,
+                             &(AeadRecord){.nonce = g_ticket.ticket,
+                                           .nonce_len = IDEMIP_AEAD_NONCE_LEN,
+                                           .aad = NULL,
+                                           .aad_len = 0u,
+                                           .in = plain,
+                                           .len = length,
+                                           .out = g_ticket.ticket + IDEMIP_AEAD_NONCE_LEN},
+                             g_ticket.ticket + IDEMIP_AEAD_NONCE_LEN + length);
+    TEST_ASSERT_TRUE(g_aead_ok);
+    g_ticket.ticket_length = IDEMIP_AEAD_NONCE_LEN + length + IDEMIP_AEAD_TAG_LEN;
 }
 
 // The server reads each field of a ticket that opens. The length of its PSK must be that of the suite, in the field and

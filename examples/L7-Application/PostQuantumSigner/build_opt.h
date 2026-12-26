@@ -3,3 +3,5 @@
 -DBODY_BUF_SIZE=18432
 -DRX_BUF_SIZE=32768
 -DMAX_CONNS=1
+-flto=auto
+-ffat-lto-objects

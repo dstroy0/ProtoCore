@@ -15,11 +15,11 @@
 #if PROTOCORE_ENABLE_JWT
 
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "crypto/ct_eq/ct_eq.h"
-#include "crypto/mac/hmac_sha256/hmac_sha256.h"
 #include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/presentation/codec/json/json.h"
 #include "server/core/worker/worker.h"
+#include "src/common.h" // span.eq: the compare in constant time
+#include "src/sha256.h" // sha256: HMAC-SHA-256
 
 EMBED_BEGIN_DECLS
 
@@ -37,7 +37,7 @@ EMBED_BEGIN_DECLS
 #define JWT_ALG_CAP sizeof("HS256")
 
 // The octets of the working set of one MAC: the borrow of HMAC, the MAC, and its base64url text.
-#define JWT_MAC_WORK (PROTOCORE_HMAC_SHA256_BORROW + PROTOCORE_HMAC_SHA256_LEN + JWT_SIG_B64_CAP)
+#define JWT_MAC_WORK (IDEMIP_SHA256_STREAM_BYTES + JWT_SIG_B64_CAP)
 EMBED_STATIC_ASSERT(PROTOCORE_SECURE_WORK_JWT >= JWT_MAC_WORK,
                     "PROTOCORE_SECURE_WORK_JWT must cover the MAC check: raise it in protocore_config.h");
 EMBED_STATIC_ASSERT(PROTOCORE_JWT_MAX_LEN + JWT_JOSE_HDR_CAP + JWT_ALG_CAP + (2u * PROTOCORE_CELL_COST) <=
@@ -238,16 +238,17 @@ void protocore_jwt_verify_mac(const uint8_t *work)
     {
         return;
     }
-    uint8_t *const mac = borrow + PROTOCORE_HMAC_SHA256_BORROW;
     // Explicit cast gives the encoder characters, of the same size
-    char *const computed = (char *)(mac + PROTOCORE_HMAC_SHA256_LEN);
-    HmacSha256.mac(borrow, JwtV.key.secret, JwtV.key.secret_len, (const uint8_t *)jws, parts.signing_len, mac);
+    char *const computed = (char *)(borrow + IDEMIP_SHA256_STREAM_BYTES);
+    sha256.hmac_begin(borrow, JwtV.key.secret, JwtV.key.secret_len);
+    sha256.take(borrow, (const uint8_t *)jws, parts.signing_len); // the octets of the text
     // A 32-byte MAC always gives JWT_SIG_B64_LEN base64url characters.
-    Base64V.url_encode_args.src = mac;
-    Base64V.url_encode_args.src_len = PROTOCORE_HMAC_SHA256_LEN;
+    Base64V.url_encode_args.src = sha256.hmac_finish(borrow);
+    Base64V.url_encode_args.src_len = IDEMIP_SHA256_LEN;
     Base64V.url_encode_args.dst = computed;
     Base64.url_encode(work);
-    JwtV.ok = protocore_ct_eq(computed, parts.signature, JWT_SIG_B64_LEN);
+    JwtV.ok = span.eq((const uint8_t *)computed, (const uint8_t *)parts.signature,
+                      JWT_SIG_B64_LEN); // the octets of the texts
     protocore_secure_guard()->buf_release(borrow, protocore_secure_owner());
 }
 

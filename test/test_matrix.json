@@ -30,7 +30,6 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
@@ -111,7 +110,6 @@
         "+<server/io/http_clock/http_clock.c>"
       ]
     },
-
     "native_atc": {
       "desc": "ATC field-I/O interop snapshot (services/machine_tool/atc). The suite covers serialize this device's field-I/O map\nas {\"inputs\":[...],\"outputs\":[...]} JSON for an ATC engine over HTTP, plus the output setter and\nvalue getter. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_ATC=1"],
@@ -128,7 +126,6 @@
       "src": [
         "+<server/core/worker/worker.c>",
         "+<server/security/audit_log/audit_log.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<ports/portable/portable_platform.c>"
@@ -151,7 +148,6 @@
         "+<server/io/http_clock/http_clock.c>"
       ]
     },
-
     "native_auth_gate": {
       "desc": "The authentication gate of the HTTP dispatcher with the lockout and the trusted proxy rules. The suite sends whole requests through the server: wrong passwords lock the address, a request with no credentials does not count, and only a trusted proxy gives the address of the client.",
       "base": "env:native_stack_http",
@@ -467,8 +463,7 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coap/test_coap"
@@ -500,8 +495,7 @@
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coap/test_coap"
@@ -528,29 +522,17 @@
         "+<network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coaps/test_coaps"
@@ -578,35 +560,22 @@
         "+<network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coaps_server/test_coaps_server"
       ]
     },
-
     "native_coaps_server_nostack": {
       "desc": "CoAP-over-DTLS server front-end (services/iot/coap/coaps_server), the arm with no network stack. The suite covers the\nsame suite, driven through the injection seam that arm has instead of a receive path.\ncoaps_server_ingest queues a datagram and an installed out-sink takes every reply, so ring_push's own\nrefusals - a zero-length datagram, an over-long one, an ingest ring already full, an address that will\nnot render - are read off the answer ingest reports, which udp_ingest_cb discards on the other arm.\nPROTOCORE_HAS_NET_STACK is absent here because this env IS the other arm of it; native_coaps_server\nbuilds the one where it is set. Pure host tests.",
       "flags": [
@@ -628,29 +597,17 @@
         "+<network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": [
         "unit/src/services/iot/coap/coaps_server/test_coaps_server"
@@ -764,11 +721,7 @@
         "+<services/security/oauth2/oauth2.c>",
         "+<services/opcua/opcua.c>",
         "+<services/opcua/opcua_client/opcua_client.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha512/sha512.c>",
         "+<server/security/csrf/csrf.c>",
         "+<server/security/auth_lockout/auth_lockout.c>",
         "+<server/clock/time_source/time_source.c>",
@@ -777,8 +730,6 @@
         "+<server/signaling/device_id/device_id.c>",
         "+<network_drivers/presentation/codec/inflate/inflate.c>",
         "+<network_drivers/presentation/codec/deflate/deflate/deflate.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<services/iot/telemetry/telemetry.c>",
         "+<server/web/dashboard/dashboard.c>",
         "+<server/web/dashboard/dashboard_routes/dashboard_routes.c>",
@@ -948,19 +899,8 @@
         "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/crypto/mac/test_crypto_kat"
@@ -969,7 +909,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_x509": {
       "desc": "RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509). Checked against real certificates OpenSSL made - an Ed25519 CA with basicConstraints/keyUsage, and Ed25519, P-256 and RSA leaves under it - and against the values OpenSSL reports for them, so a field read wrong is a disagreement with an independent encoder rather than with the author. The name-matching cases are sec 6.4.3's three wildcard rules and each way a wildcard can be stretched past them: spanning a dot, matching the bare domain, and a certificate with no SAN matching nothing at all (sec 6.4.4 forbids the common-name fallback).",
       "flags": [
@@ -984,7 +923,6 @@
         "unit/src/crypto/x509/test_x509"
       ]
     },
-
     "native_x509_verify": {
       "desc": "RFC 5280 sec 6.1 path validation (crypto/x509_verify). The suite covers one link checked four ways - the signature over the TBS under the issuer's key, the validity window, whether the issuer may sign at that depth, and the issuer-name match. Driven with the same OpenSSL-made certificates test_x509 parses, one CA per algorithm so the Ed25519, P-256 and RSA verification paths are each reached by a certificate an independent implementation signed.",
       "flags": [
@@ -996,54 +934,10 @@
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/crypto/x509/test_x509_verify"
-      ]
-    },
-
-    "native_wycheproof_kat_hw": {
-      "desc": "The crypto KATs a second time with the accelerator arms selected, answered by the host HALs so both arms run natively.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_HTTP3=1",
-        "-DPROTOCORE_HAS_HW_SHA=1",
-        "-DPROTOCORE_HAS_HW_AES=1",
-        "-DPROTOCORE_HAS_HW_AESGCM=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
-      ],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<ports/host/host_sha_hal.c>",
-        "+<ports/host/host_aes_hal.c>",
-        "+<ports/host/host_hw_reg.c>"
-      ],
-      "tests": [
-        "unit/ports/host/test_host_sha_hal",
-        "unit/ports/host/test_host_aes_hal",
-        "unit/src/crypto/mac/test_crypto_kat",
-        "unit/ports/host/test_host_hw_reg"
       ]
     },
     "native_csrf": {
@@ -1051,35 +945,12 @@
       "flags": ["-DPROTOCORE_ENABLE_CSRF=1"],
       "src": [
         "+<server/security/csrf/csrf.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>"
       ],
       "tests": ["unit/src/server/security/csrf/test_csrf"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-    "native_ct_eq": {
-      "desc": "protocore_ct_eq (crypto/ct_eq.h): the one comparator every AEAD tag, MAC, digest and\nsignature check goes through. Equal buffers, a difference at every byte position, single-bit\ndifferences, zero length, and that it reads exactly n bytes and no more.",
-      "src": [
-        "+<crypto/ct_eq/ct_eq.c>"
-      ],
-      "tests": ["unit/src/crypto/test_ct_eq"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-    "native_ct_eq_unit": {
-      "desc": "The library's one secret-dependent comparator (crypto/ct_eq.h). No standard publishes a vector for a compare and the timing claim needs a cycle counter on the die, so every case is a property: the differing octet swept across every position at every length, single-bit differences, the walk stopping exactly at n, OR-accumulated differences that must not cancel, symmetry, and the high bit surviving the accumulate.",
-      "flags": [],
-      "src": [
-        "+<crypto/ct_eq/ct_eq.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/test_ct_eq"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ]
     },
     "native_dashboard": {
       "desc": "Dashboard widget table and its RFC 8259 JSON serializers (server/web/dashboard).\nIts routes run through the host server: the page, the layout, the SSE stream and\nthe RFC 6455 control socket.",
@@ -1121,7 +992,6 @@
       "tests": ["unit/src/services/iot/dds/test_dds"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-
     "native_der": {
       "desc": "ASN.1 DER reader (shared/der): the X.690 canonical subset that the X.509 parse uses. The accepting cases are RFC 5280 sec 4.1's Certificate SEQUENCE and the sec 4.1.2.5 times; the refusing ones are each a BER spelling DER forbids - indefinite length (sec 8.1.3.6), a long form that fits the short one or carries a leading zero (sec 10.1), a redundant leading zero on an INTEGER (sec 8.3.2), a negative INTEGER read as unsigned (sec 8.3.3), a BIT STRING with unused bits (sec 8.6.2.2), and a multi-octet tag (sec 8.1.2.4). Accepting a second encoding of a certificate accepts one the signature does not cover.",
       "flags": [],
@@ -1170,7 +1040,6 @@
       ],
       "src": [
         "+<server/signaling/device_id/device_id.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<shared/hex/hex.c>",
         "+<test/core_setup/hal/host/host_platform.c>",
         "+<ports/portable/portable_platform.c>",
@@ -1271,517 +1140,20 @@
         "+<server/security/auth_lockout/auth_lockout.c>"
       ]
     },
-    "native_digest_vectors": {
-      "desc": "test_digest_vectors against the native_stack_http stack.",
-      "base": "env:native_stack_http",
-      "tests": [
-        "unit/src/crypto/hash/test_digest_vectors"
-      ],
-      "flags": [
-        "-DPROTOCORE_ENABLE_AUTH=1"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ],
-      "src": [
-        "+<server/io/http_clock/http_clock.c>"
-      ]
-    },
-    "native_sha256_kat": {
-      "desc": "SHA-256 (crypto/hash/sha256.h) against the RFC 6234 sec 8.5 SHA256 known-answer vectors. The suite covers 'abc', the 56-octet message whose padding overflows into a second block, one million 'a' fed as a stream, and a 640-octet message that is an exact multiple of the 512-bit block. The empty-message digest is the Transcript-Hash('') RFC 8448 sec 3 prints for the TLS 1.3 'tls13 derived' step. Adds chunk-split invariance, the header's contract that final() leaves the context running, and the one-shot / streaming equivalence.",
-      "flags": [],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>"
-      ],
-      "tests": ["unit/src/crypto/hash/test_digest_vectors"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-
-    "native_aes_block": {
-      "desc": "The software AES block every software AES mode in the library sits on.",
-      "flags": [],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/cipher/aes_block/aes_block.c>"
-      ],
-      "tests": ["unit/src/crypto/cipher/test_aes_block"]
-    },
-
-    "native_fips180_vectors": {
-      "desc": "SHA-1, SHA-224, SHA-512, SHA-512/224 and SHA-512/256 against the FIPS 180 and RFC 6234 sec 8.5 vectors, on the software rounds.",
-      "flags": [],
-      "src": ["+<crypto/hash/sha1/sha1.c>", "+<crypto/hash/sha256/sha256.c>", "+<crypto/hash/sha512/sha512.c>"],
-      "tests": ["unit/src/crypto/hash/test_fips180_vectors"]
-    },
-
-    "native_fips180_vectors_hw": {
-      "desc": "The FIPS 180 and RFC 6234 vectors of SHA-1 and the SHA-256 and SHA-512 families with the accelerator arm selected, answered by the host SHA HAL.",
-      "flags": ["-DPROTOCORE_HAS_HW_SHA=1"],
-      "src": [
-        "+<crypto/hash/sha1/sha1.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<ports/host/host_sha_hal.c>"
-      ],
-      "tests": ["unit/src/crypto/hash/test_fips180_vectors"]
-    },
-
-    "native_lms_vectors": {
-      "desc": "LMS and HSS verification against the RFC 8554 Appendix F and RFC 9858 Appendix A test cases. Also the NIST ACVP SP 800-208 sigVer vectors, and changed fields that must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_LMS=1"],
-      "src": ["+<crypto/hash/sha256/sha256.c>", "+<crypto/hash/sha3/sha3.c>", "+<crypto/pqc/lms/lms.c>"],
-      "tests": ["unit/src/crypto/pqc/test_lms_vectors"]
-    },
-
     "native_xmss_sign": {
       "desc": "XMSS and XMSS^MT signatures through the sign seam of a hardware module, against the host model of that module. Each signature equals the octets of the RFC 8391 reference implementation.",
       "flags": ["-DPROTOCORE_ENABLE_XMSS=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_XMSS_SIGN=1"],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha3/sha3.c>",
         "+<crypto/pqc/xmss/xmss.c>",
         "+<test/core_setup/hal/host/host_xmss_signer.c>"
       ],
       "tests": ["unit/src/crypto/pqc/test_xmss_sign"]
     },
-
     "native_xmss_vectors": {
       "desc": "XMSS and XMSS^MT verification against the XMSS sigVer KAT files and signatures of the RFC 8391 reference implementation, with changed fields that must fail.",
       "flags": ["-DPROTOCORE_ENABLE_XMSS=1"],
-      "src": ["+<crypto/hash/sha256/sha256.c>", "+<crypto/hash/sha3/sha3.c>", "+<crypto/pqc/xmss/xmss.c>"],
+      "src": ["+<crypto/pqc/xmss/xmss.c>"],
       "tests": ["unit/src/crypto/pqc/test_xmss_vectors"]
-    },
-
-    "native_mldsa_vectors": {
-      "desc": "ML-DSA-44, ML-DSA-65 and ML-DSA-87 against every case of the NIST ACVP keyGen, sigGen and sigVer vectors of FIPS 204, at a pinned commit. A pre-hash below lambda bits of strength must fail, and malformed lengths, hints and contexts must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_MLDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/mldsa/mldsa.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_mldsa_vectors"]
-    },
-    "native_slhdsa_sha2_128s": {
-      "desc": "SLH-DSA-SHA2-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=0u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_sha2_128f": {
-      "desc": "SLH-DSA-SHA2-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=1u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_sha2_192s": {
-      "desc": "SLH-DSA-SHA2-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=2u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_sha2_192f": {
-      "desc": "SLH-DSA-SHA2-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=3u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_sha2_256s": {
-      "desc": "SLH-DSA-SHA2-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=4u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_sha2_256f": {
-      "desc": "SLH-DSA-SHA2-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=5u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_shake_128s": {
-      "desc": "SLH-DSA-SHAKE-128s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=6u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_shake_128f": {
-      "desc": "SLH-DSA-SHAKE-128f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=7u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_shake_192s": {
-      "desc": "SLH-DSA-SHAKE-192s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=8u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_shake_192f": {
-      "desc": "SLH-DSA-SHAKE-192f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=9u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_shake_256s": {
-      "desc": "SLH-DSA-SHAKE-256s of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=10u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_slhdsa_shake_256f": {
-      "desc": "SLH-DSA-SHAKE-256f of FIPS 205 against every case of that set in the NIST ACVP keyGen, sigGen and sigVer vectors at a pinned commit. A pre-hash below 8n bits of strength must fail, and malformed lengths, forms, contexts and signatures must fail.",
-      "flags": ["-DPROTOCORE_ENABLE_SLHDSA=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1", "-DPROTOCORE_TEST_SLHDSA_SET=11u"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/slhdsa/slhdsa.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_slhdsa_vectors"]
-    },
-    "native_entropy_source": {
-      "desc": "The SP 800-90B entropy source over the host noise model. The cutoffs of the Adaptive Proportion Test match a binomial computation checked against Table 2. A stuck, a biased and a silent source must each fail, and the on-demand test must give the source back.",
-      "flags": ["-DPROTOCORE_ENABLE_ENTROPY_SOURCE=1", "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"],
-      "src": [
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/test_entropy_source"]
-    },
-    "native_hmac_drbg_vectors": {
-      "desc": "HMAC_DRBG with SHA-512 (SP 800-90A) against each SHA-512 case of the NIST ACVP hmacDRBG vectors at a pinned commit and of the CAVP DRBG vectors. Short inputs, long requests and a state past its reseed interval must fail. The draw (SP 800-90C RBG2(P)) runs its known-answer test, seeds from the SP 800-90B source over the host noise model, reseeds after 2^17 bits, and fails when the source fails.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_HMAC_DRBG=1",
-        "-DPROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4",
-        "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
-      ],
-      "src": [
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": ["unit/src/crypto/test_hmac_drbg_vectors"]
-    },
-    
-    "native_hmac_drbg_error": {
-      "desc": "The error state of HMAC_DRBG (SP 800-90A sec 11.4.2). The suite has its own HMAC-SHA-512 with a wrong MAC. Thus the known-answer test fails, and each later call must fail.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_HMAC_DRBG=1",
-        "-DPROTOCORE_HMAC_DRBG_RESEED_INTERVAL=4",
-        "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
-      ],
-      "src": [
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<test/core_setup/hal/host/host_noise_source.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/test_hmac_drbg_error"
-      ]
-    },
-
-    "native_sp800_vectors": {
-      "desc": "AES-256-CTR, AES-CMAC, AES-CCM and the counter-mode KDF against the NIST SP 800-38A, 38B, 38C and 108 vectors.",
-      "flags": ["-DPROTOCORE_ENABLE_AESCCM=1"],
-      "src": [
-        "+<crypto/cipher/aes_block/aes_block.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/mac/aes_cmac/aes_cmac.c>",
-        "+<crypto/aead/aesccm/aesccm.c>",
-        "+<crypto/ct_eq/ct_eq.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/kdf/kdf/kdf.c>"
-      ],
-      "tests": ["unit/src/crypto/test_sp800_vectors"]
-    },
-
-    "native_sha256_kat_hw": {
-      "desc": "The RFC 6234 SHA-256 vectors a second time with the accelerator arm selected, answered by the host SHA HAL so both arms run natively.",
-      "flags": ["-DPROTOCORE_HAS_HW_SHA=1"],
-      "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<ports/host/host_sha_hal.c>"
-      ],
-      "tests": ["unit/src/crypto/hash/test_digest_vectors"]
-    },
-
-    "native_sha384_kat": {
-      "desc": "SHA-384 (crypto/hash/sha384.h) against the RFC 6234 sec 8.5 SHA384 known-answer vectors. The suite covers the whole-octet rows 1, 2, 3, 4, 6, 8 and 10 - 'abc', the 112-octet message whose padding overflows into a second block, one million 'a' fed as a stream, a 640-octet message that is an exact multiple of the 1024-bit block, a single octet, 16 octets and 195. SHA-384 differs from SHA-512 only in its seed and in cutting the digest to six state words (RFC 6234 sec 6.3 and 6.4), so the suite also builds sha512.c and asserts the two digests are not a prefix of one another. Software compression arm.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_SHA384=1"
-      ],
-      "src": [
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/hash/test_sha384"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ]
-    },
-
-    "native_sha384_kat_hw": {
-      "desc": "The same SHA-384 vectors over the accelerator arm: PROTOCORE_HAS_HW_SHA=1 routes the block compression through protocore_sha_hw_block, which the host SHA HAL answers. SHA-384's rounds are SHA-512's, so the accelerator runs in its 512 mode over the SHA-384 seed. The seed, the padding and the six-word digest stay this module's either way.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_SHA384=1",
-        "-DPROTOCORE_HAS_HW_SHA=1"
-      ],
-      "src": [
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<ports/host/host_sha_hal.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/hash/test_sha384"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ]
-    },
-
-    "native_hmac_sha384_kat": {
-      "desc": "HMAC-SHA-384 (crypto/mac/hmac_sha384.h) against all seven HMAC-SHA-384 rows of RFC 4231 sec 4.2 through 4.8, and that RFC states that three independent implementations agree on them. They cover a key shorter than the digest, keys shorter than the block, and a 131-octet key over the 128-octet block that has to be pre-hashed, plus a message longer than the block. The block is SHA-512's 128 octets and not the 48-octet digest, so the suite also pins that width and builds hmac_sha512.c to assert the two MACs are not a prefix of one another.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_SHA384=1",
-        "-DPROTOCORE_ENABLE_HMAC_SHA384=1"
-      ],
-      "src": [
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/mac/test_hmac_sha384"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ]
-    },
-
-    "native_hmac_sha384_kat_hw": {
-      "desc": "The same RFC 4231 HMAC-SHA-384 vectors with the inner and outer digest compression on the accelerator. The suite covers PROTOCORE_HAS_HW_SHA=1 routes sha384.c's block through protocore_sha_hw_block, which the host SHA HAL answers. The MAC construction itself has one arm; this proves the pads, the pre-hash and the two hashes are the same over either compression.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_SHA384=1",
-        "-DPROTOCORE_ENABLE_HMAC_SHA384=1",
-        "-DPROTOCORE_HAS_HW_SHA=1"
-      ],
-      "src": [
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<ports/host/host_sha_hal.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/mac/test_hmac_sha384"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ]
-    },
-
-    "native_hkdf_sha384_kat": {
-      "desc": "HKDF-SHA384 and TLS 1.3 HKDF-Expand-Label (crypto/kdf/hkdf_sha384.h) against openssl. RFC 5869 tabulates HKDF only for SHA-256 and SHA-1 and RFC 8448's worked trace is SHA-256 throughout, so there is no published SHA-384 answer to read: the inputs are the RFC 5869 Appendix A triples re-run at SHA-384 and the answers come from openssl, whose invocation the generator calibrates against RFC 5869 A.1 and the RFC 8448 sec 3 'derived' secret before it writes a row. Covers extract, the T(i) chain at A.2's 82 octets, and the eight TLS 1.3 labels in both the empty-context and explicit-context forms, plus the 255*48 expand cap.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_SHA384=1",
-        "-DPROTOCORE_ENABLE_HMAC_SHA384=1",
-        "-DPROTOCORE_ENABLE_HKDF_SHA384=1"
-      ],
-      "src": [
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/hash/sha384/sha384.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/kdf/test_hkdf_sha384"
-      ],
-      "extra_scripts": [
-        "pre:test/gen_test_runners.py"
-      ]
     },
     "native_directnet": {
       "desc": "AutomationDirect DirectNET serial frame codec (services/fieldbus/directnet). The suite covers the header (SOH +\nASCII-hex slave/type/addr/blocks + ETB + LRC) and data (STX + data + ETX + LRC) frames build/parse.\nPure host tests.",
@@ -1961,16 +1333,8 @@
       "src": [
         "+<network_drivers/presentation/security/dtls/dtls_record/dtls_record.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/security/dtls/test_dtls_record"
@@ -1992,20 +1356,9 @@
         "+<network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -2020,8 +1373,6 @@
       ],
       "src": [
         "+<network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>"
       ],
@@ -2038,9 +1389,6 @@
       ],
       "src": [
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<ports/portable/portable_platform.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
@@ -2069,7 +1417,6 @@
         "+<server/web/edge_cache/edge_cache/edge_cache.c>",
         "+<server/web/edge_cache/edge_fetch/edge_fetch.c>",
         "+<network_drivers/application/http_range/http_range.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<server/clock/clock.c>",
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
@@ -2080,7 +1427,6 @@
         "unit/src/server/web/edge_cache/edge_fetch/test_edge_fetch"
       ]
     },
-
     "native_edge_cache_proxy": {
       "desc": "",
       "base": "env:native_stack_http",
@@ -2135,7 +1481,6 @@
         "+<server/web/edge_cache/edge_cache/edge_cache.c>",
         "+<network_drivers/application/http_range/http_range.c>",
         "+<network_drivers/presentation/http/httpcache/httpcache.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
@@ -2171,7 +1516,6 @@
         "+<services/net/http_client/http_client.c>",
         "+<server/web/edge_cache/edge_cache/edge_cache.c>",
         "+<server/web/edge_cache/edge_cache_sd/edge_cache_sd.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<server/clock/clock.c>",
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
@@ -2200,7 +1544,6 @@
         "+<server/web/edge_cache/edge_cache/edge_cache.c>",
         "+<server/web/edge_cache/edge_cache_sd/edge_cache_sd.c>",
         "+<server/web/edge_cache/edge_mesh/edge_mesh.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<server/clock/clock.c>",
         "+<shared/http_date/http_date.c>",
         "+<shared/time_compat/time_compat.c>",
@@ -2248,10 +1591,8 @@
       "flags": ["-DPROTOCORE_ENABLE_IKEV2=1"],
       "src": [
         "+<services/system/esp/esp/esp.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/services/system/esp/test_esp"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -2446,8 +1787,7 @@
         "unit/src/network_drivers/network/forward/test_forward"
       ]
     },
-
-            "native_forwarded_trust": {
+    "native_forwarded_trust": {
       "desc": "Trusted-reverse-proxy forwarded-client resolver (server/security/forwarded_trust). The suite covers a\nForwarded / X-Forwarded-For client address is honored only when the real TCP peer\nis a configured trusted-upstream CIDR, else the TCP peer is kept. Pure (no\nsockets), so it host-tests; a direct/untrusted peer's spoofed header is never\nbelieved. PROTOCORE_ENABLE_FORWARDED_TRUST (+ its required parents AUTH / AUTH_LOCKOUT)\nare set so the flag-guarded config compiles.",
       "flags": [
         "-DPROTOCORE_ENABLE_AUTH=1",
@@ -2475,7 +1815,6 @@
       "tests": ["unit/src/services/file_transfer/ftp/test_ftp"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-
     "native_binary_asset_blobs": {
       "desc": "Embedded theme registry (network_drivers/application/binary_asset_blobs). The suite covers every embedded name finds its own\nCSS, the registry is sorted, and the near misses - a prefix, an appended byte, a case change, a name\nlonger than every theme, the empty name and NULL - find nothing. The trademarked themes follow their\ngate. Pure host tests.",
       "flags": [
@@ -2491,7 +1830,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_ftp_session": {
       "desc": "The FTP client session (services/file_transfer/ftp/ftp_session.c): the stepped store over a real TCP client. RFC 959 sec 5.4's minimum command sequence for a STOR, with the RFC 2428 sec 3 EPSV reply and the RFC 959 sec 4.1.2 PASV fallback under it. A whole STOR runs over each of the two, and the suite ends a transfer at each refusal of the server, a short source, a closed or reset control connection, a reply too big for its buffer, and the reply deadline.",
       "flags": [
@@ -2613,7 +1951,6 @@
       "tests": ["unit/src/server/signaling/gpio_map/test_gpio_map"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-
     "native_gpio_map_routes": {
       "desc": "The GPIO map routes over the HTTP server. A GET gives the pins as JSON, and a POST drives an output pin. A body that does not parse gets 400. A pin that is not a mapped output gets 403. The caller can name the path.",
       "base": "env:native_stack_http",
@@ -2675,7 +2012,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_boot": {
       "desc": "The reset handler's loops (test/core_setup/boot): the .data copy, the .bss zero and the stack paint that protocore_platform_stack_free() reads back. Host-run, so the same loops the silicon runs are exercised against caller-supplied regions carrying guard words on both ends.",
       "flags": [],
@@ -2700,7 +2036,6 @@
         "unit/src/network_drivers/presentation/http/http2/h2_conn/test_h2_conn"
       ]
     },
-    
     "native_http_head": {
       "desc": "The fields of an HTTP/1.1 response head, as HTTP/2 and HTTP/3 send them (RFC 9113 sec 8.2, RFC 9114 sec 4.2).",
       "flags": [
@@ -2759,12 +2094,9 @@
         "+<src/ports/idemip/idemip_net.c>",
         "+<src/server/storage/mnt/mnt.c>",
         "+<src/crypto/rng/rng.c>",
-        "+<src/crypto/hash/sha256/sha256.c>",
-        "+<src/crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<test/core_setup/hal/host/host_link.c>",
         "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/crypto/cipher/chacha20/chacha20.c>"
+        "+<test/core_setup/hal/host/host_peer_conn.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http2/h2_server/test_h2_server"
@@ -2786,22 +2118,11 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<src/network_drivers/presentation/http/http_head/http_head.c>"
       ],
@@ -2827,22 +2148,11 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<src/network_drivers/presentation/http/http_head/http_head.c>"
       ],
@@ -2868,26 +2178,10 @@
         "+<network_drivers/tls/handshake/handshake.c>",
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
-        "+<crypto/ct_eq/ct_eq.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ]
     },
@@ -2913,7 +2207,6 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
@@ -2921,11 +2214,6 @@
         "+<network_drivers/presentation/http/http3/h3_frame/h3_frame.c>",
         "+<network_drivers/presentation/http/http3/qpack/qpack.c>",
         "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<shared/http_date/http_date.c>",
@@ -2934,11 +2222,6 @@
         "+<shared/pcap/pcap.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<network_drivers/presentation/http/http_fields/http_fields.c>",
@@ -2948,7 +2231,6 @@
         "unit/src/network_drivers/presentation/http/http3/h3_server/test_h3_server"
       ]
     },
-    
     "native_response_sink": {
       "desc": "The way of an answer to the client (server/io/response): a stand-in response sink for HTTP/2 and HTTP/3, and the host stack for HTTP/1.1. The suite covers a body past the room, a stream that ends, a part that fails, chunked and template bodies, and a body with no memory.",
       "flags": [
@@ -2970,7 +2252,6 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
@@ -2978,15 +2259,6 @@
         "+<network_drivers/presentation/http/http3/h3_frame/h3_frame.c>",
         "+<network_drivers/presentation/http/http3/qpack/qpack.c>",
         "+<network_drivers/presentation/codec/hpack_prim/hpack_prim.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/presentation/http/http_fields/http_fields.c>",
         "+<src/network_drivers/presentation/http/http_head/http_head.c>"
@@ -3088,7 +2360,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_hmmd_nobus": {
       "desc": "The HMMD codec with PROTOCORE_HAS_BUS at 0: the same suite as native_hmmd against the no-bus arm of hmmd.c. The codec (framing, the resyncing reassembler, the command builders) is the same in both arms. In this arm the three UART entries report that no UART is there: begin and poll give false, and last gives no report.",
       "flags": [
@@ -3177,7 +2448,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_http_client_session": {
       "desc": "HTTP client with a net stack. The suite covers one exchange over the host peer: the request on the wire, the reply up to the close, and each failure of the name, the open, the send and the read.",
       "flags": [
@@ -3332,7 +2602,6 @@
         "unit/src/server/net/iface_bridge/iface_bridge/test_iface_bridge"
       ]
     },
-
     "native_iface_bridge_hw": {
       "desc": "Interface-bridge glue (server/net/iface_bridge/iface_bridge_hw). The suite covers publish walking the pure rule table into a listener bind, the null-target and duplicate-port refusals, the table bound, reset, and a live bridge from a connection of the host peer to the host I2C, SPI and UART seams. The suite includes iface_bridge_hw.c so its file-static bind lookup is reachable, which is why the env does not build that .c itself.",
       "flags": [
@@ -3385,23 +2654,11 @@
       "src": [
         "+<services/security/ikev2/ikev2/ikev2.c>",
         "+<services/security/ikev2/ikev2_natt/ikev2_natt.c>",
-        "+<crypto/hash/sha1/sha1.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<ports/host/host_nvs.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": [
         "unit/src/services/security/ikev2/test_ikev2",
@@ -3415,23 +2672,11 @@
       "src": [
         "+<services/security/ikev2/ikev2/ikev2.c>",
         "+<services/security/ikev2/ikev2_natt/ikev2_natt.c>",
-        "+<crypto/hash/sha1/sha1.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<ports/host/host_nvs.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": ["unit/src/services/security/ikev2/test_ikev2"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -3442,23 +2687,11 @@
       "src": [
         "+<services/security/ikev2/ikev2/ikev2.c>",
         "+<services/security/ikev2/ikev2_natt/ikev2_natt.c>",
-        "+<crypto/hash/sha1/sha1.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<ports/host/host_nvs.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": ["unit/src/services/security/ikev2/test_ikev2_natt"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -3534,10 +2767,8 @@
       "src": [
         "+<services/system/esp/ipsec_db/ipsec_db.c>",
         "+<services/system/esp/esp/esp.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/services/system/esp/test_ipsec_db"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -3609,8 +2840,6 @@
       "src": [
         "+<services/security/jwt/jwt.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>",
@@ -3649,12 +2878,10 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<protocore/protocore.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
@@ -3679,7 +2906,6 @@
         "+<shared/time_compat/time_compat.c>",
         "+<shared/utf8/utf8.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -3710,7 +2936,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_ld2410_nobus": {
       "desc": "The LD2410 codec with PROTOCORE_HAS_BUS at 0: the same suite as native_ld2410 against the no-bus arm of ld2410.c. The codec (framing, the resyncing reassembler, the command builders) is the same in both arms. In this arm the five UART entries report that no UART is there: begin and poll give false, last gives no report, and a change of configuration fails.",
       "flags": [
@@ -4100,7 +3325,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_mqtt_session": {
       "desc": "MQTT with a net stack, OASIS MQTT 3.1.1. The suite runs the Client against a scripted Server over the host peer: the connect and its failures, the QoS 0, 1 and 2 flows of both ends, the resend and the kept session of sec 4.4, a Server that does not read, Keep Alive, DISCONNECT before the close, and each packet that ends the connection (sec 4.8).",
       "flags": [
@@ -4193,7 +3417,6 @@
         "+<server/io/http_clock/http_clock.c>"
       ]
     },
-
     "native_net_addr": {
       "desc": "net_addr: the stack address <-> protocore_ip mapping. Both directions for both families, the refusals (null source, null destination, untagged family, empty address), the byte order each direction lands in, and the NetAddr entries, which no call site in src/ reaches.",
       "flags": [
@@ -4209,8 +3432,7 @@
         "unit/src/network_drivers/transport/net_addr/test_net_addr"
       ]
     },
-
-        "native_nats_proto": {
+    "native_nats_proto": {
       "desc": "NATS client protocol codec (services/iot/nats), NATS Protocol client reference (docs.nats.io). The suite covers the published PUB / HPUB / SUB / UNSUB / PING / PONG / CONNECT builder examples reproduced character for character with their #bytes and #header bytes / #total bytes counts, the MSG / HMSG / INFO / -ERR / +OK parser over the same published examples, the Protocol conventions field delimiter (space or tab, repeated whitespace as one), the wait-for-the-whole-operation framing and the fail-closed builder refusals. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_NATS=1"],
       "src": [
@@ -4437,7 +3659,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_oauth2_exchange": {
       "desc": "The oauth2 transport calls: the borrow they carve their request body and reply into, and what they report when the exchange never reached an endpoint. PROTOCORE_ENABLE_HTTP_CLIENT is what compiles them at all, and without a net stack HttpClient.post reports HTTP_CLIENT_ERR_CONNECT.",
       "flags": [
@@ -4460,7 +3681,6 @@
         "unit/src/services/security/oauth2/test_oauth2_exchange"
       ]
     },
-
     "native_oauth2_transport": {
       "desc": "The oauth2 token exchange over a real transport. The suite covers the RFC 6749 sec 4.1.3 body goes out through http_client, the host peer answers it, and the sec 5.1 parameters come back out of the module's own reply buffer. The exchange env compiles the same two calls with no net stack, where nothing can answer.",
       "flags": [
@@ -4550,18 +3770,12 @@
       "src": [
         "+<services/security/oidc/oidc.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<ports/host/host_nvs.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
+        "+<crypto/rng/rng.c>"
       ],
       "tests": ["unit/src/services/security/oidc/test_oidc"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
@@ -4575,7 +3789,6 @@
       "tests": ["unit/src/services/opcua/test_opcua"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    
     "native_opcua_server": {
       "desc": "The OPC UA server on a TCP connection. A message of each size up to the one that the server advertises arrives whole, in each division into segments (OPC UA Part 6 sec 7.1). A header that the server cannot take draws an Error message and ends the connection, and a new connection starts at a header. The OPC UA client of the library opens a Session and calls each service (Part 4), and an answer that does not fit is a ServiceFault.",
       "base": "env:native_stack_http",
@@ -4594,7 +3807,6 @@
         "unit/src/services/opcua/test_opcua_server"
       ]
     },
-    
     "native_opcua_server_no_clock": {
       "desc": "The OPC UA server in a build with no time source and no NTP. Each answer has the value for no time (OPC UA Part 6 sec 5.2.2.5).",
       "base": "env:native_stack_http",
@@ -4722,7 +3934,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_partition_ota": {
       "desc": "The partition monitor's capability arm: the same suite as native_partition, built with PROTOCORE_HAS_VENDOR_OTA=1 so collect compiles the arm that walks the table through protocore_platform_partition_walk. native_partition drives the other arm, which reports no partitions. Both arms ship, so both are run.",
       "flags": [
@@ -4883,7 +4094,6 @@
         "+<network_drivers/transport/udp/udp.c>",
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<services/storage/sqlite/sqlite_format/sqlite_format.c>",
         "+<services/iot/redis_resp/redis_resp.c>",
         "+<services/opcua/opcua.c>",
@@ -4896,9 +4106,6 @@
         "+<network_drivers/application/smb/spnego/spnego.c>",
         "+<network_drivers/application/smb/ntlmssp/ntlmssp.c>",
         "+<network_drivers/application/smb/ntlm/ntlm.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/aead/aesccm/aesccm.c>",
-        "+<crypto/hash/md/md.c>",
         "+<services/machine_tool/dnc/dnc/dnc.c>",
         "+<services/file_transfer/ftp/ftp/ftp.c>",
         "+<services/fieldbus/fins/fins.c>",
@@ -4910,11 +4117,6 @@
         "+<services/fieldbus/cotp/cotp.c>",
         "+<services/energy/c37118/c37118.c>",
         "+<services/security/jwt/jwt.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/kdf/kdf/kdf.c>",
-        "+<crypto/mac/aes_cmac/aes_cmac.c>",
         "+<services/fieldbus/directnet/directnet.c>",
         "+<services/fieldbus/cclink/cclink.c>",
         "+<services/iot/amqp/amqp.c>",
@@ -4926,8 +4128,6 @@
         "+<server/clock/clock.c>",
         "+<shared/crc/crc.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<network_drivers/transport/tcp/protocol/protocol.c>",
         "+<network_drivers/transport/tcp/server/server.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -4938,7 +4138,6 @@
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/mnt/mnt.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
@@ -5041,8 +4240,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
-        "native_pn532": {
+    "native_pn532": {
       "desc": "PN532 NFC frame codec (server/peripherals/pn532), v5 radio plugin. The suite covers the normal-information-frame\nbuild/parse against the documented GetFirmwareVersion command + response frames (LEN/LCS +\nDCS checksums), a round trip, malformed framing (bad preamble / start / LCS / DCS), the ACK\nframe, and over-length rejection. Pure host tests.",
       "flags": ["-DPROTOCORE_ENABLE_PN532=1", "-DPROTOCORE_PN532_MAX_DATA=8"],
       "src": [
@@ -5081,49 +4279,6 @@
       "tests": ["unit/src/services/fieldbus/powerlink/test_powerlink"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-    "native_pqc": {
-      "desc": "Post-quantum hybrid KEX primitives (network_drivers/presentation/pqc). The suite covers the\nKeccak/SHA-3/SHAKE sponge (FIPS 202) and ML-KEM-768 Encaps (FIPS 203) - the responder half of the\nmlkem768x25519-sha256 (SSH) and X25519MLKEM768 (TLS 1.3) hybrid key exchanges - plus the full\nStreamlined NTRU Prime sntrup761 KEM (keypair/enc/dec) for sntrup761x25519-sha512@openssh.com.\nSHA-3/SHAKE digests pinned from NIST FIPS 202 vectors; ML-KEM Encaps byte-checked against a kyber-py\nvector; sntrup761 decapsulation checked against an OpenSSH-reference KAT plus a keypair/enc/dec\nround-trip. Pure host tests.",
-      "flags": ["-DPROTOCORE_ENABLE_PQC_KEX=1"],
-      "src": [
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>",
-        "+<crypto/hash/sha512/sha512.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/hash/test_pqc_sha3",
-        "unit/src/crypto/hash/test_pqc_mlkem"
-      ],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-    "native_sha3_kat": {
-      "desc": "Keccak-f[1600] (crypto/hash/sha3.h) against the NIST CAVP FIPS 202 byte-oriented known-answer vectors. The suite covers SHA3-256, SHA3-512, SHAKE128 and SHAKE256 each at the empty message, a short message, rate-1 octets (where the domain byte and the 0x80 pad merge on one state octet) and exactly one rate, plus a three-block SHA3-256 LongMsg row. Adds the published FIPS 202 rates, SHA-3 / SHAKE domain separation, incremental-squeeze continuity across the rate boundary, and the prefix-stream property.",
-      "flags": ["-DPROTOCORE_ENABLE_PQC_KEX=1"],
-      "src": [
-        "+<crypto/hash/sha3/sha3.c>"
-      ],
-      "tests": ["unit/src/crypto/hash/test_pqc_sha3"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-    "native_mlkem_kat": {
-      "desc": "ML-KEM-768 (crypto/pqc/mlkem.h) against the NIST ACVP FIPS 203 known-answer vectors for KeyGen, Encaps and Decaps, in mlkem_acvp_kat.h. They come from the published gen-val JSON of NIST. Adds the FIPS 203 Table 2 encoding sizes, the ek and z embedded in dk, KEM correctness across several messages, the sec 6.3 implicit-reject behaviour on a tampered ciphertext, and the sec 7.2 modulus check on a malformed encapsulation key.",
-      "flags": ["-DPROTOCORE_ENABLE_PQC_KEX=1"],
-      "src": [
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>"
-      ],
-      "tests": ["unit/src/crypto/hash/test_pqc_mlkem"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-    "native_sntrup761_kat": {
-      "desc": "`Streamlined NTRU Prime` sntrup761 (crypto/pqc/sntrup761.h). sntrup761 is not standardized, so the one conformance value is an interop vector captured from OpenSSH's embedded reference and it pins Decaps; the rest are properties: KEM round trip over many keypairs, randomized Encaps, the public key embedded in sk at the header's offset, implicit rejection on a tampered rounded polynomial and on a tampered Confirm hash, and the KeyGen retry when g is not invertible mod 3.",
-      "flags": ["-DPROTOCORE_ENABLE_PQC_KEX=1"],
-      "src": [
-        "+<crypto/pqc/sntrup761/sntrup761.c>",
-        "+<crypto/hash/sha512/sha512.c>"
-      ],
-      "tests": ["unit/src/crypto/pqc/test_pqc_sntrup761"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
     "native_preempt_queue": {
       "desc": "Preempting work queue (server/core/preempt_queue), v5 real-time ingest. The suite covers FIFO order,\nurgent-to-front, fail-closed when full, high-water, and the hand-off from a post to the lane\ntask's handler. The DMA lane is driven end to end by the host DMA driver (mmgr/dma): a fed\ntransfer completes where the ISR would fire, its callback posts the bytes onto the lane, and the\nlane's task does the work. The post and the task run on the host through the keyed queue mock;\nonly the interrupt itself and the preempt latency need hardware.",
       "flags": [
@@ -5155,7 +4310,6 @@
       "base": "env:native_stack_l46",
       "tests": ["unit/src/network_drivers/presentation/test_presentation"]
     },
-    
     "native_presentation_ws": {
       "desc": "test_presentation with WebSocket and SSE in the build. The HTTP parser takes no byte of a connection that upgraded.",
       "base": "env:native_stack_l46",
@@ -5337,22 +4491,11 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -5366,15 +4509,10 @@
         "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/http/http3/test_quic_crypto"
@@ -5400,7 +4538,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
     "native_quic_packet_rfc": {
       "desc": "QUIC packet headers and packet-number coding (network_drivers/presentation/http/http3/quic_packet, RFC 9000 sec 17). The suite covers the client Initial, server Initial, Retry and short headers RFC 9001 Appendix A prints as hex, parsed field by field and two of them rebuilt; the Table 5 long packet types; the Fixed Bit requirement; the sec 17.2.1 Version Negotiation packet; the connection-ID and packet-number-length bounds; and the packet-number encode/decode worked examples of RFC 9000 Appendix A.2 and A.3.",
       "flags": [
@@ -5441,24 +4578,13 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_frame/quic_frame.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -5484,21 +4610,10 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -5523,23 +4638,10 @@
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/presentation/http/http3/quic_tp/quic_tp.c>",
         "+<network_drivers/presentation/http/http3/quic_crypto/quic_crypto.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
         "+<network_drivers/presentation/http/http3/quic_packet/quic_packet.c>",
         "+<network_drivers/presentation/http/http3/quic_varint/quic_varint.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -5640,12 +4742,10 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<protocore/protocore.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
@@ -5671,7 +4771,6 @@
         "+<shared/time_compat/time_compat.c>",
         "+<shared/utf8/utf8.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -5752,7 +4851,6 @@
         "unit/src/server/net/relay/relay/test_relay"
       ]
     },
-
     "native_relay_listener": {
       "desc": "Port-forward / DNAT listener (`server/net/relay/relay_listener`): the published front-port binds and the bridge allocator. It also tests a host name that is too long, a full table, and a live forward between two connections of the host peer. The suite includes relay_listener.c. Thus its file-static bind lookup and bridge allocator are reachable, and the environment does not build that .c itself.",
       "flags": [
@@ -5796,9 +4894,7 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
-
-        "native_response_headers": {
+    "native_response_headers": {
           "desc": "test_response_headers against the native_stack_http stack. Carries PROTOCORE_ENABLE_NTP because the\nDate-header cases drive the clock through the NTP client's own entry points, and with it the UDP\nlistener the portable client binds its reply port on.",
           "base": "env:native_stack_http",
           "flags": [
@@ -6030,28 +5126,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -6070,7 +5150,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -6195,28 +5274,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -6237,7 +5300,6 @@
         "+<shared/log/log.c>",
         "+<shared/time_compat/time_compat.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -6331,29 +5393,17 @@
       ],
       "src": [
         "+<network_drivers/application/smb/smb2/smb2.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/aead/aesccm/aesccm.c>",
-        "+<crypto/hash/md/md.c>",
         "+<network_drivers/application/smb/ntlm/ntlm.c>",
         "+<network_drivers/application/smb/ntlmssp/ntlmssp.c>",
         "+<network_drivers/application/smb/spnego/spnego.c>",
         "+<network_drivers/application/smb/smb_client/smb_client.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/kdf/kdf/kdf.c>",
-        "+<crypto/mac/aes_cmac/aes_cmac.c>",
-        "+<crypto/hash/sha512/sha512.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_smb2",
-        "unit/src/crypto/hash/test_smb_crypto",
         "unit/src/network_drivers/application/smb/test_ntlm",
         "unit/src/network_drivers/application/smb/test_ntlmssp",
         "unit/src/network_drivers/application/smb/test_spnego",
@@ -6362,17 +5412,6 @@
       "extra_scripts": [
         "pre:test/gen_test_runners.py"
       ]
-    },
-    "native_md_kat": {
-      "desc": "MD4, MD5 and HMAC-MD5 (crypto/hash/md.h), the legacy digests NTLM needs. Runs the published test suites whole: RFC 1321 Appendix A.5 for MD5, RFC 1320 Appendix A.5 for MD4, and all seven RFC 2202 section 2 HMAC-MD5 cases including the two with an 80-octet key that RFC 2104 requires be hashed down first. Adds streaming / one-shot agreement at every split, context reuse across the two algorithms, and the 55/56 and 63/64 padding boundaries.",
-      "flags": [],
-      "src": [
-        "+<crypto/hash/md/md.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>"
-      ],
-      "tests": ["unit/src/crypto/hash/test_smb_crypto"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_ntlm_v2": {
       "desc": "NTLMv2 response computation (network_drivers/application/smb/ntlm, MS-NLMP). Every expected value comes from MS-NLMP section 4.2 Cryptographic Values for Validation: 4.2.2.1.2 NTOWFv1 (the NT hash of the password), 4.2.4.1.1 NTOWFv2, 4.2.4.1.2 SessionBaseKey, 4.2.4.2.2 the 84-octet NtChallengeResponse and 4.2.4.3's AUTHENTICATE_MESSAGE which carries it. The MsvAvFlags MIC bit follows MS-NLMP 2.2.2.10, and the AUTHENTICATE MIC of 3.1.5.1.2 is checked against the published RFC 2202 HMAC-MD5 test vectors, which also proves the streamed concatenation.",
@@ -6385,7 +5424,6 @@
       "src": [
         "+<server/core/worker/worker.c>",
         "+<network_drivers/application/smb/ntlm/ntlm.c>",
-        "+<crypto/hash/md/md.c>",
         "+<ports/portable/portable_platform.c>",
         "+<src/shared/utf8/utf8.c>"
       ],
@@ -6443,20 +5481,9 @@
       ],
       "src": [
         "+<network_drivers/application/smb/smb2/smb2.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/aead/aesccm/aesccm.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/aes_cmac/aes_cmac.c>",
-        "+<crypto/kdf/kdf/kdf.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/hash/md/md.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/application/smb/test_smb2"
@@ -6477,21 +5504,10 @@
         "+<network_drivers/application/smb/smb2/smb2.c>",
         "+<network_drivers/application/smb/ntlmssp/ntlmssp.c>",
         "+<network_drivers/application/smb/spnego/spnego.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/aead/aesccm/aesccm.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/aes_cmac/aes_cmac.c>",
-        "+<crypto/kdf/kdf/kdf.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/hash/md/md.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<shared/hex/hex.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<src/shared/utf8/utf8.c>"
       ],
       "tests": [
@@ -6630,7 +5646,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-    
     "native_snmp_notify_send": {
       "desc": "The send calls of the SNMP notification originator. The host peer records each datagram, and the suite reads the trap and the inform in it (RFC 3417 sec 3).",
       "flags": [
@@ -6679,8 +5694,6 @@
         "+<network_drivers/transport/udp/server/server.c>",
         "+<network_drivers/transport/udp/client/client.c>",
         "+<shared/ip/ip.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
@@ -6784,23 +5797,8 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -6822,7 +5820,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -6867,23 +5864,8 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -6905,7 +5887,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -6923,7 +5904,6 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
-    
     "native_ssh_network": {
       "desc": "The byte stream of an SSH connection and the socket of a channel (RFC 4253 sec 4), in a build with the TCP client. The claim of an entry, its release and its storage. A full socket keeps a packet and loses none. A channel with no socket reads and writes nothing.",
       "flags": [
@@ -6950,28 +5930,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -6994,7 +5958,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7008,7 +5971,6 @@
         "unit/src/network_drivers/presentation/ssh/network/test_network"
       ]
     },
-    
     "native_ssh_server": {
       "desc": "The SSH server that listens, with the port forward: the handlers, and the listeners of a binding (RFC 4254 sec 7.1). A full pool and a port in use give no listener.",
       "flags": [
@@ -7035,28 +5997,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7079,7 +6025,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7108,23 +6053,8 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7146,7 +6076,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -7164,7 +6093,6 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
-    
     "native_ssh_recv_zlib": {
       "desc": "The receive side of the SSH binary packet protocol in each cipher and MAC mode (RFC 4253 sec 6, sec 6.4). The build has the compression of sec 6.2. Its receive region holds the largest packet of sec 6.1.",
       "flags": [
@@ -7183,23 +6111,8 @@
         "-DPROTOCORE_ENABLE_DEFLATE_RFC1951=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7221,7 +6134,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<server/storage/mnt_ram/mnt_ram.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -7241,44 +6153,6 @@
       "tests": [
         "unit/src/network_drivers/presentation/ssh/transport/test_recv"
       ]
-    },
-    "native_aesgcm_kat": {
-      "desc": "AES-256-GCM (crypto/aead/aesgcm.h) against the NIST CAVP AES-256-GCM known-answer vectors from the SP 800-38D validation set (Keylen 256 / IVlen 96 / Taglen 128). The suite covers empty message, AAD-only GMAC, one whole block, and a partial final block. Adds tamper refusal on tag, ciphertext, AAD and nonce, the RFC 5647 sec 7.1 invocation-counter advance, the NIST SP 800-38D sec 6.5 GCTR counter byte carry, and in-place sealing.",
-      "flags": [],
-      "src": [
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>"
-      ],
-      "tests": ["unit/src/crypto/aead/test_ssh_aesgcm"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-
-    "native_aesgcm_kat_hw": {
-      "desc": "The AES-256-GCM CAVP vectors a second time with the accelerator arm selected, answered by the host AES HAL so both arms run natively.",
-      "flags": ["-DPROTOCORE_HAS_HW_AESGCM=1", "-DPROTOCORE_HAS_HW_AES=1"],
-      "src": [
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<ports/host/host_aes_hal.c>"
-      ],
-      "tests": ["unit/src/crypto/aead/test_ssh_aesgcm"]
-    },
-    "native_chachapoly_kat": {
-      "desc": "chacha20-poly1305@openssh.com (crypto/aead/chachapoly.h). OpenSSH publishes no vectors for the construction, so the keystream halves are driven onto RFC 8439 Appendix A.1 Test Vectors 1, 2 and 3: an all-zero 64-octet key and sequence number 0 make both ChaCha keys and both nonces all-zero, so the encrypted length field and the encrypted payload must equal the RFC's published counter-0 and counter-1 blocks XORed with the plaintext. A second case gives the two halves different keys so a swapped split cannot pass. The Poly1305 tag is held to properties: verification, tamper refusal on every covered field, and the wrong sequence number.",
-      "flags": [],
-      "src": [
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>"
-      ],
-      "tests": ["unit/src/crypto/cipher/test_ssh_chachapoly"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
     "native_ssh_client": {
       "desc": "SSH client role (ssh/client/client.c) built per file: nothing else in the matrix compiles it. Covers the tunnel state API, the cfg guard, and the provisioning key derivation, which runs through the connection's compile-time storage.",
@@ -7305,28 +6179,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7350,7 +6208,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7364,7 +6221,6 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client"
       ]
     },
-
     "native_ssh_client_server": {
       "desc": "The SSH client role against the SSH server role in one process, with curve25519-sha256 and diffie-hellman-group14-sha256. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). A wrong pin, a refused login, a changed KEXINIT and a changed packet each end the connection.",
       "flags": [
@@ -7393,28 +6249,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7438,7 +6278,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7453,7 +6292,6 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-
     "native_ssh_client_server_mlkem": {
       "desc": "The SSH client role against the SSH server role in one process, with mlkem768x25519-sha256. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). A wrong pin, a refused login, a changed KEXINIT and a changed packet each end the connection.",
       "flags": [
@@ -7483,28 +6321,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7528,7 +6350,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7537,16 +6358,12 @@
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<network_drivers/application/ssh_forward/ssh_forward.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>",
-        "+<crypto/pqc/sntrup761/sntrup761.c>"
+        "+<network_drivers/application/ssh_forward/ssh_forward.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-
     "native_ssh_client_server_sntrup": {
       "desc": "The SSH client role against the SSH server role in one process, with sntrup761x25519-sha512@openssh.com. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). A wrong pin, a refused login, a changed KEXINIT and a changed packet each end the connection.",
       "flags": [
@@ -7576,28 +6393,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7621,7 +6422,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7630,16 +6430,12 @@
         "+<test/core_setup/hal/host/host_peer.c>",
         "+<test/core_setup/hal/host/host_peer_conn.c>",
         "+<src/server/storage/mnt/mnt.c>",
-        "+<network_drivers/application/ssh_forward/ssh_forward.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>",
-        "+<crypto/pqc/sntrup761/sntrup761.c>"
+        "+<network_drivers/application/ssh_forward/ssh_forward.c>"
       ],
       "tests": [
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-
     "native_ssh_client_server_zlib": {
       "desc": "The SSH client role against the SSH server role in one process, with the compression of RFC 4253 sec 6.2 in the build. The suite copies the octets of each end to the other end: the key exchange (RFC 4253), the login (RFC 4252) and the remote forward (RFC 4254 sec 7.1). Each failure case ends the connection.",
       "flags": [
@@ -7672,28 +6468,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7717,7 +6497,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7738,7 +6517,6 @@
         "unit/src/network_drivers/presentation/ssh/client/test_client_server"
       ]
     },
-
     "native_ssh_transport_refusals": {
       "desc": "The input that the SSH transport refuses. It is a connection past the pool, a message that ends early, a bad public value of a key exchange, or a packet with a bad frame.",
       "flags": [
@@ -7771,28 +6549,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7816,7 +6578,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7837,7 +6598,6 @@
         "unit/src/network_drivers/presentation/ssh/transport/test_transport_refusals"
       ]
     },
-
     "native_ssh_random_fault": {
       "desc": "The SSH transport with a random source that fails. An exchange that gets no P-256 key ends closed. The suite defines the random source itself.",
       "flags": [
@@ -7870,27 +6630,11 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7914,7 +6658,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -7947,26 +6690,11 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
         "+<network_drivers/presentation/ssh/transport/comp/comp.c>",
         "+<network_drivers/presentation/ssh/transport/zlib/zlib.c>",
         "+<network_drivers/presentation/ssh/transport/inflate/inflate.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -7990,7 +6718,6 @@
         "+<network_drivers/presentation/codec/deflate/rfc1951/rfc1951.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8027,28 +6754,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -8064,7 +6775,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8081,184 +6791,40 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
-    "native_ssh_ecdsa": {
-      "desc": "ECDSA P-256 for ecdsa-sha2-nistp256 (RFC 5656) host-tested on the software path. The suite covers pubkey,\ndeterministic sign, and verify pinned byte-exact to the RFC 6979 A.2.5 (P-256/SHA-256)\nvectors, plus tamper rejection. Self-contained field/point math + RFC 6979 (HMAC-SHA256).",
-      "flags": [],
-      "src": [
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_ssh_ecdsa"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-    
-    "native_ecdsa_nonce": {
-      "desc": "The nonce loop of the ECDSA sign (RFC 6979 sec 3.2 step h) over an HMAC of the suite. Each case gives the candidates.",
-      "flags": [],
-      "src": [
-        "-<*>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
-      ],
-      "tests": [
-        "unit/src/crypto/asymmetric/ecdsa/test_ecdsa_nonce"
-      ]
-    },
-
     "native_ssh_rsa": {
       "desc": "The RSA host key of SSH (ssh_rsa.h) over the host NVS table. The suite loads an RSA-2048 key in its PKCS#1\nand PKCS#8 shapes, as OpenSSL encodes it, and holds the ssh-rsa blob to the one of ssh-keygen (RFC 4253 sec\n6.6) and the rsa-sha2-256 and rsa-sha2-512 signatures to those of openssl (RFC 8332). Each malformed DER header\nand each short PrivateKeyInfo refuses the key.",
-      "flags": [],
+      "flags": ["-DPROTOCORE_ENABLE_SSH=1", "-DPROTOCORE_ENABLE_TCP=1"],
       "src": [
         "+<server/core/worker/worker.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/ct_eq/ct_eq.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<ports/portable/portable_bignum.c>",
         "+<ports/host/host_nvs.c>"
       ],
       "tests": ["unit/src/network_drivers/presentation/ssh/transport/test_ssh_rsa"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-
-    "native_ssh_ecdsa_hw": {
-      "desc": "RFC 6979 and RFC 5903 a second time with the accelerated curve backend selected (PROTOCORE_HAS_HW_ECC + the MODMULT field layer). The host RSA/MPI HAL answers it. Thus both arms run natively.",
-      "flags": ["-DPROTOCORE_HAS_HW_ECC=1", "-DPROTOCORE_RSA_MODMUL_HW=1"],
-      "src": [
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<ports/host/host_crypto_hal.c>",
-        "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_ssh_ecdsa"]
-    },
-    "native_curve25519_kat": {
-      "desc": "Curve25519 and Ed25519 (crypto/asymmetric/curve25519.h, ed25519.h). The suite covers the RFC 7748 sec 5.2 X25519 vectors plus the iterated results after 1 and 1,000 rounds, the RFC 7748 sec 6.1 Diffie-Hellman vector, the sec 5 high-bit mask on a received u-coordinate, and small-order inputs collapsing to zero. Ed25519 is pinned to all four RFC 8032 sec 7.1 vectors (public key and signature), the sec 5.1.7 non-canonical S refusal, and the GF(2^255-19) field identities curve25519.h exports.",
-      "flags": [],
-      "src": [
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<ports/portable/portable_platform.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_ssh_ed25519"],
-      "extra_scripts": ["pre:test/gen_test_runners.py"]
-    },
-
-    "native_curve25519_kat_hw": {
-      "desc": "RFC 7748 and RFC 8032 a second time with the MPI accelerator field layer selected (PROTOCORE_FE25519_MPI_HW). The host RSA/MPI HAL answers it. Thus both field arms run natively. The second suite holds each entry of Fe25519 to the field identities of RFC 8032 sec 5.1, and to its refusal of a null operand.",
-      "flags": ["-DPROTOCORE_RSA_MODMUL_HW=1"],
-      "src": [
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<ports/host/host_crypto_hal.c>",
-        "+<crypto/asymmetric/fe25519/fe25519.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_ssh_ed25519", "unit/src/crypto/asymmetric/test_fe25519"]
-    },
-
     "native_rsa_kat": {
       "desc": "RSASSA-PKCS1-v1.5 over RSA-2048 (crypto/asymmetric/rsa.h) on the software modular multiply. Verify is driven onto Project Wycheproof's rsa_signature_2048_sha256 and _sha512 files at a pinned commit - 97 rows of which 78 are the encoding attacks a lax PKCS#1 parser accepts: BER-encoded padding, altered ASN.1 in the DigestInfo, a missing NULL parameter, short padding, a representative raised past the modulus. Sign is held to signatures openssl produced over a throwaway key whose primes test/vectors/openssl_rsa_2048_sign.json publishes, octet for octet, plus the sign/verify round trip.",
       "flags": [],
       "src": [
         "+<server/core/worker/worker.c>",
         "-<*>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/ct_eq/ct_eq.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<ports/portable/portable_bignum.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": ["unit/src/crypto/asymmetric/test_rsa_kat"]
-    },
-
-    "native_rsa_kat_hw": {
-      "desc": "RSASSA-PKCS1-v1.5 over RSA-2048 a second time with the accelerated modular multiply selected (PROTOCORE_RSA_MODMUL_HW). The host RSA/MPI HAL answers it. Thus both arms of the multiply run natively against the same vectors.",
-      "flags": ["-DPROTOCORE_RSA_MODMUL_HW=1"],
-      "src": [
-        "+<server/core/worker/worker.c>",
-        "-<*>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/ct_eq/ct_eq.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<ports/host/host_crypto_hal.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_rsa_kat"]
-    },
-
-    "native_bignum_group14": {
-      "desc": "The 2048-bit big-integer layer (crypto/asymmetric/bignum.h) on the portable software Montgomery backend. group14_p and group14_g are held to RFC 3526 section 3 as printed; the big-endian conversions, the ordering entries, is_zero and the RFC 4253 section 8 DH range check are held to their boundaries; and the group-14 modexp is driven onto nine residues CPython's pow() produced over the same transcribed prime - a small power, Fermat over a prime modulus, a zero exponent, two full-width exponents, and the two halves of an exchange that must land on the same secret.",
-      "flags": [],
-      "src": [
-        "-<*>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<ports/portable/portable_bignum.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_bignum_group14"]
-    },
-
-    "native_bignum_group14_hw": {
-      "desc": "The same big-integer layer with the accelerated bignum backend selected (PROTOCORE_HAS_HW_BIGNUM). The host arm of the RSA/MPI HAL answers it. Thus both backends of bn_expmod_group14 run natively against the same residues.",
-      "flags": ["-DPROTOCORE_HAS_HW_BIGNUM=1", "-DPROTOCORE_RSA_MODMUL_HW=1"],
-      "src": [
-        "-<*>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<ports/host/host_bignum.c>",
-        "+<ports/host/host_crypto_hal.c>"
-      ],
-      "tests": ["unit/src/crypto/asymmetric/test_bignum_group14"]
     },
     "native_ssh_flow": {
       "desc": "The RFC 4254 sec 5.2 channel window (ssh/connection/connection.c). The suite covers the send cap is the smaller of the peer's window and its maximum packet size, a send decrements the window, an adjust increments it, and the window stops at 2^32-1 because sec 5.2 says it MUST NOT be increased above that. Expected values are transcribed from RFC 4254.",
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_HAS_HW_BIGNUM=1",
-        "-DPROTOCORE_RSA_MODMUL_HW=1",
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
         "-<*>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<network_drivers/presentation/ssh/connection/connection.c>",
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
         "+<crypto/rng/rng.c>",
         "+<network_drivers/presentation/ssh/auth/auth.c>",
         "+<network_drivers/presentation/ssh/ssh.c>",
@@ -8273,72 +6839,7 @@
         "+<shared/ip/ip.c>",
         "+<ports/portable/portable_platform.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<ports/host/host_nvs.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<ports/host/host_crypto_hal.c>",
-        "+<ports/host/host_bignum.c>",
-        "+<network_drivers/transport/net_addr/net_addr.c>",
-        "+<ports/idemip/idemip_net.c>",
-        "+<network_drivers/transport/tcp/lower/lower.c>",
-        "+<test/core_setup/hal/host/host_link.c>",
-        "+<test/core_setup/hal/host/host_peer.c>",
-        "+<test/core_setup/hal/host/host_peer_conn.c>",
-        "+<src/server/storage/mnt/mnt.c>"
-      ],
-      "tests": [
-        "unit/src/network_drivers/presentation/ssh/connection/test_connection"
-      ]
-    },
-
-    "native_ssh_flow_sw": {
-      "desc": "native_ssh_flow's suite against the software bignum. The suite covers the same RFC 4254 sec 5.2 channel window, with PROTOCORE_HAS_HW_BIGNUM off so portable_bignum.c provides bn_expmod_group14 instead of the host HW arm. Both arms are driven; neither env drops one.",
-      "flags": [
-        "-DPROTOCORE_ENABLE_SSH=1",
-        "-DPROTOCORE_HAS_NET_STACK=1",
-        "-DPROTOCORE_HAS_HW_BIGNUM=0",
-        "-DPROTOCORE_ENABLE_TCP=1"
-      ],
-      "src": [
-        "-<*>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<network_drivers/presentation/ssh/connection/connection.c>",
-        "+<network_drivers/presentation/ssh/network/network.c>",
-        "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/rng/rng.c>",
-        "+<network_drivers/presentation/ssh/auth/auth.c>",
-        "+<network_drivers/presentation/ssh/ssh.c>",
-        "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
-        "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
-        "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<network_drivers/transport/tcp/protocol/protocol.c>",
-        "+<server/clock/clock.c>",
-        "+<server/core/worker/worker.c>",
-        "+<shared/hex/hex.c>",
-        "+<network_drivers/transport/tcp/server/server.c>",
-        "+<shared/ip/ip.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
-        "+<ports/host/host_nvs.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<ports/portable/portable_bignum.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
         "+<network_drivers/transport/tcp/lower/lower.c>",
@@ -8378,28 +6879,12 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -8422,7 +6907,6 @@
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
         "+<shared/utf8/utf8.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8444,23 +6928,8 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -8482,7 +6951,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8525,23 +6993,8 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -8563,7 +7016,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8580,7 +7032,7 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
-        "native_ssh_pqc": {
+    "native_ssh_pqc": {
       "desc": "mlkem768x25519-sha256 SSH hybrid KEX (draft-ietf-sshm-mlkem-hybrid-kex) end to end: the\nfull SSH transport built with PROTOCORE_ENABLE_PQC_KEX=1 plus the ML-KEM-768 / SHA-3 core. Verifies the\nhybrid is negotiated, then runs a real server-side key exchange and checks it as a conforming client\nwould - ML-KEM Decaps (an independent reference) + X25519, K = SHA256(K_PQ || K_CL), the string-K\nexchange hash and KDF, and the ed25519 signature over H.",
       "flags": [
         "-DPROTOCORE_ENABLE_SSH=1",
@@ -8589,23 +7041,8 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -8614,9 +7051,6 @@
         "+<network_drivers/presentation/ssh/connection/connection.c>",
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>",
-        "+<crypto/pqc/sntrup761/sntrup761.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
@@ -8630,7 +7064,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8647,7 +7080,6 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
-
     "native_ssh_kex_hybrid_only": {
       "desc": "mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com as the only SSH key exchanges (PROTOCORE_SSH_KEX_HYBRID_ONLY=1). The KEXINIT of the server and of the client names the two hybrids and the RFC 8308 indicator, and nothing more. A client with only classical methods gets no method (RFC 4253 sec 7.1), and a client that names either hybrid gets it.",
       "flags": [
@@ -8658,23 +7090,8 @@
         "-DPROTOCORE_SSH_KEX_HYBRID_ONLY=1"
       ],
       "src": [
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/mac/poly1305/poly1305.c>",
-        "+<crypto/aead/chachapoly/chachapoly.c>",
-        "+<crypto/cipher/aes256ctr/aes256ctr.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_rsa/ssh_rsa.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<network_drivers/presentation/ssh/transport/transport/transport.c>",
         "+<network_drivers/presentation/ssh/transport/phase_machine/phase_machine.c>",
         "+<network_drivers/presentation/ssh/transport/extension/extension.c>",
@@ -8683,9 +7100,6 @@
         "+<network_drivers/presentation/ssh/connection/connection.c>",
         "+<network_drivers/presentation/ssh/server/server.c>",
         "+<network_drivers/presentation/ssh/app/server/server.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>",
-        "+<crypto/pqc/sntrup761/sntrup761.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
@@ -8699,7 +7113,6 @@
         "+<network_drivers/presentation/ssh/network/network.c>",
         "+<shared/hex/hex.c>",
         "+<shared/log/log.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -8798,12 +7211,10 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<protocore/protocore.c>",
         "+<network_drivers/application/file_serving/file_serving.c>",
         "+<network_drivers/application/http_range/http_range.c>",
@@ -8834,7 +7245,6 @@
         "+<shared/utf8/utf8.c>",
         "+<test/core_setup/hal/host/host_platform.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<server/io/http_clock/http_clock.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
@@ -8849,7 +7259,7 @@
       "tests": []
     },
     "native_stack_l46": {
-      "desc": "Layers 4-6 stack: transport + session + presentation + the standalone parser, no app layer. Base env for the suites that build on it; it runs no suite of its own.\nThese suites predate the RFC 7230 \u00a75.4 Host rule and feed bare HTTP/1.1\nrequest lines to exercise parser mechanics; Host enforcement is verified\nseparately in env:native_compliance.",
+      "desc": "Layers 4-6 stack: transport + session + presentation + the standalone parser, no app layer. Base env for the suites that build on it; it runs no suite of its own.\nThese suites predate the RFC 7230 §5.4 Host rule and feed bare HTTP/1.1\nrequest lines to exercise parser mechanics; Host enforcement is verified\nseparately in env:native_compliance.",
       "flags": [
         "-DPROTOCORE_ENFORCE_HOST_HEADER=0",
         "-DPROTOCORE_ENABLE_MULTIPART=1",
@@ -8867,7 +7277,6 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
@@ -9061,7 +7470,6 @@
         "-DPROTOCORE_ENABLE_TCP=1"
       ]
     },
-    
     "native_tcp_secure": {
       "desc": "The security layer of the connection pool (transport/tcp/protocol/protocol.c), with a layer that counts its calls. The suite covers the send room and the send of a TLS connection, and the release of its context at each end: a close, an abort, the dwell of RFC 9293 sec 3.6, a stop of the pool, and an end whose event the queue refuses.",
       "flags": [
@@ -9277,7 +7685,6 @@
       "tests": ["unit/src/shared/time_compat/test_time_compat"],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-
     "native_console": {
       "desc": "The console line (shared/console). Each numer field that stands for a printf conversion of the tree is checked against snprintf of the C library, the oracle, and so is the pad that stands for a left-justified cell. Pure host tests.",
       "flags": [],
@@ -9300,7 +7707,6 @@
       ],
       "extra_scripts": ["pre:test/gen_test_runners.py"]
     },
-
     "native_http_clock": {
       "desc": "The HTTP Date header's clock (server/io/http_clock): which source supplies the instant, and the IMF-fixdate rendered from it. RFC 9110 sec 5.6.7's own example reproduced octet for octet from a registered source, and the two ways a build has no trustworthy time - a source that has not synced, and no source at all - each yielding no header rather than a wrong one. These cases were in test_time_source and test_ntp_service while the joining lived in an escape hatch inside each of those modules.",
       "flags": [
@@ -9328,14 +7734,8 @@
       ],
       "src": [
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/tls/key_schedule/test_tls13_kdf"
@@ -9353,9 +7753,6 @@
       ],
       "src": [
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<ports/portable/portable_platform.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
@@ -9382,29 +7779,12 @@
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -9414,7 +7794,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_tls_fragments": {
       "desc": "The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake), in a build with no X.509.",
       "flags": [
@@ -9428,36 +7807,18 @@
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
         "unit/src/network_drivers/tls/handshake/test_tls_fragments"
       ]
     },
-
     "native_tls_pqc": {
       "desc": "The X25519MLKEM768 group (draft-ietf-tls-ecdhe-mlkem, IANA 0x11ec) of the TLS 1.3 stream handshake driver (network_drivers/tls/handshake). The test client holds an ML-KEM-768 pair from fixed seeds, decapsulates the ciphertext of the server, and opens the whole server flight under its own key schedule. It sends an x25519 share with another key beside the hybrid share, as OpenSSL 3.5 does. Around that: a hybrid offer with no hybrid share gets one HelloRetryRequest for the group, a second hello with no share ends on unexpected_message, an encapsulation key that fails the FIPS 203 modulus check ends on illegal_parameter, and a classical client still gets x25519.",
       "flags": [
@@ -9474,33 +7835,14 @@
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<src/network_drivers/tls/handshake/handshake.c>",
-        "+<src/crypto/hash/sha3/sha3.c>",
-        "+<src/crypto/pqc/mlkem/mlkem.c>"
+        "+<src/network_drivers/tls/handshake/handshake.c>"
       ],
       "tests": [
         "unit/src/network_drivers/tls/handshake/test_tls_hybrid"
@@ -9522,29 +7864,12 @@
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -9554,7 +7879,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_tls13_msg_psk": {
       "desc": "The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg). The suite covers the pre_shared_key and psk_key_exchange_modes extensions of a ClientHello (RFC 8446 sec 4.2.9, 4.2.11). It covers the NewSessionTicket (sec 4.6.1) too. It cuts each message at each octet, and gives the parser each malformed list.",
       "flags": [
@@ -9571,29 +7895,12 @@
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
@@ -9617,32 +7924,13 @@
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/clock/clock.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
-        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/mlkem/mlkem.c>"
+        "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>"
       ],
       "tests": [
         "unit/src/network_drivers/tls/test_tls13_msg_extensions"
@@ -9665,17 +7953,8 @@
       "src": [
         "+<network_drivers/tls/record/record.c>",
         "+<network_drivers/tls/key_schedule/key_schedule.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
         "+<server/core/worker/worker.c>",
-        "+<ports/portable/portable_platform.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/mac/ghash/ghash.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>"
+        "+<ports/portable/portable_platform.c>"
       ],
       "tests": [
         "unit/src/network_drivers/tls/record/test_tls_record"
@@ -9684,7 +7963,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_tls_seam": {
       "desc": "The connection-indexed TLS surface (network_drivers/tls/tls.c). The suite covers the RFC 7250 raw-public-key credential, and the X.509 credential: an Ed25519 leaf of OpenSSL with its seed installs and each connection presents its DER, and a certificate whose key is not the key of the seed, a P-256 key, or a DER cut short is refused. It covers the start of a connection at a connection index, the first pump that begins a connection and answers its ClientHello, the RFC 8446 sec 5.1 record framing out of the receive ring of the connection (partial, short-of-header and over-long fragments all consume nothing), a malformed record failing the connection with an alert, a write before the application keys are installed reaching no wire, the RFC 8446 sec 6.1 close_notify that the end of a connection sends, sealed under its write keys or plain before it has any, a free that gives the connection borrow back to the secure pool after the flight of the server, and a free that wipes every key generation.",
       "flags": [
@@ -9711,28 +7989,10 @@
         "+<src/server/clock/clock.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/mac/hmac_sha256/hmac_sha256.c>",
-        "+<crypto/kdf/hkdf/hkdf.c>",
-        "+<crypto/asymmetric/curve25519/curve25519.c>",
-        "+<crypto/asymmetric/ed25519/ed25519.c>",
-        "+<crypto/aead/aes128gcm/aes128gcm.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<network_drivers/tls/tls13_msg/tls13_msg.c>",
-        "+<src/crypto/ct_eq/ct_eq.c>",
-        "+<crypto/mac/ghash/ghash.c>",
         "+<crypto/x509/x509/x509.c>",
         "+<crypto/x509/x509_verify/x509_verify.c>",
         "+<src/shared/der/der.c>",
-        "+<crypto/asymmetric/ecdsa/ecdsa.c>",
-        "+<crypto/asymmetric/rsa/rsa.c>",
-        "+<crypto/asymmetric/bignum/bignum.c>",
-        "+<ports/portable/portable_bignum.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/mac/hmac_sha384/hmac_sha384.c>",
-        "+<crypto/kdf/hkdf_sha384/hkdf_sha384.c>",
-        "+<crypto/aead/aesgcm/aesgcm.c>",
         "+<network_drivers/tls/tls13_rpk/tls13_rpk.c>",
         "+<src/network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -9751,7 +8011,6 @@
       "flags": ["-DPROTOCORE_ENABLE_TOTP=1"],
       "src": [
         "+<services/security/totp/totp.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -9781,20 +8040,10 @@
       "desc": "TPM 2.0 driver on the FIFO interface of the PTP, on SPI and I2C (server/peripherals/tpm). The suite drives the TPM model in test/core_setup/hal/host/devices/tpm_device.h: TPM2_Startup, an ML-DSA primary key, TPM2_ReadPublic, and a signature sequence of three parts. The signature of the model, which takes mu one part at a time, must equal the pure-form signature of the library byte for byte. The model counts bytes past burstCount, dropped bytes, SPI transfers with the chip select high, SPI frames of the wrong length and short I2C guard times, and each flow asserts zero. SPI wait states, a burst of 7, all three parameter sets, a refusal, a bus fault, the wrong key at the end of a sequence, and a public key too long for the buffer are covered.",
       "flags": [
         "-DPROTOCORE_ENABLE_TPM=1",
-        "-DPROTOCORE_ENABLE_MLDSA=1",
         "-DPROTOCORE_PLATFORM_HAS_VENDOR_NOISE_SOURCE=1"
       ],
       "src": [
         "+<server/peripherals/tpm/tpm.c>",
-        "+<crypto/hash/sha256/sha256.c>",
-        "+<crypto/hash/sha384/sha384.c>",
-        "+<crypto/hash/sha512/sha512.c>",
-        "+<crypto/hash/sha3/sha3.c>",
-        "+<crypto/pqc/pqc_prehash/pqc_prehash.c>",
-        "+<crypto/pqc/mldsa/mldsa.c>",
-        "+<crypto/mac/hmac_sha512/hmac_sha512.c>",
-        "+<crypto/hmac_drbg/hmac_drbg.c>",
-        "+<crypto/entropy_source/entropy_source.c>",
         "+<server/core/worker/worker.c>",
         "+<ports/portable/portable_platform.c>",
         "+<test/core_setup/hal/host/host_noise_source.c>"
@@ -9850,7 +8099,6 @@
         "unit/src/network_drivers/transport/udp/test_udp"
       ]
     },
-
     "native_idemip_net_dhcp4": {
       "desc": "The DHCPv4 client of the idemIP adapter on the host, against the peer. It covers the RFC 5227 probe of a lease, RFC 2131 DHCPDECLINE on a conflict, and the restart after a DHCPNAK.",
       "flags": [
@@ -9872,7 +8120,6 @@
         "unit/ports/idemip/test_idemip_net_dhcp4"
       ]
     },
-
     "native_idemip_net_dhcp6": {
       "desc": "The DHCPv6 client of the idemIP adapter on the host, against the peer. It covers the RFC 8415 Solicit and Request at an M flag, the Information-request at an O flag, and the Decline of an address in use. It covers the two lifetimes of the address, the renewal that gives new ones, and the start of the client at a new link.",
       "flags": [
@@ -9894,7 +8141,6 @@
         "unit/ports/idemip/test_idemip_net_dhcp6"
       ]
     },
-
     "native_idemip_net_nd6": {
       "desc": "The Neighbor Discovery of the idemIP adapter on the host, against the peer. It covers the RFC 7559 backoff of the Router Solicitations, and their end at a Router Advertisement. It covers the RFC 9131 advertisements of a new global address, and the RFC 7048 UNREACHABLE state of a neighbor. It covers the RFC 7527 nonce of Duplicate Address Detection, and the end of each address with its link. It covers the RFC 8106 name server of a Router Advertisement. It covers the RFC 8028 choice of the router and the source in a link with two prefixes. It covers the RFC 8201 Packet Too Big, which makes the TCP segments shorter.",
       "flags": [
@@ -9916,7 +8162,6 @@
         "unit/ports/idemip/test_idemip_net_nd6"
       ]
     },
-
     "native_idemip_net_iid": {
       "desc": "The interface identifiers of the idemIP adapter on the host, against the peer and a RAM store. It covers the RFC 7217 identifiers that RFC 8064 sec 3 makes the default, one for each prefix. It covers the secret key that the store keeps, and the key of a boot with no store. It covers a later mount, where a store with no key takes that key, and a store with a key keeps its own. It covers the RFC 7217 sec 6 tries after a duplicate, and the RFC 4862 sec 5.4 DAD at each new link.",
       "flags": [
@@ -9941,7 +8186,6 @@
         "unit/ports/idemip/test_idemip_net_iid"
       ]
     },
-
     "native_idemip_net_iid_eui64": {
       "desc": "The idemIP adapter on the host with the RFC 2464 EUI-64 interface identifiers, against the peer. It covers the PROTOCORE_NET_IID_EUI64 option. It covers the RFC 4862 sec 5.4.5 duplicate of the link-local address, which turns IPv6 off until the next link.",
       "flags": [
@@ -9964,7 +8208,6 @@
         "unit/ports/idemip/test_idemip_net_iid_eui64"
       ]
     },
-
     "native_idemip_net_static4": {
       "desc": "The static IPv4 address of the idemIP adapter on the host, against the peer. It covers the RFC 5227 probe before the interface takes it, and the defense of sec 2.4.",
       "flags": [
@@ -9986,7 +8229,55 @@
         "unit/ports/idemip/test_idemip_net_static4"
       ]
     },
-
+    
+    "native_esp_format_words": {
+      "desc": "The order of the argument words of a format call on a 32-bit ESP die.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<ports/esp/esp_format_words/esp_format_words.c>"
+      ],
+      "tests": [
+        "unit/src/ports/esp/esp_format_words/test_esp_format_words"
+      ]
+    },
+    
+    "native_channel_switch": {
+      "desc": "The count of a channel switch announcement: a station moves at the last counts only.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<network_drivers/datalink/channel_switch/channel_switch.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/datalink/channel_switch/test_channel_switch"
+      ]
+    },
+    
+    "native_rsn_unwrap": {
+      "desc": "The AES key unwrap of RFC 3394 with a key of 128 bits.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<network_drivers/datalink/rsn_unwrap/rsn_unwrap.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/datalink/rsn_unwrap/test_rsn_unwrap"
+      ]
+    },
+    
+    "native_rsn": {
+      "desc": "The key exchange of a WPA2 network (IEEE 802.11 sec 12.7), against the vectors of the standard and of tools/crypto/gen_rsn_vectors.py.",
+      "flags": [],
+      "src": [
+        "-<*>",
+        "+<network_drivers/datalink/rsn/rsn.c>",
+        "+<network_drivers/datalink/rsn_unwrap/rsn_unwrap.c>"
+      ],
+      "tests": [
+        "unit/src/network_drivers/datalink/rsn/test_rsn"
+      ]
+    },
     "native_idemip_net_ip4": {
       "desc": "The IPv4 send path of the idemIP adapter on the host, against the peer. It covers the source address, the next hop and its broadcast test, and the rate of ARP REQUESTs.",
       "flags": [
@@ -10008,7 +8299,6 @@
         "unit/ports/idemip/test_idemip_net_ip4"
       ]
     },
-
     "native_idemip_net_pmtu4": {
       "desc": "Path MTU Discovery over IPv4 in the idemIP adapter on the host, against the peer as a gateway. It covers DF on TCP and the Datagram Too Big of RFC 1191. It also covers the check of RFC 5927 sec 7.2, the timeout of sec 6.3, and a second connection that starts at the estimate. It covers the RFC 6864 sec 5.2 limit of the Identification, where a datagram goes with DF or the send refuses it. It covers a Datagram Too Big with an RFC 4884 extension structure, and one whose length attribute passes its end.",
       "flags": [
@@ -10031,7 +8321,6 @@
         "unit/ports/idemip/test_idemip_net_pmtu4"
       ]
     },
-    
     "native_idemip_net_fragments": {
       "desc": "The fragments that idemIP puts together, through the adapter on the host, over IPv4 and IPv6. A datagram arrives whole in each order of its fragments (RFC 1122 sec 3.3.2, RFC 8200 sec 4.5), keeps the congestion mark of a fragment (RFC 3168 sec 5.3), and gives its buffers back. A timeout draws Time Exceeded, and the ICMP errors have a rate limit (RFC 4443 sec 2.4 (f)).",
       "flags": [
@@ -10053,7 +8342,6 @@
         "unit/ports/idemip/test_idemip_net_fragments"
       ]
     },
-    
     "native_idemip_net_frag_small": {
       "desc": "The same fragments with the numbers of the classic ESP32 (src/ports/board_profiles/stack_profile.h). It has 8 receive buffers and 2 fragments of each IP version. No frame that waits on ND stays in a receive buffer.",
       "flags": [
@@ -10083,7 +8371,6 @@
         "unit/ports/idemip/test_idemip_net_fragments"
       ]
     },
-
     "native_idemip_net_refusals": {
       "desc": "The errors of the idemIP adapter. Each public call runs before the stack starts, with a NULL argument, on a block of another kind, and with a full table.",
       "flags": [
@@ -10105,7 +8392,6 @@
         "unit/ports/idemip/test_idemip_net_refusals"
       ]
     },
-
     "native_idemip_net_tcp_icmp": {
       "desc": "The ICMP errors of a TCP connection in the idemIP adapter on the host, against the peer as a gateway. A Port Unreachable refuses a connect (RFC 9293 sec 3.9.2.2). A soft error, and one that quotes no sequence number in flight (RFC 5927 sec 4.1), leave it. An open connection stays (RFC 5927 sec 5.2).",
       "flags": [
@@ -10128,7 +8414,6 @@
         "unit/ports/idemip/test_idemip_net_tcp_icmp"
       ]
     },
-
     "native_idemip_net_time_wait": {
       "desc": "A connection that a SYN opens from TIME-WAIT in the idemIP adapter on the host (RFC 9293 sec 3.6.1, RFC 6191). A newer SYN opens one, and an older SYN opens nothing. A reset of the new connection goes back to TIME-WAIT.",
       "flags": [
@@ -10151,7 +8436,6 @@
         "unit/ports/idemip/test_idemip_net_time_wait"
       ]
     },
-
     "native_idemip_net_congestion": {
       "desc": "The congestion control of TCP in the idemIP adapter on the host. After a retransmission timeout, the window of the stack grows past the flight of that timeout while its storage holds data, by RFC 9438 sec 4.2 and sec 4.6.",
       "flags": [
@@ -10278,12 +8562,10 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<protocore/protocore.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
@@ -10309,7 +8591,6 @@
         "+<shared/time_compat/time_compat.c>",
         "+<shared/utf8/utf8.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<test/core_setup/hal/host/protocore_dma_host.c>",
         "+<network_drivers/transport/net_addr/net_addr.c>",
         "+<ports/idemip/idemip_net.c>",
@@ -10478,12 +8759,10 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",
         "+<network_drivers/presentation/codec/multipart/multipart.c>",
-        "+<crypto/hash/sha256/sha256.c>",
         "+<protocore/protocore.c>",
         "+<network_drivers/network/network.c>",
         "+<network_drivers/application/dns/dns/dns.c>",
@@ -10506,7 +8785,6 @@
         "+<network_drivers/presentation/http/route/http_route/http_route.c>",
         "+<server/signaling/signaling/signaling.c>",
         "+<network_drivers/presentation/http/http.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<crypto/rng/rng.c>",
         "+<shared/hex/hex.c>",
         "+<shared/http_date/http_date.c>",
@@ -10563,7 +8841,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_wifi_sniffer_promisc": {
       "desc": "The wifi_sniffer's live binding, the arm PROTOCORE_ENABLE_PROMISC compiles: begin drives network_drivers/datalink/promisc into monitor mode and the channel-hop dwell moves it. The codec env builds the other arm, where there is no capture source and the sniff does not start.",
       "flags": [
@@ -10669,12 +8946,10 @@
       ],
       "src": [
         "+<services/net/ws_client/ws_client.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -10685,7 +8960,6 @@
         "pre:test/gen_test_runners.py"
       ]
     },
-
     "native_ws_client_session": {
       "desc": "WebSocket client with a net stack: the connection arm and its three rings, which the codec env compiles away",
       "flags": [
@@ -10697,12 +8971,10 @@
       ],
       "src": [
         "+<services/net/ws_client/ws_client.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
         "+<crypto/rng/rng.c>",
-        "+<crypto/cipher/chacha20/chacha20.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
       ],
@@ -10732,7 +9004,6 @@
         "+<network_drivers/session/session.c>",
         "+<server/protocore_builtins/protocore_builtins.c>",
         "+<server/core/worker/worker.c>",
-        "+<crypto/hash/sha1/sha1.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<network_drivers/presentation/http/websocket/websocket.c>",
         "+<network_drivers/presentation/http/sse/sse.c>",

@@ -391,7 +391,7 @@ void test_encrypted_extensions_have_the_raw_key_type(void)
 void test_a_hash_that_is_too_long_signs_nothing(void)
 {
     static const uint8_t HASH[PROTOCORE_TLS13_SECRET_MAX + 1u] = {0u};
-    static uint8_t sign_work[PROTOCORE_ED25519_BORROW] __attribute__((aligned(16)));
+    static uint8_t sign_work[IDEMIP_ED25519_WORK_BYTES] __attribute__((aligned(16)));
     Tls13MsgV.cert_verify_content_args.out = g_message;
     Tls13MsgV.cert_verify_content_args.cap = sizeof(g_message);
     Tls13MsgV.cert_verify_content_args.transcript_hash = HASH;

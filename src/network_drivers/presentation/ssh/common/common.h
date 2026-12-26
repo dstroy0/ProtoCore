@@ -10,22 +10,23 @@
 #define PROTOCORE_SSH_COMMON_H
 
 #ifndef __cplusplus
-#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length prefix on a written string
+#include "cellularum_laboro/cellularum_laboro.h" // cellul.len: the length prefix on a written string.
 #endif
-#include "crypto/aead/chachapoly/chachapoly.h"  // The chacha keys in the memory map (PROTOCORE_CHACHAPOLY_KEY_LEN).
-#include "crypto/asymmetric/bignum/bignum.h"    // The DH ephemeral in the memory map (protocore_bignum).
-#include "crypto/asymmetric/ecdsa/ecdsa.h"      // The key and the signature of a login (PROTOCORE_ECDSA_P256_PUB_LEN).
-#include "crypto/cipher/aes256ctr/aes256ctr.h"  // The aes keys and IVs (PROTOCORE_AES256CTR_KEY_LEN / _CTR_LEN).
-#include "crypto/mac/hmac_sha512/hmac_sha512.h" // The packet MAC scratch (PROTOCORE_HMAC_SHA512_BORROW).
+#include "src/crypto/aead/aes_gcm.h"               // IDEMIP_AES_GCM_WORK_BYTES.
+#include "src/crypto/aead/chacha20_poly1305_ssh.h" // the chacha keys in the memory map.
+#include "src/crypto/asymmetric/dh_group14.h"      // IDEMIP_DH_GROUP14_LEN: the DH ephemeral in the memory map.
+#include "src/crypto/asymmetric/ecdsa_p256.h" // The key and the signature of a login (IDEMIP_ECDSA_P256_PUBLIC_LEN).
+#include "src/crypto/cipher/aes_ctr.h"        // The aes keys and IVs (IDEMIP_AES256_KEY_LEN, IDEMIP_AES_BLOCK).
+#include "src/crypto/hash/sha512.h"           // The packet MAC scratch (IDEMIP_SHA512_WORK_BYTES).
 
-#include "crypto/pqc/mlkem/mlkem.h"         // The ML-KEM key in the memory map (MLKEM768_EK_BYTES).
-#include "crypto/pqc/sntrup761/sntrup761.h" // The PQC public key in the memory map (PROTOCORE_SNTRUP761_PK_BYTES).
-#include "memoria_operor/memoria_operor.h"  // The copy out of a read string (memor.cpy).
+#include "memoria_operor/memoria_operor.h" // The copy out of a read string (memor.cpy).
 #include "network_drivers/presentation/ssh/transport/ssh_kexhash/ssh_kexhash.h" // The session id span (SSH_KEXHASH_MAX_LEN).
 #include "octetus_introitus_exitus/octetus_introitus_exitus.h" // The mmgr_span, the bytes.* writers, and the byteio readers.
 #include "spatium/spatium.h"
+#include "src/crypto/pqc/ml_kem.h"    // The ML-KEM key in the memory map (IDEMIP_ML_KEM_PUBLIC_LEN).
+#include "src/crypto/pqc/sntrup761.h" // The sntrup761 key in the memory map (IDEMIP_SNTRUP761_PUBLIC_LEN).
 
-#include "protocore_config.h" // embed_types.h for the fixed widths, EMBED_INLINE, the SSH sizing constants
+#include "protocore_config.h" // embed_types.h for the fixed widths, EMBED_INLINE, the SSH sizing constants.
 
 // ---------------------------------------------------------------------------
 // Sizing
@@ -102,17 +103,15 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 
 // One key epoch: the six RFC 4253 sec 7.2 keys in every cipher mode negotiation can pick, at
 // offsets from the epoch's own base. Both epochs are laid out this way.
-#define SSH_OFF_GCM_C2S 0u
-#define SSH_OFF_GCM_S2C (SSH_OFF_GCM_C2S + PROTOCORE_AESGCM_BORROW)
-#define SSH_OFF_CHACHA_C2S (SSH_OFF_GCM_S2C + PROTOCORE_AESGCM_BORROW)
-#define SSH_OFF_CHACHA_S2C (SSH_OFF_CHACHA_C2S + PROTOCORE_CHACHAPOLY_KEY_LEN)
-#define SSH_OFF_MAC_C2S (SSH_OFF_CHACHA_S2C + PROTOCORE_CHACHAPOLY_KEY_LEN)
+#define SSH_OFF_CHACHA_C2S 0u
+#define SSH_OFF_CHACHA_S2C (SSH_OFF_CHACHA_C2S + IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN)
+#define SSH_OFF_MAC_C2S (SSH_OFF_CHACHA_S2C + IDEMIP_CHACHA20_POLY1305_SSH_KEY_LEN)
 #define SSH_OFF_MAC_S2C (SSH_OFF_MAC_C2S + 64u)
 #define SSH_OFF_AES_KEY_C2S (SSH_OFF_MAC_S2C + 64u)
-#define SSH_OFF_AES_KEY_S2C (SSH_OFF_AES_KEY_C2S + PROTOCORE_AES256CTR_KEY_LEN)
-#define SSH_OFF_AES_IV_C2S (SSH_OFF_AES_KEY_S2C + PROTOCORE_AES256CTR_KEY_LEN)
-#define SSH_OFF_AES_IV_S2C (SSH_OFF_AES_IV_C2S + PROTOCORE_AES256CTR_CTR_LEN)
-#define SSH_EPOCH_STRIDE (SSH_OFF_AES_IV_S2C + PROTOCORE_AES256CTR_CTR_LEN)
+#define SSH_OFF_AES_KEY_S2C (SSH_OFF_AES_KEY_C2S + IDEMIP_AES256_KEY_LEN)
+#define SSH_OFF_AES_IV_C2S (SSH_OFF_AES_KEY_S2C + IDEMIP_AES256_KEY_LEN)
+#define SSH_OFF_AES_IV_S2C (SSH_OFF_AES_IV_C2S + IDEMIP_AES_BLOCK)
+#define SSH_EPOCH_STRIDE (SSH_OFF_AES_IV_S2C + IDEMIP_AES_BLOCK)
 
 // Order: wire | session | exchange | packet | rx. The connection spans are contiguous. Thus an
 // overrun goes into the region at offset 0 of the next span. That is the wire, which holds frames,
@@ -172,28 +171,34 @@ EMBED_ENUM_BYTE(SshOpenFailureReason, SSH_OPEN_ADMINISTRATIVELY_PROHIBITED = 1, 
 /** @brief The room for the public value of the client, to a multiple of 16. The value of sntrup761 has 1190 octets. */
 #define PROTOCORE_SSH_CPUB_LEN (((size_t)PROTOCORE_SSH_CPUB_MAX + 15u) & ~(size_t)15u)
 #define SSH_OFF_DH_Y (SSH_OFF_CPUB + PROTOCORE_SSH_CPUB_LEN)
-#define SSH_OFF_DH_F (SSH_OFF_DH_Y + sizeof(protocore_bignum))
-#define SSH_OFF_DH_K (SSH_OFF_DH_F + sizeof(protocore_bignum))
-#define SSH_OFF_ECDH_SK (SSH_OFF_DH_K + sizeof(protocore_bignum))
+#define SSH_OFF_DH_F (SSH_OFF_DH_Y + IDEMIP_DH_GROUP14_LEN)
+#define SSH_OFF_ECDH_SK (SSH_OFF_DH_F + IDEMIP_DH_GROUP14_LEN)
 #define SSH_OFF_ECDH_PK (SSH_OFF_ECDH_SK + 32u)
 /** @brief The ECDH ephemeral pair, private then public: what one wipe covers. */
 #define SSH_ECDH_PAIR_LEN 64u
 #define SSH_OFF_CRYPTO_WORK (SSH_OFF_ECDH_PK + 32u)
-#define SSH_EXCHANGE_END (SSH_OFF_CRYPTO_WORK + PROTOCORE_CRYPTO_BORROW_MAX)
+/** @brief The work of the exchange, or the state of the tag of a packet that passes in parts. */
+#define PROTOCORE_SSH_TAG_WORK                                                                                         \
+    (IDEMIP_AES_GCM_WORK_BYTES > IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES ? IDEMIP_AES_GCM_WORK_BYTES                   \
+                                                                         : IDEMIP_CHACHA20_POLY1305_SSH_WORK_BYTES)
+#define PROTOCORE_SSH_CRYPTO_WORK                                                                                      \
+    (((PROTOCORE_SSH_KDF_BORROW > PROTOCORE_SSH_TAG_WORK ? PROTOCORE_SSH_KDF_BORROW : PROTOCORE_SSH_TAG_WORK) + 15u) / \
+     16u * 16u)
+#define SSH_EXCHANGE_END (SSH_OFF_CRYPTO_WORK + PROTOCORE_SSH_CRYPTO_WORK)
 
 // packet: the bytes one message's MAC works out of, then the bytes its cipher does. Live for that
 // message only. The two are separate regions and not one shared max. Thus a MAC and a cipher on
 // the same packet cannot reach each other's bytes whatever order a mode runs them in. The cipher's
 // width is the wider of the two negotiable ones, since a connection runs one of them. The MAC has the width of
 // HMAC-SHA-512, the wider of its two.
+EMBED_STATIC_ASSERT(IDEMIP_SHA512_WORK_BYTES % 16u == 0u, "the region of the MAC must keep the next region aligned");
 #define SSH_OFF_MAC_WORK SSH_EXCHANGE_END
-#define SSH_OFF_CIPHER_WORK (SSH_OFF_MAC_WORK + PROTOCORE_HMAC_SHA512_BORROW)
-#if PROTOCORE_CHACHAPOLY_BORROW > PROTOCORE_AES256CTR_BORROW
-#define SSH_CIPHER_WORK_LEN PROTOCORE_CHACHAPOLY_BORROW
-#endif
-#if PROTOCORE_CHACHAPOLY_BORROW <= PROTOCORE_AES256CTR_BORROW
-#define SSH_CIPHER_WORK_LEN PROTOCORE_AES256CTR_BORROW
-#endif
+#define SSH_OFF_CIPHER_WORK (SSH_OFF_MAC_WORK + IDEMIP_SHA512_WORK_BYTES)
+/** @brief The work of aes256-ctr, and behind it the one block of the key stream that shows a packet_length. */
+#define PROTOCORE_SSH_CTR_BORROW (((IDEMIP_AES_CTR_WORK_BYTES + IDEMIP_AES_BLOCK) + 15u) / 16u * 16u)
+#define SSH_CIPHER_WORK_LEN                                                                                            \
+    (((PROTOCORE_SSH_TAG_WORK > PROTOCORE_SSH_CTR_BORROW ? PROTOCORE_SSH_TAG_WORK : PROTOCORE_SSH_CTR_BORROW) + 15u) / \
+     16u * 16u)
 #define SSH_PACKET_END (SSH_OFF_CIPHER_WORK + SSH_CIPHER_WORK_LEN)
 
 // queue: the channel messages that wait for the end of a key exchange. Each one is its length in two bytes, then its
@@ -372,7 +377,7 @@ EMBED_STATIC_ASSERT(SSH_WIRE_CAP >= 2u * SSH_PKT_WIRE_MAX,
 // output of the compressor. No borrow holds an inbound packet, because each cipher decrypts in place.
 #define PROTOCORE_SSH_SIGNED_DATA_MAX ((size_t)SSH_PKT_BUF_SIZE + 4u + SSH_KEXHASH_MAX_LEN)
 #define PROTOCORE_SSH_KEY_PARTS_MAX                                                                                    \
-    ((size_t)PROTOCORE_RSA_KEY_BYTES + 4u + 32u + PROTOCORE_ECDSA_P256_PUB_LEN + PROTOCORE_ECDSA_P256_SIG_LEN)
+    ((size_t)PROTOCORE_RSA_KEY_BYTES + 4u + 32u + IDEMIP_ECDSA_P256_PUBLIC_LEN + IDEMIP_ECDSA_P256_SIG_LEN)
 #define PROTOCORE_SSH_LOGIN_NEST (PROTOCORE_SSH_SIGNED_DATA_MAX + PROTOCORE_SSH_KEY_PARTS_MAX)
 #define PROTOCORE_SSH_NEST_CELLS 8u
 #define PROTOCORE_SSH_NEST                                                                                             \
@@ -403,17 +408,13 @@ EMBED_STATIC_ASSERT(PROTOCORE_SSH_SLOT_BYTES >= SSH_SLOT_BORROW,
 // protocore_config.h sets the size PROTOCORE_SSH_CPUB_MAX, and it cannot see the PQC key sizes. This translation unit
 // includes both. Thus the check of the two forms against it is here.
 #if PROTOCORE_ENABLE_PQC_KEX
-EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= MLKEM768_EK_BYTES + 32u,
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= IDEMIP_ML_KEM_PUBLIC_LEN + 32u,
                     "PROTOCORE_SSH_CPUB_MAX must cover an ML-KEM-768 C_INIT: raise it in protocore_config.h");
 #endif
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= PROTOCORE_SNTRUP761_PK_BYTES + 32u,
+EMBED_STATIC_ASSERT(PROTOCORE_SSH_CPUB_MAX >= IDEMIP_SNTRUP761_PUBLIC_LEN + 32u,
                     "PROTOCORE_SSH_CPUB_MAX must cover an sntrup761 C_INIT: raise it in protocore_config.h");
 #endif
-
-// The own caller of the library is the connection. Every KDF here runs in the crypto_work of connection i.
-EMBED_STATIC_ASSERT(PROTOCORE_CRYPTO_BORROW_MAX >= PROTOCORE_SSH_KDF_BORROW,
-                    "a slot's crypto_work must cover the RFC 4253 sec 7.2 KDF: raise PROTOCORE_CRYPTO_BORROW_MAX");
 
 /**
  * @brief Where a payload sits inside a wire buffer: past packet_length and padding_length.

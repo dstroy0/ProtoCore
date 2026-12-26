@@ -38,8 +38,6 @@ sections below give the details of each item (search for the bold name). The sta
   versions.
   - Build the S3 environment on the 3.x core, or bench each die with one toolchain. Then the numbers of the dies
     are equivalent.
-  - `main_cryptobench.cpp` also calls `quic_hkdf_*` and `mlkem768_encaps`, which are not in the tree. Thus
-    the `cryptobench` environment does not build now.
 - **CDN cache tier** - the edge cache (`PROTOCORE_ENABLE_EDGE_CACHE`, `server/web/edge_cache`, the examples
   EdgeCache and MeshCache) is in the tree. It has the RAM tier reverse proxy cache, the cache key, the
   invalidation and the purge. It also has the **SD (L2) persistence tier** (`PROTOCORE_ENABLE_DBM`), and
@@ -59,24 +57,13 @@ sections below give the details of each item (search for the bold name). The sta
   third party peers. Extend it to each feature and protocol in the tree. Each needs a real reference
   implementation (an interop driver and a real peer or broker). Then each codec has a proof on the
   wire, and not only with a host mock. **Test coverage** gives the details.
-- **Crypto HW acceleration for each variant (ESP32-P4 / ESP32-C3)** - the crypto fast paths are for the S3.
-  They are the RSA/MPI MODMULT for curve25519 / Ed25519 / P-256, and the PIE vector fallback. Extend them to
-  each other variant, against the TRM of each chip. The peripherals are different, thus verify the capability
-  flags, and do not assume them.
+- **Crypto engines for more blocks of the dies** - idemIP takes three engines from a port: the SHA block, the AES block
+  and the modular product. The dies have more:
   - **ESP32-P4** has an **ECC accelerator** (a hardware point multiply for NIST P-192 / P-256) and an
-    **ECDSA** peripheral. Send the P-256 sign, verify and ECDH of `crypto/asymmetric/ecdsa` through the ECC
-    hardware. It is faster than the MODMULT emulation, and the silicon then gives the constant time
-    guarantee.
-  - The P4 also has **hardware AES-GCM**, which can replace the software GHASH with the 4-bit table, and
-    increase the limit of the AES-256-GCM record layer. curve25519 / Ed25519 stay on the MPI MODMULT,
-    because the ECC hardware is only for NIST primes, and not for the 2^255-19 field.
-  - **ESP32-C3** is a RISC-V single core with an RSA/MPI accelerator (to 3072 bits), but with **no** ECC
-    block, PIE vector or HW-GCM. Put the S3 MODMULT paths (`PROTOCORE_FE25519_MPI_HW`,
-    `PROTOCORE_ECDSA_MPI_HW`) on the C3 too, after you confirm that its `soc/hwcrypto_reg.h` MODMULT register
-    sequence is the same.
-  - On the C3, GHASH stays on the 4-bit table, and the SIMD path is not available. Think about the DS
-    peripheral for RSA with an eFuse key.
-  - Each needs hardware and a KAT on the real chip (the rig KAT self check pattern), as the S3 work has.
+    **ECDSA** peripheral. idemIP has no engine for a curve point. With one, the P-256 sign, verify and ECDH can use it.
+  - The P4 also has **hardware AES-GCM**. idemIP has no engine for GHASH, and thus GHASH runs in software.
+  - The DS peripheral can sign with an RSA key in the eFuse, and the key then never comes to the CPU.
+  - Each needs hardware and a KAT on the real chip. `main_cryptobench.cpp` of the rig firmware is the pattern.
 
 ### PARTIAL (`[~]`, a part is in the tree, and the item gives the rest)
 
@@ -166,7 +153,6 @@ entry, and the other items are work.
 
 ### Sizing
 
-- [ ] **`crypto/hash/md/md.c` has six `#undef`** (SRC_LAW rule 13).
 
 ### Frames from literals only
 

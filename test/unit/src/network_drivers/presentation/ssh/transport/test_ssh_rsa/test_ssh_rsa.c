@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -18,8 +18,6 @@
 #include <unity.h>
 
 #include "ssh_rsa_data.inc"
-
-static uint8_t g_crypto_work[PROTOCORE_RSA_BORROW] __attribute__((aligned(8)));
 
 static const uint8_t TEST_MESSAGE[] = {'T', 'e', 's', 't'};
 
@@ -43,9 +41,8 @@ static int load_key(const uint8_t *der, size_t len)
 }
 
 // Signs TEST_MESSAGE with the host key under @p hash into @p sig. Gives the outcome of the signature.
-static int sign_test_message(protocore_rsa_hash hash, uint8_t *sig)
+static int sign_test_message(size_t hash, uint8_t *sig)
 {
-    SshRsaV.sign_args.crypto_work = g_crypto_work;
     SshRsaV.sign_args.msg = TEST_MESSAGE;
     SshRsaV.sign_args.msg_len = sizeof(TEST_MESSAGE);
     SshRsaV.sign_args.hash = hash;
@@ -69,12 +66,12 @@ void test_no_key_in_nvs_refuses_each_call(void)
 {
     uint8_t blob[SSH_RSA_PUBKEY_BLOB_MAX];
     size_t blob_len = 0;
-    uint8_t sig[PROTOCORE_RSA_SIG_BYTES];
+    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
     SshRsa.load_pubkey(protocore_ssh_rsa_span());
     TEST_ASSERT_EQUAL_INT(-1, SshRsaV.n);
     TEST_ASSERT_FALSE(ssh_host_pubkey.loaded);
     TEST_ASSERT_EQUAL_INT(-1, encode_blob(blob, sizeof(blob), &blob_len));
-    TEST_ASSERT_EQUAL_INT(-1, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig));
+    TEST_ASSERT_EQUAL_INT(-1, sign_test_message(IDEMIP_SHA256_LEN, sig));
 }
 
 // RFC 5208 sec 5: a PKCS#8 PrivateKeyInfo holds the RSAPrivateKey in its privateKey OCTET STRING. The load reads the
@@ -121,29 +118,29 @@ void test_the_blob_refuses_a_short_buffer(void)
 // signature of openssl, octet for octet.
 void test_rsa_sha2_256_signs_as_openssl_does(void)
 {
-    uint8_t sig[PROTOCORE_RSA_SIG_BYTES];
+    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS8_DER, sizeof(SSH_RSA_PKCS8_DER)));
-    TEST_ASSERT_EQUAL_INT(0, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig));
+    TEST_ASSERT_EQUAL_INT(0, sign_test_message(IDEMIP_SHA256_LEN, sig));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));
 }
 
 // RFC 8332 sec 3: rsa-sha2-512 is the same scheme with SHA-512.
 void test_rsa_sha2_512_signs_as_openssl_does(void)
 {
-    uint8_t sig[PROTOCORE_RSA_SIG_BYTES];
+    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
     TEST_ASSERT_EQUAL_INT(0, load_key(SSH_RSA_PKCS1_DER, sizeof(SSH_RSA_PKCS1_DER)));
-    TEST_ASSERT_EQUAL_INT(0, sign_test_message(PROTOCORE_RSA_HASH_SHA512, sig));
+    TEST_ASSERT_EQUAL_INT(0, sign_test_message(IDEMIP_SHA512_LEN, sig));
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA512_TEST, sig, sizeof(sig));
 }
 
 // The signature loads the key from NVS when no load ran before it.
 void test_the_signature_loads_the_key_when_no_load_ran(void)
 {
-    uint8_t sig[PROTOCORE_RSA_SIG_BYTES];
+    uint8_t sig[PROTOCORE_RSA_KEY_BYTES];
     TEST_ASSERT_TRUE(protocore_nvs_put_blob(PROTOCORE_SSH_HOST_KEY_NS, PROTOCORE_SSH_HOST_KEY_ITEM, SSH_RSA_PKCS8_DER,
                                             sizeof(SSH_RSA_PKCS8_DER)));
     TEST_ASSERT_FALSE(ssh_host_pubkey.loaded);
-    TEST_ASSERT_EQUAL_INT(0, sign_test_message(PROTOCORE_RSA_HASH_SHA256, sig));
+    TEST_ASSERT_EQUAL_INT(0, sign_test_message(IDEMIP_SHA256_LEN, sig));
     TEST_ASSERT_TRUE(ssh_host_pubkey.loaded);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(SSH_RSA_SIG_SHA256_TEST, sig, sizeof(sig));
 }

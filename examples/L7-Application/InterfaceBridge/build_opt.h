@@ -1,1 +1,3 @@
 -DPROTOCORE_ENABLE_IFACE_BRIDGE=1
+-flto=auto
+-ffat-lto-objects

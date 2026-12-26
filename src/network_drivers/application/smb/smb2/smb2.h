@@ -715,7 +715,7 @@ size_t protocore_smb2_encrypt(const uint8_t *work, uint16_t cipher, const uint8_
  * @param key Key
  * @param in In
  * @param in_len In len
- * @param out Out
+ * @param out the plaintext: at @p in + PROTOCORE_SMB2_TRANSFORM_HDR_LEN, or in a buffer apart from @p in
  * @param out_cap Out cap
  * @return the plaintext length, or 0 on a short/invalid header, tag mismatch, or insufficient @p out_cap.
  */

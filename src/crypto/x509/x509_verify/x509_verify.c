@@ -12,52 +12,20 @@
 
 #include "crypto/x509/x509_verify/x509_verify.h"
 
-#include "crypto/asymmetric/ecdsa/ecdsa.h"     // Ecdsa.verify: P-256 over the TBS
-#include "crypto/asymmetric/ed25519/ed25519.h" // Ed25519.verify: likewise
-#include "crypto/asymmetric/rsa/rsa.h"         // Rsa.verify: PKCS#1 v1.5 over the TBS
-#include "memoria_operor/memoria_operor.h"     // memor.cmp / memor.set
-#include "server/core/worker/worker.h"         // the persistent end a verification's bytes come from
-#include "shared/der/der.h"                    // the reader the key and the signature are decoded with
+#include "memoria_operor/memoria_operor.h"    // memor.cmp / memor.set
+#include "server/core/worker/worker.h"        // the persistent end a verification's bytes come from
+#include "shared/der/der.h"                   // the reader the key and the signature are decoded with
+#include "src/crypto/asymmetric/ecdsa_p256.h" // ecdsa_p256.verify: P-256 over the TBS
+#include "src/crypto/asymmetric/ed25519.h"    // ed25519.verify: likewise
+#include "src/crypto/asymmetric/rsa.h"        // rsa.pkcs1_verify and rsa.pss_verify over the TBS
 
 EMBED_BEGIN_DECLS
 
-/**
- * @brief What a signature check needs a place to put, before the algorithm sees it.
- *
- * An RSA modulus and exponent arrive as INTEGERs of whatever width they were encoded at, and the
- * verifier takes fixed fields. Thus each is left-padded into one here. Nothing outlives the call.
- */
-typedef struct
-{
-    uint8_t n[PROTOCORE_RSA_KEY_BYTES]; ///< the modulus, left-padded to the width the verifier takes
-    uint8_t e[4];                       ///< the public exponent, likewise
-} X509VerifyCtx;
-
-// The caller's borrow, split: this context first, then the region the algorithm works in. RSA sizes
-// the second - a verification runs over the modulus - and the ECDSA and Ed25519 paths use a
-// fraction of it. One pointer arrives and every region is that pointer plus a compile-time offset,
-// so the assert below proves the span covers them before anything runs.
-#define X509_VERIFY_OFF_CTX 0u
-#define X509_VERIFY_OFF_ALG ((size_t)sizeof(X509VerifyCtx))
-EMBED_STATIC_ASSERT(X509_VERIFY_OFF_ALG + PROTOCORE_RSA_BORROW <= PROTOCORE_X509_VERIFY_BORROW,
-                    "PROTOCORE_X509_VERIFY_BORROW is short of the context and an RSA verification - raise it in"
-                    " protocore_config.h, which sums it into its arena");
-
-// A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
-// Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this
-// is a compile-time claim and not a runtime branch. The size assert above bounds the far end of the chain and says
-// nothing about where a region begins.
-EMBED_STATIC_ASSERT(
-    X509_VERIFY_OFF_CTX % _Alignof(X509VerifyCtx) == 0,
-    "X509_VERIFY_OFF_CTX is not a multiple of alignof(X509VerifyCtx) - X509_VERIFY_CTX() would return a misaligned "
-    "pointer; pad the region ahead of it");
-
-// The regions, at their offsets in the caller's borrow.
-#define X509_VERIFY_CTX(w)                                                                                             \
-    _Generic((w),                                                                                                      \
-        const uint8_t *: (const X509VerifyCtx *)(const void *)((w) + X509_VERIFY_OFF_CTX),                             \
-        default: (X509VerifyCtx *)(void *)((w) + X509_VERIFY_OFF_CTX))
-#define X509_VERIFY_ALG(w) ((w) + X509_VERIFY_OFF_ALG)
+// The caller's borrow is the working set of one algorithm. Its size is that of the widest one.
+EMBED_STATIC_ASSERT(IDEMIP_RSA_VERIFY_BYTES <= PROTOCORE_X509_VERIFY_BORROW &&
+                        IDEMIP_ECDSA_P256_WORK_BYTES <= PROTOCORE_X509_VERIFY_BORROW &&
+                        IDEMIP_ED25519_WORK_BYTES <= PROTOCORE_X509_VERIFY_BORROW,
+                    "PROTOCORE_X509_VERIFY_BORROW is short of an algorithm - raise it in feature_en_error.h");
 
 // --- the program's shared state, beside the namespace not on it -------------
 
@@ -97,10 +65,9 @@ static void verdict(protocore_x509_status st)
 
 // RFC 8017 A.1.1: RSAPublicKey ::= SEQUENCE { modulus INTEGER, publicExponent INTEGER }.
 //
-// The modulus is left-padded into a fixed PROTOCORE_RSA_KEY_BYTES field because that is what the
-// verifier takes, and the exponent into four octets. A modulus wider than the field is a key this
-// build cannot verify and not one to truncate.
-static embed_bool rsa_key_split(const uint8_t *der, size_t len, uint8_t *n_out, uint8_t *e_out)
+// The key has the two numbers where the certificate has them, each without its sign octet. The module of RSA refuses a
+// modulus of a size that it does not have, and an exponent out of its range.
+static embed_bool rsa_key_split(const uint8_t *der, size_t len, RsaKey *key)
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -119,12 +86,10 @@ static embed_bool rsa_key_split(const uint8_t *der, size_t len, uint8_t *n_out, 
         m++;
         mlen--;
     }
-    if (mlen == 0u || mlen > PROTOCORE_RSA_KEY_BYTES)
+    if (mlen < IDEMIP_RSA_LEN_MIN || mlen > IDEMIP_RSA_LEN_MAX)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = n_out, .val = 0, .bytes = PROTOCORE_RSA_KEY_BYTES);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = n_out + (PROTOCORE_RSA_KEY_BYTES - mlen), .src = m, .bytes = mlen);
 
     DerV.read_args.pos = after_mod;
     Der.read(protocore_x509_verify_span());
@@ -139,18 +104,17 @@ static embed_bool rsa_key_split(const uint8_t *der, size_t len, uint8_t *n_out, 
         e++;
         elen--;
     }
-    if (elen == 0u || elen > 4u)
+    if (elen == 0u || elen > mlen)
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = e_out, .val = 0, .bytes = 4u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = e_out + (4u - elen), .src = e, .bytes = elen);
+    *key = (RsaKey){.modulus = m, .modulus_len = mlen, .exponent = e, .exponent_len = elen};
     return EMBED_TRUE;
 }
 
 // RFC 3279 sec 2.2.3: an ECDSA signature is SEQUENCE { r INTEGER, s INTEGER }, and the verifier
 // takes r || s as two fixed 32-octet big-endian fields. Each is left-padded into its half.
-static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[PROTOCORE_ECDSA_P256_SIG_LEN])
+static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[IDEMIP_ECDSA_P256_SIG_LEN])
 {
     DerV.read_args.buf = der;
     DerV.read_args.len = len;
@@ -160,7 +124,7 @@ static embed_bool ecdsa_sig_split(const uint8_t *der, size_t len, uint8_t out[PR
     {
         return EMBED_FALSE;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = PROTOCORE_ECDSA_P256_SIG_LEN);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .val = 0, .bytes = IDEMIP_ECDSA_P256_SIG_LEN);
 
     for (size_t half = 0; half < 2u; half++)
     {
@@ -211,23 +175,23 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
             verdict(PROTOCORE_X509_ERR_KEY_MALFORMED);
             return;
         }
-        embed_bool ed25519_ok = Ed25519.verify(X509_VERIFY_ALG(work), signer->key.p, msg, msg_len, sig);
+        embed_bool ed25519_ok = ed25519.verify(work, signer->key.p, msg, msg_len, sig);
         verdict(ed25519_ok ? PROTOCORE_X509_OK : PROTOCORE_X509_ERR_BAD_SIGNATURE);
         return;
 
     case PROTOCORE_X509_SIG_ECDSA_SHA256: {
-        if (signer->key_alg != PROTOCORE_X509_KEY_EC_P256 || signer->key.len != PROTOCORE_ECDSA_P256_PUB_LEN)
+        if (signer->key_alg != PROTOCORE_X509_KEY_EC_P256 || signer->key.len != IDEMIP_ECDSA_P256_PUBLIC_LEN)
         {
             verdict(PROTOCORE_X509_ERR_KEY_MALFORMED);
             return;
         }
-        uint8_t rs[PROTOCORE_ECDSA_P256_SIG_LEN];
+        uint8_t rs[IDEMIP_ECDSA_P256_SIG_LEN];
         if (!ecdsa_sig_split(sig, sig_len, rs))
         {
             verdict(PROTOCORE_X509_ERR_SIG_MALFORMED);
             return;
         }
-        embed_bool ecdsa_ok = Ecdsa.verify(X509_VERIFY_ALG(work), signer->key.p, msg, msg_len, rs);
+        embed_bool ecdsa_ok = ecdsa_p256.verify(work, signer->key.p, msg, msg_len, rs);
         verdict(ecdsa_ok ? PROTOCORE_X509_OK : PROTOCORE_X509_ERR_BAD_SIGNATURE);
         return;
     }
@@ -240,29 +204,26 @@ static void verify_under(const X509Cert *signer, protocore_x509_sig_alg alg, con
             verdict(PROTOCORE_X509_ERR_KEY_MALFORMED);
             return;
         }
-        uint8_t *n = X509_VERIFY_CTX(work)->n;
-        uint8_t *e = X509_VERIFY_CTX(work)->e;
-        if (!rsa_key_split(signer->key.p, signer->key.len, n, e))
+        RsaKey key;
+        if (!rsa_key_split(signer->key.p, signer->key.len, &key))
         {
             verdict(PROTOCORE_X509_ERR_KEY_MALFORMED);
             return;
         }
-        if (sig_len != PROTOCORE_RSA_KEY_BYTES)
+        // RFC 8017 sec 8.2.2 step 1 and sec 8.1.2 step 1: a signature has the octets of the modulus
+        if (sig_len != key.modulus_len)
         {
             verdict(PROTOCORE_X509_ERR_SIG_MALFORMED);
             return;
         }
-        RsaV.verify_args.n = n;
-        RsaV.verify_args.e = e;
-        RsaV.verify_args.msg = msg;
-        RsaV.verify_args.msg_len = msg_len;
-        RsaV.verify_args.sig = sig;
-        RsaV.verify_args.sig_len = sig_len;
-        RsaV.verify_args.hash = (alg == PROTOCORE_X509_SIG_RSA_SHA512) ? PROTOCORE_RSA_HASH_SHA512
-                                : (alg == PROTOCORE_X509_SIG_RSA_PSS)  ? PROTOCORE_RSA_HASH_PSS_SHA256
-                                                                       : PROTOCORE_RSA_HASH_SHA256;
-        Rsa.verify(X509_VERIFY_ALG(work));
-        verdict(RsaV.ok ? PROTOCORE_X509_OK : PROTOCORE_X509_ERR_BAD_SIGNATURE);
+        const RsaMessage message = {.text = msg,
+                                    .len = msg_len,
+                                    .digest =
+                                        alg == PROTOCORE_X509_SIG_RSA_SHA512 ? IDEMIP_SHA512_LEN : IDEMIP_SHA256_LEN};
+        const embed_bool rsa_ok = alg == PROTOCORE_X509_SIG_RSA_PSS
+                                      ? rsa.pss_verify(work, &key, &message, sig, sig_len)
+                                      : rsa.pkcs1_verify(work, &key, &message, sig, sig_len);
+        verdict(rsa_ok ? PROTOCORE_X509_OK : PROTOCORE_X509_ERR_BAD_SIGNATURE);
         return;
     }
 
