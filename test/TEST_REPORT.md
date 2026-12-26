@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-26 07:00:59
+**Generated:** 2026-12-26 08:41:50
 **Command:** `harness.py run` over 413 native envs
-**Result:** ✅ 8687 passed, 0 failed - 3163s
+**Result:** ❌ 8689 passed, 2 failed - 4159s
 
 ---
 
@@ -15,7 +15,7 @@
 | test_ads                   | native_ads                      |    21 |   ✅   |        - |
 | test_ads1115               | native_ads1115                  |    27 |   ✅   |        - |
 | test_amqp                  | native_amqp                     |    13 |   ✅   |        - |
-| test_application           | native_application              |   102 |   ✅   |        - |
+| test_application           | native_application              |   102 |   ❌   |        - |
 | test_atc                   | native_atc                      |    15 |   ✅   |        - |
 | test_audit_log             | native_audit_log                |    19 |   ✅   |        - |
 | test_auth                  | native_auth                     |    22 |   ✅   |        - |
@@ -126,7 +126,7 @@
 | test_h2_server             | native_h2server                 |    33 |   ✅   |        - |
 | test_h3_conn               | native_h3_conn                  |    36 |   ✅   |        - |
 | test_h3_e2e                | native_h3_e2e                   |     1 |   ✅   |        - |
-| test_https_e2e             | native_https_e2e                |    13 |   ✅   |        - |
+| test_https_e2e             | native_https_e2e                |    15 |   ✅   |        - |
 | test_h3_server             | native_h3_server                |     6 |   ✅   |        - |
 | test_response              | native_response_sink            |    11 |   ✅   |        - |
 | test_h3_frame              | native_h3_frame_rfc             |    12 |   ✅   |        - |
@@ -185,7 +185,7 @@
 | test_mdns_adaptive         | native_mdns_adaptive            |    17 |   ✅   |        - |
 | test_mdns_service          | native_mdns_service             |    23 |   ✅   |        - |
 | test_melsec                | native_melsec                   |    11 |   ✅   |        - |
-| test_middleware            | native_middleware               |    12 |   ✅   |        - |
+| test_middleware            | native_middleware               |    12 |   ❌   |        - |
 | test_mms                   | native_mms                      |    11 |   ✅   |        - |
 | test_mnt                   | native_mnt                      |    48 |   ✅   |        - |
 | test_modbus                | native_modbus                   |    24 |   ✅   |        - |
@@ -365,7 +365,7 @@
 | test_syslog                | native_syslog                   |    15 |   ✅   |        - |
 | test_tcp_callbacks         | native_tcp                      |     5 |   ✅   |        - |
 | test_tcp_client            | native_tcp_client               |    26 |   ✅   |        - |
-| test_tcp_conn              | native_tcp_conn                 |    66 |   ✅   |        - |
+| test_tcp_conn              | native_tcp_conn                 |    68 |   ✅   |        - |
 | test_tcp_secure            | native_tcp_secure               |     8 |   ✅   |        - |
 | test_tcp_evt               | native_tcp_evt                  |    13 |   ✅   |        - |
 | test_tcp_listener          | native_tcp_listener             |    52 |   ✅   |        - |
@@ -608,7 +608,7 @@
 
 ---
 
-## test_application - native_application - ✅ 102 passed
+## test_application - native_application - ❌ 1 of 102 failed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -658,7 +658,7 @@
 |  41 | `test_uri_too_long_auto_resets_slot`                       |   ✅   |                                                                  |
 |  42 | `test_transfer_encoding_chunked_is_501`                    |   ✅   |                                                                  |
 |  43 | `test_transfer_encoding_identity_is_501`                   |   ✅   |                                                                  |
-|  44 | `test_redirect_emits_location_and_status`                  |   ✅   |                                                                  |
+|  44 | `test_redirect_emits_location_and_status`                  |   ❌   |                                                                  |
 |  45 | `test_redirect_invalid_code_defaults_to_302`               |   ✅   |                                                                  |
 |  46 | `test_mime_type_detection`                                 |   ✅   |                                                                  |
 |  47 | `test_serve_static_file_and_mime`                          |   ✅   |                                                                  |
@@ -4006,7 +4006,7 @@
 
 ---
 
-## test_https_e2e - native_https_e2e - ✅ 13 passed
+## test_https_e2e - native_https_e2e - ✅ 15 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -4016,16 +4016,18 @@
 |   1 | `test_a_request_in_one_large_record_gets_its_answer`            |   ✅   | The connection stays, and a second request on it gets its answer too |
 |   2 | `test_a_connection_at_a_clock_of_zero_gets_its_answer`          |   ✅   |                                                                      |
 |   3 | `test_a_post_with_its_body_in_another_record_gets_its_answer`   |   ✅   |                                                                      |
-|   4 | `test_a_restart_leaves_nothing_of_the_old_connection`           |   ✅   |                                                                      |
-|   5 | `test_a_close_notify_behind_the_request_still_draws_the_answer` |   ✅   |                                                                      |
-|   6 | `test_a_forged_record_ends_with_the_alert_and_a_fin`            |   ✅   |                                                                      |
-|   7 | `test_a_failed_handshake_ends_with_the_alert_and_a_fin`         |   ✅   |                                                                      |
-|   8 | `test_a_wss_record_with_two_messages_gets_two_answers`          |   ✅   |                                                                      |
-|   9 | `test_a_plain_listener_of_a_tls_build_reads_plain_octets`       |   ✅   |                                                                      |
-|  10 | `test_a_wss_message_goes_to_the_handler_of_its_route`           |   ✅   |                                                                      |
-|  11 | `test_a_wss_close_frame_ends_with_a_close_notify_and_a_fin`     |   ✅   |                                                                      |
-|  12 | `test_a_wss_frame_with_no_mask_ends_the_connection`             |   ✅   |                                                                      |
-|  13 | `test_a_forged_record_runs_the_close_handler_of_the_websocket`  |   ✅   |                                                                      |
+|   4 | `test_a_refused_upload_of_many_records_gets_its_answer`         |   ✅   |                                                                      |
+|   5 | `test_a_refusal_leaves_no_start_time_for_the_next_client`       |   ✅   |                                                                      |
+|   6 | `test_a_restart_leaves_nothing_of_the_old_connection`           |   ✅   |                                                                      |
+|   7 | `test_a_close_notify_behind_the_request_still_draws_the_answer` |   ✅   |                                                                      |
+|   8 | `test_a_forged_record_ends_with_the_alert_and_a_fin`            |   ✅   |                                                                      |
+|   9 | `test_a_failed_handshake_ends_with_the_alert_and_a_fin`         |   ✅   |                                                                      |
+|  10 | `test_a_wss_record_with_two_messages_gets_two_answers`          |   ✅   |                                                                      |
+|  11 | `test_a_plain_listener_of_a_tls_build_reads_plain_octets`       |   ✅   |                                                                      |
+|  12 | `test_a_wss_message_goes_to_the_handler_of_its_route`           |   ✅   |                                                                      |
+|  13 | `test_a_wss_close_frame_ends_with_a_close_notify_and_a_fin`     |   ✅   |                                                                      |
+|  14 | `test_a_wss_frame_with_no_mask_ends_the_connection`             |   ✅   |                                                                      |
+|  15 | `test_a_forged_record_runs_the_close_handler_of_the_websocket`  |   ✅   |                                                                      |
 
 </details>
 
@@ -5749,7 +5751,7 @@
 
 ---
 
-## test_middleware - native_middleware - ✅ 12 passed
+## test_middleware - native_middleware - ❌ 1 of 12 failed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -5767,7 +5769,7 @@
 |   9 | `test_rate_limit_disabled_by_default`               |   ✅   |             |
 |  10 | `test_use_rejects_null_middleware`                  |   ✅   |             |
 |  11 | `test_rate_limit_zero_window_disables`              |   ✅   |             |
-|  12 | `test_a_refusal_has_no_header_of_the_client_before` |   ✅   |             |
+|  12 | `test_a_refusal_has_no_header_of_the_client_before` |   ❌   |             |
 
 </details>
 
@@ -12067,7 +12069,7 @@
 
 ---
 
-## test_tcp_conn - native_tcp_conn - ✅ 66 passed
+## test_tcp_conn - native_tcp_conn - ✅ 68 passed
 
 <details>
 <summary><b>Expand Suite Details</b></summary>
@@ -12089,57 +12091,59 @@
 |  13 | `test_close_with_a_drained_queue_releases_immediately`              |   ✅   |                                                                                         |
 |  14 | `test_sent_callback_does_not_release_a_slot_that_is_still_draining` |   ✅   |                                                                                         |
 |  15 | `test_dwell_expiry_aborts_the_connection`                           |   ✅   |                                                                                         |
-|  16 | `test_dwell_is_not_reaped_before_its_deadline`                      |   ✅   |                                                                                         |
-|  17 | `test_begin_close_is_a_no_op_off_the_active_state`                  |   ✅   |                                                                                         |
-|  18 | `test_data_after_close_resets_the_connection`                       |   ✅   |                                                                                         |
-|  19 | `test_a_zero_length_segment_during_the_dwell_does_not_reset`        |   ✅   |                                                                                         |
-|  20 | `test_peer_fin_during_the_dwell_leaves_the_slot_closing`            |   ✅   |                                                                                         |
-|  21 | `test_remote_fin_reports_a_normal_close`                            |   ✅   |                                                                                         |
-|  22 | `test_a_connect_while_an_end_waits_takes_another_entry`             |   ✅   |                                                                                         |
-|  23 | `test_stack_error_reports_an_abort`                                 |   ✅   |                                                                                         |
-|  24 | `test_normal_close_and_abort_are_distinct_signals`                  |   ✅   |                                                                                         |
-|  25 | `test_error_callback_does_not_touch_the_freed_control_block`        |   ✅   |                                                                                         |
-|  26 | `test_error_during_the_dwell_posts_no_further_event`                |   ✅   |                                                                                         |
-|  27 | `test_callbacks_tolerate_a_null_slot_argument`                      |   ✅   |                                                                                         |
-|  28 | `test_recv_on_a_free_slot_is_refused`                               |   ✅   |                                                                                         |
-|  29 | `test_idle_timeout_aborts_the_connection_and_signals_an_error`      |   ✅   |                                                                                         |
-|  30 | `test_idle_timeout_does_not_fire_before_its_deadline`               |   ✅   |                                                                                         |
-|  31 | `test_idle_timeout_survives_the_millisecond_counter_wrap`           |   ✅   |                                                                                         |
-|  32 | `test_sweep_skips_slots_owned_by_another_worker`                    |   ✅   |                                                                                         |
-|  33 | `test_touch_active_defers_the_sweep_for_a_streaming_response`       |   ✅   |                                                                                         |
-|  34 | `test_touch_active_is_bounded_and_state_guarded`                    |   ✅   |                                                                                         |
-|  35 | `test_allocator_takes_the_lowest_free_slot`                         |   ✅   |                                                                                         |
-|  36 | `test_a_held_slot_is_not_allocatable_though_it_reads_free`          |   ✅   |                                                                                         |
-|  37 | `test_allocator_reports_exhaustion_when_every_slot_is_taken`        |   ✅   |                                                                                         |
-|  38 | `test_free_bitmap_tracks_every_state_write`                         |   ✅   |                                                                                         |
-|  39 | `test_set_state_ignores_a_slot_past_the_pool`                       |   ✅   |                                                                                         |
-|  40 | `test_active_count_counts_only_live_slots`                          |   ✅   |                                                                                         |
-|  41 | `test_active_predicate_requires_both_the_state_and_a_control_block` |   ✅   |                                                                                         |
-|  42 | `test_init_leaves_every_slot_free_and_indexed`                      |   ✅   |                                                                                         |
-|  43 | `test_init_takes_the_idle_bound_it_is_given`                        |   ✅   |                                                                                         |
-|  44 | `test_stop_resets_live_slots_and_leaves_the_pool_free`              |   ✅   |                                                                                         |
-|  45 | `test_send_on_a_torn_down_slot_is_refused`                          |   ✅   |                                                                                         |
-|  46 | `test_send_writes_through_to_the_wire`                              |   ✅   |                                                                                         |
-|  47 | `test_raw_send_rejects_a_null_control_block`                        |   ✅   |                                                                                         |
-|  48 | `test_sndbuf_reports_zero_without_a_control_block`                  |   ✅   |                                                                                         |
-|  49 | `test_close_frees_the_slot_before_handing_the_pcb_to_the_stack`     |   ✅   |                                                                                         |
-|  50 | `test_a_close_with_a_full_storage_sends_the_fin_later`              |   ✅   |                                                                                         |
-|  51 | `test_a_full_queue_does_not_lose_an_end`                            |   ✅   |                                                                                         |
-|  52 | `test_an_end_is_for_the_worker_of_the_connection`                   |   ✅   |                                                                                         |
-|  53 | `test_a_hang_up_ends_the_connection_one_time`                       |   ✅   |                                                                                         |
-|  54 | `test_the_fin_of_the_peer_closes_a_detached_block`                  |   ✅   |                                                                                         |
-|  55 | `test_data_on_a_detached_block_goes_to_no_entry`                    |   ✅   |                                                                                         |
-|  56 | `test_an_ended_entry_can_have_no_block`                             |   ✅   |                                                                                         |
-|  57 | `test_close_and_abort_slot_ignore_out_of_range_and_empty_slots`     |   ✅   |                                                                                         |
-|  58 | `test_abort_slot_resets_the_connection_and_frees_the_slot`          |   ✅   |                                                                                         |
-|  59 | `test_remote_address_is_reported_only_for_a_live_connection`        |   ✅   |                                                                                         |
-|  60 | `test_remote_address_rejects_a_null_output_and_a_bad_slot`          |   ✅   |                                                                                         |
-|  61 | `test_peek_reads_without_consuming`                                 |   ✅   |                                                                                         |
-|  62 | `test_read_byte_reports_an_empty_ring`                              |   ✅   |                                                                                         |
-|  63 | `test_a_multi_buffer_segment_is_reassembled_in_order`               |   ✅   |                                                                                         |
-|  64 | `test_zero_length_segment_posts_no_event`                           |   ✅   |                                                                                         |
-|  65 | `test_accepted_data_posts_its_length`                               |   ✅   |                                                                                         |
-|  66 | `test_a_refused_segment_still_wakes_the_reader`                     |   ✅   |                                                                                         |
+|  16 | `test_rfc9112_s9_6_a_refused_request_is_read_to_its_end`            |   ✅   |                                                                                         |
+|  17 | `test_rfc9112_s9_6_a_client_that_stays_open_has_a_bound`            |   ✅   |                                                                                         |
+|  18 | `test_dwell_is_not_reaped_before_its_deadline`                      |   ✅   |                                                                                         |
+|  19 | `test_begin_close_is_a_no_op_off_the_active_state`                  |   ✅   |                                                                                         |
+|  20 | `test_data_after_close_resets_the_connection`                       |   ✅   |                                                                                         |
+|  21 | `test_a_zero_length_segment_during_the_dwell_does_not_reset`        |   ✅   |                                                                                         |
+|  22 | `test_peer_fin_during_the_dwell_leaves_the_slot_closing`            |   ✅   |                                                                                         |
+|  23 | `test_remote_fin_reports_a_normal_close`                            |   ✅   |                                                                                         |
+|  24 | `test_a_connect_while_an_end_waits_takes_another_entry`             |   ✅   |                                                                                         |
+|  25 | `test_stack_error_reports_an_abort`                                 |   ✅   |                                                                                         |
+|  26 | `test_normal_close_and_abort_are_distinct_signals`                  |   ✅   |                                                                                         |
+|  27 | `test_error_callback_does_not_touch_the_freed_control_block`        |   ✅   |                                                                                         |
+|  28 | `test_error_during_the_dwell_posts_no_further_event`                |   ✅   |                                                                                         |
+|  29 | `test_callbacks_tolerate_a_null_slot_argument`                      |   ✅   |                                                                                         |
+|  30 | `test_recv_on_a_free_slot_is_refused`                               |   ✅   |                                                                                         |
+|  31 | `test_idle_timeout_aborts_the_connection_and_signals_an_error`      |   ✅   |                                                                                         |
+|  32 | `test_idle_timeout_does_not_fire_before_its_deadline`               |   ✅   |                                                                                         |
+|  33 | `test_idle_timeout_survives_the_millisecond_counter_wrap`           |   ✅   |                                                                                         |
+|  34 | `test_sweep_skips_slots_owned_by_another_worker`                    |   ✅   |                                                                                         |
+|  35 | `test_touch_active_defers_the_sweep_for_a_streaming_response`       |   ✅   |                                                                                         |
+|  36 | `test_touch_active_is_bounded_and_state_guarded`                    |   ✅   |                                                                                         |
+|  37 | `test_allocator_takes_the_lowest_free_slot`                         |   ✅   |                                                                                         |
+|  38 | `test_a_held_slot_is_not_allocatable_though_it_reads_free`          |   ✅   |                                                                                         |
+|  39 | `test_allocator_reports_exhaustion_when_every_slot_is_taken`        |   ✅   |                                                                                         |
+|  40 | `test_free_bitmap_tracks_every_state_write`                         |   ✅   |                                                                                         |
+|  41 | `test_set_state_ignores_a_slot_past_the_pool`                       |   ✅   |                                                                                         |
+|  42 | `test_active_count_counts_only_live_slots`                          |   ✅   |                                                                                         |
+|  43 | `test_active_predicate_requires_both_the_state_and_a_control_block` |   ✅   |                                                                                         |
+|  44 | `test_init_leaves_every_slot_free_and_indexed`                      |   ✅   |                                                                                         |
+|  45 | `test_init_takes_the_idle_bound_it_is_given`                        |   ✅   |                                                                                         |
+|  46 | `test_stop_resets_live_slots_and_leaves_the_pool_free`              |   ✅   |                                                                                         |
+|  47 | `test_send_on_a_torn_down_slot_is_refused`                          |   ✅   |                                                                                         |
+|  48 | `test_send_writes_through_to_the_wire`                              |   ✅   |                                                                                         |
+|  49 | `test_raw_send_rejects_a_null_control_block`                        |   ✅   |                                                                                         |
+|  50 | `test_sndbuf_reports_zero_without_a_control_block`                  |   ✅   |                                                                                         |
+|  51 | `test_close_frees_the_slot_before_handing_the_pcb_to_the_stack`     |   ✅   |                                                                                         |
+|  52 | `test_a_close_with_a_full_storage_sends_the_fin_later`              |   ✅   |                                                                                         |
+|  53 | `test_a_full_queue_does_not_lose_an_end`                            |   ✅   |                                                                                         |
+|  54 | `test_an_end_is_for_the_worker_of_the_connection`                   |   ✅   |                                                                                         |
+|  55 | `test_a_hang_up_ends_the_connection_one_time`                       |   ✅   |                                                                                         |
+|  56 | `test_the_fin_of_the_peer_closes_a_detached_block`                  |   ✅   |                                                                                         |
+|  57 | `test_data_on_a_detached_block_goes_to_no_entry`                    |   ✅   |                                                                                         |
+|  58 | `test_an_ended_entry_can_have_no_block`                             |   ✅   |                                                                                         |
+|  59 | `test_close_and_abort_slot_ignore_out_of_range_and_empty_slots`     |   ✅   |                                                                                         |
+|  60 | `test_abort_slot_resets_the_connection_and_frees_the_slot`          |   ✅   |                                                                                         |
+|  61 | `test_remote_address_is_reported_only_for_a_live_connection`        |   ✅   |                                                                                         |
+|  62 | `test_remote_address_rejects_a_null_output_and_a_bad_slot`          |   ✅   |                                                                                         |
+|  63 | `test_peek_reads_without_consuming`                                 |   ✅   |                                                                                         |
+|  64 | `test_read_byte_reports_an_empty_ring`                              |   ✅   |                                                                                         |
+|  65 | `test_a_multi_buffer_segment_is_reassembled_in_order`               |   ✅   |                                                                                         |
+|  66 | `test_zero_length_segment_posts_no_event`                           |   ✅   |                                                                                         |
+|  67 | `test_accepted_data_posts_its_length`                               |   ✅   |                                                                                         |
+|  68 | `test_a_refused_segment_still_wakes_the_reader`                     |   ✅   |                                                                                         |
 
 </details>
 
