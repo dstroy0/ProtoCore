@@ -6,6 +6,7 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update CHANGELOG.md [skip ci] ([`9499ce2`](https://github.com/dstroy0/ProtoCore/commit/9499ce24215ae6c9d25540eb2feae5c0afdab333))
 - update CHANGELOG.md [skip ci] ([`4761321`](https://github.com/dstroy0/ProtoCore/commit/4761321e44645569bde39d6c5306f44ac009af93))
 - update CHANGELOG.md [skip ci] ([`e740dd6`](https://github.com/dstroy0/ProtoCore/commit/e740dd6e19b3670ee8bde7524b8d39fd65f84b21))
 - update test report + coverage [skip ci] ([`55b3990`](https://github.com/dstroy0/ProtoCore/commit/55b3990b5c9113415fea9a852a3ce028abb62304))
@@ -74,6 +75,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- MMgr sets each key region to zero and reads each number of a frame, and no call to idemIP does it. ([`5c4d76f`](https://github.com/dstroy0/ProtoCore/commit/5c4d76fb5b3ee4537b669d9cf631df6eeccb23f5))
 - The PlatformIO build has the source of the proven arithmetic library too. ([`2064056`](https://github.com/dstroy0/ProtoCore/commit/20640564bdd7c2340a6c96c3ddd3b50b34ad5f58))
 - An image of ESP-IDF 6 has no byte of the C library or of mbedTLS, and three examples call the sine of the proven library. ([`90c0c70`](https://github.com/dstroy0/ProtoCore/commit/90c0c708e8fa72540626173f96b5260427e453e8))
 - The version stamp does not change the copyright line of a library of orior. ([`4618868`](https://github.com/dstroy0/ProtoCore/commit/4618868bd80d1ff94ecdacd15fa7da98051db5df))
@@ -250,6 +252,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`57a0472`](https://github.com/dstroy0/ProtoCore/commit/57a04727547950f0b0f15abfef40eea2f2985845))
 - update the ESP32 build footprint table [skip ci] ([`62e4bac`](https://github.com/dstroy0/ProtoCore/commit/62e4bac689f4c8a8554aa13aac2375b86281fbd2))
 - update the ESP32 build footprint table [skip ci] ([`1c20243`](https://github.com/dstroy0/ProtoCore/commit/1c20243fc1769c8dc764b01ac521e737dc4c7213))
 - update the ESP32 build footprint table [skip ci] ([`6cc3470`](https://github.com/dstroy0/ProtoCore/commit/6cc34700cd52d68d1f1e4d501e4f76f8984047d4))
