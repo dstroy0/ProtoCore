@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the provisioning form-field parser (server/core/provisioning_service):
@@ -24,6 +24,8 @@
 #include "device_bench.h"
 #include "server/core/provisioning_service/provisioning_service.h"
 
+static uint8_t prov_work[16]; // the borrow of an entry that has no state
+
 void dbench_run(void)
 {
     // Realistic first-boot credentials POST body: an SSID that needs '+'-decoding and a passphrase
@@ -40,13 +42,13 @@ void dbench_run(void)
 
         // First field, '+'-decoded value.
         DBENCH_OP("protocore_prov_form_field ssid (+)", 100000,
-                  sink += protocore_prov_form_field(body, "ssid", ssid, sizeof(ssid)));
+                  sink += Prov.form_field(prov_work, body, "ssid", ssid, sizeof(ssid)));
         // Second field, '%XX'-decoded value (the hot path through protocore_hex_val).
         DBENCH_OP("protocore_prov_form_field psk (%XX)", 100000,
-                  sink += protocore_prov_form_field(body, "psk", psk, sizeof(psk)));
+                  sink += Prov.form_field(prov_work, body, "psk", psk, sizeof(psk)));
         // Absent field: whole-body scan that never matches (worst-case lookup).
         DBENCH_OP("protocore_prov_form_field miss", 100000,
-                  sink += protocore_prov_form_field(body, "channel", ssid, sizeof(ssid)));
+                  sink += Prov.form_field(prov_work, body, "channel", ssid, sizeof(ssid)));
         (void)sink;
 
         DBENCH_DONE();

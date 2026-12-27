@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the ESP-NOW envelope codec + peer registry
@@ -66,17 +66,33 @@ void dbench_run(void)
         volatile size_t sink = 0;
         volatile embed_bool bsink = EMBED_FALSE;
 
-        DBENCH_OP("protocore_espnow_encode", 100000,
-                  sink +=
-                  protocore_espnow_encode(42, payload_small, sizeof(payload_small), frame_small, sizeof(frame_small)));
-        DBENCH_OP("protocore_espnow_decode", 100000,
-                  bsink = protocore_espnow_decode(frame_small, n_small, &g_type_out, &g_payload_out, &g_plen_out));
-        DBENCH_BULK("protocore_espnow_encode_max", 20000, PROTOCORE_ESPNOW_MAX_PAYLOAD,
-                    sink += protocore_espnow_encode(7, payload_max, sizeof(payload_max), frame_max, sizeof(frame_max)));
-        DBENCH_BULK("protocore_espnow_decode_max", 20000, PROTOCORE_ESPNOW_MAX_PAYLOAD,
-                    bsink = protocore_espnow_decode(frame_max, n_max, &g_type_out, &g_payload_out, &g_plen_out));
-        DBENCH_OP("protocore_espnow_peer_has", 100000, bsink = protocore_espnow_peer_has(mac_a));
-        DBENCH_OP("protocore_espnow_peer_add", 100000, bsink = protocore_espnow_peer_add(mac_a)); // idempotent re-add
+        EspnowV.encode_args.type = 42;
+        EspnowV.encode_args.payload = payload_small;
+        EspnowV.encode_args.len = sizeof(payload_small);
+        EspnowV.encode_args.out = frame_small;
+        EspnowV.encode_args.cap = sizeof(frame_small);
+        DBENCH_OP("Espnow.encode", 100000, (Espnow.encode(protocore_espnow_span()), sink += EspnowV.n));
+        EspnowV.decode_args.buf = frame_small;
+        EspnowV.decode_args.len = n_small;
+        EspnowV.decode_args.type = &g_type_out;
+        EspnowV.decode_args.payload = &g_payload_out;
+        EspnowV.decode_args.plen = &g_plen_out;
+        DBENCH_OP("Espnow.decode", 100000, (Espnow.decode(protocore_espnow_span()), bsink = EspnowV.ok));
+        EspnowV.encode_args.type = 7;
+        EspnowV.encode_args.payload = payload_max;
+        EspnowV.encode_args.len = sizeof(payload_max);
+        EspnowV.encode_args.out = frame_max;
+        EspnowV.encode_args.cap = sizeof(frame_max);
+        DBENCH_BULK("Espnow.encode max", 20000, PROTOCORE_ESPNOW_MAX_PAYLOAD,
+                    (Espnow.encode(protocore_espnow_span()), sink += EspnowV.n));
+        EspnowV.decode_args.buf = frame_max;
+        EspnowV.decode_args.len = n_max;
+        DBENCH_BULK("Espnow.decode max", 20000, PROTOCORE_ESPNOW_MAX_PAYLOAD,
+                    (Espnow.decode(protocore_espnow_span()), bsink = EspnowV.ok));
+        EspnowV.peer_has_args.mac = mac_a;
+        DBENCH_OP("Espnow.peer_has", 100000, (Espnow.peer_has(protocore_espnow_span()), bsink = EspnowV.ok));
+        // The peer is in the registry. Thus the add finds it.
+        DBENCH_OP("Espnow.peer_add", 100000, (Espnow.peer_add(protocore_espnow_span()), bsink = EspnowV.ok));
 
         (void)sink;
         (void)bsink;

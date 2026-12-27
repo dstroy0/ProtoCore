@@ -774,7 +774,7 @@ test/performance_benching/services/focas/main/main.c	3
 test/performance_benching/services/forward/CMakeLists.txt	1
 test/performance_benching/services/forward/main/main.c	19
 test/performance_benching/services/forwarded_trust/CMakeLists.txt	1
-test/performance_benching/services/forwarded_trust/main/main.c	9
+test/performance_benching/services/forwarded_trust/main/main.c	8
 test/performance_benching/services/ftp/CMakeLists.txt	1
 test/performance_benching/services/ftp/main/main.c	5
 test/performance_benching/services/gateway/CMakeLists.txt	1
@@ -844,7 +844,7 @@ test/performance_benching/services/lora/main/main.c	12
 test/performance_benching/services/lsv2/CMakeLists.txt	1
 test/performance_benching/services/lsv2/main/main.c	6
 test/performance_benching/services/lwm2m/CMakeLists.txt	1
-test/performance_benching/services/lwm2m/main/main.c	5
+test/performance_benching/services/lwm2m/main/main.c	3
 test/performance_benching/services/mbplus/CMakeLists.txt	1
 test/performance_benching/services/mbplus/main/main.c	4
 test/performance_benching/services/mbus/CMakeLists.txt	1

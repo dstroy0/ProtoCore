@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the flow-record export codec (services/net/flow_export):
@@ -29,50 +29,83 @@
 
 static size_t build_ipfix_message(uint8_t *buf, size_t cap)
 {
-    FlowWriter w;
-    if (!flow_ipfix_begin(&w, buf, cap, 0x11223344, 1, 0x2A))
-    {
-        return 0;
-    }
-    static const FlowField fields[] = {{8, 4}, {12, 4}}; // sourceIPv4Address, destinationIPv4Address
-    if (!flow_export_template(&w, 256, fields, 2))
-    {
-        return 0;
-    }
-    if (!flow_export_data_begin(&w, 256))
-    {
-        return 0;
-    }
+    static const FlowFieldSpecifier fields[] = {{8, 4}, {12, 4}}; // sourceIPv4Address, destinationIPv4Address
     static const uint8_t rec[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
-    if (!flow_export_data_record(&w, rec, sizeof(rec)))
+    uint8_t *const work = protocore_flow_export_span();
+    FlowExportV.out.buf = buf;
+    FlowExportV.out.cap = cap;
+    FlowExportV.message.export_time = 0x11223344;
+    FlowExportV.message.sequence_number = 1;
+    FlowExportV.message.observation_domain_id = 0x2A;
+    FlowExport.ipfix_begin(work);
+    if (!FlowExportV.ok)
     {
         return 0;
     }
-    return flow_export_finish(&w); // 44 octets
+    FlowExportV.template_id = 256;
+    FlowExportV.tmpl.fields = fields;
+    FlowExportV.tmpl.field_count = 2;
+    FlowExport.template_set(work);
+    if (!FlowExportV.ok)
+    {
+        return 0;
+    }
+    FlowExport.data_set_begin(work);
+    if (!FlowExportV.ok)
+    {
+        return 0;
+    }
+    FlowExportV.data.record = rec;
+    FlowExportV.data.len = sizeof(rec);
+    FlowExport.data_record(work);
+    if (!FlowExportV.ok)
+    {
+        return 0;
+    }
+    FlowExport.data_set_end(work);
+    FlowExport.message_finish(work);
+    return FlowExportV.n; // 44 octets
 }
 
 static size_t build_v9_message(uint8_t *buf, size_t cap)
 {
-    FlowWriter w;
-    if (!flow_v9_begin(&w, buf, cap, 1000, 0x5F000000, 7, 1))
+    static const FlowFieldSpecifier fields[] = {{1, 4}, {10, 2}}; // a record of 6 octets
+    static const uint8_t rec[] = {0x00, 0x00, 0x00, 0x64, 0x00, 0x07};
+    uint8_t *const work = protocore_flow_export_span();
+    FlowExportV.out.buf = buf;
+    FlowExportV.out.cap = cap;
+    FlowExportV.message.sys_uptime = 1000;
+    FlowExportV.message.unix_secs = 0x5F000000;
+    FlowExportV.message.sequence_number = 7;
+    FlowExportV.message.observation_domain_id = 1;
+    FlowExport.v9_begin(work);
+    if (!FlowExportV.ok)
     {
         return 0;
     }
-    static const FlowField fields[] = {{1, 4}, {10, 2}}; // a 6-octet record layout
-    if (!flow_export_template(&w, 256, fields, 2))
+    FlowExportV.template_id = 256;
+    FlowExportV.tmpl.fields = fields;
+    FlowExportV.tmpl.field_count = 2;
+    FlowExport.template_set(work);
+    if (!FlowExportV.ok)
     {
         return 0;
     }
-    if (!flow_export_data_begin(&w, 256))
+    FlowExport.data_set_begin(work);
+    if (!FlowExportV.ok)
     {
         return 0;
     }
-    static const uint8_t rec[] = {0x00, 0x00, 0x00, 0x64, 0x00, 0x07}; // 6 octets (not 4-aligned)
-    if (!flow_export_data_record(&w, rec, sizeof(rec)))
+    FlowExportV.data.record = rec;
+    FlowExportV.data.len = sizeof(rec);
+    FlowExport.data_record(work);
+    if (!FlowExportV.ok)
     {
         return 0;
     }
-    return flow_export_finish(&w); // 48 octets (incl. 2 pad octets)
+    FlowExport.data_set_end(work);
+    FlowExport.message_finish(work);
+    return FlowExportV.n; // 48 octets, with 2 octets of padding
 }
 
 void dbench_run(void)
@@ -116,10 +149,16 @@ void dbench_run(void)
     {
         DBENCH_BANNER("flow_export");
         volatile size_t sink = 0;
-        DBENCH_BULK("flow_v5_write_header", 20000, FLOW_V5_HEADER_SIZE,
-                    sink += flow_v5_write_header(hdr_buf, sizeof(hdr_buf), &h));
-        DBENCH_BULK("flow_v5_write_record", 20000, FLOW_V5_RECORD_SIZE,
-                    sink += flow_v5_write_record(rec_buf, sizeof(rec_buf), &r));
+        FlowExportV.v5.header = &h;
+        FlowExportV.v5.record = &r;
+        FlowExportV.out.buf = hdr_buf;
+        FlowExportV.out.cap = sizeof(hdr_buf);
+        DBENCH_BULK("FlowExport.v5_header", 20000, FLOW_V5_HEADER_SIZE,
+                    (FlowExport.v5_header(protocore_flow_export_span()), sink += FlowExportV.n));
+        FlowExportV.out.buf = rec_buf;
+        FlowExportV.out.cap = sizeof(rec_buf);
+        DBENCH_BULK("FlowExport.v5_record", 20000, FLOW_V5_RECORD_SIZE,
+                    (FlowExport.v5_record(protocore_flow_export_span()), sink += FlowExportV.n));
         DBENCH_OP("flow_ipfix_build_message", 20000, sink += build_ipfix_message(ipfix_buf, sizeof(ipfix_buf)));
         DBENCH_OP("flow_v9_build_message", 20000, sink += build_v9_message(v9_buf, sizeof(v9_buf)));
         (void)sink;

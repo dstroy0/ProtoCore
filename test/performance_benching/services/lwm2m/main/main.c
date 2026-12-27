@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the OMA LwM2M TLV codec (services/iot/lwm2m): the zero-heap
@@ -25,32 +25,54 @@
 // exercising every value-helper path of the writer. Returns bytes emitted (0 on overflow).
 static size_t lwm2m_encode_instance(uint8_t *buf, size_t cap)
 {
-    Lwm2mTlvWriter w;
-    pc_lwm2m_tlv_init(&w, buf, cap);
-    pc_lwm2m_tlv_write_int(&w, 0, 12345);                     // Resource /0: int (2-octet)
-    pc_lwm2m_tlv_write_string(&w, 1, "Open Mobile Alliance"); // Resource /1: UTF-8 string
-    pc_lwm2m_tlv_write_bool(&w, 2, EMBED_TRUE);               // Resource /2: bool
-    pc_lwm2m_tlv_write_float(&w, 3, 3.14159265358979);        // Resource /3: 8-octet float
-    return pc_lwm2m_tlv_finish(&w);
+    uint8_t *const work = protocore_lwm2m_tlv_span();
+    Lwm2mTlvV.sink.buf = buf;
+    Lwm2mTlvV.sink.cap = cap;
+    Lwm2mTlv.open(work);
+    Lwm2mTlvV.hdr.id_type = LWM2M_TLV_RESOURCE_WITH_VALUE;
+    Lwm2mTlvV.hdr.id = 0;
+    Lwm2mTlvV.val.integer_value = 12345;
+    Lwm2mTlv.write_integer(work);
+    Lwm2mTlvV.hdr.id = 1;
+    Lwm2mTlvV.val.string_value = "Open Mobile Alliance";
+    Lwm2mTlv.write_string(work);
+    Lwm2mTlvV.hdr.id = 2;
+    Lwm2mTlvV.val.boolean_value = EMBED_TRUE;
+    Lwm2mTlv.write_boolean(work);
+    Lwm2mTlvV.hdr.id = 3;
+    Lwm2mTlvV.val.float_value = 3.14159265358979;
+    Lwm2mTlv.write_float(work);
+    Lwm2mTlv.finish(work);
+    return Lwm2mTlvV.n;
 }
 
-// A single shortest-octet resource-integer write (init + one write_int), the hottest encode path.
+// One integer resource of 4 octets, from the open to the write.
 static embed_bool lwm2m_write_one_int(uint8_t *buf, size_t cap)
 {
-    Lwm2mTlvWriter w;
-    pc_lwm2m_tlv_init(&w, buf, cap);
-    return pc_lwm2m_tlv_write_int(&w, 3, -2000000000LL); // forces the 4-octet branch
+    uint8_t *const work = protocore_lwm2m_tlv_span();
+    Lwm2mTlvV.sink.buf = buf;
+    Lwm2mTlvV.sink.cap = cap;
+    Lwm2mTlv.open(work);
+    Lwm2mTlvV.hdr.id_type = LWM2M_TLV_RESOURCE_WITH_VALUE;
+    Lwm2mTlvV.hdr.id = 3;
+    Lwm2mTlvV.val.integer_value = -2000000000LL;
+    Lwm2mTlv.write_integer(work);
+    return Lwm2mTlvV.ok;
 }
 
-// Walk the whole payload with the cursor reader, decoding every TLV at the buffer head. Returns the
-// count decoded (used only to keep the loop from being optimized away).
+// Reads each TLV of the payload, and gives their count.
 static size_t lwm2m_decode_all(const uint8_t *buf, size_t len)
 {
-    size_t pos = 0, count = 0;
-    Lwm2mTlv tlv;
-    while (pc_lwm2m_tlv_read(buf, len, &pos, &tlv))
+    uint8_t *const work = protocore_lwm2m_tlv_span();
+    size_t count = 0;
+    Lwm2mTlvV.source.buf = buf;
+    Lwm2mTlvV.source.len = len;
+    Lwm2mTlv.parse(work);
+    Lwm2mTlv.next(work);
+    while (Lwm2mTlvV.ok)
     {
         count++;
+        Lwm2mTlv.next(work);
     }
     return count;
 }
@@ -58,10 +80,10 @@ static size_t lwm2m_decode_all(const uint8_t *buf, size_t len)
 void dbench_run(void)
 {
     static uint8_t buf[256];
-    // Pre-encode the instance once so the reader/decoder benches have a real, spec-conformant payload.
-    size_t encoded_len = lwm2m_encode_instance(buf, sizeof(buf));
+    // The read needs an instance, and this one is of the form of the standard.
+    const size_t encoded_len = lwm2m_encode_instance(buf, sizeof(buf));
 
-    // A 4-octet big-endian two's-complement integer TLV value (0x12345678) for the value-decode bench.
+    // An integer value of 4 octets: 0x12345678, big-endian.
     static const uint8_t int_val[4] = {0x12, 0x34, 0x56, 0x78};
 
     for (;;)
@@ -69,12 +91,15 @@ void dbench_run(void)
         DBENCH_BANNER("lwm2m");
         volatile size_t sink = 0;
         volatile int64_t isink = 0;
-        int64_t ival = 0;
 
-        DBENCH_OP("pc_lwm2m_encode_instance", 50000, sink += lwm2m_encode_instance(buf, sizeof(buf)));
-        DBENCH_OP("pc_lwm2m_tlv_write_int", 200000, sink += lwm2m_write_one_int(buf, sizeof(buf)));
-        DBENCH_BULK("pc_lwm2m_tlv_read (walk)", 50000, encoded_len, sink += lwm2m_decode_all(buf, encoded_len));
-        DBENCH_OP("pc_lwm2m_tlv_value_int", 200000, isink += pc_lwm2m_tlv_value_int(int_val, sizeof(int_val), &ival));
+        DBENCH_OP("Lwm2mTlv instance", 50000, sink += lwm2m_encode_instance(buf, sizeof(buf)));
+        DBENCH_BULK("Lwm2mTlv.next (each TLV)", 50000, encoded_len, sink += lwm2m_decode_all(buf, encoded_len));
+        Lwm2mTlvV.val.opaque = int_val;
+        Lwm2mTlvV.val.len = sizeof(int_val);
+        DBENCH_OP("Lwm2mTlv.value_integer", 200000,
+                  (Lwm2mTlv.value_integer(protocore_lwm2m_tlv_span()), isink += Lwm2mTlvV.val.integer_value));
+        DBENCH_OP("Lwm2mTlv.write_integer", 200000, sink += lwm2m_write_one_int(buf, sizeof(buf)));
+        lwm2m_encode_instance(buf, sizeof(buf));
 
         (void)sink;
         (void)isink;

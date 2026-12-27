@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Wi-SUN FAN codec (services/radio/wisun): the RFC 7252 CoAP
@@ -25,8 +25,8 @@ void dbench_run(void)
         static const uint8_t body[4] = {0x01, 0x02, 0x03, 0x04};
         static uint8_t out[128];
         DBENCH_OP("protocore_wisun_build_coap (CON PUT)", 200000,
-                  sink += protocore_wisun_build_coap(WISUN_COAP_CON, WISUN_COAP_PUT, 0x1234, NULL, 0, "led", body,
-                                                     sizeof(body), out, sizeof(out)));
+                  sink += Wisun.build_coap(wisun_work, WISUN_COAP_CON, WISUN_COAP_PUT, 0x1234, NULL, 0, "led", body,
+                                           sizeof(body), out, sizeof(out)));
         Wisun.init(wisun_work, &fan, &br, storage, 8);
         uint8_t na[16] = {0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2};
         DBENCH_OP("protocore_wisun_node_register", 100000, {
@@ -37,7 +37,7 @@ void dbench_run(void)
         });
         protocore_ip find = protocore_ip_from_v6_bytes(na);
         size_t idx;
-        DBENCH_OP("protocore_wisun_node_find", 200000, sink += protocore_wisun_node_find(&fan, &find, &idx));
+        DBENCH_OP("protocore_wisun_node_find", 200000, sink += Wisun.node_find(wisun_work, &fan, &find, &idx));
         (void)sink;
         DBENCH_DONE();
     }

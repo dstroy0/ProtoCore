@@ -1334,7 +1334,8 @@
       "desc": "On-device CCOUNT microbenchmark for the flow-record export codec (services/net/flow_export):\nNetFlow v5 fixed header/record builders, plus the NetFlow v9 / IPFIX template-then-data\ncursor (flow_*_begin -> flow_export_template -> flow_export_data_begin ->\nflow_export_data_record -> flow_export_finish, which patches the message length/count and,\nfor v9, pads each FlowSet to a 4-octet boundary). Worked example for performance_benching/device/<service>/:\na pure protocol codec with no hardware involved (same category as performance_benching/device/modbus) - every\ncall here exercises the real production code path against wire-byte-verified sample data\nlifted straight from test/test_flow_export/test_flow_export.cpp. Out of scope: the flow\ncache (5-tuple + counters) and the UDP send itself (protocore_udp_sendto), which are the app's\nconcern, not this codec's.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/flow_export -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/flow_export",
       "flags": [
-        "-DPROTOCORE_ENABLE_FLOW_EXPORT=1"
+        "-DPROTOCORE_ENABLE_FLOW_EXPORT=1",
+        "-DPROTOCORE_ENABLE_UDP=1"
       ],
       "src": [
         "src/mmgr/arena.c",
