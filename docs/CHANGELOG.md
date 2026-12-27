@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`63bdc88`](https://github.com/dstroy0/ProtoCore/commit/63bdc887aa66997267e11a9dce28f02be4bd2cd8))
+- update CHANGELOG.md [skip ci] ([`09cb4cc`](https://github.com/dstroy0/ProtoCore/commit/09cb4ccdd88d5ebda70a23ce7d1ffa43889e5515))
 - update CHANGELOG.md [skip ci] ([`5eaef72`](https://github.com/dstroy0/ProtoCore/commit/5eaef72c78ff19747eb8e734a4297de1fe6af39c))
 - update CHANGELOG.md [skip ci] ([`5c565b5`](https://github.com/dstroy0/ProtoCore/commit/5c565b56839eb7f216c18fc42b59014b161e443b))
 - update CHANGELOG.md [skip ci] ([`cd8577c`](https://github.com/dstroy0/ProtoCore/commit/cd8577c2c2fee67a1696e2be8b5fbfd6e8fa4e8a))
@@ -25,6 +27,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- MMgr and idemIP are current, and the resolver finds a free port in a bounded number of steps. ([`f58b971`](https://github.com/dstroy0/ProtoCore/commit/f58b97136e5a12e2825938f89a0f95a54267af7f))
 - The classes of the loops are of the files in the tree. ([`90f2714`](https://github.com/dstroy0/ProtoCore/commit/90f271455cd958496434687a189ce87a16323df2))
 - Each loop that no macro bounds has a class that says what bounds it. ([`3c999b9`](https://github.com/dstroy0/ProtoCore/commit/3c999b94a985a55059f5a441befa5de6152ab84a))
 - Each entry that a test calls has its longest measured time in the table. ([`b98519a`](https://github.com/dstroy0/ProtoCore/commit/b98519a55cd7d02c66a40c03f5bf0f13255ce6ef))
