@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -123,7 +123,7 @@ void protocore_phase_machine_kex_done(const uint8_t *work)
     phase_set(i, SSH_PHASE_NEWKEYS);
 }
 
-// sec 9: "the state of the higher-level protocols is not affected by the key exchange." The connection
+// RFC 4253 sec 9: "key exchange does not affect the protocols that lie above the SSH transport layer". The connection
 // resumes where the exchange interrupted it. For the first exchange, that is the sec 10 service
 // request. For a re-exchange, it is the phase that ran before, an RFC 4252 authentication too.
 void protocore_phase_machine_newkeys_done(const uint8_t *work)

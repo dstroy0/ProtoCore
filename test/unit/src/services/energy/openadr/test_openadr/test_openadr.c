@@ -1,11 +1,11 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the OpenADR 3.0 event / report JSON codec (services/energy/openadr/openadr.h).
 //
 // The object member names and nesting come from the module's own documented OpenADR 3.0 shape, not
 // from a standard this repo can cite verbatim. What IS standard is the serialization: RFC 8259 sec 7
-// says every string is delimited by quotation marks and that "the quotation mark, reverse solidus,
+// says every string is delimited by quotation marks and that the "quotation mark, reverse solidus,
 // and the control characters (U+0000 through U+001F)" MUST be escaped, with the two-character forms
 // for the named few and \u00XX for the rest.
 //

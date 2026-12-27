@@ -1,0 +1,50 @@
+name: Traceability
+
+# Each rule of an RFC to its code and its test, and each test to its rule. docs/TRACEABILITY.md has the rules of a link.
+# The tools are those of idemIP, and tools/ci_tooling/trace sets them for this tree.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: traceability-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    name: clauses, code and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true # include/idemIP has the tools and a part of the documents
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Test the tools
+        run: python3 tools/ci_tooling/trace/test_trace_source.py
+
+      - name: Check that each quotation has the words of its document
+        run: python3 -m tools.ci_tooling.trace.quotes
+
+      - name: Check each clause against its code and its test, and each test against its clause
+        run: python3 -m tools.ci_tooling.trace.matrix --check --csv build/matrix.csv
+
+      - name: Prove that the gate names each fault that goes into the tree
+        run: python3 -m tools.ci_tooling.trace.matrix --prove
+
+      - name: Keep the matrix
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: traceability-matrix
+          path: build/matrix.csv
+          if-no-files-found: ignore

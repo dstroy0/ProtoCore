@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the DNS resolver (network_drivers/application/dns/dns_resolver.h) over the DNS client of the stack.
@@ -292,7 +292,7 @@ void test_two_hosts_get_their_own_addresses(void)
     TEST_ASSERT_EQUAL_HEX32(IPV4(203, 0, 113, 9), ResolverV.u32);
 }
 
-// RFC 1035 sec 3.6.2: the answer for an alias has the CNAME first, and the address of the canonical name behind it.
+// RFC 1034 sec 3.6.2: the answer for an alias has the CNAME first, and the address of the canonical name behind it.
 void test_the_address_of_an_alias(void)
 {
     uint8_t p[256];

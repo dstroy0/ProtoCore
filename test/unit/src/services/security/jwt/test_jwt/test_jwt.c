@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HS256 JWT verifier (services/security/jwt/jwt.h).
@@ -231,12 +231,8 @@ void test_rfc7515_a1_claims(void)
     TEST_ASSERT_FALSE(JwtV.ok);
 }
 
-// A payload with each time claim. The check of the time needs no MAC:
-//
-// ```
-//   {"sub":"1234567890","exp":2000000000,"nbf":1000000000,"iat":1000000001,
-//    "scope":"read write admin","role":"a\"b"}
-// ```
+// A payload with each time claim. The check of the time needs no MAC. The claims are sub 1234567890, exp 2000000000,
+// nbf 1000000000, iat 1000000001, and scope with three words. The claim role has an escaped quotation mark in it.
 static const char TIMED[] = "eyJhbGciOiJIUzI1NiJ9"
                             ".eyJzdWIiOiIxMjM0NTY3ODkwIiwiZXhwIjoyMDAwMDAwMDAwLCJuYmYiOjEwMDAwMDAwMDAs"
                             "ImlhdCI6MTAwMDAwMDAwMSwic2NvcGUiOiJyZWFkIHdyaXRlIGFkbWluIiwicm9sZSI6ImFc"
@@ -253,26 +249,26 @@ static embed_bool time_valid(long now, long leeway)
     return JwtV.ok;
 }
 
-// RFC 7519 sec 4.1.4: the token MUST NOT be accepted on or after `exp`. Sec 4.1.5: nor before `nbf`.
+// RFC 7519 sec 4.1.4: no one accepts a token on or after `exp`. Sec 4.1.5: no one accepts it before `nbf`.
 // Both sections allow a small leeway for clock skew.
 void test_time_claims_window(void)
 {
-    TEST_ASSERT_TRUE(time_valid(1500000000L, 0));  // inside [nbf, exp)
-    TEST_ASSERT_TRUE(time_valid(1000000000L, 0));  // exactly nbf, which is not "before" it
-    TEST_ASSERT_FALSE(time_valid(999999999L, 0));  // one second before nbf
-    TEST_ASSERT_TRUE(time_valid(999999999L, 1));   // the same instant, one second of skew allowed
-    TEST_ASSERT_TRUE(time_valid(1999999999L, 0));  // one second before exp
-    TEST_ASSERT_FALSE(time_valid(2000000001L, 0)); // one second after exp
-    TEST_ASSERT_FALSE(time_valid(2000000000L, 0)); // exactly exp, which is not before it
-    TEST_ASSERT_TRUE(time_valid(2000000000L, 1));  // the same instant, one second of skew allowed
-    TEST_ASSERT_FALSE(time_valid(2000000001L, 1)); // the skew is over
+    TEST_ASSERT_TRUE(time_valid(1500000000L, 0));
+    TEST_ASSERT_TRUE(time_valid(1000000000L, 0));  // Exactly nbf.
+    TEST_ASSERT_FALSE(time_valid(999999999L, 0));  // One second before nbf.
+    TEST_ASSERT_TRUE(time_valid(999999999L, 1));   // The same time, and one second of skew.
+    TEST_ASSERT_TRUE(time_valid(1999999999L, 0));  // One second before exp.
+    TEST_ASSERT_FALSE(time_valid(2000000001L, 0)); // One second after exp.
+    TEST_ASSERT_FALSE(time_valid(2000000000L, 0)); // Exactly exp.
+    TEST_ASSERT_TRUE(time_valid(2000000000L, 1));
+    TEST_ASSERT_FALSE(time_valid(2000000001L, 1));
 
     // now <= 0 states there is no wall clock. The call cannot check the claims of this token. Thus it refuses it.
     TEST_ASSERT_FALSE(time_valid(0, 0));
     TEST_ASSERT_FALSE(time_valid(-1, 0));
 
-    // A payload with no time claims is unconstrained by them: RFC 7515 A.1 carries no nbf, and its
-    // exp of 1300819380 is in the past. Thus only exp can refuse it.
+    // A claim that a payload does not have sets no limit. RFC 7515 A.1 carries no nbf, and its exp of 1300819380 is in
+    // the past. Thus only exp can refuse it.
     JwtV.token.jws = RFC7515_A1;
     JwtV.token.jws_len = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RFC7515_A1), .cap = MMGR_CARCER_MAX);
     JwtV.time.now = 1300819379L;
@@ -284,7 +280,7 @@ void test_time_claims_window(void)
     TEST_ASSERT_FALSE(JwtV.ok);
 }
 
-// verify_mac_at is the MAC and then the window: a token that fails either is not accepted.
+// verify_mac_at is the MAC and then the window: a token that fails one of them gets a refusal.
 void test_verify_mac_at_needs_both(void)
 {
     JwtV.token.jws = RFC7515_A1;
@@ -349,7 +345,7 @@ void test_claim_str_escapes_and_bounds(void)
     Jwt.claim_str(jwt_work);
     TEST_ASSERT_FALSE(JwtV.ok);
 
-    // iat is read like any other integer claim (RFC 7519 sec 4.1.6).
+    // iat is an integer claim as each other one is (RFC 7519 sec 4.1.6).
     JwtV.claim.name = "iat";
     Jwt.claim_int(jwt_work);
     TEST_ASSERT_TRUE(JwtV.ok);

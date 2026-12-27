@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -1982,7 +1982,7 @@ static size_t observe_query(uint8_t *buf, uint8_t observe, const char *query, em
     return e.len;
 }
 
-// RFC 7641 sec 1.2 and sec 4.2.3: a notification is an answer to the registered GET. Thus it has the representation of
+// RFC 7641 sec 1.2 and sec 4.2: a notification is an answer to the registered GET. Thus it has the representation of
 // its query and its Accept. A second registration with the same token gives the newer ones.
 void test_rfc7641_a_notification_has_the_query_of_its_client(void)
 {

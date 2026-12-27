@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -80,7 +80,7 @@ struct HttpReq;
  * The key secret is the module's own storage, and not a member. Only @ref AuthNs::rekey writes it, and nothing outside
  * auth.c reads it. Thus a handle to it widens the surface, and gives no caller anything of use.
  */
-/** @brief RFC 7616 sec 3.2.1 / RFC 7617: one credential row, with its `realm` and its secret. */
+/** @brief RFC 7616 sec 3.3 / RFC 7617: one credential row, with its `realm` and its secret. */
 typedef struct
 {
     const char *realm; ///< the `realm` of the row

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for UTF-8 well-formedness (shared/utf8/utf8.h).
@@ -77,7 +77,7 @@ void test_surrogates_are_refused(void)
     TEST_ASSERT_TRUE(ok_of("\xEE\x80\x80", 3));  // U+E000, just above
 }
 
-// sec 3: "the maximum value is U+10FFFF". F4 90 80 80 would be U+110000.
+// RFC 3629 sec 3: "characters from the U+0000..U+10FFFF range" have an encoding. F4 90 80 80 would be U+110000.
 void test_above_max_code_point_is_refused(void)
 {
     TEST_ASSERT_FALSE(ok_of("\xF4\x90\x80\x80", 4));

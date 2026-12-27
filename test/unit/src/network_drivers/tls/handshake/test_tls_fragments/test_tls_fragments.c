@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the records that carry the TLS 1.3 handshake (RFC 8446 sec 5 and sec 5.1).
@@ -201,7 +201,7 @@ void tearDown(void)
 {
 }
 
-// Sec 5.1: "Handshake messages MAY be coalesced into a single TLSInnerPlaintext record".
+// RFC 8446 sec 5.1: "Handshake messages MAY be coalesced into a single TLSPlaintext record".
 void test_rfc8446_s5_1_a_flight_in_one_record_completes(void)
 {
     flight_open();

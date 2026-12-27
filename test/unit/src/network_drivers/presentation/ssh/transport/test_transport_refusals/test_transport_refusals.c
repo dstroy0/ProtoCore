@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The input that transport/transport.c refuses. That is a connection past the pool, a message that ends early, a bad
@@ -221,7 +221,7 @@ void test_curve25519_refuses_a_bad_public_value(void)
     TEST_ASSERT_EQUAL_INT(0, kexdh_gives(SSH_KEX_CURVE25519, base, 32u, 32u, 0u));
 }
 
-// RFC 5656 sec 4: Q_C is an uncompressed point of 65 octets on the curve. The base point of FIPS 186-4 sec D.1.2.3 is
+// RFC 5656 sec 4: Q_C is an uncompressed point of 65 octets on the curve. The base point of SEC 2 sec 2.4.2 is
 // one, and the same point with one bit changed is not.
 void test_nistp256_refuses_a_bad_public_value(void)
 {
@@ -774,7 +774,7 @@ void test_a_compressed_payload_with_no_room_is_not_sent(void)
                           ssh_pkt_send(SERVER_SLOT, payload, sizeof(payload), s_reply, &len, sizeof(s_reply), &plain));
 }
 
-// FIPS 186-4 sec B.4: a P-256 private key is in [1, n-1]. A key of zero installs no host key. The server cannot sign
+// FIPS 186-5 sec 6.4.1: a P-256 private key is in [1, n-1]. A key of zero installs no host key. The server cannot sign
 // with a key that it does not hold, thus the exchange fails. With the scalar 1, it signs.
 void test_an_ecdsa_host_key_out_of_range_is_refused(void)
 {
@@ -953,8 +953,8 @@ void test_half_of_an_rsa_key_fails_the_exchange(void)
     TEST_ASSERT_EQUAL_INT(-1, refused);
 }
 
-// A P-256 exchange needs a private key in 1 to n - 1 (FIPS 186-4 sec B.4). With zero in its place, the server refuses a
-// good public value of the client.
+// A P-256 exchange needs a private key in 1 to n - 1 (FIPS 186-5 sec 6.4.1). With zero in its place, the server
+// refuses a good public value of the client.
 void test_a_p256_exchange_with_no_private_key_fails(void)
 {
     static const uint8_t one[IDEMIP_ECDSA_P256_SECRET_LEN] = {[IDEMIP_ECDSA_P256_SECRET_LEN - 1u] = 1u};

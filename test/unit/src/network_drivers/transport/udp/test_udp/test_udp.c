@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "network_drivers/transport/udp/client/client.h"
@@ -561,9 +561,9 @@ void test_an_invalid_dad_solicitation_draws_no_advertisement(void)
                                    "a DAD solicitation to a unicast address drew an advertisement");
 }
 
-// Sec 7.1.2: "If the IP Destination Address is a multicast address the Solicited flag is zero." A node MUST silently
-// discard each other one. Thus a multicast advertisement with S set, for the tentative address of the stack, is no
-// duplicate (RFC 4862 sec 5.4.4), and the address becomes preferred.
+// RFC 4861 sec 7.1.2: "If the IP Destination Address is a multicast address the Solicited flag is zero." A node MUST
+// silently discard each other one. Thus a multicast advertisement with S set, for the tentative address of the stack,
+// is no duplicate (RFC 4862 sec 5.4.4), and the address becomes preferred.
 void test_a_multicast_solicited_advertisement_is_discarded(void)
 {
     // A fresh stack holds no address. Thus the advertisement gives a new tentative one.

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -764,7 +764,8 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
     w_u8(&w, TLS_HS_CLIENT_HELLO);
     size_t hs_len = w_mark(&w, 3);
 
-    // sec 4.1.2: legacy_version "MUST be set to 0x0303"; DTLS writes the same field as 0xFEFD (RFC 9147 §5.3).
+    // RFC 8446 sec 4.1.2: legacy_version "MUST be set to 0x0303". DTLS writes the same field as 0xFEFD
+    // (RFC 9147 sec 5.3).
     w_u16(&w, dtls ? PROTOCORE_TLS_LEGACY_VERSION_DTLS : (uint16_t)0x0303);
     w_bytes(&w, random, 32);
     w_u8(&w, session_id_len);
@@ -775,8 +776,9 @@ void protocore_tls13_msg_build_client_hello(const uint8_t *work)
     }
     w_u16(&w, 2); // cipher_suites: the one suite this hello offers
     w_u16(&w, suite);
-    w_u8(&w, 1);    // legacy_compression_methods "MUST contain exactly one byte,
-    w_u8(&w, 0x00); // set to zero" (sec 4.1.2)
+    // RFC 8446 sec 4.1.2: legacy_compression_methods "MUST contain exactly one byte, set to zero".
+    w_u8(&w, 1);
+    w_u8(&w, 0x00);
 
     size_t ext_len = w_mark(&w, 2);
     // supported_versions: the ClientHello form is a u8-length-prefixed list (sec 4.2.1).

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for QUIC frame coding (network_drivers/presentation/http/http3/quic_frame.h).
@@ -147,8 +147,8 @@ void test_rfc9000_crypto_frame(void)
     TEST_ASSERT_EQUAL_PTR(&WANT[4], f.crypto.data);
 }
 
-// sec 19.8: "The OFF bit (0x04) ... indicates that there is an Offset field present", "The LEN bit
-// (0x02) ... a Length field present. If this bit is set to 0 ... the Stream Data field extends to
+// RFC 9000 sec 19.8: "The OFF bit (0x04) in the frame type is set to indicate that there is an Offset field present",
+// "The LEN bit (0x02) ... a Length field present. If this bit is set to 0 ... the Stream Data field extends to
 // the end of the packet", "The FIN bit (0x01) indicates that the frame marks the end of the stream."
 void test_rfc9000_stream_frame_type_bits(void)
 {

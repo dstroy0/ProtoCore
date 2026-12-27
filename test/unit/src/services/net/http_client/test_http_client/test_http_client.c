@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the HTTP user agent (services/net/http_client/http_client.h).
@@ -157,7 +157,7 @@ void test_target_uri_refusals(void)
     TEST_ASSERT_FALSE(split(NULL));
 }
 
-// RFC 9112 sec 3: "method SP request-target SP HTTP-version CRLF", then the field lines, then the
+// RFC 9112 sec 3: "method SP request-target SP HTTP-version", then the field lines, then the
 // empty line that ends the field section (sec 2.1).
 void test_get_request_message(void)
 {

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SMB2 client wire codec (network_drivers/application/smb/smb2.h).
@@ -659,7 +659,7 @@ void test_key_derivation_separates_its_outputs(void)
 }
 
 // The SMB 3.0 example of Microsoft gives a session key and the keys of sec 3.1.4.2 for it. The keys are the KDF of
-// SP 800-108 sec 5.1 over the labels "SMB2AESCMAC", "SMB2AESCCM" and the contexts "SmbSign", "ServerIn ", "ServerOut".
+// SP 800-108 sec 4.1 over the labels "SMB2AESCMAC", "SMB2AESCCM" and the contexts "SmbSign", "ServerIn ", "ServerOut".
 // A computation outside this library gives the same keys.
 void test_smb30_keys_match_the_published_example(void)
 {

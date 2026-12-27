@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the Cache-Control directive builder / parser / freshness helper
@@ -161,8 +161,8 @@ void test_init_is_an_empty_directive_set(void)
     TEST_ASSERT_EQUAL_UINT(0u, HttpcacheV.n);
 }
 
-// Sec 5.2: "Cache-Control = #cache-directive". The RFC 9110 sec 5.6.1 list rule uses commas, with optional whitespace.
-// Sec 5.2.1.1 forbids the quoted form in output ("'max-age=5' not 'max-age=\"5\"'").
+// RFC 9111 sec 5.2: "Cache-Control = #cache-directive". The RFC 9110 sec 5.6.1 list rule uses commas, with optional
+// whitespace. Sec 5.2.1.1 forbids the quoted form of a number, as max-age in quotation marks, in output.
 //
 // Each expected string writes the directive names that sec 5.2.1 / 5.2.2, RFC 8246 and RFC 5861 define. They come in
 // this module's documented stable emission order. The list rule itself fixes the separator, and not the order.

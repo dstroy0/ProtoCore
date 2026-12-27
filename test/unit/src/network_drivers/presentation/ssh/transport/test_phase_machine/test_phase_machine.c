@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // The file transport/phase_machine.c: the order of the RFC 4253 messages. It is the only location that decides what a
@@ -162,8 +162,7 @@ void test_sec10_newkeys_opens_the_service_request(void)
     TEST_ASSERT_FALSE(PhaseMachineV.ok);
 }
 
-// RFC 4252: the authentication protocol "runs over the transport layer protocol", once its service
-// started.
+// RFC 4252 sec 11: the authentication protocol "runs over a secure transport layer protocol", once its service started.
 void test_rfc4252_service_opens_authentication(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
@@ -224,7 +223,8 @@ void test_sec9_an_open_connection_admits_a_re_exchange(void)
     TEST_ASSERT_TRUE(PhaseMachineV.ok);
 }
 
-// "If no key exchange is in progress": one runs from KEXINIT through NEWKEYS, and a second cannot start inside it.
+// RFC 4253 sec 9: an exchange starts "when not already doing a key exchange". One runs from KEXINIT through
+// NEWKEYS, and a second cannot start inside it.
 void test_sec9_no_second_exchange_while_one_runs(void)
 {
     PhaseMachineV.ident_done_args.i = 0;
