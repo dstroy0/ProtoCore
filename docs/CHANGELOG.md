@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`1f8d58b`](https://github.com/dstroy0/ProtoCore/commit/1f8d58ba34c949c4ca65fbcf71a238ed8cc43d7f))
+- update CHANGELOG.md [skip ci] ([`36ffdd4`](https://github.com/dstroy0/ProtoCore/commit/36ffdd49eca88768331474ee4548eb32b5838b38))
 - update test report + coverage [skip ci] ([`129a88b`](https://github.com/dstroy0/ProtoCore/commit/129a88b386cceb291a801614cd17de12a2e5932b))
 - update CHANGELOG.md [skip ci] ([`518432c`](https://github.com/dstroy0/ProtoCore/commit/518432c21058e780b132a74f78f896559f5bc408))
 - update CHANGELOG.md [skip ci] ([`8ce3a3b`](https://github.com/dstroy0/ProtoCore/commit/8ce3a3be5421f15eb093ce5d7539106a1e91a002))
@@ -33,6 +35,15 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The WCET table has a board time for 1776 entries. ([`4503b79`](https://github.com/dstroy0/ProtoCore/commit/4503b79848264bd7333ebe9fb0d20c139f3edf8c))
+- Four tests print the same text with each compiler, because each one sets a value before it reads it. ([`79634eb`](https://github.com/dstroy0/ProtoCore/commit/79634eb956cff80ea31011e117218fc56c86187a))
+- Each feature names the features that it needs, and CI checks that and each performance test of the board. ([`f4aa4bc`](https://github.com/dstroy0/ProtoCore/commit/f4aa4bc823b84ec9fae067b0fe366819aca02c51))
+- The last performance tests of the board call the entries of the library as they are, and each one names the features that it needs. ([`e3d8fc0`](https://github.com/dstroy0/ProtoCore/commit/e3d8fc01538ed269e8af68b173fd6bc918a7347b))
+- Six more performance tests of the board call the entries of the library as they are. ([`9e1aca2`](https://github.com/dstroy0/ProtoCore/commit/9e1aca275e0ad73ed650bb2f3640b59bf368c279))
+- Eight more performance tests of the board call the entries of the library as they are. ([`a95af7e`](https://github.com/dstroy0/ProtoCore/commit/a95af7e14bf9b790e1722c67a311f4c0ffe9a71f))
+- 24 performance tests of the board call the entries of the library as they are. ([`76a23a9`](https://github.com/dstroy0/ProtoCore/commit/76a23a94c0924f1cce5ecc2606ce9c45005d7008))
+- The unit tests run on an ESP32-S3 too, and the WCET table has a board time for 1715 entries. ([`3be220f`](https://github.com/dstroy0/ProtoCore/commit/3be220ff93f9b1a24ef8adf35f52297ec3053bab))
+- ESP-NOW gives an error when the Wi-Fi driver does not run. ([`0338fb3`](https://github.com/dstroy0/ProtoCore/commit/0338fb3b09140c0c046f552e6156b5381bc88bee))
 - The write-ahead log refuses a record with a wrong length on a 32-bit chip, and a job runs the tests with 32 bits. ([`5553fcb`](https://github.com/dstroy0/ProtoCore/commit/5553fcb2b1ad4d33eb44bc81d357ff40719c114d))
 - SHA and AES of an ESP chip run after a software restart, where they gave zeros for each hash. ([`6117a11`](https://github.com/dstroy0/ProtoCore/commit/6117a11555e27d66439f690a72bafb609dae615a))
 - The documentation site does not take the list of each assertion, which is too long for Doxygen. ([`bb7ff8a`](https://github.com/dstroy0/ProtoCore/commit/bb7ff8ade01c4c1346bea374ad492ad1308dc0d9))
@@ -63,6 +74,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`48c90d0`](https://github.com/dstroy0/ProtoCore/commit/48c90d09cfe138cd59f09ec48836bbd77113a52f))
 - update the ESP32 build footprint table [skip ci] ([`9670aa7`](https://github.com/dstroy0/ProtoCore/commit/9670aa7c31308509dbad4ebbcde36405efd78546))
 - update the ESP32 build footprint table [skip ci] ([`ca42bdc`](https://github.com/dstroy0/ProtoCore/commit/ca42bdc41d446c883d09c96679836fdc64a7c5e2))
 - update the ESP32 build footprint table [skip ci] ([`aa5c95f`](https://github.com/dstroy0/ProtoCore/commit/aa5c95f0a53cf5a3f7b1d376fc583b606e049473))
