@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`a73b594`](https://github.com/dstroy0/ProtoCore/commit/a73b594580d82bcb3f3e10ddc30076aecd1039a5))
+- update CHANGELOG.md [skip ci] ([`066e9a6`](https://github.com/dstroy0/ProtoCore/commit/066e9a6206a3a69873c8be5813625cbb37e395d9))
 - update test report + coverage [skip ci] ([`87c02d5`](https://github.com/dstroy0/ProtoCore/commit/87c02d5a66714f86f7bfbae5ccc5befecd294b5e))
 - update CHANGELOG.md [skip ci] ([`d94d1b7`](https://github.com/dstroy0/ProtoCore/commit/d94d1b7b946e45f2d7a9b3f8e7bab8f368012145))
 - update test report + coverage [skip ci] ([`cda5455`](https://github.com/dstroy0/ProtoCore/commit/cda54551dbf052a68492899717b03ddbaea23c99))
@@ -13,6 +15,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The check of an update image builds for Arduino, and the tools read the new type names. ([`8789402`](https://github.com/dstroy0/ProtoCore/commit/8789402a4c144d825f113ba59630f57db50e5aeb))
 - The WCET table has the formulas of the code with the new types. ([`1682bea`](https://github.com/dstroy0/ProtoCore/commit/1682bea8ce5638b21a0c1f9661da265df3fb1f29))
 - MMgr takes each length as an embed_word, and the SSH code and the ESP32 port give it that type. ([`b1b7cc8`](https://github.com/dstroy0/ProtoCore/commit/b1b7cc88c3788a68095eba5a8ce25e5c7e8615c9))
 - Each type, each limit and each null comes from embedded_types, and CI refuses a new name of the C library. ([`58cc556`](https://github.com/dstroy0/ProtoCore/commit/58cc556eca71082c60df36289d5076cfd4258892))
