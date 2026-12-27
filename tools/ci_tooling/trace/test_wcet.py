@@ -262,7 +262,19 @@ class Board(Tree):
 
 
 class Register(unittest.TestCase):
-    TEXT = "# head\n\n[loop]\na.c:f:1 (n + 1) the reason\n\n[wait]\na.c:f:2 LIMIT_MS a limit\n\n[open]\na.c:g\n"
+    TEXT = (
+        "# head\n\n[loop]\na.c:f:1 (n + 1) the reason\n\n[wait]\na.c:f:2 LIMIT_MS a limit\n\n[class]\na.c:f caller\n"
+        "\n[open]\na.c:g\n"
+    )
+
+    def test_what_bounds_a_loop(self):
+        values, _, _ = wcet.read_register(self.TEXT)
+        for name, ceiling, kind in (
+            ("a.c:f:2", "LIMIT_MS", "clock"), ("a.c:f:1", "(n + 1)", "caller"), ("a.c:g:1", "MAX_CONNS", "define"),
+            ("a.c:g:1", "size=(2u*param->n+LEN2)", "define"), ("a.c:g:1", "(10 + 4u)", "constant"),
+            ("a.c:g:1", "sizeof(size_t)", "constant"), ("a.c:g:1", "n", None),
+        ):  # fmt: skip
+            self.assertEqual(kind, wcet.class_of(values, name, ceiling), ceiling)
 
     def test_it_goes_there_and_back(self):
         values, reasons, head = wcet.read_register(self.TEXT)
@@ -271,7 +283,8 @@ class Register(unittest.TestCase):
         self.assertEqual(self.TEXT, wcet.register_text(values, reasons, head))
 
     def test_a_line_with_no_reason_and_a_part_with_no_rule(self):
-        for text in ("[loop]\na.c:f:1 4\n", "[other]\n", "[loop]\na.c:f:1 4 one\n[wait]\na.c:f:1 5 two\n"):
+        for text in ("[loop]\na.c:f:1 4\n", "[other]\n", "[loop]\na.c:f:1 4 one\n[wait]\na.c:f:1 5 two\n", "[class]\na.c:f other\n",
+                     "[class]\na.c:f caller\na.c:f packet\n"):  # fmt: skip
             with self.assertRaises(SystemExit):
                 wcet.read_register(text)
 
@@ -282,7 +295,7 @@ class Program(Tree):
     def setUp(self):
         super().setUp()
         self.put("docs/wcet.md", self.PAGE)
-        self.put("ceilings.txt", "# head\n\n[loop]\nsrc/a.c:run:2 sum the reason\n")
+        self.put("ceilings.txt", "# head\n\n[loop]\nsrc/a.c:run:2 sum the reason\n\n[class]\nsrc/a.c:run rows\n")
         stack = contextlib.ExitStack()
         self.addCleanup(stack.close)
         for owner, name, value in (
@@ -303,16 +316,19 @@ class Program(Tree):
         self.assertEqual(0, self.run_it("--write")[0])
         code, text = self.run_it("--check")
         self.assertEqual((0, True), (code, "0 differences" in text), text)
-        self.assertIn("src/a.c:run\t1: ROWS; 2: sum\t", matrix.rfc.read(wcet.TABLE))
+        self.assertIn("src/a.c:run\t1: ROWS (define); 2: sum (rows)\t", matrix.rfc.read(wcet.TABLE))
         self.assertIn("No function calls itself.", matrix.rfc.read(wcet.PAGE))
 
     def test_each_difference_has_its_name(self):
         self.run_it("--write")
-        kept = "# head\n\n[loop]\nsrc/a.c:run:1 4 stated\nsrc/a.c:run:7 4 gone\n\n[open]\nsrc/a.c:gone\n"
+        kept = (
+            "# head\n\n[loop]\nsrc/a.c:run:1 4 stated\nsrc/a.c:run:2 sum x\nsrc/a.c:run:7 4 gone\n\n"
+            "[class]\nsrc/a.c:helper rows\n\n[open]\nsrc/a.c:gone\n"
+        )
         self.put("ceilings.txt", kept)
         code, text = self.run_it("--check")
         self.assertEqual(1, code)
-        for part in ("src/a.c:run has no formula", "src/a.c:gone has a formula or is not there", "states its ceiling ROWS",
+        for part in ("[class] src/a.c:run:2 has no class", "[class] src/a.c:helper has no loop", "src/a.c:gone has a formula or is not there", "states its ceiling ROWS",
                      "src/a.c:run:7 is not in the source", "docs/wcet.tsv is not the table", "docs/wcet.md does not have"):  # fmt: skip
             self.assertIn(part, text)
 

@@ -47,6 +47,19 @@ The tool reads the ceiling from the loop, as in `for (i = 0; i < MAX_CONNS; i++)
 line in `tools/ci_tooling/trace/ceilings.txt`, with its ceiling and the reason. A loop with neither puts its entry on the
 list `[open]`. That list gets longer only with a change of the file, which a reader of the commit sees.
 
+Each ceiling has a class, which says what bounds it:
+
+| Class      | What the ceiling is                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `define`   | A macro, which a build can set or read                                                        |
+| `constant` | A number that the algorithm has, such as the digits of a 32-bit number                        |
+| `clock`    | A limit in milliseconds of the one monotonic clock                                            |
+| `table`    | A value of a constant table of the library, such as the length of a cipher list               |
+| `packet`   | The octets of an input that the function reads: a message, a text or a file, or a count in it |
+| `config`   | A count that the application gives at its start, such as its routes                           |
+| `caller`   | The octets or the items that the caller gives to a function that writes or computes           |
+| `rows`     | The rows in use of a table whose size is a macro                                              |
+
 A ceiling that a person wrote is a claim. `tools/ci_tooling/trace/turns.py` checks each claim. It writes a counter into
 each loop, and the tests of the library then run with it. A turn past the ceiling ends the test with the name of the loop.
 CI does that each night. A loop that no test enters has no check.
@@ -59,6 +72,17 @@ CI does that each night. A loop that no test enters has no check.
 | With a formula               | 2775  |
 | Open                         | 26    |
 | Ceilings that a person wrote | 423   |
+
+| Class of a loop | Loops of `src/` |
+| --------------- | --------------- |
+| `define`        | 398             |
+| `constant`      | 232             |
+| `clock`         | 7               |
+| `table`         | 23              |
+| `packet`        | 321             |
+| `config`        | 30              |
+| `caller`        | 195             |
+| `rows`          | 45              |
 
 | Wait                                                               | Limit in milliseconds       | Reason                                                               |
 | ------------------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------- |

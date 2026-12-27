@@ -17,6 +17,7 @@ needs a line in tools/ci_tooling/trace/ceilings.txt:
                                            ceiling NAME=EXPRESSION has the name in a formula, and turns.py
                                            computes the expression in front of the loop
 [wait]   PATH:FUNCTION:N LIMIT REASON      a loop that ends at a limit of the one monotonic clock, in milliseconds
+[class]  PATH:FUNCTION CLASS               what bounds the loops of a function whose ceiling is a length by name
 [open]   PATH:FUNCTION                     an entry with no formula yet. --write writes this list
 ```
 
@@ -48,7 +49,9 @@ REGISTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ceilings.tx
 TABLE = os.path.join(matrix.ROOT, "docs", "wcet.tsv")
 PAGE = os.path.join(matrix.ROOT, "docs", "wcet.md")
 REGION = re.compile(r"(<!-- BEGIN GENERATED WCET -->\n).*?(<!-- END GENERATED WCET -->)", re.S)
-PARTS = ("loop", "wait", "open")
+PARTS = ("loop", "wait", "class", "open")
+# What bounds a loop. A tool sees a macro, a number and a clock in the ceiling, and [class] has the others.
+CLASSES = ("define", "constant", "clock", "table", "packet", "config", "caller", "rows")
 # The table has the counts of one compiler. Another version gives other counts.
 COMPILER = "gcc-13"
 # The code that gets a formula. MMgr and idemIP stand in a formula by the name of the function.
@@ -835,6 +838,11 @@ def read_register(text):
                 head.append(line)
         elif part == "open":
             values[part][line] = ""
+        elif part == "class":
+            name, _, kind = line.partition(" ")
+            if kind not in CLASSES or kind in ("define", "clock") or name in values[part]:
+                raise SystemExit("ceilings.txt: [class] %s has no class, or it has two" % line)
+            values[part][name] = kind
         else:
             words = re.match(r"(\S+) ((?:\w+=)?\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\S+) (\S.*)$", line)
             if not words:
@@ -853,7 +861,8 @@ def register_text(values, reasons, head):
     for part in PARTS:
         lines += ["", "[%s]" % part]
         for name, ceiling in sorted(values[part].items()):
-            lines.append(name if part == "open" else "%s %s %s" % (name, ceiling, reasons[(part, name)]))
+            words = {"open": (name,), "class": (name, ceiling)}.get(part) or (name, ceiling, reasons[(part, name)])
+            lines.append(" ".join(words))
     return "\n".join(lines).lstrip("\n") + "\n"
 
 
@@ -985,6 +994,35 @@ def entries_of(sources):
     return out
 
 
+def class_of(register, name, ceiling):
+    """What bounds the loop @p name, or None where [class] must say it."""
+    if name in register["wait"]:
+        return "clock"
+    said = re.sub(r"^\w+=(?!=)", "", ceiling)
+    if re.search(r"(?<![\w.>])[A-Z][A-Z0-9_]+\b", said):
+        return "define"
+    if re.fullmatch(r"[\s()\d*/+xXuUlL-]+|sizeof\(size_t\)", said):
+        return "constant"
+    return register["class"].get(name.rpartition(":")[0])
+
+
+def all_loops(sources, register):
+    """[(PATH:FUNCTION:N, ceiling)] of each loop of src/ that has a ceiling."""
+    out = []
+    for base, below, names in os.walk(os.path.join(sources.root, "src")):
+        below.sort()
+        for file in sorted(names):
+            path = matrix.slashed(os.path.join(base, file), sources.root)
+            if not file.endswith((".c", ".h")) or path.startswith(matrix.FORWARDS + "/"):
+                continue
+            for function in dict.fromkeys(item.name for item in sources.of(path)[0] if item.kind == "function"):
+                for name, stated in sources.names(path, function):
+                    ceiling = register["wait"].get(name) or register["loop"].get(name, stated)
+                    if ceiling and ceiling != "0":
+                        out.append((name, ceiling))
+    return out
+
+
 Row = collections.namedtuple("Row", "entry loops formula sized why")
 
 
@@ -1015,7 +1053,9 @@ def rows_of(costs, sources, entries, sizes):
         for loop, stated in sources.names(path, name):
             part = next((one for one in ("wait", "loop") if loop in costs.register[one]), None)
             ceiling = costs.register[part][loop].partition("=")[0] if part else stated or "?"
+            kind = class_of(costs.register, loop, costs.register[part][loop] if part else ceiling)
             ceiling += " ms" if part == "wait" else ""
+            ceiling += " (%s)" % kind if kind and ceiling != "0" else ""
             loops.append("%s: %s" % (loop.rpartition(":")[2], ceiling))
         try:
             formula, why = costs.of(name, path).shown(), circles.get(name, "")
@@ -1057,8 +1097,8 @@ def with_times(table, times):
     return "\n".join(out) + "\n"
 
 
-def region_text(rows, values, reasons):
-    """The tables of docs/wcet.md: the counts, each wait, and each entry that calls itself."""
+def region_text(rows, values, reasons, loops):
+    """The tables of docs/wcet.md: the counts, the classes, each wait, and each entry that calls itself."""
     held = [row for row in rows if row.why]
     selves = sorted({part.split(" ")[0] for row in held for part in row.why.split("; ") if " calls itself" in part})
     lines = ["", "| What | Count |", "| --- | --- |"]
@@ -1068,6 +1108,9 @@ def region_text(rows, values, reasons):
         "| Ceilings that a person wrote | %d |" % (len(values["loop"]) + len(values["wait"])),
         "",
     ]
+    count = collections.Counter(class_of(values, name, ceiling) for name, ceiling in loops)
+    lines += ["| Class of a loop | Loops of `src/` |", "| --- | --- |"]
+    lines += ["| `%s` | %d |" % (kind, count[kind]) for kind in CLASSES] + [""]
     lines += ["| Wait | Limit in milliseconds | Reason |", "| --- | --- | --- |"]
     for name, limit in sorted(values["wait"].items()):
         lines.append("| `%s` | `%s` | %s |" % (name.partition("/")[2], limit, reasons[("wait", name)]))
@@ -1095,12 +1138,18 @@ def plain(page):
     return re.sub(r" *\| *", "|", re.sub(r"-{3,}", "---", page))
 
 
-def problems_of(rows, values, sources, table):
+def problems_of(rows, values, sources, table, loops):
     """What the register, the table and the program do not agree on."""
     listed, now = set(values["open"]), {row.entry: row.why for row in rows if row.why}
     out = ["%s has no formula: %s" % (entry, now[entry]) for entry in sorted(set(now) - listed)]
     out += [
         "%s has a formula or is not there, and its [open] entry must go" % entry for entry in sorted(listed - set(now))
+    ]
+    out += ["[class] %s has no class" % name for name, ceiling in loops if not class_of(values, name, ceiling)]
+    bare = {part: values[part] if part != "class" else {} for part in PARTS}
+    needed = {name.rpartition(":")[0] for name, ceiling in loops if not class_of(bare, name, ceiling)}
+    out += [
+        "[class] %s has no loop that needs it, and its line must go" % name for name in set(values["class"]) - needed
     ]
     for part in ("loop", "wait"):
         for name in values[part]:
@@ -1146,6 +1195,7 @@ def main(argv):
     costs = Costs(bodies, sources, values, entries)
     sizes = all_sizes(costs, sources, entries, compiles, os.path.abspath(args.out))
     rows = rows_of(costs, sources, entries, sizes)
+    loops = all_loops(sources, values)
     open_rows = [row for row in rows if row.why]
     print("wcet      %d entries, %d with a formula, %d open" % (len(rows), len(rows) - len(open_rows), len(open_rows)))
     if args.missing:
@@ -1154,16 +1204,16 @@ def main(argv):
                 print(row.entry + "\n    " + row.why.replace("; ", "\n    "))
     if args.write:
         values["open"] = {row.entry: "" for row in open_rows}
-        page = with_region(matrix.rfc.read(PAGE), region_text(rows, values, reasons))
+        page = with_region(matrix.rfc.read(PAGE), region_text(rows, values, reasons, loops))
         table = with_times(table_text(rows), times_of(matrix.rfc.read(TABLE) if os.path.isfile(TABLE) else ""))
         for path, text in ((REGISTER, register_text(values, reasons, head)), (TABLE, table), (PAGE, page)):
             with open(path, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)
     if args.check:
         table = matrix.rfc.read(TABLE) if os.path.isfile(TABLE) else ""
-        problems = problems_of(rows, values, sources, table)
+        problems = problems_of(rows, values, sources, table, loops)
         page = matrix.rfc.read(PAGE)
-        if plain(with_region(page, region_text(rows, values, reasons))) != plain(page):
+        if plain(with_region(page, region_text(rows, values, reasons, loops))) != plain(page):
             problems.append("docs/wcet.md does not have the tables of this program: run --write")
         for line in problems[:60]:
             print(line)
