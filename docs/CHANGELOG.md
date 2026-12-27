@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`d979d43`](https://github.com/dstroy0/ProtoCore/commit/d979d43a207dd2f0c84b807945eb7a6c4c833e11))
+- update CHANGELOG.md [skip ci] ([`fbf105e`](https://github.com/dstroy0/ProtoCore/commit/fbf105e69d66393adc617217ead8d3777b48314c))
 - update test report + coverage [skip ci] ([`9f85d3f`](https://github.com/dstroy0/ProtoCore/commit/9f85d3f251932d06bf661fb8fb21ae7a896bafb4))
 - update CHANGELOG.md [skip ci] ([`b353b09`](https://github.com/dstroy0/ProtoCore/commit/b353b09ffee04212c64bef3c6dd004cc80bf6bed))
 - update test report + coverage [skip ci] ([`363c788`](https://github.com/dstroy0/ProtoCore/commit/363c788f296b3b0b4fea8b0b9c0da6a51dd5f875))
@@ -16,6 +18,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The receive ring of the stack has two free places, and MMgr gives the size of a ring. ([`5a12b19`](https://github.com/dstroy0/ProtoCore/commit/5a12b19c494268fcc7f2a731799c319620cde0be))
 - The register has a reason for RFC 2616, which a quotation names. ([`b2b6944`](https://github.com/dstroy0/ProtoCore/commit/b2b6944d92e55a0f3b4f1327f7eba06e9d72d19e))
 - A Close frame with a bad body gets its error code, and the WebSocket client checks each part of its request. ([`ef734c7`](https://github.com/dstroy0/ProtoCore/commit/ef734c759b96d6d3e48587686dc6a637d4ae2ac0))
 - The tree has the text of eleven more RFCs that the code names. ([`7fe5fc8`](https://github.com/dstroy0/ProtoCore/commit/7fe5fc874b69c5890e00a170f95ef03a3bf72839))
@@ -28,6 +31,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`4539e29`](https://github.com/dstroy0/ProtoCore/commit/4539e298a999df00f884ff28da38e0c771306e32))
 - update the ESP32 build footprint table [skip ci] ([`146ab23`](https://github.com/dstroy0/ProtoCore/commit/146ab23a6dcb0381a89b9025e12938128cef0f9e))
 - update the ESP32 build footprint table [skip ci] ([`9abb436`](https://github.com/dstroy0/ProtoCore/commit/9abb436ac1a7da070192e4fd1f8f11646f6f77dd))
 - update the ESP32 build footprint table [skip ci] ([`958b3d4`](https://github.com/dstroy0/ProtoCore/commit/958b3d45f001b57c996f92ff15e5f4ec64b87b86))
