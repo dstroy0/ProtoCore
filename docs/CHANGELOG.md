@@ -6,6 +6,8 @@ This file records each important change to ProtoCore.
 
 ### CI / Build
 
+- update test report + coverage [skip ci] ([`129a88b`](https://github.com/dstroy0/ProtoCore/commit/129a88b386cceb291a801614cd17de12a2e5932b))
+- update CHANGELOG.md [skip ci] ([`518432c`](https://github.com/dstroy0/ProtoCore/commit/518432c21058e780b132a74f78f896559f5bc408))
 - update CHANGELOG.md [skip ci] ([`8ce3a3b`](https://github.com/dstroy0/ProtoCore/commit/8ce3a3be5421f15eb093ce5d7539106a1e91a002))
 - update CHANGELOG.md [skip ci] ([`5f9e92c`](https://github.com/dstroy0/ProtoCore/commit/5f9e92c6a94df6e24f1a6ac70fb3f71653105762))
 - update CHANGELOG.md [skip ci] ([`8b3c632`](https://github.com/dstroy0/ProtoCore/commit/8b3c6323f7abfaa30f1287b036581c0e0b92c6b0))
@@ -31,6 +33,7 @@ This file records each important change to ProtoCore.
 
 ### Changes
 
+- The write-ahead log refuses a record with a wrong length on a 32-bit chip, and a job runs the tests with 32 bits. ([`5553fcb`](https://github.com/dstroy0/ProtoCore/commit/5553fcb2b1ad4d33eb44bc81d357ff40719c114d))
 - SHA and AES of an ESP chip run after a software restart, where they gave zeros for each hash. ([`6117a11`](https://github.com/dstroy0/ProtoCore/commit/6117a11555e27d66439f690a72bafb609dae615a))
 - The documentation site does not take the list of each assertion, which is too long for Doxygen. ([`bb7ff8a`](https://github.com/dstroy0/ProtoCore/commit/bb7ff8ade01c4c1346bea374ad492ad1308dc0d9))
 - HTTP/3 builds with the post-quantum key exchange, and the document store says which features it needs. ([`a1ddb57`](https://github.com/dstroy0/ProtoCore/commit/a1ddb57d221e0afe40aecc65959cdf85ad2aa60f))
@@ -60,6 +63,7 @@ This file records each important change to ProtoCore.
 
 ### Documentation
 
+- update the ESP32 build footprint table [skip ci] ([`9670aa7`](https://github.com/dstroy0/ProtoCore/commit/9670aa7c31308509dbad4ebbcde36405efd78546))
 - update the ESP32 build footprint table [skip ci] ([`ca42bdc`](https://github.com/dstroy0/ProtoCore/commit/ca42bdc41d446c883d09c96679836fdc64a7c5e2))
 - update the ESP32 build footprint table [skip ci] ([`aa5c95f`](https://github.com/dstroy0/ProtoCore/commit/aa5c95f0a53cf5a3f7b1d376fc583b606e049473))
 - update the ESP32 build footprint table [skip ci] ([`93e65b0`](https://github.com/dstroy0/ProtoCore/commit/93e65b0cb8031aa9ec9cf4b7d10c8778f0d01bd2))
