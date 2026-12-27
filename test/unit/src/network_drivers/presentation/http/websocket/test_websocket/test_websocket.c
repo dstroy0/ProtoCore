@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -531,6 +531,7 @@ void test_ws_alloc_after_free_succeeds()
     TEST_ASSERT_EQUAL(0, (int)ws->slot_id);
 }
 
+// RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
 void test_ws_parse_text_frame_sets_ready()
 {
     WsV.slot = 0;
@@ -640,6 +641,8 @@ void test_ws_reject_reserved_opcode()
 }
 
 // RFC 6455 sec 5.5: "All control frames MUST have a payload length of 125 bytes or less and MUST NOT be fragmented."
+//
+// RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
 void test_ws_reject_fragmented_control_frame()
 {
     WsV.slot = 0;
@@ -708,6 +711,8 @@ void test_ws_parse_rsv1_set_closes_protocol()
 
 // RFC 6455 sec 5.2: "If a nonzero value is received and none of the negotiated extensions defines the meaning of such a
 // nonzero value, the receiving endpoint MUST _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 5.2: "MUST be 0 unless an extension is negotiated that defines meanings for non-zero values."
 void test_ws_parse_rsv2_set_closes_protocol()
 {
     WsV.slot = 0;
@@ -1654,6 +1659,12 @@ void test_ws_pmd_continuation_with_rsv1_rejected()
 
 // RFC 6455 sec 6.1: "The FIN bit (frame-fin) of the last frame containing the data MUST be set to 1 as defined in
 // Section 5.2."
+//
+// RFC 6455 sec 6.1: "The opcode (frame-opcode) of the first frame containing the data MUST be set to the appropriate
+// value from Section 5.2 for data that is to be interpreted by the recipient as text or binary data."
+//
+// RFC 6455 sec 5.4: "the type for all fragments in a message MUST be either text, binary, or one of the reserved
+// opcodes."
 void test_ws_outbound_fragmentation()
 {
     WsV.slot = 0;
@@ -1835,6 +1846,8 @@ void test_ws_send_frame_null_payload_with_nonzero_length()
 }
 
 // RFC 6455 sec 5.1: "A server MUST NOT mask any frames that it sends to the client."
+//
+// RFC 6455 sec 6.1: "An endpoint MUST encapsulate the /data/ in a WebSocket frame as defined in Section 5.2."
 void test_ws_send_frame_fits_within_frag_size_single_frame()
 {
     WsV.slot = 0;

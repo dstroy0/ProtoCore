@@ -96,6 +96,27 @@ SP800-56A the tree has no text of it, so no clause of it can be read
 SP800-90A idemIP obeys it for this library, and the matrix of idemIP has its clauses
 SP800-90B idemIP obeys it for this library, and the matrix of idemIP has its clauses
 
+[caller]
+RFC6455-7.1.7-SHOULD-3 b6ad05f9 the application closes the connection with WsClient.close
+RFC6455-7.2.1-SHOULD-1 b6ad05f9 the application closes the connection with WsClient.close
+RFC6455-7.3-SHOULD-1 215ef926 the application closes the connection with WsClient.close
+RFC6455-7.2.3-SHOULD-1 4c689bc1 the client opens no connection by itself, and the application selects the time of each WsClient.connect
+RFC6455-7.2.3-SHOULD-2 130a3443 the client opens no connection by itself, and the application selects the time of each WsClient.connect
+RFC6455-7.2.3-SHOULD-3 8ff52c61 the client opens no connection by itself, and the application selects the time of each WsClient.connect
+
+[not-applicable]
+RFC6455-4.1-SHOULD-2 4e14c2ee the client opens each connection to the server itself and has no proxy setting
+RFC6455-4.1-SHOULD-3 bb0470c7 the client opens each connection to the server itself and has no proxy setting
+RFC6455-4.1-MUST-8 09e303b0 the client opens each connection to the server itself and has no proxy setting
+RFC6455-4.1-MUST-27 5cb6a947 the client is not a browser
+RFC6455-5.2-MUST-6 a7740edf.1 a rule for the author of an extension, and the library defines no extension
+RFC6455-5.2-MUST-7 a7740edf.2 a rule for the author of an extension, and the library defines no extension
+RFC6455-5.4-MUST-6 cfc0830e the library is an endpoint of a WebSocket connection, and it passes no frame from one connection to another
+RFC6455-5.4-MUST-7 0cc87a2b the library is an endpoint of a WebSocket connection, and it passes no frame from one connection to another
+RFC6455-5.4-MUST-8 e8e5c9f8 the library is an endpoint of a WebSocket connection, and it passes no frame from one connection to another
+RFC6455-5.4-MUST-9 6bb65cf6 the library is an endpoint of a WebSocket connection, and it passes no frame from one connection to another
+RFC6455-9.1-MUST-5 7037c08e the client offers no extension
+
 [review]
 src/crypto/pqc/hbs_hash/hbs_hash.h:hbs_hash_begin 1cb0a399185a -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_double 498199895842 -
@@ -106,14 +127,14 @@ src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_product 85576c32885e
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_substitute_back cf6680c98769 -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_turn 54355651014d -
 src/network_drivers/presentation/http/http.c:handle_ws_route 25154e49bce8 1749f696204c
-src/network_drivers/presentation/http/websocket/websocket.c:close_answer d4b4e9a7c486 f6880449be22
+src/network_drivers/presentation/http/websocket/websocket.c:close_answer d4b4e9a7c486 984b8883c26f
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_channel_close eba5501d80cd 178b29eba065
-src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_feed_byte ecd6d1a3f9f1 7a2d7470c38b
-src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame 7ec2c680c2b3 33a50c98f5bb
-src/network_drivers/presentation/http/websocket/websocket.c:ws_emit_one ddfe90db4647 51376f66c66c
-src/network_drivers/presentation/http/websocket/websocket.c:ws_finish_frame e9715259b85e aaf674aa3b1f
-src/network_drivers/presentation/http/websocket/websocket.c:ws_is_control 72c1375b01b5 aaf674aa3b1f
-src/network_drivers/presentation/http/websocket/websocket.c:ws_reset_perframe a22b91fec575 aaf674aa3b1f
+src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_feed_byte ecd6d1a3f9f1 bcc84b1507c8
+src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_send_frame 7ec2c680c2b3 205390516a3e
+src/network_drivers/presentation/http/websocket/websocket.c:ws_emit_one ddfe90db4647 d9697d1e8f09
+src/network_drivers/presentation/http/websocket/websocket.c:ws_finish_frame e9715259b85e 03c3a8411ff8
+src/network_drivers/presentation/http/websocket/websocket.c:ws_is_control 72c1375b01b5 03c3a8411ff8
+src/network_drivers/presentation/http/websocket/websocket.c:ws_reset_perframe a22b91fec575 03c3a8411ff8
 src/network_drivers/presentation/http/websocket/websocket.c:ws_takes_octets b9e2194cd594 684190b4ee32
 src/network_drivers/presentation/presentation.c:http_release_upgrade_bindings b5a4010212d7 178b29eba065
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_reasm_add 9d8c42aee6b1 -
@@ -280,30 +301,41 @@ src/services/iot/coap/coap/coap.c:transfer_own 99571ead51a9 -
 src/services/net/flow_export/flow_export.c:patch_u16 5bcbf2a4e714 -
 src/services/net/flow_export/flow_export.c:protocore_flow_export_data_set_end d55aa8ef0d81 -
 src/services/net/flow_export/flow_export.c:put_zero 0378e0288185 -
-src/services/net/ws_client/ws_client.c:field_value c84dadc3ca79 b61c3373e41c
-src/services/net/ws_client/ws_client.c:has_only f775dd8d0c1d 3f65aa086a44
-src/services/net/ws_client/ws_client.c:is_close_code 7e374fc79189 f815eaaa12fd
-src/services/net/ws_client/ws_client.c:is_control 2b4532d4a70e 585081fc2909
-src/services/net/ws_client/ws_client.c:is_utf8 8019e7df0aa8 775527273b31
-src/services/net/ws_client/ws_client.c:list_has 849ee083f1d4 e38a6124f67a
-src/services/net/ws_client/ws_client.c:offer_is_good 0504512049cc 3f65aa086a44
-src/services/net/ws_client/ws_client.c:one_field 83de960e588a b61c3373e41c
+src/services/net/ws_client/ws_client.c:field_value c84dadc3ca79 79269387c911
+src/services/net/ws_client/ws_client.c:has_only f775dd8d0c1d e3e98c415fb3
+src/services/net/ws_client/ws_client.c:is_close_code 7e374fc79189 dfad583390a4
+src/services/net/ws_client/ws_client.c:is_control 2b4532d4a70e 40f01bec7d8c
+src/services/net/ws_client/ws_client.c:is_utf8 8019e7df0aa8 07b048426e87
+src/services/net/ws_client/ws_client.c:list_has 849ee083f1d4 61d5f989e32d
+src/services/net/ws_client/ws_client.c:now_ms 58b7132be96e 4668504c42cb
+src/services/net/ws_client/ws_client.c:offer_is_good 0504512049cc e3e98c415fb3
+src/services/net/ws_client/ws_client.c:one_field 83de960e588a 79269387c911
 src/services/net/ws_client/ws_client.c:protocore_ws_client_accept_for_key e5ede895cfab d10de2b842de
-src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame afe75374aca3 bcacdde48874
+src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame afe75374aca3 12e2799a2136
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_opening_handshake cf2f0bca5fc3 f3c660131701
-src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake 491775a86065 b61c3373e41c
-src/services/net/ws_client/ws_client.c:request_is_good 41f772ed40d5 f5109e430d8b
-src/services/net/ws_client/ws_client.c:same_text a554ca07476b e38a6124f67a
-src/services/net/ws_client/ws_client.c:server_took_the_offer acf2b0c228b2 b61c3373e41c
-src/services/net/ws_client/ws_client.c:ws_deliver a2a2e2aa63cc 14de42969999
-src/services/net/ws_client/ws_client.c:ws_emit_frame 9210226131ba 809cb86ebc2a
-src/services/net/ws_client/ws_client.c:ws_end 855b130fd57d 07d3da4e6db6
-src/services/net/ws_client/ws_client.c:ws_fail 28dfeb5289b1 07d3da4e6db6
-src/services/net/ws_client/ws_client.c:ws_handle_frame 0e08fc53e8ed 0b90ffbe182c
-src/services/net/ws_client/ws_client.c:ws_header_error 409fec6a4203 10a48102c1f9
-src/services/net/ws_client/ws_client.c:ws_take_close 90e10f16ca1a f815eaaa12fd
-src/services/net/ws_client/ws_client.c:ws_tx 3b9f8bb7e5b5 809cb86ebc2a
-src/services/net/ws_client/ws_client.c:ws_tx_plain 3d700e6d1088 809cb86ebc2a
+src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake 491775a86065 79269387c911
+src/services/net/ws_client/ws_client.c:protocore_ws_client_connect d29d9d7a5875 4668504c42cb
+src/services/net/ws_client/ws_client.c:request_is_good 41f772ed40d5 e40fc6b7f2a7
+src/services/net/ws_client/ws_client.c:ring_advance 4ca43417bb96 3af2074b4c32
+src/services/net/ws_client/ws_client.c:ring_avail 72403a93e06d 3af2074b4c32
+src/services/net/ws_client/ws_client.c:ring_copy ab7c1cf7cd56 4edefb314969
+src/services/net/ws_client/ws_client.c:ring_peek b071d1783857 3af2074b4c32
+src/services/net/ws_client/ws_client.c:ring_write ec2468d779f2 3af2074b4c32
+src/services/net/ws_client/ws_client.c:same_text a554ca07476b 61d5f989e32d
+src/services/net/ws_client/ws_client.c:server_took_the_offer acf2b0c228b2 79269387c911
+src/services/net/ws_client/ws_client.c:ws_close_transport 14f827e63341 e2b6fc1a6a63
+src/services/net/ws_client/ws_client.c:ws_deliver a2a2e2aa63cc 0128da487153
+src/services/net/ws_client/ws_client.c:ws_emit_frame 9210226131ba cf67dc8fc48d
+src/services/net/ws_client/ws_client.c:ws_end 855b130fd57d a0cd698cf1f1
+src/services/net/ws_client/ws_client.c:ws_fail 28dfeb5289b1 a0cd698cf1f1
+src/services/net/ws_client/ws_client.c:ws_handle_frame 0e08fc53e8ed 8c52289985bb
+src/services/net/ws_client/ws_client.c:ws_header_error 409fec6a4203 def91b361d81
+src/services/net/ws_client/ws_client.c:ws_process_rx ffe667e61bbe 4edefb314969
+src/services/net/ws_client/ws_client.c:ws_pump 7e44609c2c8a 3af2074b4c32
+src/services/net/ws_client/ws_client.c:ws_pump_plain a0183c74e462 3af2074b4c32
+src/services/net/ws_client/ws_client.c:ws_take_close 90e10f16ca1a dfad583390a4
+src/services/net/ws_client/ws_client.c:ws_tx 3b9f8bb7e5b5 55c0b85db0ce
+src/services/net/ws_client/ws_client.c:ws_tx_plain 3d700e6d1088 55c0b85db0ce
 
 [unreached]
 
@@ -7471,7 +7503,6 @@ test_websocket.test_ws_parse_close_marks_ws_closed
 test_websocket.test_ws_parse_ping_auto_pong_resets_frame
 test_websocket.test_ws_parse_pong_silently_ignored
 test_websocket.test_ws_parse_stops_at_frame_ready
-test_websocket.test_ws_parse_text_frame_sets_ready
 test_websocket.test_ws_parse_zero_length_masked_frame
 test_websocket.test_ws_payload_ctl_buf_capacity_guard_direct
 test_websocket.test_ws_payload_data_buf_capacity_guard_direct
@@ -7551,12 +7582,9 @@ test_ws_client.test_rfc6455_64kib_frame
 test_ws_client.test_rfc6455_control_frames
 test_ws_client.test_rfc6455_fragmented_message
 test_ws_client.test_rfc6455_parse_unmasked_text_frame
-test_ws_client.test_rfc6455_server_handshake_is_verified
 test_ws_client.test_subprotocol_is_offered_only_when_named
 test_ws_client.test_transport_reports_no_connection
 test_ws_client_session.test_a_message_before_the_end_of_the_transport
-test_ws_client_session.test_a_second_connect_ends_the_first_connection
-test_ws_client_session.test_a_server_that_does_not_answer
 test_ws_client_session.test_a_subprotocol_that_the_client_offered
 test_ws_client_session.test_the_client_closes
 test_x509.test_a_ca_reports_its_constraints_and_usage
@@ -12201,30 +12229,15 @@ RFC6409-8.8-MUST-1 91dc0856
 RFC6409-A-MUST-1 a96bd1b6
 RFC6455-3-MUST-2 2cf51108
 RFC6455-4.1-MUST-1 6be6896b
-RFC6455-4.1-MUST-3 a04ed33a
 RFC6455-4.1-MUST-4 d272b0a4
-RFC6455-4.1-MUST-5 9e032390
 RFC6455-4.1-MUST-6 467c00a7
 RFC6455-4.1-MUST-7 f1936522.1
 RFC6455-4.1-SHOULD-1 f1936522.2
-RFC6455-4.1-SHOULD-2 4e14c2ee
-RFC6455-4.1-SHOULD-3 bb0470c7
-RFC6455-4.1-MUST-8 09e303b0
-RFC6455-4.1-MUST-9 61e6357f
 RFC6455-4.1-MUST-10 81823b96
 RFC6455-4.1-MUST-11 48ede96a
 RFC6455-4.1-MUST-12 5e0f713d
 RFC6455-4.1-MUST-13 171e7bb0
-RFC6455-4.1-MUST-14 2fdf47a1
-RFC6455-4.1-MUST-15 2d9ba233
-RFC6455-4.1-MUST-18 543ac909
-RFC6455-4.1-MUST-25 23caf186
-RFC6455-4.1-MUST-26 b2bace31
-RFC6455-4.1-MUST-27 5cb6a947
-RFC6455-4.1-MUST-28 f2208261
 RFC6455-4.1-MUST-32 6ace2363
-RFC6455-4.1-MUST-33 f396903a
-RFC6455-4.1-MUST-39 163c685b
 RFC6455-4.2.1-MUST-1 c3cf502a
 RFC6455-4.2.1-SHOULD-1 a42f50cb
 RFC6455-4.2.2-MUST-1 c1ceb5a1
@@ -12236,41 +12249,20 @@ RFC6455-4.2.2-MUST-8 72ffbc29
 RFC6455-4.2.2-MUST-9 4cb3973f
 RFC6455-4.2.2-MUST-10 9c02611d
 RFC6455-4.3-MUST-1 f7e91b94
-RFC6455-5.1-MUST-1 608be403
-RFC6455-5.2-MUST-1 8147f87b
 RFC6455-5.2-MUST-4 0b03c1c6
-RFC6455-5.2-MUST-6 a7740edf.1
-RFC6455-5.2-MUST-7 a7740edf.2
 RFC6455-5.2-MUST-8 77236bab.1
 RFC6455-5.2-MUST-9 77236bab.2
 RFC6455-5.2-MUST-10 77236bab.3
-RFC6455-5.3-MUST-2 2673db0d
-RFC6455-5.3-MUST-3 37e218a4.1
 RFC6455-5.3-MUST-4 37e218a4.2
-RFC6455-5.4-MUST-1 57886436
-RFC6455-5.4-MUST-2 929e8422
-RFC6455-5.4-MUST-6 cfc0830e
-RFC6455-5.4-MUST-7 0cc87a2b
-RFC6455-5.4-MUST-8 e8e5c9f8
-RFC6455-5.4-MUST-9 6bb65cf6
-RFC6455-5.4-MUST-10 ec9255dc
 RFC6455-5.5.1-MUST-2 63445980
 RFC6455-5.5.1-SHOULD-1 7740272d
-RFC6455-5.5.1-MUST-5 bb502d4c
 RFC6455-5.5.1-MUST-6 45e49000.1
 RFC6455-5.5.1-SHOULD-2 45e49000.2
 RFC6455-5.5.2-SHOULD-1 6a3dd86e
-RFC6455-5.6-MUST-1 9cc89a5c
 RFC6455-5.8-MUST-1 10d0c159
 RFC6455-6.1-MUST-1 9442c8fe
 RFC6455-6.1-MUST-3 1bf23510
-RFC6455-6.1-MUST-4 f7d63427
-RFC6455-6.1-MUST-5 d37b1a8b
 RFC6455-6.1-MUST-8 1d0f17c8
-RFC6455-6.2-MUST-1 406fd12b
-RFC6455-6.2-MUST-2 19c96ab5
-RFC6455-6.2-MUST-3 8442cdc0
-RFC6455-6.2-MUST-4 6168cbea
 RFC6455-7.1.1-SHOULD-1 39b18f98
 RFC6455-7.1.1-SHOULD-2 c6d937f8
 RFC6455-7.1.1-SHOULD-3 3b31c14e.1
@@ -12280,31 +12272,20 @@ RFC6455-7.1.2-SHOULD-1 f2de2677
 RFC6455-7.1.7-MUST-1 02c4fe37
 RFC6455-7.1.7-MUST-2 c3abbbf0.1
 RFC6455-7.1.7-SHOULD-1 c3abbbf0.2
-RFC6455-7.1.7-SHOULD-2 e589e4b6
-RFC6455-7.1.7-SHOULD-3 b6ad05f9
 RFC6455-7.2.1-MUST-1 424d4eb0
 RFC6455-7.2.1-MUST-2 8d7a07e6
-RFC6455-7.2.1-SHOULD-1 b6ad05f9
 RFC6455-7.2.2-MUST-1 5d2c5391
-RFC6455-7.2.3-SHOULD-1 4c689bc1
-RFC6455-7.2.3-SHOULD-2 130a3443
-RFC6455-7.2.3-SHOULD-3 8ff52c61
-RFC6455-7.3-SHOULD-1 215ef926
 RFC6455-7.4.1-SHOULD-1 4a0032d7
 RFC6455-9-MUST-2 4d8d05a9
 RFC6455-9.1-MUST-1 c60eaf44
 RFC6455-9.1-MUST-2 57fddd6d
 RFC6455-9.1-MUST-3 75bb4fe9
 RFC6455-9.1-MUST-4 a69e84ae
-RFC6455-9.1-MUST-5 7037c08e
 RFC6455-10.2-SHOULD-1 6a2727bb
 RFC6455-10.2-SHOULD-2 6832c6af
-RFC6455-10.3-MUST-1 14766259
 RFC6455-10.4-SHOULD-1 ab7f5772
 RFC6455-10.6-MUST-1 458042b0.1
 RFC6455-10.6-SHOULD-1 458042b0.2
-RFC6455-10.7-MUST-1 6f51a881
-RFC6455-10.7-SHOULD-1 053f1b1a
 RFC6455-10.7-SHOULD-2 73e077e9
 RFC6455-11.1.1-MUST-1 670f26a7
 RFC6455-11.1.1-MUST-2 76413d48

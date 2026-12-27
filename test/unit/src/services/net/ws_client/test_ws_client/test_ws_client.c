@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the WebSocket client codec (services/net/ws_client/ws_client.h).
@@ -139,6 +139,12 @@ void test_rfc6455_accept_for_the_published_key(void)
 // RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Key|."
 //
 // RFC 6455 sec 4.1: "The value of this header field MUST be 13."
+//
+// RFC 6455 sec 4.1: "The handshake MUST be a valid HTTP request as specified by [RFC2616]."
+//
+// RFC 6455 sec 4.1: "part of the request MUST match the /resource name/ defined in Section 3 (a relative URI)"
+//
+// RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Version|."
 void test_rfc6455_opening_handshake_fields(void)
 {
     uint8_t buf[256];
@@ -196,6 +202,11 @@ void test_subprotocol_is_offered_only_when_named(void)
 
 // RFC 6455 sec 4.1: the client must fail the connection unless the response is 101 and its
 // |Sec-WebSocket-Accept| equals the value computed from the key it sent.
+//
+// RFC 6455 sec 4.1: "The client MUST validate the server's response as follows"
+//
+// RFC 6455 sec 4.1: "If the server's response does not conform to the requirements for the server's handshake as
+// defined in this section and in Section 4.2.2, the client MUST _Fail the WebSocket Connection_."
 void test_rfc6455_server_handshake_is_verified(void)
 {
     static const char *const GOOD = "HTTP/1.1 101 Switching Protocols\r\n"
@@ -246,6 +257,13 @@ void test_rfc6455_server_handshake_is_verified(void)
 // ```
 //
 // RFC 6455 sec 5.3: "A masked frame MUST have the field frame-masked set to 1, as defined in Section 5.2."
+//
+// RFC 6455 sec 5.1: "a client MUST mask all frames that it sends to the server"
+//
+// RFC 6455 sec 6.1: "An endpoint MUST encapsulate the /data/ in a WebSocket frame as defined in Section 5.2."
+//
+// RFC 6455 sec 6.1: "The opcode (frame-opcode) of the first frame containing the data MUST be set to the appropriate
+// value from Section 5.2 for data that is to be interpreted by the recipient as text or binary data."
 void test_rfc6455_masked_text_frame(void)
 {
     static const uint8_t MASK[4] = {0x37, 0xfa, 0x21, 0x3d};

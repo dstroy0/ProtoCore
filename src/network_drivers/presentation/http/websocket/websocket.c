@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -264,6 +264,8 @@ void protocore_ws_set_frag_size(uint8_t *work)
 // are never masked (RFC 6455 sec 5.1). Returns false if a transport send fails.
 //
 // RFC 6455 sec 5.1: "A server MUST NOT mask any frames that it sends to the client."
+//
+// RFC 6455 sec 6.1: "An endpoint MUST encapsulate the /data/ in a WebSocket frame as defined in Section 5.2."
 static embed_bool ws_emit_one(uint8_t slot, uint8_t b0, const uint8_t *payload, uint16_t len)
 {
     uint8_t header[4];
@@ -304,6 +306,12 @@ static embed_bool ws_emit_one(uint8_t slot, uint8_t b0, const uint8_t *payload, 
 
 // RFC 6455 sec 6.1: "The FIN bit (frame-fin) of the last frame containing the data MUST be set to 1 as defined in
 // Section 5.2."
+//
+// RFC 6455 sec 6.1: "The opcode (frame-opcode) of the first frame containing the data MUST be set to the appropriate
+// value from Section 5.2 for data that is to be interpreted by the recipient as text or binary data."
+//
+// RFC 6455 sec 5.4: "the type for all fragments in a message MUST be either text, binary, or one of the reserved
+// opcodes."
 void protocore_ws_send_frame(uint8_t *work)
 {
     WsConn *ws = WsV.conn;
@@ -686,6 +694,12 @@ void protocore_ws_parse(uint8_t *work)
 // those limits."
 //
 // RFC 6455 sec 6.2: "A server MUST remove masking for data frames received from a client as described in Section 5.3."
+//
+// RFC 6455 sec 5.2: "MUST be 0 unless an extension is negotiated that defines meanings for non-zero values."
+//
+// RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
+//
+// RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
 void protocore_ws_feed_byte(uint8_t *work)
 {
     (void)work;

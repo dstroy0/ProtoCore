@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the connection of the WebSocket client (services/net/ws_client/ws_client.h) over a stack.
@@ -8,6 +8,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "network_drivers/presentation/codec/base64/base64.h"
 #include "network_drivers/transport/tcp/client/client.h"
 #include "services/net/ws_client/ws_client.h"
 
@@ -173,6 +174,9 @@ static void client_failed(uint16_t code)
 // followed by /port/ (when not using the default port)". The key and the version are in the request too.
 //
 // RFC 6455 sec 4.1: "The method of the request MUST be GET, and the HTTP version MUST be at least 1.1."
+//
+// RFC 6455 sec 4.1: "Once a connection to the server has been established (including a connection via a proxy or over a
+// TLS-encrypted tunnel), the client MUST send an opening handshake to the server."
 void test_the_request_and_the_answer_open_the_connection(void)
 {
     TEST_ASSERT_TRUE(connects());
@@ -198,6 +202,9 @@ void test_the_request_and_the_answer_open_the_connection(void)
 // RFC 6455 sec 4.1: "this header field indicates the use of a subprotocol that was not present in the client's
 // handshake (the server has indicated a subprotocol not requested by the client), the client MUST _Fail the WebSocket
 // Connection_."
+//
+// RFC 6455 sec 4.1: "If the server's response does not conform to the requirements for the server's handshake as
+// defined in this section and in Section 4.2.2, the client MUST _Fail the WebSocket Connection_."
 void test_an_answer_that_breaks_a_rule_opens_nothing(void)
 {
     static const char *const FIELDS[] = {
@@ -226,6 +233,8 @@ void test_a_subprotocol_that_the_client_offered(void)
     TEST_ASSERT_TRUE(connects());
 }
 
+// RFC 6455 sec 4.1: "If the connection could not be opened, either because a direct connection failed or because any
+// proxy used returned an error, then the client MUST _Fail the WebSocket Connection_ and abort the connection attempt."
 void test_a_server_that_does_not_answer(void)
 {
     WsClient.connect(work());
@@ -236,6 +245,9 @@ void test_a_server_that_does_not_answer(void)
 }
 
 // RFC 6455 sec 6.1: "The endpoint MUST ensure the WebSocket connection is in the OPEN state"
+//
+// RFC 6455 sec 4.1: "If any of the components are invalid, the client MUST _Fail the WebSocket Connection_ and abort
+// these steps."
 void test_a_connect_with_a_part_that_is_absent(void)
 {
     WsClientV.handshake.host = NULL;
@@ -250,9 +262,47 @@ void test_a_connect_with_a_part_that_is_absent(void)
     TEST_ASSERT_FALSE(WsClientV.ok);
 }
 
+// Copies the key that the client sent into @p key, and gives its octets back in @p raw.
+static embed_index key_sent(char *key, uint8_t *raw, embed_index cap)
+{
+    const char *const field = in_capture(KEY_FIELD);
+    TEST_ASSERT_NOT_NULL(field);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = key, .src = field + sizeof(KEY_FIELD) - 1u, .bytes = KEY_LENGTH);
+    TEST_ASSERT_EQUAL_CHAR('\r', field[sizeof(KEY_FIELD) - 1u + KEY_LENGTH]);
+    Base64V.decode_args.src = key;
+    Base64V.decode_args.dst = raw;
+    Base64V.decode_args.dst_cap = cap;
+    Base64.decode(work());
+    return (embed_index)Base64V.n; // The key has 24 characters at most.
+}
+
+// RFC 6455 sec 4.1: "The value of this header field MUST be a nonce consisting of a randomly selected 16-byte value
+// that has been base64-encoded"
+//
+// RFC 6455 sec 4.1: "The nonce MUST be selected randomly for each connection."
+void test_each_connection_has_a_new_key(void)
+{
+    static char first[KEY_LENGTH + 1u];
+    static char second[KEY_LENGTH + 1u];
+    static uint8_t raw[24];
+    TEST_ASSERT_TRUE(connects());
+    TEST_ASSERT_EQUAL_UINT32(16u, key_sent(first, raw, sizeof(raw)));
+    setUp();
+    TEST_ASSERT_TRUE(connects());
+    TEST_ASSERT_EQUAL_UINT32(16u, key_sent(second, raw, sizeof(raw)));
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = KEY_LENGTH) != 0);
+}
+
 // --- data frames (sec 5.4, sec 5.6) ---------------------------------------------------------------------------------
 
 // RFC 6455 sec 5.4: "Clients and servers MUST support receiving both fragmented and unfragmented messages."
+//
+// RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
+//
+// RFC 6455 sec 6.2: "Upon receiving a data frame (Section 5.6), the endpoint MUST note the /type/ of the data as
+// defined by the opcode (frame-opcode) from Section 5.2."
+//
+// RFC 6455 sec 6.2: "Subsequent data frames MUST be interpreted as belonging to a new WebSocket message."
 void test_a_text_and_a_binary_message_come_to_the_sink(void)
 {
     session_up();
@@ -271,6 +321,11 @@ void test_a_text_and_a_binary_message_come_to_the_sink(void)
 //
 // RFC 6455 sec 5.5.2: "Upon receipt of a Ping frame, an endpoint MUST send a Pong frame in response, unless it already
 // received a Close frame."
+//
+// RFC 6455 sec 5.4: "Message fragments MUST be delivered to the recipient in the order sent by the sender."
+//
+// RFC 6455 sec 6.2: "If a control frame (Section 5.5) is received, the frame MUST be handled as defined by Section
+// 5.5."
 void test_a_ping_between_two_fragments(void)
 {
     session_up();
@@ -283,6 +338,8 @@ void test_a_ping_between_two_fragments(void)
 }
 
 // RFC 6455 sec 6.1: "If the data is being sent by the client, the frame(s) MUST be masked as defined in Section 5.3."
+//
+// RFC 6455 sec 5.1: "a client MUST mask all frames that it sends to the server"
 void test_the_client_sends_each_message_with_a_mask(void)
 {
     session_up();
@@ -298,6 +355,31 @@ void test_the_client_sends_each_message_with_a_mask(void)
     client_sent(0x82u, (const uint8_t *)"\xFF", 1u);
 }
 
+// Two frames with the same text have two masks.
+//
+// RFC 6455 sec 5.3: "When preparing a masked frame, the client MUST pick a fresh masking key from the set of allowed
+// 32-bit values."
+//
+// RFC 6455 sec 10.3: "Clients MUST choose a new masking key for each frame, using an algorithm that cannot be predicted
+// by end applications that provide data."
+//
+// RFC 6455 sec 5.3: "the masking key MUST be derived from a strong source of entropy"
+void test_each_frame_has_a_new_mask(void)
+{
+    static uint8_t first[4];
+    session_up();
+    WsClientV.msg.text = "Hi";
+    WsClient.send_text(work());
+    host_peer_pump();
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first, .src = (const uint8_t *)tcp_captured() + 2, .bytes = sizeof(first));
+    client_sent(0x81u, (const uint8_t *)"Hi", 2u);
+    WsClient.send_text(work());
+    host_peer_pump();
+    TEST_ASSERT_TRUE(EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const uint8_t *)tcp_captured() + 2,
+                                .bytes = sizeof(first)) != 0);
+    client_sent(0x81u, (const uint8_t *)"Hi", 2u);
+}
+
 // --- frames that end the connection ---------------------------------------------------------------------------------
 
 // RFC 6455 sec 5.1: "A client MUST close a connection if it detects a masked frame."
@@ -311,6 +393,11 @@ void test_a_masked_frame_ends_the_connection(void)
 
 // RFC 6455 sec 5.2: "If a nonzero value is received and none of the negotiated extensions defines the meaning of such a
 // nonzero value, the receiving endpoint MUST _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 5.2: "MUST be 0 unless an extension is negotiated that defines meanings for non-zero values."
+//
+// RFC 6455 sec 7.1.7: "the endpoint SHOULD send a Close frame with an appropriate status code (Section 7.4) before
+// proceeding to _Close the WebSocket Connection_."
 void test_a_reserved_bit_ends_the_connection(void)
 {
     static const uint8_t FIRST[] = {0xC1, 0xA1, 0x91};
@@ -324,6 +411,11 @@ void test_a_reserved_bit_ends_the_connection(void)
 }
 
 // RFC 6455 sec 5.2: "If an unknown opcode is received, the receiving endpoint MUST _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 10.7: "Incoming data MUST always be validated by both clients and servers."
+//
+// RFC 6455 sec 10.7: "If the invalid data was received after a successful WebSocket handshake, the endpoint SHOULD send
+// a Close frame with an appropriate status code (Section 7.4) before proceeding to _Close the WebSocket Connection_."
 void test_an_unknown_opcode_ends_the_connection(void)
 {
     static const uint8_t FIRST[] = {0x83, 0x87, 0x8B, 0x8F};
@@ -337,6 +429,8 @@ void test_an_unknown_opcode_ends_the_connection(void)
 }
 
 // RFC 6455 sec 5.5: "All control frames MUST have a payload length of 125 bytes or less and MUST NOT be fragmented."
+//
+// RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
 void test_a_control_frame_that_is_long_or_in_parts_ends_the_connection(void)
 {
     session_up();
@@ -364,6 +458,8 @@ void test_fragments_out_of_their_order_end_the_connection(void)
 
 // RFC 6455 sec 8.1: "When an endpoint is to interpret a byte stream as UTF-8 but finds that the byte stream is not, in
 // fact, a valid UTF-8 stream, that endpoint MUST _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 5.6: "the whole message MUST contain valid UTF-8."
 void test_a_text_that_is_not_utf8_ends_the_connection(void)
 {
     session_up();
@@ -418,6 +514,9 @@ void test_a_message_past_the_buffer_ends_the_connection(void)
 
 // RFC 6455 sec 5.5.1: "If an endpoint receives a Close frame and did not previously send a Close frame, the endpoint
 // MUST send a Close frame in response."
+//
+// RFC 6455 sec 5.5.1: "After both sending and receiving a Close message, an endpoint considers the WebSocket connection
+// closed and MUST close the underlying TCP connection."
 void test_a_close_frame_gets_its_code_back(void)
 {
     session_up();
@@ -486,6 +585,8 @@ void test_a_message_before_the_end_of_the_transport(void)
 }
 
 // One connection at a time: the second connect ends the first connection with a Close frame.
+//
+// RFC 6455 sec 4.1: "There MUST be no more than one connection in a CONNECTING state."
 void test_a_second_connect_ends_the_first_connection(void)
 {
     session_up();

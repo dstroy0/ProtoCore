@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -316,6 +316,12 @@ static embed_bool request_is_good(void)
 // RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Key|."
 //
 // RFC 6455 sec 4.1: "The value of this header field MUST be 13."
+//
+// RFC 6455 sec 4.1: "The handshake MUST be a valid HTTP request as specified by [RFC2616]."
+//
+// RFC 6455 sec 4.1: "part of the request MUST match the /resource name/ defined in Section 3 (a relative URI)"
+//
+// RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Version|."
 void protocore_ws_client_build_opening_handshake(const uint8_t *work)
 {
     (void)work;
@@ -433,6 +439,11 @@ static embed_bool server_took_the_offer(const char *from, const char *end)
 // _Fail the WebSocket Connection_." And: "If the response lacks a |Connection| header field or the |Connection| header
 // field doesn't contain a token that is an ASCII case-insensitive match for the value 'Upgrade', the client MUST _Fail
 // the WebSocket Connection_." The status is 101 (RFC 9110 sec 15.2.2), and the accept value is that of the key.
+//
+// RFC 6455 sec 4.1: "The client MUST validate the server's response as follows"
+//
+// RFC 6455 sec 4.1: "If the server's response does not conform to the requirements for the server's handshake as
+// defined in this section and in Section 4.2.2, the client MUST _Fail the WebSocket Connection_."
 void protocore_ws_client_check_server_handshake(const uint8_t *work)
 {
     (void)work;
@@ -484,6 +495,13 @@ void protocore_ws_client_check_server_handshake(const uint8_t *work)
 // RFC 6455 sec 5.3: "A masked frame MUST have the field frame-masked set to 1, as defined in Section 5.2."
 //
 // RFC 6455 sec 5.2: "Note that in all cases, the minimal number of bytes MUST be used to encode the length"
+//
+// RFC 6455 sec 5.1: "a client MUST mask all frames that it sends to the server"
+//
+// RFC 6455 sec 6.1: "An endpoint MUST encapsulate the /data/ in a WebSocket frame as defined in Section 5.2."
+//
+// RFC 6455 sec 6.1: "The opcode (frame-opcode) of the first frame containing the data MUST be set to the appropriate
+// value from Section 5.2 for data that is to be interpreted by the recipient as text or binary data."
 void protocore_ws_client_build_frame(const uint8_t *work)
 {
     (void)work;
@@ -691,6 +709,14 @@ static embed_bool ws_tx(uint8_t *work, const uint8_t *data, size_t len)
 // RFC 6455 sec 6.1: "If the data is being sent by the client, the frame(s) MUST be masked as defined in Section 5.3."
 //
 // RFC 6455 sec 6.1: "The endpoint MUST ensure the WebSocket connection is in the OPEN state"
+//
+// RFC 6455 sec 5.3: "When preparing a masked frame, the client MUST pick a fresh masking key from the set of allowed
+// 32-bit values."
+//
+// RFC 6455 sec 10.3: "Clients MUST choose a new masking key for each frame, using an algorithm that cannot be predicted
+// by end applications that provide data."
+//
+// RFC 6455 sec 5.3: "the masking key MUST be derived from a strong source of entropy"
 static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *payload, size_t len)
 {
     if (!WS_CLIENT_CTX(work)->established)
@@ -713,6 +739,9 @@ static embed_bool ws_emit_frame(uint8_t *work, uint8_t opcode, const uint8_t *pa
 }
 
 // RFC 6455 sec 7.1.1: close the WebSocket connection - end the TLS session, then the transport slot.
+//
+// RFC 6455 sec 5.5.1: "After both sending and receiving a Close message, an endpoint considers the WebSocket connection
+// closed and MUST close the underlying TCP connection."
 static void ws_close_transport(uint8_t *work)
 {
     if (WS_CLIENT_CTX(work)->cid >= 0)
@@ -734,6 +763,12 @@ static void ws_end(uint8_t *work, const uint8_t *body, size_t length)
 
 // RFC 6455 sec 7.1.7: "An endpoint MUST NOT continue to attempt to process data (including a responding Close frame)
 // from the remote endpoint after being instructed to _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 7.1.7: "the endpoint SHOULD send a Close frame with an appropriate status code (Section 7.4) before
+// proceeding to _Close the WebSocket Connection_."
+//
+// RFC 6455 sec 10.7: "If the invalid data was received after a successful WebSocket handshake, the endpoint SHOULD send
+// a Close frame with an appropriate status code (Section 7.4) before proceeding to _Close the WebSocket Connection_."
 static void ws_fail(uint8_t *work, uint16_t code)
 {
     uint8_t *const body = WS_CLIENT_CTX(work)->pkt; // The frame in it does not count any more.
@@ -753,6 +788,8 @@ static embed_bool is_utf8(const uint8_t *work, const uint8_t *text, size_t lengt
 // Gives a whole message to the application. RFC 6455 sec 8.1: "When an endpoint is to interpret a byte stream as UTF-8
 // but finds that the byte stream is not, in fact, a valid UTF-8 stream, that endpoint MUST _Fail the WebSocket
 // Connection_."
+//
+// RFC 6455 sec 5.6: "the whole message MUST contain valid UTF-8."
 static void ws_deliver(uint8_t *work, uint8_t opcode, const uint8_t *payload, size_t length)
 {
     if (opcode == (uint8_t)WSC_OP_TEXT && !is_utf8(work, payload, length))
@@ -782,6 +819,12 @@ static embed_bool is_control(uint8_t opcode)
 // MUST have a payload length of 125 bytes or less and MUST NOT be fragmented." RFC 6455 sec 10.4: "Implementations that
 // have implementation- and/or platform-specific limitations regarding the frame size or total message size after
 // reassembly from multiple frames MUST protect themselves against exceeding those limits."
+//
+// RFC 6455 sec 5.2: "MUST be 0 unless an extension is negotiated that defines meanings for non-zero values."
+//
+// RFC 6455 sec 5.4: "Control frames themselves MUST NOT be fragmented."
+//
+// RFC 6455 sec 10.7: "Incoming data MUST always be validated by both clients and servers."
 static uint16_t ws_header_error(uint8_t *work)
 {
     const uint8_t opcode = WsClientV.frame.opcode;
@@ -858,6 +901,16 @@ static void ws_take_close(uint8_t *work, const uint8_t *body, size_t length)
 //
 // RFC 6455 sec 5.5.2: "Upon receipt of a Ping frame, an endpoint MUST send a Pong frame in response, unless it already
 // received a Close frame."
+//
+// RFC 6455 sec 5.4: "Message fragments MUST be delivered to the recipient in the order sent by the sender."
+//
+// RFC 6455 sec 6.2: "If a control frame (Section 5.5) is received, the frame MUST be handled as defined by Section
+// 5.5."
+//
+// RFC 6455 sec 6.2: "Upon receiving a data frame (Section 5.6), the endpoint MUST note the /type/ of the data as
+// defined by the opcode (frame-opcode) from Section 5.2."
+//
+// RFC 6455 sec 6.2: "Subsequent data frames MUST be interpreted as belonging to a new WebSocket message."
 static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const uint8_t *payload, size_t length)
 {
     if (opcode == (uint8_t)WSC_OP_CLOSE)
@@ -896,6 +949,8 @@ static void ws_handle_frame(uint8_t *work, uint8_t opcode, embed_bool fin, const
 
 // RFC 6455 sec 6.2: read what arrived and process each complete frame in it. A message sink can close the connection,
 // and the frames behind that message then go.
+//
+// RFC 6455 sec 6.2: "Incoming data MUST be parsed as WebSocket frames as defined in Section 5.2."
 static void ws_process_rx(uint8_t *work)
 {
     ws_pump(work);
@@ -952,6 +1007,22 @@ static uint32_t now_ms(void)
 
 // RFC 6455 sec 4.1: dial /host/ and /port/, raise TLS when /secure/ is set, send the client's
 // opening handshake and verify the server's. The connection is established when that verifies.
+//
+// RFC 6455 sec 4.1: "If any of the components are invalid, the client MUST _Fail the WebSocket Connection_ and abort
+// these steps."
+//
+// RFC 6455 sec 4.1: "There MUST be no more than one connection in a CONNECTING state."
+//
+// RFC 6455 sec 4.1: "If the connection could not be opened, either because a direct connection failed or because any
+// proxy used returned an error, then the client MUST _Fail the WebSocket Connection_ and abort the connection attempt."
+//
+// RFC 6455 sec 4.1: "Once a connection to the server has been established (including a connection via a proxy or over a
+// TLS-encrypted tunnel), the client MUST send an opening handshake to the server."
+//
+// RFC 6455 sec 4.1: "The value of this header field MUST be a nonce consisting of a randomly selected 16-byte value
+// that has been base64-encoded"
+//
+// RFC 6455 sec 4.1: "The nonce MUST be selected randomly for each connection."
 void protocore_ws_client_connect(uint8_t *work)
 {
     const char *host = WsClientV.handshake.host;

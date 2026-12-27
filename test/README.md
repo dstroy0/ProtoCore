@@ -756,7 +756,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7171 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7173 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -81869,7 +81869,7 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_ws_client_session (21 tests)</b></summary>
+<summary><b>test_ws_client_session (23 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_the_request_and_the_answer_open_the_connection</b></summary>
@@ -81916,6 +81916,17 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
   </details>
 
   <details style="margin-left: 20px;">
+    <summary><b>test_each_connection_has_a_new_key</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connects())`
+      * `TEST_ASSERT_EQUAL_UINT32(16u, key_sent(first, raw, sizeof(raw)));`
+      * `Assert true (connects())`
+      * `TEST_ASSERT_EQUAL_UINT32(16u, key_sent(second, raw, sizeof(raw)));`
+      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = second, .bytes = KEY_LENGTH) != 0)`
+  </details>
+
+  <details style="margin-left: 20px;">
     <summary><b>test_a_text_and_a_binary_message_come_to_the_sink</b></summary>
 
     * **Assertions**:
@@ -81944,6 +81955,13 @@ A full directory of all **7171 test cases**, in **379** test suite directories. 
 
     * **Assertions**:
       * `Assert true (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_each_frame_has_a_new_mask</b></summary>
+
+    * **Assertions**:
+      * `Assert true (EMBED_CALL(memor.cmp, MemoriaCfg, .src = first, .other = (const uint8_t *)tcp_captured()`
   </details>
 
   <details style="margin-left: 20px;">
