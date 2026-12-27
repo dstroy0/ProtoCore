@@ -4,7 +4,7 @@
 
 ## What this example teaches
 
-In the other examples the device is a server. Here it is a **client**. `http_get(url, &r)` does a blocking
+In the other examples the device is a server. Here it is a **client**. `HttpClient.get` does a blocking
 GET over TCP, for a webhook, a telemetry push, or a REST call to a remote service. DNS gives the address
 of the host, or the client uses the host directly when it is an IPv4 address. The response status and body
 go into a fixed static buffer (no heap).
@@ -38,8 +38,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
   --lib="." examples/L7-Application/HttpClient/HttpClient.ino
 ```
 
-`http://` only. The client rejects an `https://` URL with `HTTP_CLIENT_ERR_TLS`, because the library has no
-TLS engine for a client. The sketch gets `URL` once at boot, and writes the result to Serial at 115200.
+This sketch is for `http://`. For an `https://` URL, see [HttpsClient](../HttpsClient). The sketch gets `URL` once at boot, and writes the result to Serial at 115200.
 
 ## Annotated source
 
@@ -68,8 +67,8 @@ The complete sketch ([`HttpClient.ino`](HttpClient.ino)), the same as the file:
  * (Arduino IDE: the build_opt.h beside this sketch already sets them, and thus
  * it builds as it is.)
  *
- * https:// note: the library has no TLS engine for a client. Thus the client
- * rejects an https:// URL with HTTP_CLIENT_ERR_TLS.
+ * An https:// URL needs the TLS client and a server that you trust. See the sketch HttpsClient. This sketch
+ * has neither. Thus an https:// URL gives HTTP_CLIENT_ERR_TLS.
  */
 
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1

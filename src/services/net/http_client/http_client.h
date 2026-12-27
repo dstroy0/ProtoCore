@@ -51,7 +51,7 @@ EMBED_ENUM_BYTE(HttpClientError,
                 HTTP_CLIENT_ERR_TIMEOUT = -4,  ///< no complete message arrived before the deadline
                 HTTP_CLIENT_ERR_SEND = -5,     ///< the request message did not go out
                 HTTP_CLIENT_ERR_RESPONSE = -6, ///< the response does not parse (RFC 9112 sec 4)
-                HTTP_CLIENT_ERR_TLS = -7,      ///< an https target URI with no TLS, or a failed handshake
+                HTTP_CLIENT_ERR_TLS = -7, ///< an https target URI with no TLS client or no trust, or a failed handshake
 );
 
 /**
@@ -87,6 +87,7 @@ typedef struct
 {
     embed_u8 *buf;  ///< the octets received, start-line first
     embed_word len; ///< how many
+    embed_bool cut; ///< the TLS connection closed with no close_notify. Octets can be absent (RFC 9112 sec 9.8)
 } HttpMessageArgs;
 
 /**

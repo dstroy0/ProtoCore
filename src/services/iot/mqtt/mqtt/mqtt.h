@@ -88,7 +88,7 @@ typedef struct
 {
     const char *host;   ///< the Server's name; read on every connect step. Thus it outlives the call
     embed_u16 port;     ///< its TCP port
-    embed_bool use_tls; ///< asks for TLS (`mqtts://`); the connect refuses it
+    embed_bool use_tls; ///< asks for TLS (`mqtts://`). A build with no TLS client, and one with no trust, refuse it
 } MqttServerArgs;
 
 /**

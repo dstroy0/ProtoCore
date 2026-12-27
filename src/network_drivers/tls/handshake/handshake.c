@@ -1228,11 +1228,19 @@ static void client_on_certificate(const embed_u8 *work, const embed_u8 *msg, emb
             return;
         }
         // RFC 9525 sec 6: the certificate must speak for the name that this end asked for.
+        //
+        // RFC 9110 sec 4.3.4: "To establish a secured connection to dereference a URI, a client MUST verify that the
+        // service's identity is an acceptable match for the URI's origin server."
+        //
+        // RFC 9110 sec 4.3.4: "if the host is a literal IP address (Section 4.3.5), the reference identity is an IP-ID,
+        // otherwise the host is a name and the reference identity is a DNS-ID."
         if (c->cfg->hostname)
         {
             X509V.match_args.cert = &leaf;
             X509V.match_args.host = c->cfg->hostname;
             X509V.match_args.host_len = 0;
+            X509V.match_args.address = c->cfg->address;
+            X509V.match_args.address_len = c->cfg->address_len;
             X509.name_match(work);
             if (!X509V.ok)
             {
@@ -1590,7 +1598,9 @@ void protocore_tls_connection_start(embed_u8 *work) // NOSONAR(c:S995): the TlsC
     Tls13MsgV.build_client_hello_args.share_len = TLS_X25519_SHARE_LEN;
     Tls13MsgV.build_client_hello_args.group = TLS_GROUP_X25519;
     Tls13MsgV.build_client_hello_args.suite = protocore_tls_cipher_code(conn->cfg->cipher);
-    Tls13MsgV.build_client_hello_args.sni = conn->cfg->hostname;
+    // RFC 6066 sec 3: "Literal IPv4 and IPv6 addresses are not permitted in "HostName"." Thus an address goes with no
+    // server_name.
+    Tls13MsgV.build_client_hello_args.sni = conn->cfg->address != EMBED_NULL ? EMBED_NULL : conn->cfg->hostname;
     Tls13MsgV.build_client_hello_args.alpn = client_alpn(conn->cfg);
     Tls13MsgV.build_client_hello_args.cookie = EMBED_NULL;
     Tls13MsgV.build_client_hello_args.cookie_len = 0u;
@@ -1799,6 +1809,79 @@ void protocore_tls_connection_process(const embed_u8 *work)
     }
     EMBED_CALL(memor.move_down, MemoriaCfg, .dst = rec, .src = inner, .bytes = info.pt_len);
     c->rx_held = messages_take(work, c->rx, c->rx_held + info.pt_len, TLS_MESSAGE_MAX);
+}
+
+// RFC 8446 sec 5.2: the longest fragment of a protected record. The data is in it with its type octet and the tag.
+#define TLS_CIPHERTEXT_MAX (PROTOCORE_TLS_MAX_PLAINTEXT + 1u + PROTOCORE_TLS_TAG_LEN)
+
+// The header has the length of the fragment (RFC 8446 sec 5.1). A record can be larger than the ring of its transport.
+// Thus each part of it goes to RX as it arrives, behind the octets that RX has of a message. A record past the bound of
+// sec 5.1 or 5.2, and one that RX has no room for, fail the connection.
+void protocore_tls_connection_record_fill(const embed_u8 *work)
+{
+    (void)work;
+    TlsConn *const conn = TlsConnectionV.conn;
+    conn->rx_got += TlsConnectionV.io.rx_len;
+    TlsConnectionV.ok = EMBED_FALSE;
+    if (conn->rx_got < PROTOCORE_TLS_PLAINTEXT_HDR_LEN)
+    {
+        TlsConnectionV.n = PROTOCORE_TLS_PLAINTEXT_HDR_LEN - conn->rx_got;
+        return;
+    }
+    const embed_u8 *const header = conn->rx + conn->rx_held;
+    const embed_word fragment = ((embed_word)header[3] << 8) | (embed_word)header[4];
+    const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + fragment;
+    const embed_word longest = conn->hs_keys_ready ? TLS_CIPHERTEXT_MAX : PROTOCORE_TLS_MAX_PLAINTEXT;
+    if (fragment > longest || total > PROTOCORE_TLS_CONN_REC_CAP - conn->rx_held)
+    {
+        fail(TLS_ALERT_RECORD_OVERFLOW);
+        TlsConnectionV.n = 0u;
+        return;
+    }
+    if (conn->rx_got < total)
+    {
+        TlsConnectionV.n = total - conn->rx_got;
+        return;
+    }
+    conn->rx_got = 0u;
+    TlsConnectionV.n = total;
+    TlsConnectionV.ok = EMBED_TRUE;
+}
+
+// The last record of a connection. RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its
+// write side, unless it sent an error alert before. Sec 6.2: a connection that this end failed ends with its fatal
+// alert. One that an alert of the peer ended sends nothing. The alert goes under the write keys that the connection
+// has (sec 5.2). A connection with no write keys sends it in a TLSPlaintext record (sec 5.1).
+void protocore_tls_connection_closing(const embed_u8 *work)
+{
+    TlsConn *const conn = TlsConnectionV.conn;
+    const embed_bool failed = (embed_bool)(conn->state == TLS_CONN_FAILED);
+    TlsConnectionV.n = 0u;
+    if (failed && conn->alert == 0u)
+    {
+        return;
+    }
+    // Sec 6 Alert: the level, warning(1) or fatal(2), then the description. A close_notify is the description 0.
+    embed_u8 *const alert = conn->rx;
+    alert[0] = failed ? 2u : 1u;
+    alert[1] = failed ? conn->alert : (embed_u8)TLS_ALERT_CLOSE_NOTIFY;
+    TlsRecordV.content_type = PROTOCORE_TLS_CT_ALERT;
+    TlsRecordV.out_args.out = TlsConnectionV.out_args.out;
+    TlsRecordV.out_args.out_cap = TlsConnectionV.out_args.out_cap;
+    if (conn->ap_keys_ready || conn->hs_keys_ready)
+    {
+        TlsRecordV.key.keys = conn->ap_keys_ready ? &conn->ap_tx : &conn->hs_tx;
+        TlsRecordV.sealed.pt = alert;
+        TlsRecordV.sealed.pt_len = 2u;
+        TlsRecord.protect(work);
+    }
+    else
+    {
+        TlsRecordV.plain.fragment = alert;
+        TlsRecordV.plain.frag_len = 2u;
+        TlsRecord.plaintext_build(work);
+    }
+    TlsConnectionV.n = TlsRecordV.n;
 }
 
 void protocore_tls_connection_established(const embed_u8 *work)

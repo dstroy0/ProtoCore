@@ -39,7 +39,13 @@ typedef struct
     embed_u32 ipv4;       ///< the IPv4 address it dials, in host order. Zero is no address
     embed_u16 port;       ///< the port it dials
     embed_u32 timeout_ms; ///< the time limit of the connect
+    /// The name that the peer must prove, or EMBED_NULL for a connection with no TLS. The text must live until the
+    /// connection is up. Each open sets this member back to EMBED_NULL. Thus one dial cannot secure the next one.
+    const char *secure_name;
 } TcpDialArgs;
+
+/** @brief What an open reports in i32 when it asks for TLS, and no security layer takes the connection. */
+#define PROTOCORE_TCP_CLIENT_NO_TLS (-3)
 
 /** @brief The bytes a send or a read moves. Nothing a dial reads. */
 typedef struct
@@ -84,6 +90,13 @@ typedef struct
  *                              wire bytes buffered and ready to read
  * @var TcpClientNs::read
  *                              drain buffered wire bytes
+ * @var TcpClientNs::ended
+ *                              whether the peer ended its data in order: with a FIN, or with the close_notify of TLS.
+ *                              A TLS connection that closes with no close_notify can lack octets (RFC 8446 sec 6.1)
+ * @var TcpClientNs::secure
+ *                              start TLS on a connection that is up, for the name in @c dial.secure_name, as STARTTLS
+ *                              does (RFC 3207 sec 4). When ok is true, connected() reports the end of the handshake.
+ *                              It refuses a connection whose peer already sent more octets: they came in the clear
  * @var TcpClientNs::close
  *                              close the connection and free its entry
  *
@@ -114,6 +127,8 @@ typedef struct
     void (*const sndbuf)(embed_u8 *work);
     void (*const available)(embed_u8 *work);
     void (*const read)(embed_u8 *work);
+    void (*const ended)(embed_u8 *work);
+    void (*const secure)(embed_u8 *work);
     void (*const close)(embed_u8 *work);
 } TcpClientNs;
 
@@ -127,6 +142,8 @@ void protocore_tcp_client_send(embed_u8 *work);
 void protocore_tcp_client_sndbuf(embed_u8 *work);
 void protocore_tcp_client_available(embed_u8 *work);
 void protocore_tcp_client_read(embed_u8 *work);
+void protocore_tcp_client_ended(embed_u8 *work);
+void protocore_tcp_client_secure(embed_u8 *work);
 void protocore_tcp_client_close(embed_u8 *work);
 
 // The table is `static const`, and its initializer is HERE and not in the .c behind an `extern`. Each translation unit
@@ -142,8 +159,43 @@ static const TcpClientNs TcpClient __attribute__((unused)) = {
     .sndbuf = protocore_tcp_client_sndbuf,
     .available = protocore_tcp_client_available,
     .read = protocore_tcp_client_read,
+    .ended = protocore_tcp_client_ended,
+    .secure = protocore_tcp_client_secure,
     .close = protocore_tcp_client_close,
 };
+
+#if PROTOCORE_ENABLE_TLS_CLIENT
+/**
+ * @brief The calls of the security layer of the outbound side, as TLS (RFC 8446) is one.
+ *
+ * The layer is above the transport. It installs this record in ::protocore_tcp_client_layer, and the transport does
+ * not name it. The transport calls it only for a connection that an open secured. Each call takes the connection.
+ */
+typedef struct
+{
+    embed_bool (*const begin)(int cid, const char *name); ///< take the connection. False refuses it
+    int (*const step)(int cid);                           ///< 1 when it is up, 0 to call again, below zero on a failure
+    embed_bool (*const failed)(int cid);                  ///< the layer ended the connection
+    embed_bool (*const ended)(int cid);                   ///< the peer ended its data in order
+    embed_bool (*const send)(int cid, const embed_u8 *data, embed_word len); ///< all of the octets, or none
+    embed_word (*const room)(embed_word wire);                        ///< the octets that go into the wire octets
+    embed_word (*const available)(int cid);                           ///< the octets that a read gives now
+    embed_word (*const read)(int cid, embed_u8 *buf, embed_word cap); ///< the count of the octets that it gave
+    void (*const end)(int cid);                                       ///< send the last record, and give the state back
+} TcpClientSecureLayer;
+
+/** @brief The security layer, or EMBED_NULL until one installs itself. Defined in client.c. */
+extern const TcpClientSecureLayer *protocore_tcp_client_layer;
+
+/** @brief For the security layer: drain up to @p cap wire octets of @p cid into @p buf. The result is their count. */
+embed_word protocore_tcp_client_wire_read(int cid, embed_u8 *buf, embed_word cap);
+
+/** @brief For the security layer: queue @p len wire octets of @p cid. False when none went out. */
+embed_bool protocore_tcp_client_wire_send(int cid, const embed_u8 *data, embed_word len);
+
+/** @brief For the security layer: the wire octets that a send of @p cid takes now. */
+embed_word protocore_tcp_client_wire_room(int cid);
+#endif
 
 /**
  * @brief The PROTOCORE_TCP_CLIENT_BORROW bytes this module's state lives in.

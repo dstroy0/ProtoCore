@@ -20,8 +20,8 @@
  * (Arduino IDE: the build_opt.h beside this sketch already sets them, and thus
  * it builds as it is.)
  *
- * https:// note: the library has no TLS engine for a client. Thus the client
- * rejects an https:// URL with HTTP_CLIENT_ERR_TLS.
+ * An https:// URL needs the TLS client and a server that you trust. See the sketch HttpsClient. This sketch
+ * has neither. Thus an https:// URL gives HTTP_CLIENT_ERR_TLS.
  */
 
 #define PROTOCORE_ENABLE_HTTP_CLIENT 1

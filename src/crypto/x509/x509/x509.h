@@ -38,12 +38,15 @@ typedef struct
     embed_word len;      ///< how many octets
 } X509ParseArgs;
 
-/** @brief What a name match judges: the presented certificate, and the name asked for. */
+/** @brief What a name match judges: the presented certificate, and the name or the address asked for. */
 typedef struct
 {
     const X509Cert *cert; ///< the certificate presented
     const char *host;     ///< the name the caller asked for, NUL terminated
     embed_word host_len;  ///< its length, or 0 to measure it
+    /// The octets of the IP address that the caller asked for, or EMBED_NULL when it asked for @c host.
+    const embed_u8 *address;
+    embed_word address_len; ///< 4 for IPv4, and 16 for IPv6
 } X509MatchArgs;
 
 /**
@@ -67,7 +70,8 @@ typedef struct
  * @var X509Ns::name_match
  *                          whether the certificate speaks for @c match_args.host, by RFC 9525
  *                          sec 6: the subjectAltName dNSName entries only, never the subject
- *                          common name
+ *                          common name. With @c match_args.address set, whether it speaks for that
+ *                          address: the iPAddress entries only (RFC 9110 sec 4.3.5)
  *
  * No storage member: a parse works in the caller's encoding and reports on this handle.
  */

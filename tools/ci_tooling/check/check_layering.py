@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """The `check_layering` guard: fail if a file includes a header from a higher layer.
 
@@ -103,6 +103,9 @@ ORPHAN_ALLOW = {
     "crypto/pqc/xmss/xmss.h": (
         "a public API that a program includes to check an XMSS signature"
         " (examples/L7-Application/PostQuantumUpdateCheck)"
+    ),
+    "network_drivers/tls/tls_client/tls_client.h": (
+        "a public API that a program includes to state which servers it trusts" " (examples/L7-Application/HttpsClient)"
     ),
     "server/peripherals/tpm/tpm.h": (
         "peripheral API that a program includes to drive a TPM 2.0 over SPI or I2C"

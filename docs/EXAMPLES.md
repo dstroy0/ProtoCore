@@ -1,6 +1,6 @@
 # Examples
 
-The library ships 156 runnable examples under `examples/`. Each group is an OSI layer, and the
+The library ships 157 runnable examples under `examples/`. Each group is an OSI layer, and the
 examples have numbers in each group. **Each example has its own README.** It gives a
 walkthrough, the build flags of the example, the build and run steps, and the full source with
 comments for a new user. This page is only the index: click an example below.
@@ -155,7 +155,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 </details>
 
 <details>
-<summary>L7 · Application · 92 examples</summary>
+<summary>L7 · Application · 93 examples</summary>
 
 <p class="pc-desc">Routes, protocols, services and clients:</p>
 
@@ -192,6 +192,7 @@ pio ci --board=esp32dev --project-option="framework=arduino" \
 - @subpage md_examples_2L7-Application_2HotSwapStorage_2README "HotSwapStorage"
 - @subpage md_examples_2L7-Application_2HttpClient_2README "HttpClient"
 - @subpage md_examples_2L7-Application_2HttpDelivery_2README "HttpDelivery"
+- @subpage md_examples_2L7-Application_2HttpsClient_2README "HttpsClient"
 - @subpage md_examples_2L7-Application_2InterfaceBridge_2README "InterfaceBridge"
 - @subpage md_examples_2L7-Application_2InterfaceFilter_2README "InterfaceFilter"
 - @subpage md_examples_2L7-Application_2LogBuffer_2README "LogBuffer"

@@ -100,7 +100,6 @@ struct WsClientStorage
     int cid;                      ///< the outbound transport slot, or < 0 when there is none
     volatile embed_bool closed;   ///< the peer closed or the transport failed
     embed_bool established;       ///< the opening handshake completed (RFC 6455 sec 4.1)
-    embed_bool secure;            ///< /secure/: the frames ride a TLS session (RFC 6455 sec 3)
 
     embed_u8 rx[WSC_RING_SIZE];  ///< inbound plaintext ring, filled by the pump
     volatile embed_word rx_head; ///< where the pump writes
@@ -702,7 +701,7 @@ static void ws_pump(embed_u8 *work)
     ws_pump_plain(work);
 }
 
-// Send framed octets, through the TLS session when /secure/ is set.
+// Send framed octets. The TCP client seals them when /secure/ is set.
 static embed_bool ws_tx(embed_u8 *work, const embed_u8 *data, embed_word len)
 {
     return ws_tx_plain(work, data, len);
@@ -1025,6 +1024,18 @@ static embed_u32 now_ms(void)
 // RFC 6455 sec 4.1: "Once a connection to the server has been established (including a connection via a proxy or over a
 // TLS-encrypted tunnel), the client MUST send an opening handshake to the server."
 //
+// RFC 6455 sec 4.1: "If /secure/ is true, the client MUST perform a TLS handshake over the connection after opening the
+// connection and before sending the handshake data"
+//
+// RFC 6455 sec 4.1: "If this fails (e.g., the server's certificate could not be verified), then the client MUST _Fail
+// the WebSocket Connection_ and abort the connection."
+//
+// RFC 6455 sec 4.1: "all further communication on this channel MUST run through the encrypted tunnel"
+//
+// RFC 6455 sec 4.1: "Clients MUST use the Server Name Indication extension in the TLS handshake"
+//
+// RFC 6455 sec 10.6: "WebSocket implementations MUST support TLS"
+//
 // RFC 6455 sec 4.1: "The value of this header field MUST be a nonce consisting of a randomly selected 16-byte value
 // that has been base64-encoded"
 //
@@ -1043,10 +1054,6 @@ void protocore_ws_client_connect(embed_u8 *work)
     // One connection at a time. A new one ends the connection that is open.
     protocore_ws_client_close(work);
     WsClientV.ok = EMBED_FALSE;
-    if (secure)
-    {
-        return;
-    }
     WS_CLIENT_CTX(work)->rx_head = 0;
     WS_CLIENT_CTX(work)->rx_tail = 0;
     WS_CLIENT_CTX(work)->closed = EMBED_FALSE;
@@ -1054,7 +1061,6 @@ void protocore_ws_client_connect(embed_u8 *work)
     WS_CLIENT_CTX(work)->msg_len = 0;
     WS_CLIENT_CTX(work)->fragmented = EMBED_FALSE;
     WS_CLIENT_CTX(work)->ended = EMBED_FALSE;
-    WS_CLIENT_CTX(work)->secure = secure;
 
     const embed_u32 began = now_ms();
 
@@ -1065,6 +1071,7 @@ void protocore_ws_client_connect(embed_u8 *work)
         DialV.dial.host = host;
         DialV.dial.port = port;
         DialV.dial.timeout_ms = WSC_CONNECT_TIMEOUT_MS;
+        DialV.dial.secure = secure;
         Dial.open(protocore_tcp_client_span());
         if (DialV.state != PROTOCORE_DNS_BUSY || now_ms() - began >= WSC_CONNECT_TIMEOUT_MS)
         {

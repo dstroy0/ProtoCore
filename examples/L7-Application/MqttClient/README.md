@@ -42,7 +42,8 @@ void loop() {
 ```
 
 `BROKER`/`TOPIC` default to a public test broker; point them at your own broker
-for real telemetry or command. The client has no TLS. Thus `mqtts://` is not available.
+for real telemetry or command. For `mqtts://`, set
+`MqttV.server.use_tls` and state the broker that you trust, as [HttpsClient](../HttpsClient) does.
 
 ## Build and run
 

@@ -65,6 +65,9 @@ typedef struct
     embed_atomic_u32 closed; // peer FIN or error
     embed_u32 timer;         // millis the open started at
     embed_u32 timeout_ms;    // the time limit of the connect
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    embed_bool secure; // the security layer has this connection
+#endif
     embed_u8 rx[PROTOCORE_CLIENT_RX_BUF];
     mmgr_ring ring; // producer the stack recv cb, consumer the caller: SPSC, same as the server ring
 } ClientConn;
@@ -295,8 +298,38 @@ static void cc_pump(embed_u8 *work)
     }
 }
 
+#if PROTOCORE_ENABLE_TLS_CLIENT
+const TcpClientSecureLayer *protocore_tcp_client_layer;
+
+// True when an open secured the connection. The security layer then answers its calls.
+static embed_bool is_secure(const embed_u8 *work, int cid)
+{
+    return (embed_bool)(cid >= 0 && cid < PROTOCORE_CLIENT_CONNS && TCP_CLIENT_CTX(work)->cc[cid].secure);
+}
+#endif
+
+// Give the entry to the security layer when the dial asks for it. A dial that asks for TLS gets TLS or no connection.
+static embed_bool secure_begin(ClientConn *c, int cid, const char *name)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    c->secure = EMBED_FALSE;
+    if (name == EMBED_NULL)
+    {
+        return EMBED_TRUE;
+    }
+    c->secure = (embed_bool)(protocore_tcp_client_layer != EMBED_NULL && protocore_tcp_client_layer->begin(cid, name));
+    return c->secure;
+#else
+    (void)c;
+    (void)cid;
+    return (embed_bool)(name == EMBED_NULL);
+#endif
+}
+
 void protocore_tcp_client_open(embed_u8 *work)
 {
+    const char *const secure_name = TcpClientV.dial.secure_name;
+    TcpClientV.dial.secure_name = EMBED_NULL;
     if (TcpClientV.dial.ipv4 == 0u)
     {
         TcpClientV.i32 = -2;
@@ -318,6 +351,11 @@ void protocore_tcp_client_open(embed_u8 *work)
     }
 
     ClientConn *c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.i32];
+    if (!secure_begin(c, TcpClientV.i32, secure_name))
+    {
+        TcpClientV.i32 = PROTOCORE_TCP_CLIENT_NO_TLS;
+        return;
+    }
     c->pcb = EMBED_NULL;
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->connected, .value = EMBED_FALSE);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &c->closed, .value = EMBED_FALSE);
@@ -357,6 +395,12 @@ void protocore_tcp_client_connected(embed_u8 *work)
                                 .word = &TCP_CLIENT_CTX(work)->conn->connected) != 0u) &&
                     (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
                                 .word = &TCP_CLIENT_CTX(work)->conn->closed) == 0u);
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (TcpClientV.ok && is_secure(work, TcpClientV.cid))
+    {
+        TcpClientV.ok = (embed_bool)(protocore_tcp_client_layer->step(TcpClientV.cid) > 0);
+    }
+#endif
 }
 
 // A peer can take the connection, send its octets and close it between two calls. connected() is then false, and this
@@ -376,6 +420,15 @@ void protocore_tcp_client_opened(embed_u8 *work)
                                .word = &TCP_CLIENT_CTX(work)->conn->connected) != 0u;
 }
 
+// The transport of the connection closed, or its connect did not come up in time.
+static embed_bool wire_closed(embed_u8 *work, int cid)
+{
+    TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[cid];
+    cc_pump(work);
+    return (embed_bool)(EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
+                                   .word = &TCP_CLIENT_CTX(work)->conn->closed) != 0u);
+}
+
 void protocore_tcp_client_is_closed(embed_u8 *work)
 {
     if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
@@ -383,51 +436,89 @@ void protocore_tcp_client_is_closed(embed_u8 *work)
         TcpClientV.ok = EMBED_TRUE;
         return;
     }
-    TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
-    cc_pump(work);
-    TcpClientV.ok = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
-                               .word = &TCP_CLIENT_CTX(work)->conn->closed) != 0u;
+    TcpClientV.ok = wire_closed(work, TcpClientV.cid);
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
+    {
+        TcpClientV.ok = (embed_bool)(TcpClientV.ok || protocore_tcp_client_layer->failed(TcpClientV.cid) ||
+                                     protocore_tcp_client_layer->ended(TcpClientV.cid));
+    }
+#endif
 }
 
-void protocore_tcp_client_send(embed_u8 *work)
+void protocore_tcp_client_ended(embed_u8 *work)
 {
-    if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS ||
-        !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg,
-                    .word = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid].in_use))
+    if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
     {
         TcpClientV.ok = EMBED_FALSE;
         return;
     }
-    CcSendCall k;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
-    k.c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
-    k.data = TcpClientV.io.data;
-    k.len = (embed_u16)(TcpClientV.io.len > 0xFFFF ? 0xFFFF : TcpClientV.io.len);
-    protocore_net_call_marshal(cc_do_send, &k.base);
-    TcpClientV.ok = k.result == PROTOCORE_NET_OK;
-}
-
-// A peer that sent its FIN can still read, and its socket takes bytes. A socket with no block, or a connect that did
-// not come up in its time, takes none.
-void protocore_tcp_client_sndbuf(embed_u8 *work)
-{
-    TcpClientV.n = 0u;
-    TcpClientV.ok = EMBED_FALSE;
-    if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
     {
+        TcpClientV.ok = protocore_tcp_client_layer->ended(TcpClientV.cid);
         return;
     }
-    const ClientConn *const c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
-    const protocore_pcb *const pcb = c->pcb;
+#endif
+    TcpClientV.ok = wire_closed(work, TcpClientV.cid);
+}
+
+// Queue wire octets on an entry in use. One send of the stack takes 65535 octets at most.
+static embed_bool wire_send(embed_u8 *work, int cid, const void *data, embed_word len)
+{
+    if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS ||
+        !EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &TCP_CLIENT_CTX(work)->cc[cid].in_use))
+    {
+        return EMBED_FALSE;
+    }
+    CcSendCall k;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
+    k.c = &TCP_CLIENT_CTX(work)->cc[cid];
+    k.data = data;
+    k.len = (embed_u16)(len > 0xFFFF ? 0xFFFF : len);
+    protocore_net_call_marshal(cc_do_send, &k.base);
+    return (embed_bool)(k.result == PROTOCORE_NET_OK);
+}
+
+void protocore_tcp_client_send(embed_u8 *work)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
+    {
+        TcpClientV.ok =
+            protocore_tcp_client_layer->send(TcpClientV.cid, (const embed_u8 *)TcpClientV.io.data, TcpClientV.io.len);
+        return;
+    }
+#endif
+    TcpClientV.ok = wire_send(work, TcpClientV.cid, TcpClientV.io.data, TcpClientV.io.len);
+}
+
+// The block that takes the octets of a send, or EMBED_NULL. A peer that sent its FIN can still read, and its socket
+// takes bytes. A socket with no block, or a connect that did not come up in its time, takes none.
+static const protocore_pcb *wire_pcb(const embed_u8 *work, int cid)
+{
+    if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS)
+    {
+        return EMBED_NULL;
+    }
+    const ClientConn *const c = &TCP_CLIENT_CTX(work)->cc[cid];
     const embed_bool failed =
         (embed_bool)(EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->closed) != 0u &&
                      EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->connected) == 0u);
-    if (pcb == EMBED_NULL || failed)
+    return failed ? EMBED_NULL : c->pcb;
+}
+
+void protocore_tcp_client_sndbuf(embed_u8 *work)
+{
+    const protocore_pcb *const pcb = wire_pcb(work, TcpClientV.cid);
+    TcpClientV.ok = (embed_bool)(pcb != EMBED_NULL);
+    TcpClientV.n = TcpClientV.ok ? protocore_net_sndbuf(pcb) : 0u;
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
     {
-        return;
+        TcpClientV.n = protocore_tcp_client_layer->room(TcpClientV.n);
     }
-    TcpClientV.n = protocore_net_sndbuf(pcb);
-    TcpClientV.ok = EMBED_TRUE;
+#endif
 }
 
 void protocore_tcp_client_available(embed_u8 *work)
@@ -437,6 +528,13 @@ void protocore_tcp_client_available(embed_u8 *work)
         TcpClientV.n = 0;
         return;
     }
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
+    {
+        TcpClientV.n = protocore_tcp_client_layer->available(TcpClientV.cid);
+        return;
+    }
+#endif
     TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
     // Step the open here too, not only in connected() / is_closed(). A caller can poll a connection
     // only for the bytes that arrived. Without this step, that caller does not move a connect that
@@ -445,26 +543,81 @@ void protocore_tcp_client_available(embed_u8 *work)
     TcpClientV.n = EMBED_CALL(anularis.available, AnularisCfg, .ring = &TCP_CLIENT_CTX(work)->conn->ring);
 }
 
-void protocore_tcp_client_read(embed_u8 *work)
+static embed_word wire_read(embed_u8 *work, int cid, embed_u8 *buf, embed_word cap)
 {
-    if (TcpClientV.cid < 0 || TcpClientV.cid >= PROTOCORE_CLIENT_CONNS)
+    if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS)
     {
-        TcpClientV.n = 0;
-        return;
+        return 0u;
     }
-    TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];
+    TCP_CLIENT_CTX(work)->conn = &TCP_CLIENT_CTX(work)->cc[cid];
     cc_pump(work); // as in available(): a caller that only ever reads still steps its open along
-    TcpClientV.n = EMBED_CALL(anularis.read, AnularisCfg, .ring = &TCP_CLIENT_CTX(work)->conn->ring,
-                              .dst = TcpClientV.io.buf, .bytes = TcpClientV.io.cap);
-    if (TcpClientV.n > 0 && TCP_CLIENT_CTX(work)->conn->pcb)
+    const embed_word got =
+        EMBED_CALL(anularis.read, AnularisCfg, .ring = &TCP_CLIENT_CTX(work)->conn->ring, .dst = buf, .bytes = cap);
+    if (got > 0u && TCP_CLIENT_CTX(work)->conn->pcb)
     {
         // Ack-on-consume: reopen the receive window by exactly what we just drained.
         CcRecvedCall k;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
         k.c = TCP_CLIENT_CTX(work)->conn;
-        k.len = (embed_u16)TcpClientV.n;
+        k.len = (embed_u16)got; // the ring bounds the count, and its size is below 65536
         protocore_net_call_marshal(cc_do_recved, &k.base);
     }
+    return got;
+}
+
+void protocore_tcp_client_read(embed_u8 *work)
+{
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
+    {
+        TcpClientV.n = protocore_tcp_client_layer->read(TcpClientV.cid, TcpClientV.io.buf, TcpClientV.io.cap);
+        return;
+    }
+#endif
+    TcpClientV.n = wire_read(work, TcpClientV.cid, TcpClientV.io.buf, TcpClientV.io.cap);
+}
+
+#if PROTOCORE_ENABLE_TLS_CLIENT
+embed_word protocore_tcp_client_wire_read(int cid, embed_u8 *buf, embed_word cap)
+{
+    return wire_read(protocore_tcp_client_span(), cid, buf, cap);
+}
+
+embed_bool protocore_tcp_client_wire_send(int cid, const embed_u8 *data, embed_word len)
+{
+    return wire_send(protocore_tcp_client_span(), cid, data, len);
+}
+
+embed_word protocore_tcp_client_wire_room(int cid)
+{
+    const protocore_pcb *const pcb = wire_pcb(protocore_tcp_client_span(), cid);
+    return pcb != EMBED_NULL ? protocore_net_sndbuf(pcb) : 0u;
+}
+#endif
+
+// RFC 3207 sec 4.2: "A client MUST NOT attempt to start a TLS session if a TLS session is already active."
+void protocore_tcp_client_secure(embed_u8 *work)
+{
+    const char *const name = TcpClientV.dial.secure_name;
+    const int cid = TcpClientV.cid;
+    TcpClientV.dial.secure_name = EMBED_NULL;
+    TcpClientV.ok = EMBED_FALSE;
+    if (cid < 0 || cid >= PROTOCORE_CLIENT_CONNS || name == EMBED_NULL)
+    {
+        return;
+    }
+    ClientConn *const c = &TCP_CLIENT_CTX(work)->cc[cid];
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (c->secure)
+    {
+        return;
+    }
+#endif
+    const embed_bool up =
+        (embed_bool)(EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->in_use) != 0u &&
+                     EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &c->connected) != 0u);
+    TcpClientV.ok = (embed_bool)(up && EMBED_CALL(anularis.available, AnularisCfg, .ring = &c->ring) == 0u &&
+                                 secure_begin(c, cid, name));
 }
 
 void protocore_tcp_client_close(embed_u8 *work)
@@ -475,6 +628,13 @@ void protocore_tcp_client_close(embed_u8 *work)
     {
         return;
     }
+#if PROTOCORE_ENABLE_TLS_CLIENT
+    if (is_secure(work, TcpClientV.cid))
+    {
+        protocore_tcp_client_layer->end(TcpClientV.cid);
+        TCP_CLIENT_CTX(work)->cc[TcpClientV.cid].secure = EMBED_FALSE;
+    }
+#endif
     CcSendCall k;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &k, .val = 0, .bytes = EMBED_SIZEOF(k));
     k.c = &TCP_CLIENT_CTX(work)->cc[TcpClientV.cid];

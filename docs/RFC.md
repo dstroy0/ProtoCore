@@ -394,8 +394,9 @@ The optional persistent client for publish and subscribe
   packet id. A pool with a bound holds each outbound QoS 1/2 message that waits for its acknowledgment.
 - **Keep-alive (§3.1.2.10):** the client sends a PINGREQ when the link is idle. It drops the connection if
   no PINGRESP comes back in the keep-alive window.
-- `mqtts://` is NOT available, because the library ships no TLS engine for the client side. The client
-  refuses a connection that asks for it, and does not use plaintext in its place.
+- `mqtts://` runs over the TLS client ([`PROTOCORE_ENABLE_TLS_CLIENT`](@ref PROTOCORE_ENABLE_TLS_CLIENT)). Without
+  that feature, or with no broker that you trust, the client refuses the connect. It does not use
+  plaintext in its place.
 - The inbound QoS 2 flow uses method A: delivery on PUBLISH, and the removal of each duplicate by id until
   PUBREL. The packet codec does not depend on the transport, and a host test covers it
   (`env:native_mqtt`).
@@ -412,9 +413,9 @@ outbound client. The device is a WebSocket client of a remote endpoint:
   client reads the frames of the server with no mask. It covers the text, binary, ping, pong and close
   opcode values, and payload lengths of 7, 16 and 64 bits. It puts continuation frames together into one
   message. It answers a Ping with a Pong, and sends a Close back.
-- `wss://` is NOT available, because the library ships no TLS engine for the client side. Thus the client
-  uses `ws://` only. A host test covers the handshake and frame codec (`env:native_ws_client`), with the
-  accept example of RFC 6455 §4.2.2.
+- `wss://` runs over the TLS client ([`PROTOCORE_ENABLE_TLS_CLIENT`](@ref PROTOCORE_ENABLE_TLS_CLIENT)), which
+  checks the identity of the server first (`env:native_tls_client`). A host test covers the handshake and frame
+  codec (`env:native_ws_client`), with the accept example of RFC 6455 §4.2.2.
 
 ## Outbound HTTP(S) client (RFC 7230)
 
@@ -422,10 +423,11 @@ Optional ([`PROTOCORE_ENABLE_HTTP_CLIENT`](@ref PROTOCORE_ENABLE_HTTP_CLIENT), d
 off). It builds RFC 7230 request messages ([`HttpClient.get()`](@ref HttpClientNs::get) /
 [`HttpClient.post()`](@ref HttpClientNs::post)). It reads responses that `Content-Length`,
 `Transfer-Encoding: chunked` (with the decode in place) or the close of the connection ends.
-The client reads an `https://` target URI, and then REFUSES it with `HTTP_CLIENT_ERR_TLS`. The library
-ships no TLS engine for the client side.
 
-To refuse is the only answer that does not send the request as plaintext with no signal. See
+An `https://` request runs over the TLS client
+([`PROTOCORE_ENABLE_TLS_CLIENT`](@ref PROTOCORE_ENABLE_TLS_CLIENT)). The server must prove its identity (RFC 9110
+§4.3.4). If it does not, or if the build has no TLS client, the client gives `HTTP_CLIENT_ERR_TLS` and sends no
+request. A close with no `close_notify` leaves a message with no `Content-Length` incomplete (RFC 9112 §9.8). See
 [SECURITY.md](SECURITY.md).
 
 ## Automatic error responses

@@ -177,7 +177,9 @@ src/network_drivers/tls/handshake/handshake.c:alpn_select:2 list_len each turn t
 src/network_drivers/tls/handshake/handshake.c:client_tickets_read:1 (plain_length/TLS_HS_HDR_LEN+1) each turn takes a head of that size or more
 src/network_drivers/tls/handshake/handshake.c:messages_take:1 (have/TLS_HS_HDR_LEN) each turn takes a head of that size or more
 src/network_drivers/tls/record/record.c:protocore_tls_record_unprotect:1 inner_len each turn takes one octet or more of the input
-src/network_drivers/tls/tls.c:protocore_tls_write:1 (len/TLS_RECORD_TEXT+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/tls/tls.c:protocore_tls_write:1 (len/PROTOCORE_TLS_RECORD_TEXT+1) each turn takes a whole part, and the last turn takes the rest
+src/network_drivers/tls/tls_client/tls_client.c:layer_read:1 cap each turn gives one octet or more
+src/network_drivers/tls/tls_client/tls_client.c:layer_send:1 (len/PROTOCORE_TLS_RECORD_TEXT+1) each turn takes a whole part, and the last turn takes the rest
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains:1 (list_len/2) each turn takes a head of that size or more
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn:1 end each turn takes one octet or more of the input
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_key_share:1 (end/4) each turn takes a head of that size or more
@@ -430,9 +432,9 @@ src/shared/utf8/utf8.c:protocore_utf8_valid:1 length each turn takes one octet o
 
 [wait]
 src/server/clock/clock.h:protocore_delay_us:1 (us/1000+1) the caller gives the microseconds
-src/services/net/smtp/smtp.c:plain_recv:1 PROTOCORE_SMTP_TIMEOUT_MS each wait for a reply has this limit
+src/services/net/smtp/smtp.c:wire_recv:1 PROTOCORE_SMTP_TIMEOUT_MS each wait for a reply has this limit
+src/services/net/smtp/smtp.c:wire_up:1 PROTOCORE_SMTP_TIMEOUT_MS the connect and the handshake have this limit
 src/services/net/smtp/smtp.c:protocore_smtp_send:1 PROTOCORE_SMTP_TIMEOUT_MS the lookup of the name has this limit
-src/services/net/smtp/smtp.c:protocore_smtp_send:2 PROTOCORE_SMTP_TIMEOUT_MS the connect has the same limit as the lookup before it
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect:1 WSC_CONNECT_TIMEOUT_MS the lookup of the name has this limit
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect:2 WSC_CONNECT_TIMEOUT_MS the connect has the same limit as the lookup before it
 src/services/net/ws_client/ws_client.c:protocore_ws_client_connect:3 WSC_CONNECT_TIMEOUT_MS the answer of the server has the same limit as the connect before it

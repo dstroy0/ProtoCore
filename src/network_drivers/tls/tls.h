@@ -87,6 +87,10 @@ typedef struct
     RandomOctets draw; ///< Server: the generator that ML-KEM-768 Encaps takes its message from (FIPS 203 sec 7.2)
 #endif
     const char *hostname; ///< Client: the SNI to offer, and the name that a certificate must speak for.
+    // Client: the octets of @c hostname when it is an IP address, or EMBED_NULL when it is a name. An address goes with
+    // no SNI (RFC 6066 sec 3), and the certificate must have that address in it (RFC 9110 sec 4.3.5).
+    const embed_u8 *address;
+    embed_word address_len; ///< 4 for IPv4, and 16 for IPv6
 
     // Client: the trust anchor for the validation of a presented X.509 chain (RFC 5280 sec 6.1). When it is not null,
     // the client authenticates the peer by certificate. That is the chain to this anchor, and a match of @c hostname by
@@ -244,6 +248,15 @@ typedef struct
  *                              the worker put one record of @c io.rx_len bytes at @ref TlsConn::rx +
  *                              @ref TlsConn::rx_held. Consume it, and write the bytes that this end owes
  *                              into @c out_args.out. A record can hold several messages, or a part of one
+ * @var TlsConnNs::record_fill
+ *                              the worker put @c io.rx_len octets of a record in RX. @c ok is true when the
+ *                              record is whole, and @c n is then its length. If not,
+ *                              @c n is the count of the octets that the record needs next, at @ref TlsConn::rx +
+ *                              @ref TlsConn::rx_held + @ref TlsConn::rx_got. A record past the bound of RFC 8446
+ *                              sec 5.1 or 5.2 fails the connection, and @c n is then 0
+ * @var TlsConnNs::closing
+ *                              write the last record of this end into @c out_args.out. It is the close_notify,
+ *                              or the fatal alert of a failure at this end. @c n is its length, or 0 for none
  * @var TlsConnNs::established
  *                              whether the handshake completed
  * @var TlsConnNs::alert
@@ -279,6 +292,8 @@ typedef struct
     void (*const fail)(const embed_u8 *work);
     void (*const start)(embed_u8 *work);
     void (*const process)(const embed_u8 *work);
+    void (*const record_fill)(const embed_u8 *work);
+    void (*const closing)(const embed_u8 *work);
     void (*const established)(const embed_u8 *work);
     void (*const alert)(const embed_u8 *work);
     void (*const seal_app)(const embed_u8 *work);
@@ -292,6 +307,8 @@ void protocore_tls_connection_release(const embed_u8 *work);
 void protocore_tls_connection_fail(const embed_u8 *work);
 void protocore_tls_connection_start(embed_u8 *work);
 void protocore_tls_connection_process(const embed_u8 *work);
+void protocore_tls_connection_record_fill(const embed_u8 *work);
+void protocore_tls_connection_closing(const embed_u8 *work);
 void protocore_tls_connection_established(const embed_u8 *work);
 void protocore_tls_connection_alert(const embed_u8 *work);
 void protocore_tls_connection_seal_app(const embed_u8 *work);
@@ -307,11 +324,22 @@ static const TlsConnNs TlsConnection __attribute__((unused)) = {
     .fail = protocore_tls_connection_fail,
     .start = protocore_tls_connection_start,
     .process = protocore_tls_connection_process,
+    .record_fill = protocore_tls_connection_record_fill,
+    .closing = protocore_tls_connection_closing,
     .established = protocore_tls_connection_established,
     .alert = protocore_tls_connection_alert,
     .seal_app = protocore_tls_connection_seal_app,
     .open_app = protocore_tls_connection_open_app,
 };
+
+/** @brief The octets that one record adds to its plaintext: the header, the type and the tag (RFC 8446 sec 5.2). */
+#define PROTOCORE_TLS_RECORD_ADDS (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1u + PROTOCORE_TLS_TAG_LEN)
+
+/** @brief The plaintext of the largest record that a flight buffer holds. */
+#define PROTOCORE_TLS_RECORD_TEXT (PROTOCORE_TLS_SEAM_OUT_CAP - PROTOCORE_TLS_RECORD_ADDS)
+
+/** @brief The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter. */
+embed_word protocore_tls_room(embed_word wire);
 
 /** @brief The connection on @p slot, or EMBED_NULL when the index is out of range. */
 TlsConn *protocore_tls_conn_at(embed_u8 slot);

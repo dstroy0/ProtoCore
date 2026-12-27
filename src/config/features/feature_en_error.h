@@ -127,7 +127,6 @@
 //
 // ```
 //   STREAM_BODY         = OTA || UPLOAD
-//   CLIENT_TLS          = HTTP_CLIENT_TLS || MQTT_TLS || WS_CLIENT_TLS
 //   CAPTURE_AUTH_HEADER = AUTH || JWT || OIDC
 //   CAPTURE_DAV_HEADERS = WEBDAV
 // ```
@@ -1084,6 +1083,14 @@
     ((embed_word)MAX_CONNS * 3584u + (embed_word)PROTOCORE_TLS_SEAM_OUT_CAP + 128u + PROTOCORE_TLS_TICKET_BORROW)
 #endif
 
+// The state of the TLS connections that this device opens. Each one has its engine state, its configuration, its
+// ephemeral key and its Random. One flight buffer and the trust come behind them. It has traffic keys. Thus it takes
+// the end whose release wipes. Proved against EMBED_SIZEOF(struct TlsClientStorage) by a static_assert in tls_client.c.
+#ifndef PROTOCORE_TLS_CLIENT_BORROW
+#define PROTOCORE_TLS_CLIENT_BORROW                                                                                    \
+    ((embed_word)PROTOCORE_TLS_CLIENT_SESSIONS * 3712u + (embed_word)PROTOCORE_TLS_SEAM_OUT_CAP + 128u)
+#endif
+
 // One certificate signature check: the working set of the widest algorithm. The asserts in x509_verify.c prove it.
 #ifndef PROTOCORE_X509_VERIFY_BORROW
 #define PROTOCORE_X509_VERIFY_BORROW                                                                                   \
@@ -1410,6 +1417,10 @@ EMBED_STATIC_ASSERT(EMBED_SIZEOF(protocore_if_kind) == 1,
 // the checks of a certificate chain and of a CertificateVerify of a peer stay out of the image.
 #if PROTOCORE_ENABLE_TLS_CLIENT && !PROTOCORE_ENABLE_TLS
 #error "ProtoCore: PROTOCORE_ENABLE_TLS_CLIENT requires PROTOCORE_ENABLE_TLS"
+#endif
+#if PROTOCORE_ENABLE_TLS_CLIENT && PROTOCORE_ENABLE_TCP_CLIENT &&                                                      \
+    (PROTOCORE_TLS_CLIENT_SESSIONS < 1 || PROTOCORE_TLS_CLIENT_SESSIONS > MAX_TLS_CONNS)
+#error "ProtoCore: PROTOCORE_TLS_CLIENT_SESSIONS must be 1 to MAX_TLS_CONNS"
 #endif
 
 // Session resumption (RFC 8446 sec 4.6.1) is a part of the portable TLS 1.3 arm, and AES-256-GCM seals its

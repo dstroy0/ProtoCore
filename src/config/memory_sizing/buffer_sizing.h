@@ -1081,6 +1081,15 @@
 #endif
 
 /**
+ * @brief The TLS connections that this device opens at the same time (PROTOCORE_ENABLE_TLS_CLIENT).
+ *
+ * Each of them also takes one of the MAX_TLS_CONNS connections of the engine.
+ */
+#ifndef PROTOCORE_TLS_CLIENT_SESSIONS
+#define PROTOCORE_TLS_CLIENT_SESSIONS 1
+#endif
+
+/**
  * @brief The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys.
  *
  * A ticket opens under the current key or the key before it. Thus a ticket stays valid for at most
@@ -2339,11 +2348,6 @@
 /** @brief WebSocket client send/receive buffer size in bytes (bounds one frame). */
 #ifndef PROTOCORE_WS_CLIENT_BUF_SIZE
 #define PROTOCORE_WS_CLIENT_BUF_SIZE 1024
-#endif
-
-/** @brief Ciphertext receive ring size for wss://. The ring drains, and must be larger than one TCP_MSS. */
-#ifndef PROTOCORE_WS_CLIENT_CT_BUF_SIZE
-#define PROTOCORE_WS_CLIENT_CT_BUF_SIZE 4096
 #endif
 
 // Each feature that dials out goes through the single TCP client, and has no private copy of the connect-and-drain

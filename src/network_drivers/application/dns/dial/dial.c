@@ -17,6 +17,8 @@ EMBED_BEGIN_DECLS
 
 void protocore_dial_open(embed_u8 *work)
 {
+    const embed_bool secure = DialV.dial.secure;
+    DialV.dial.secure = EMBED_FALSE;
     DialV.i32 = -2;
     if (DialV.dial.host == EMBED_NULL)
     {
@@ -34,6 +36,7 @@ void protocore_dial_open(embed_u8 *work)
     TcpClientV.dial.ipv4 = DialV.ipv4;
     TcpClientV.dial.port = DialV.dial.port;
     TcpClientV.dial.timeout_ms = DialV.dial.timeout_ms;
+    TcpClientV.dial.secure_name = secure ? DialV.dial.host : EMBED_NULL;
     TcpClient.open(work);
     DialV.i32 = TcpClientV.i32;
 }

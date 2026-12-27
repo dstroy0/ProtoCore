@@ -196,7 +196,8 @@ Status legend:
 - [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) - TLS 1.3 - **`impl`** (server). The TLS engine of this
   library (`src/network_drivers/tls/`) does the TLS 1.3 server handshake, with `TLS_AES_128_GCM_SHA256` or
   `TLS_AES_256_GCM_SHA384`, X25519, and an Ed25519 raw public key (RFC 7250). The engine also drives the
-  client side of a handshake (`TLS_ROLE_CLIENT`), and `tls.c` runs the server. With
+  client side of a handshake (`TLS_ROLE_CLIENT`). `tls.c` runs the server, and `tls_client.c` runs the
+  connections that the device opens. With
   `PROTOCORE_ENABLE_TLS_RESUMPTION`, the engine does session resumption from a ticket: the NewSessionTicket
   of sec 4.6.1, the `pre_shared_key` and its binder of sec 4.2.11, and the `psk_dhe_ke` mode of sec 4.2.9.
 - [RFC 5246](https://www.rfc-editor.org/rfc/rfc5246) - TLS 1.2 - **`ref`**. The TLS engine of this library

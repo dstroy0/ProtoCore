@@ -642,6 +642,38 @@ void test_rfc9525_a_wildcard_is_the_whole_first_label(void)
     }
 }
 
+static embed_bool matches_address(const embed_u8 *address, embed_word length)
+{
+    X509V.match_args =
+        (X509MatchArgs){.cert = &X509V.cert, .host = "192.0.2.2", .address = address, .address_len = length};
+    X509.name_match(EMBED_NULL);
+    X509V.match_args.address = EMBED_NULL;
+    return X509V.ok;
+}
+
+// RFC 9110 sec 4.3.5: "A reference identity of type IP-ID matches if the address is identical to an iPAddress value of
+// the subjectAltName extension of the certificate." The dNSName "192.0.2.2" is a name, and no address.
+void test_an_address_matches_only_the_same_ip_address_of_the_certificate(void)
+{
+    static const embed_u8 V4[] = {192u, 0u, 2u, 2u};
+    static const embed_u8 V6[16] = {0x20u, 0x01u, 0x0Du, 0xB8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u};
+    static const embed_u8 NAMES[] = {0x30, 0x1D, 0x82, 0x03, 'a', '.', 'b', 0x87, 0x04, 192, 0, 2, 2, 0x87, 0x10, 0x20,
+                                     0x01, 0x0D, 0xB8, 0x00, 0,   0,   0,   0,    0,    0,   0, 0, 0, 0,    0x01};
+    static const embed_u8 AS_NAME[] = {0x30, 0x0B, 0x82, 0x09, '1', '9', '2', '.', '0', '.', '2', '.', '2'};
+    static const embed_u8 MASKED[] = {0x30, 0x0A, 0x87, 0x08, 192, 0, 2, 2, 255, 255, 255, 255};
+    embed_u8 other[4] = {192u, 0u, 2u, 3u};
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NAMES, EMBED_SIZEOF(NAMES)));
+    TEST_ASSERT_TRUE(matches_address(V4, EMBED_SIZEOF(V4)));
+    TEST_ASSERT_TRUE(matches_address(V6, EMBED_SIZEOF(V6)));
+    TEST_ASSERT_FALSE(matches_address(other, EMBED_SIZEOF(other)));
+    TEST_ASSERT_TRUE(matches("a.b"));
+    TEST_ASSERT_FALSE(matches("192.0.2.2"));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, AS_NAME, EMBED_SIZEOF(AS_NAME)));
+    TEST_ASSERT_FALSE(matches_address(V4, EMBED_SIZEOF(V4)));
+    TEST_ASSERT_TRUE(parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MASKED, EMBED_SIZEOF(MASKED)));
+    TEST_ASSERT_FALSE(matches_address(V4, EMBED_SIZEOF(V4)));
+}
+
 void test_a_name_list_with_another_form_matches_only_its_dns_names(void)
 {
     // rfc822Name "a.b", then dNSName "a.b"

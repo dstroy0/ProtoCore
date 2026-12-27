@@ -560,40 +560,55 @@ static embed_bool dns_match(const embed_u8 *pres, embed_word pn, const char *ref
                                                            .cap = host_len, .ci = EMBED_TRUE) == host_len);
 }
 
+// The octets of the host name with no dot at its end, or 0 for no name. A dot at the end names the same host, and the
+// names of a certificate never have one.
+static embed_word host_length(const char *host, embed_word stated)
+{
+    if (host == EMBED_NULL)
+    {
+        return 0u;
+    }
+    embed_word length = stated;
+    if (length == 0u)
+    {
+        length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = MMGR_CARCER_MAX);
+    }
+    return (length > 0u && host[length - 1u] == '.') ? length - 1u : length;
+}
+
+// One GeneralName against what the caller asked for: dNSName is [2] IA5String, and iPAddress is [7] OCTET STRING
+// (RFC 5280 sec 4.2.1.6).
+//
+// RFC 9110 sec 4.3.5: "A reference identity of type IP-ID matches if the address is identical to an iPAddress value of
+// the subjectAltName extension of the certificate." The length of the address tells its version.
+static embed_bool general_name_match(const X509MatchArgs *asked, embed_word host_len)
+{
+    if (asked->address != EMBED_NULL)
+    {
+        return (embed_bool)(DerV.tlv.tag == PROTOCORE_DER_CONTEXT(7) && DerV.tlv.len == asked->address_len &&
+                            EMBED_CALL(memor.cmp, MemoriaCfg, .src = DerV.tlv.content, .other = asked->address,
+                                       .bytes = asked->address_len) == 0);
+    }
+    return (embed_bool)(DerV.tlv.tag == PROTOCORE_DER_CONTEXT(2) &&
+                        dns_match(DerV.tlv.content, DerV.tlv.len, asked->host, host_len));
+}
+
 void protocore_x509_name_match(const embed_u8 *work)
 {
     (void)work;
     X509V.ok = EMBED_FALSE;
 
-    const X509Cert *c = X509V.match_args.cert;
-    const char *host = X509V.match_args.host;
-    if (c == EMBED_NULL || host == EMBED_NULL)
-    {
-        return;
-    }
-    embed_word rn = X509V.match_args.host_len;
-    if (rn == 0u)
-    {
-        rn = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = host, .cap = MMGR_CARCER_MAX);
-    }
-    // A dot at the end names the same host. The names of a certificate never have one.
-    if (rn > 0u && host[rn - 1u] == '.')
-    {
-        rn--;
-    }
-    if (rn == 0u)
-    {
-        return;
-    }
-
+    const X509MatchArgs asked = X509V.match_args;
+    const X509Cert *const c = asked.cert;
+    const embed_word host_len = asked.address != EMBED_NULL ? 0u : host_length(asked.host, asked.host_len);
     // RFC 9525 sec 2: the common name of the subject is not a host name. Thus a certificate with no subjectAltName
     // speaks for no name at all.
-    if (c->san.len == 0u)
+    if (c == EMBED_NULL || c->san.len == 0u || (asked.address == EMBED_NULL && host_len == 0u))
     {
         return;
     }
 
-    // GeneralNames ::= SEQUENCE OF GeneralName; dNSName is [2] IA5String (sec 4.2.1.6).
+    // GeneralNames ::= SEQUENCE OF GeneralName (sec 4.2.1.6).
     const embed_u8 *der = c->san.p;
     const embed_word len = c->san.len;
     if (!at(work, der, len, 0) || DerV.tlv.tag != PROTOCORE_DER_SEQUENCE)
@@ -608,7 +623,7 @@ void protocore_x509_name_match(const embed_u8 *work)
         {
             return;
         }
-        if (DerV.tlv.tag == PROTOCORE_DER_CONTEXT(2) && dns_match(DerV.tlv.content, DerV.tlv.len, host, rn))
+        if (general_name_match(&asked, host_len))
         {
             X509V.ok = EMBED_TRUE;
             return;

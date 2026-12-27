@@ -13061,6 +13061,77 @@ protocore_env(native_tls13_msg_psk
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# TLS under the connections that this device opens (network_drivers/tls/tls_client).
+protocore_env(native_tls_client
+  SUITE unit/src/network_drivers/tls/tls_client/test_tls_client
+  SOURCES
+    "${PROTOCORE_ROOT}/src/services/iot/mqtt/mqtt/mqtt.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/shared/utf8/utf8.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+    "${PROTOCORE_ROOT}/src/shared/ip/ip.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/tcp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dial/dial.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/client/client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/protocol/protocol.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/network/network.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns_resolver/dns_resolver.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/application/dns/dns/dns.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/udp.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/server/server.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/udp/client/client.c"
+    "${PROTOCORE_ROOT}/src/shared/hex/hex.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/net_addr/net_addr.c"
+    "${PROTOCORE_ROOT}/src/ports/idemip/idemip_net.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/transport/tcp/lower/lower.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_link.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer.c"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host/host_peer_conn.c"
+    "${PROTOCORE_ROOT}/src/server/storage/mnt/mnt.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls_client/tls_client.c"
+    "${PROTOCORE_ROOT}/src/services/net/http_client/http_client.c"
+    "${PROTOCORE_ROOT}/src/services/net/ws_client/ws_client.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/presentation/codec/base64/base64.c"
+    "${PROTOCORE_ROOT}/src/crypto/rng/rng.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/handshake/handshake.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/record/record.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/key_schedule/key_schedule.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_msg/tls13_msg.c"
+    "${PROTOCORE_ROOT}/src/network_drivers/tls/tls13_rpk/tls13_rpk.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509/x509.c"
+    "${PROTOCORE_ROOT}/src/crypto/x509/x509_verify/x509_verify.c"
+    "${PROTOCORE_ROOT}/src/shared/der/der.c"
+    "${PROTOCORE_ROOT}/src/services/net/smtp/smtp.c"
+  DEFINES
+    "PROTOCORE_ENABLE_MQTT=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+    "PROTOCORE_ENABLE_TCP_CLIENT=1"
+    "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_ENABLE_DNS=1"
+    "PROTOCORE_ENABLE_HTTP_CLIENT=1"
+    "PROTOCORE_ENABLE_WS_CLIENT=1"
+    "PROTOCORE_ENABLE_TLS=1"
+    "PROTOCORE_ENABLE_TLS_RPK=1"
+    "PROTOCORE_ENABLE_TLS_CLIENT=1"
+    "PROTOCORE_ENABLE_X509=1"
+    "MAX_TLS_CONNS=2"
+    "PROTOCORE_ENABLE_SMTP=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/unit/src/crypto/x509/test_x509"
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends.
 protocore_env(native_tls_conn
   SUITE unit/src/network_drivers/tls/handshake/test_tls_conn

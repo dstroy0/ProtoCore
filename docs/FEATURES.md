@@ -1714,10 +1714,11 @@ An outbound HTTP client. Default off. When set, `src/services/net/http_client/ht
 a POST to a remote server, and the call blocks. It resolves the host (DNS), opens a TCP connection, sends the
 request, and returns the status and the body in a buffer of the caller.
 
-It supports plaintext `http://` only. It reads an `https://` target URI, and then REFUSES it with
-`HTTP_CLIENT_ERR_TLS`, because the library ships no TLS engine for the client side. It is for a webhook, a
-telemetry push or a REST call from the device. A host test can cover the request build function and the
-response parser, and the transport is for the ESP32 only.
+It supports `http://`, and `https://` with `PROTOCORE_ENABLE_TLS_CLIENT`. An `https://` request needs a server
+that you trust (see [TLS Client](#tls-client)). Without that trust, the client gives
+`HTTP_CLIENT_ERR_TLS` and sends nothing. It is for a webhook, a telemetry push or a REST call from the device.
+Host tests cover the request build function, the response parser, and whole exchanges over the host network
+stack.
 
 ## HTTP Delivery
 
@@ -2641,7 +2642,7 @@ example Mpr121 writes the pad that you touch to the serial port. See `src/server
 
 `PROTOCORE_ENABLE_MQTT`
 
-An MQTT 3.1.1 client for publish and subscribe (TCP, plaintext only). Default off. When set,
+An MQTT 3.1.1 client for publish and subscribe, over TCP or TLS. Default off. When set,
 `src/services/iot/mqtt/mqtt/mqtt.h` gives a persistent outbound client. It connects to a broker.
 
 It sends a PUBLISH (QoS 0/1/2), and it does a SUBSCRIBE to topics. It gets the messages that come in through a callback, and it sends a keep-alive ping at an interval. This is the most common IoT message pattern, for a telemetry push and for remote commands.
@@ -2651,7 +2652,9 @@ Nothing blocks. `protocore_mqtt_connect()` returns at once, when the connect sta
 CONNACK), against `PROTOCORE_MQTT_CONNECT_MS`. Thus the caller does a poll of `protocore_mqtt_connected()`.
 
 Each packet goes into a send queue, and `protocore_mqtt_loop()` moves the bytes. The host tests cover the packet
-codec, and a full session over the host network stack. `mqtts://` is not available, and the client refuses it.
+codec, and a full session over the host network stack. With `MqttV.server.use_tls`, the session runs over TLS
+(`mqtts://`). That needs `PROTOCORE_ENABLE_TLS_CLIENT` and a broker that you trust (see
+[TLS Client](#tls-client)). Without them, the client refuses the connect and sends no password.
 
 It supports the full QoS 0/1/2 and the Last Will. The client holds each QoS 1 and QoS 2 packet until its
 acknowledgement. It sends a copy with DUP after `PROTOCORE_MQTT_RETRANSMIT_MS`. It also sends the copies again on
@@ -4312,15 +4315,14 @@ base64. Then it sends MAIL FROM / RCPT TO / DATA with the message, and QUIT.
 The body has dot stuffing (RFC 5321 sec 4.5.2), and the code makes each line end in CRLF. Thus the body can
 never end too early. The whole exchange uses no heap (a fixed buffer for each PROTOCORE_SMTP_* value).
 
-**Plaintext only.** `SmtpConfig.security` still names the three shapes of RFC 8314. They are PLAIN,
-implicit TLS (`submissions`, port 465) and STARTTLS (RFC 3207, submission port 587). The two encrypted
-shapes FAIL CLOSED with `SMTP_ERR_TLS` / `SMTP_ERR_NO_STARTTLS`. They do not go back to plaintext, because
-the library ships no TLS engine for the client side. A build that needs encrypted mail submission must
-supply one.
+`SmtpV.session.security` names the three shapes of RFC 8314. They are plaintext, implicit TLS (`submissions`,
+port 465) and STARTTLS (RFC 3207, submission port 587). The two encrypted shapes need
+`PROTOCORE_ENABLE_TLS_CLIENT` and a server that you trust (see [TLS Client](#tls-client)). Without them,
+the send fails with `SMTP_ERR_TLS` or `SMTP_ERR_NO_STARTTLS`. It never goes back to plaintext.
 
 The exchange engine works against a `send`/`recv` interface, with a hook that does an upgrade of the
-link in place. That
-hook is where a TLS engine connects. A host test with a scripted mock server covers the exchange
+link in place. The
+TLS client connects through that hook. A host test with a scripted mock server covers the exchange
 (`env:native_smtp`). It covers the reply codes, AUTH, the dot stuffing, the end dot, and the rejection of
 STARTTLS.
 
@@ -4945,6 +4947,20 @@ sends a ClientHello, and reads the ServerHello and the flight of the server. It 
 against the key of the server: RSA-2048, P-256 or Ed25519. A build without it refuses a connection in the
 client role, and holds no key of a peer.
 
+With `PROTOCORE_ENABLE_TCP_CLIENT`, `network_drivers/tls/tls_client` puts TLS under the connections that the
+device opens. One call to `TlsClient.trust` states the trust of the device:
+
+- `trust.ca_der` is the DER certificate of the CA that signed the server certificate, and `trust.unix_time` gives
+  the time. The certificate must speak for the name of the dial, and for the time. This needs
+  `PROTOCORE_ENABLE_X509`. That CA must sign the server certificate directly, with no other CA between.
+- `trust.peer_pub` is the raw Ed25519 public key of one server (RFC 7250).
+
+The HTTP client, the WebSocket client, the MQTT client and the mail client then use TLS when a URL or an option
+asks for it. A device with no trust opens no such connection, and nothing goes out in the clear in its place.
+Each connection takes one of the `MAX_TLS_CONNS` connections of the engine. A server and a client at the same time
+need two. `PROTOCORE_TLS_CLIENT_SESSIONS` is the count of the client connections. The host test is
+`native_tls_client`, and the example is `examples/L7-Application/HttpsClient`.
+
 ## TLS Policy
 
 `PROTOCORE_ENABLE_TLS_POLICY`
@@ -5467,8 +5483,9 @@ of the chip. It uses no heap. Default off.
 `PROTOCORE_ENABLE_WS_CLIENT`
 
 An outbound WebSocket client (RFC 6455). Default off. When set, `src/services/net/ws_client/ws_client.h`
-connects to a remote `ws://` WebSocket endpoint. It is plaintext only, because the library ships no TLS
-engine for the client side.
+connects to a remote `ws://` WebSocket endpoint. With `WsClientV.handshake.secure`, it connects to a `wss://`
+endpoint. That needs `PROTOCORE_ENABLE_TLS_CLIENT` and a server that you trust (see
+[TLS Client](#tls-client)).
 
 It does the client handshake of RFC 6455 (Sec-WebSocket-Key/Accept). It sends masked text and binary
 frames, and it gets the frames of the server through a callback. It is for a stream to a cloud dashboard,

@@ -634,6 +634,12 @@ void protocore_http_client_parse_response(const embed_u8 *work)
             ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
             return;
         }
+        // RFC 9112 sec 9.8: an incomplete close leaves a message whole only when all of its Content-Length came.
+        if (ns->message.cut && want > avail)
+        {
+            ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
+            return;
+        }
         ns->body_len = avail;
         if (want < avail)
         {
@@ -642,6 +648,12 @@ void protocore_http_client_parse_response(const embed_u8 *work)
         return;
     }
 
+    // RFC 9112 sec 9.8: a message that ends at the close is whole only with the close_notify of the server.
+    if (ns->message.cut)
+    {
+        ns->status = (embed_i32)HTTP_CLIENT_ERR_RESPONSE;
+        return;
+    }
     ns->body_len = avail;
 }
 
@@ -711,12 +723,6 @@ static void exchange(embed_u8 *work)
                    ((const mmgr_fval[]){MMGR_VSTR(HTTP_CLIENT_CTX(work)->host), MMGR_VU32(ns->target.port),
                                         MMGR_VU32(ns->target.https ? 1u : 0u), MMGR_VSTR(HTTP_CLIENT_CTX(work)->path)}),
                    4);
-    if (ns->target.https)
-    {
-        ns->status = (embed_i32)HTTP_CLIENT_ERR_TLS;
-        return;
-    }
-
     ns->request.out = HTTP_CLIENT_CTX(work)->req;
     ns->request.cap = EMBED_SIZEOF(HTTP_CLIENT_CTX(work)->req);
     protocore_http_client_build_request(work);
@@ -737,6 +743,7 @@ static void exchange(embed_u8 *work)
         DialV.dial.host = HTTP_CLIENT_CTX(work)->host;
         DialV.dial.port = ns->target.port;
         DialV.dial.timeout_ms = PROTOCORE_HTTP_CLIENT_TIMEOUT_MS;
+        DialV.dial.secure = ns->target.https;
         Dial.open(protocore_tcp_client_span());
         if (DialV.state != PROTOCORE_DNS_BUSY)
         {
@@ -753,7 +760,8 @@ static void exchange(embed_u8 *work)
     PROTOCORE_LOGD(CL_LOG_OPEN, ((const mmgr_fval[]){MMGR_VI64(HTTP_CLIENT_CTX(work)->cid)}), 1);
     if (HTTP_CLIENT_CTX(work)->cid < 0)
     {
-        ns->status = (embed_i32)HTTP_CLIENT_ERR_CONNECT;
+        ns->status = (embed_i32)(HTTP_CLIENT_CTX(work)->cid == PROTOCORE_TCP_CLIENT_NO_TLS ? HTTP_CLIENT_ERR_TLS
+                                                                                           : HTTP_CLIENT_ERR_CONNECT);
         return;
     }
 
@@ -778,8 +786,12 @@ static void exchange(embed_u8 *work)
         TcpClient.is_closed(protocore_tcp_client_span());
         if (TcpClientV.ok)
         {
+            // The transport came up and the connection still ended. Then the TLS handshake failed.
+            TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
+            TcpClient.opened(protocore_tcp_client_span());
+            const embed_bool in_handshake = (embed_bool)(ns->target.https && TcpClientV.ok);
             close_conn(work);
-            ns->status = (embed_i32)HTTP_CLIENT_ERR_CONNECT;
+            ns->status = (embed_i32)(in_handshake ? HTTP_CLIENT_ERR_TLS : HTTP_CLIENT_ERR_CONNECT);
             return;
         }
         pcdelay(5);
@@ -823,6 +835,9 @@ static void exchange(embed_u8 *work)
 
     // Explicit cast narrows the length, which the message buffer holds below 2^32
     PROTOCORE_LOGD(CL_LOG_MSG, ((const mmgr_fval[]){MMGR_VU32((embed_u32)msg_len)}), 1);
+    TcpClientV.cid = HTTP_CLIENT_CTX(work)->cid;
+    TcpClient.ended(protocore_tcp_client_span());
+    ns->message.cut = (embed_bool)(ns->target.https && !TcpClientV.ok);
     close_conn(work);
 
     if (msg_len == 0)

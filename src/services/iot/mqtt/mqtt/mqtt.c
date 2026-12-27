@@ -147,6 +147,7 @@ struct MqttStorage
     embed_u32 timer;    ///< when the connect or the close started
     const char *host;   ///< the name of the Server that the dial resolves
     embed_u16 port;     ///< the port of the Server
+    embed_bool secure;  ///< the connection runs over TLS
 
     embed_u8 *rx;         ///< the receive area
     embed_word rx_len;    ///< octets currently in rx
@@ -1205,6 +1206,7 @@ static void dial_step(struct MqttStorage *ctx)
     DialV.dial.host = ctx->host;
     DialV.dial.port = ctx->port;
     DialV.dial.timeout_ms = PROTOCORE_MQTT_CONNECT_MS;
+    DialV.dial.secure = ctx->secure;
     Dial.open(protocore_tcp_client_span());
     if (DialV.state == PROTOCORE_DNS_BUSY)
     {
@@ -1312,8 +1314,8 @@ void protocore_mqtt_connect(embed_u8 *work)
 {
     struct MqttStorage *const ctx = MQTT_CTX(work);
     MqttV.ok = EMBED_FALSE;
-    // The module has no TLS session of its own. Thus it opens no `mqtts://` connection.
-    if (!MqttV.server.host || MqttV.server.use_tls)
+    // A build with no TLS client opens no `mqtts://` connection. It then makes no query for the name.
+    if (!MqttV.server.host || (MqttV.server.use_tls && !PROTOCORE_ENABLE_TLS_CLIENT))
     {
         return;
     }
@@ -1345,6 +1347,7 @@ void protocore_mqtt_connect(embed_u8 *work)
     ctx->keep_alive = MqttV.session.keep_alive;
     ctx->host = MqttV.server.host;
     ctx->port = MqttV.server.port;
+    ctx->secure = MqttV.server.use_tls;
     ctx->link = MQTT_LINK_DIAL;
     ctx->timer = Clock.ms;
     dial_step(ctx); // an address opens here, in the call

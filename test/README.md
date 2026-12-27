@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **424 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **425 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -477,6 +477,7 @@ The native test matrix has **424 environments**, one for each feature. [`harness
 | `native_tls13_msg` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/tls/test_tls13_msg`, `unit/src/network_drivers/tls/test_tls13_rpk` | TLS 1.3 handshake messages for the QUIC handshake (network_drivers/presentation/http/http3/ tls13_msg, RFC 8446 sec 4): ClientHello parse (X25519 key_share + capability flags), and the server flight. |
 | `native_tls13_msg_extensions` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_PQC_KEX=1` | `unit/src/network_drivers/tls/test_tls13_msg_extensions` | The extension blocks of the TLS 1.3 messages (network_drivers/tls/tls13_msg). |
 | `native_tls13_msg_psk` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_RESUMPTION=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/test_tls13_msg_psk` | The resumption messages of TLS 1.3 (network_drivers/tls/tls13_msg). |
+| `native_tls_client` | `PROTOCORE_ENABLE_MQTT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_HTTP_CLIENT=1`, `PROTOCORE_ENABLE_WS_CLIENT=1`, `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1`, `PROTOCORE_ENABLE_X509=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_SMTP=1` | `unit/src/network_drivers/tls/tls_client/test_tls_client` | TLS under the connections that this device opens (network_drivers/tls/tls_client). |
 | `native_tls_conn` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `Itest/unit/src/crypto/x509/test_x509`, `PROTOCORE_ENABLE_X509=1`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_conn` | TLS 1.3 handshake driver over the stream record layer (network_drivers/tls/tls_conn, RFC 8446 sec 4): the module drives both ends. |
 | `native_tls_fragments` | `PROTOCORE_ENABLE_TLS=1`, `PROTOCORE_ENABLE_TLS_RPK=1`, `MAX_TLS_CONNS=2`, `PROTOCORE_ENABLE_TLS_CLIENT=1` | `unit/src/network_drivers/tls/handshake/test_tls_fragments` | The records that carry the TLS 1.3 handshake (network_drivers/tls/handshake), in a build with no X.509. |
 | `native_tls_policy` | `PROTOCORE_ENABLE_TLS_POLICY=1` | `unit/src/server/security/tls_policy/test_tls_policy` | TLS version negotiation + pinned cipher policy (server/security/tls_policy). |
@@ -495,10 +496,10 @@ The native test matrix has **424 environments**, one for each feature. [`harness
 | `native_umati` | `PROTOCORE_ENABLE_OPCUA=1`, `PROTOCORE_ENABLE_UMATI=1` | `unit/src/services/opcua/models/umati/test_umati` | umati / OPC UA for Machine Tools (OPC 40501-1) MachineTool model (services/machine_tool/umati). |
 | `native_upload` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_UPLOAD=1`, `BODY_BUF_SIZE=64`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_HTTP_ROUTE=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_TCP=1` | `env/server/test_upload` | Streaming file upload: POST body -> FS file via the parser streaming hook. |
 | `native_utf8` | default | `unit/src/shared/utf8/test_utf8` | UTF-8 well-formedness (shared/utf8). |
-| `native_utmc_xml` | `PROTOCORE_ENABLE_UTMC=1` | `unit/src/services/transportation/utmc/test_utmc` | UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse. |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_utmc_xml` | `PROTOCORE_ENABLE_UTMC=1` | `unit/src/services/transportation/utmc/test_utmc` | UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse. |
 | `native_vl53l0x` | `PROTOCORE_ENABLE_VL53L0X=1` | `unit/src/server/peripherals/vl53l0x/test_vl53l0x` | VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x). |
 | `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
 | `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
@@ -756,7 +757,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7173 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7197 test cases**, in **380** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -72263,6 +72264,229 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_tls_client (23 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_https_request_gets_its_answer</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/a?b=1", "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello"));`
+      * `TEST_ASSERT_EQUAL_size_t(5u, HttpClientV.body_len);`
+      * `Assert equal memory ("hello", HttpClientV.body, 5u)`
+      * `Assert not null (in_request("GET /a?b=1 HTTP/1.1\r\nHost: 192.0.2.2:8443\r\n"))`
+      * `Assert false message (wire_has("HTTP/1.1"), "the request went out in the clear")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_in_many_records_arrives_whole</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/", reply));`
+      * `TEST_ASSERT_EQUAL_size_t(EMBED_SIZEOF(reply) - 2u - (EMBED_SIZEOF(HEAD) - 1u), HttpClientV.body_len);`
+      * `TEST_ASSERT_EACH_EQUAL_UINT8('d', HttpClientV.body, HttpClientV.body_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_with_no_close_notify_does_not_end_a_message</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE, get(ORIGIN "/", "HTTP/1.1 200 OK\r\n\r\nhal"));`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_RESPONSE,`
+      * `TEST_ASSERT_EQUAL_INT32(200, get(ORIGIN "/", "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nhal"));`
+      * `TEST_ASSERT_EQUAL_size_t(3u, HttpClientV.body_len);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_device_that_trusts_nothing_opens_no_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (TlsClientV.ok)`
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get(ORIGIN "/", ""));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+      * `Assert false message (TlsClientV.ok, "a CA with no clock cannot check a certificate")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_with_another_key_gets_no_request</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((embed_i32)HTTP_CLIENT_ERR_TLS, get(ORIGIN "/secret", "HTTP/1.1 200 OK\r\n\r\n"));`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_request_length);`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, TlsClientV.alert);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_of_the_ca_speaks_for_its_name</b></summary>
+
+    * **Assertions**:
+      * `Assert true (TlsClientV.ok)`
+      * `Assert true (dial(LEAF_HOST, &cid))`
+      * `Assert true message (wire_has(LEAF_HOST), "the ClientHello has no server_name")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_for_another_name_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (dial("other.example", &cid))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_out_of_its_time_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (dial(LEAF_HOST, &cid))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_certificate_with_no_address_does_not_speak_for_one</b></summary>
+
+    * **Assertions**:
+      * `Assert false (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_HANDSHAKE_FAILURE, alert_after_close(cid));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_address_is_not_a_server_name</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `Assert false (wire_has(SERVER))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connection_with_no_room_for_tls_does_not_open</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &first))`
+      * `Assert false (dial(SERVER, &second))`
+      * `Assert equal int (PROTOCORE_TCP_CLIENT_NO_TLS, second)`
+      * `Assert true message (dial(SERVER, &second), "a close gives the room back")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_next_dial_is_plain_again</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `Assert null (TcpClientV.dial.secure_name)`
+      * `Assert true (TcpClientV.ok)`
+      * `Assert true (wire_has("plain"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_send_past_the_room_sends_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_size_t(1000u - PROTOCORE_TLS_RECORD_ADDS, TcpClientV.n);`
+      * `Assert false (TcpClientV.ok)`
+      * `Assert true (TcpClientV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(room, g_request_length);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_record_that_does_not_open_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, TcpClientV.n);`
+      * `Assert true (TcpClientV.ok)`
+      * `Assert false (TcpClientV.ok)`
+      * `TEST_ASSERT_EQUAL_UINT8(TLS_ALERT_BAD_RECORD_MAC, alert_after_close(cid));`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_sends_a_close_notify</b></summary>
+
+    * **Assertions**:
+      * `Assert true (dial(SERVER, &cid))`
+      * `Assert true (g_server.read_closed)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wss_connection_carries_its_messages</b></summary>
+
+    * **Assertions**:
+      * `Assert true (WsClientV.ok)`
+      * `Assert false (wire_has("GET /chat"))`
+      * `Assert true (WsClientV.ok)`
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert equal memory ("hi", g_payload, 2u)`
+      * `Assert true (WsClientV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(before + 10u, g_request_length); // two octets, the mask and the text`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_mqtts_session_comes_up</b></summary>
+
+    * **Assertions**:
+      * `Assert true (MqttV.ok)`
+      * `Assert true (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_HEX8(0x10u, g_request[0]);`
+      * `Assert false message (wire_has("password"), "the password went out in the clear")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_mqtts_session_needs_a_trust</b></summary>
+
+    * **Assertions**:
+      * `Assert false (MqttV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, tcp_captured_len());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_mail_over_implicit_tls_arrives</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMTP_OK, mail_goes(SMTP_TLS))`
+      * `Assert not null (in_request("the tank is full"))`
+      * `Assert false (wire_has("EHLO"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_mail_after_starttls_arrives</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMTP_OK, mail_goes(SMTP_STARTTLS))`
+      * `Assert not null (in_request("the tank is full"))`
+      * `Assert true (wire_has("STARTTLS"))`
+      * `Assert false message (wire_has("the tank is full"), "the message went out in the clear")`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_mail_to_a_server_with_another_key_does_not_go</b></summary>
+
+    * **Assertions**:
+      * `Assert equal int (SMTP_ERR_TLS, mail_goes(SMTP_TLS))`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_request_length);`
+      * `Assert equal int (SMTP_ERR_TLS, mail_goes(SMTP_STARTTLS))`
+      * `Assert null (in_request("MAIL"))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_tls_does_not_start_behind_octets_in_the_clear</b></summary>
+
+    * **Assertions**:
+      * `Assert false (TcpClientV.ok)`
+      * `Assert null (TcpClientV.dial.secure_name)`
+      * `TEST_ASSERT_EQUAL_size_t(10u, TcpClientV.n);`
+      * `Assert true (TcpClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_wss_connection_to_a_server_with_another_key_fails</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WsClientV.ok)`
+      * `TEST_ASSERT_EQUAL_size_t(0u, g_request_length);`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_tls_conn (46 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -82086,7 +82310,7 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
 </details>
 
 <details>
-<summary><b>test_x509 (28 tests)</b></summary>
+<summary><b>test_x509 (29 tests)</b></summary>
 
   <details style="margin-left: 20px;">
     <summary><b>test_an_ed25519_leaf_reads_as_openssl_wrote_it</b> &mdash; <i>-set_serial 4919 == 0x1337, and sec 4.1.2.2 keeps it as it was encoded.</i></summary>
@@ -82369,6 +82593,22 @@ A full directory of all **7173 test cases**, in **379** test suite directories. 
     * **Assertions**:
       * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, names, len))`
       * `Assert equal message (CASES[k].want, matches(CASES[k].host), CASES[k].host)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_address_matches_only_the_same_ip_address_of_the_certificate</b></summary>
+
+    * **Assertions**:
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, NAMES, EMBED_SIZEOF(NAMES)))`
+      * `Assert true (matches_address(V4, EMBED_SIZEOF(V4)))`
+      * `Assert true (matches_address(V6, EMBED_SIZEOF(V6)))`
+      * `Assert false (matches_address(other, EMBED_SIZEOF(other)))`
+      * `Assert true (matches("a.b"))`
+      * `Assert false (matches("192.0.2.2"))`
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, AS_NAME, EMBED_SIZEOF(AS_NAME)))`
+      * `Assert false (matches_address(V4, EMBED_SIZEOF(V4)))`
+      * `Assert true (parse_extension(LEAF_SUBJECT_ALT_NAME, EMBED_FALSE, MASKED, EMBED_SIZEOF(MASKED)))`
+      * `Assert false (matches_address(V4, EMBED_SIZEOF(V4)))`
   </details>
 
   <details style="margin-left: 20px;">

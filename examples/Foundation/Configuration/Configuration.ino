@@ -26,8 +26,7 @@
  * FEATURE DEPENDENCIES  (a child needs its parent; illegal combos #error)
  * ============================================================
  *   FILE_SERVING -> WEBDAV, RANGE
- *   TLS          -> MTLS, TLS_RESUMPTION, HTTP_CLIENT_TLS (+HTTP_CLIENT),
- *                   MQTT_TLS (+MQTT), WS_CLIENT_TLS (+WS_CLIENT)
+ *   TLS          -> MTLS, TLS_RESUMPTION, TLS_CLIENT (https, wss, mqtts and mail over TLS)
  *   WEBSOCKET    -> WS_DEFLATE, WEB_TERMINAL
  *   SSE          -> DASHBOARD
  *   STATS        -> METRICS

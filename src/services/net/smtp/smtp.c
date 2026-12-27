@@ -50,13 +50,12 @@ EMBED_BEGIN_DECLS
 // Types
 // ---------------------------------------------------------------------------
 
-/** @brief The one live channel: its transport connection, its read deadline, and its TLS state. */
+/** @brief The one live channel: its transport connection, its read deadline, and the name of its server. */
 typedef struct
 {
-    int cid;               ///< the ::TcpClient connection that this session uses
-    embed_u32 deadline;    ///< the protocore_millis() value the current read gives up at
-    const char *host;      ///< the server name; the SNI an upgrade offers
-    embed_bool tls_active; ///< TLS encrypts every later record on this channel
+    int cid;            ///< the ::TcpClient connection that this session uses
+    embed_u32 deadline; ///< the protocore_millis() value the current read gives up at
+    const char *host;   ///< the server name, which the server proves in a TLS handshake
 } SmtpChannel;
 
 /**
@@ -620,9 +619,9 @@ void protocore_smtp_run(embed_u8 *work)
 
 #if PROTOCORE_HAS_NET_STACK
 
-// Cleartext write. TcpClient clamps one send to 0xFFFF octets. Thus a longer buffer walks out in
+// The write of the seam. TcpClient clamps one send to 0xFFFF octets. Thus a longer buffer walks out in
 // chunks and the call reports success only when all of it went.
-static int plain_send(void *ctx, const embed_u8 *data, embed_word len)
+static int wire_send(void *ctx, const embed_u8 *data, embed_word len)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
     embed_word sent = 0;
@@ -653,9 +652,9 @@ static embed_u32 now_ms(void)
     return Clock.ms;
 }
 
-// Cleartext read. Each read sets a new deadline here. Thus PROTOCORE_SMTP_TIMEOUT_MS bounds one reply and not the whole
-// session.
-static int plain_recv(void *ctx, embed_u8 *buf, embed_word cap)
+// The read of the seam. Each read sets a new deadline here. Thus PROTOCORE_SMTP_TIMEOUT_MS bounds one reply and not the
+// whole session.
+static int wire_recv(void *ctx, embed_u8 *buf, embed_word cap)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
     chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
@@ -685,24 +684,40 @@ static int plain_recv(void *ctx, embed_u8 *buf, embed_word cap)
     return -1; // the reply never completed inside its budget
 }
 
-// The seam the engine holds for the whole session. A STARTTLS upgrade flips what these reach. Thus
-// the engine never swaps transports mid-session and cannot keep writing cleartext after the switch.
-static int wire_send(void *ctx, const embed_u8 *data, embed_word len)
+// Step the connection until it is up. False when it closed, or when its time ran out.
+static embed_bool wire_up(const SmtpChannel *chan)
 {
-    return plain_send(ctx, data, len);
+    for (;;)
+    {
+        TcpClientV.cid = chan->cid;
+        TcpClient.connected(protocore_tcp_client_span());
+        if (TcpClientV.ok)
+        {
+            return EMBED_TRUE;
+        }
+        TcpClientV.cid = chan->cid;
+        TcpClient.is_closed(protocore_tcp_client_span());
+        if (TcpClientV.ok || (embed_i32)(chan->deadline - now_ms()) <= 0)
+        {
+            return EMBED_FALSE;
+        }
+        pcdelay(5);
+    }
 }
 
-static int wire_recv(void *ctx, embed_u8 *buf, embed_word cap)
-{
-    return plain_recv(ctx, buf, cap);
-}
-
-// The in-place upgrade RFC 3207 sec 4 asks for, run after the server's 220.
+// RFC 3207 sec 4: "After receiving a 220 response to a STARTTLS command, the client MUST start the TLS negotiation
+// before giving any other SMTP commands."
+//
+// This is that negotiation. The TCP client then seals each later octet. Thus the
+// engine uses the same two functions, and cannot write in the clear after the switch.
 static embed_bool wire_starttls(void *ctx)
 {
-    SmtpChannel *chan = (SmtpChannel *)ctx;
-    (void)chan;
-    return EMBED_FALSE; // STARTTLS asked for in a build without TLS
+    SmtpChannel *const chan = (SmtpChannel *)ctx;
+    chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
+    TcpClientV.cid = chan->cid;
+    TcpClientV.dial.secure_name = chan->host;
+    TcpClient.secure(protocore_tcp_client_span());
+    return (embed_bool)(TcpClientV.ok && wire_up(chan));
 }
 
 // Dial the server, step the open to a connection, walk the session, close.
@@ -715,6 +730,8 @@ void protocore_smtp_send(embed_u8 *work)
         return;
     }
 
+    // RFC 8314 sec 3.3: with implicit TLS, the handshake comes before the first octet of SMTP.
+    const embed_bool implicit_tls = (embed_bool)(SmtpV.session.security == SMTP_TLS);
     SmtpChannel *chan = &SMTP_CTX(work)->chan;
     chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
 
@@ -725,6 +742,7 @@ void protocore_smtp_send(embed_u8 *work)
         DialV.dial.host = SmtpV.session.host;
         DialV.dial.port = SmtpV.session.port;
         DialV.dial.timeout_ms = PROTOCORE_SMTP_TIMEOUT_MS;
+        DialV.dial.secure = implicit_tls;
         Dial.open(protocore_tcp_client_span());
         if (DialV.state != PROTOCORE_DNS_BUSY)
         {
@@ -739,51 +757,31 @@ void protocore_smtp_send(embed_u8 *work)
     }
     if (DialV.i32 < 0)
     {
-        finish(work, SMTP_ERR_CONNECT);
+        finish(work, DialV.i32 == PROTOCORE_TCP_CLIENT_NO_TLS ? SMTP_ERR_TLS : SMTP_ERR_CONNECT);
         return;
     }
     chan->cid = DialV.i32;
     chan->host = SmtpV.session.host;
-    chan->tls_active = EMBED_FALSE;
 
     // The call open() takes a connection entry and sends the connect. The connection exists only when connected() says
-    // so. Thus this loop steps the open until it lands, closes, or runs out of budget.
-    for (;;)
+    // so. Thus this step goes on until it lands, closes, or runs out of budget. A TCP connection that came up, and
+    // still ends here, failed its TLS handshake.
+    if (!wire_up(chan))
     {
         TcpClientV.cid = chan->cid;
-        TcpClient.connected(protocore_tcp_client_span());
-        if (TcpClientV.ok)
-        {
-            break;
-        }
+        TcpClient.opened(protocore_tcp_client_span());
+        const embed_bool in_handshake = (embed_bool)(implicit_tls && TcpClientV.ok);
         TcpClientV.cid = chan->cid;
-        TcpClient.is_closed(protocore_tcp_client_span());
-        if (TcpClientV.ok || (embed_i32)(chan->deadline - now_ms()) <= 0)
-        {
-            TcpClientV.cid = chan->cid;
-            TcpClient.close(protocore_tcp_client_span());
-            finish(work, SMTP_ERR_CONNECT);
-            return;
-        }
-        pcdelay(5);
+        TcpClient.close(protocore_tcp_client_span());
+        finish(work, in_handshake ? SMTP_ERR_TLS : SMTP_ERR_CONNECT);
+        return;
     }
 
     SmtpV.transport.ctx = chan;
-
-    if (SmtpV.session.security == SMTP_TLS)
-    {
-        TcpClientV.cid = chan->cid;
-        TcpClient.close(protocore_tcp_client_span());
-        finish(work, SMTP_ERR_TLS); // implicit TLS asked for in a build without TLS
-        return;
-    }
-    else
-    {
-        SmtpV.transport.send = wire_send;
-        SmtpV.transport.recv = wire_recv;
-        SmtpV.transport.starttls = wire_starttls;
-        protocore_smtp_run(work);
-    }
+    SmtpV.transport.send = wire_send;
+    SmtpV.transport.recv = wire_recv;
+    SmtpV.transport.starttls = wire_starttls;
+    protocore_smtp_run(work);
 
     TcpClientV.cid = chan->cid;
     TcpClient.close(protocore_tcp_client_span());

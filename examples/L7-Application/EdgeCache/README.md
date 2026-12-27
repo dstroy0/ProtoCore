@@ -102,8 +102,8 @@ GET /cache/stats for counters; POST /cache/purge to invalidate /cdn/
   more useful cache.
 - **`Vary`.** The cache holds each response that does `Vary` on request headers (for example
   `Accept-Encoding`) as a separate variant, and matches it for each request. It does not hold `Vary: *`.
-- **Origins are plaintext `http://`.** The library has no TLS engine for a client. Thus the cache cannot get
-  an `https://` origin, and it rejects it, and does not get it as plaintext.
+- **Origins are plaintext `http://`.** The fetch of the cache does not ask for TLS. Thus the cache rejects an
+  `https://` origin, and does not get it as plaintext.
 - **Range / `206`.** Build with `-DPROTOCORE_ENABLE_RANGE=1`. Then an object in the cache serves a
   `Range: bytes=...` request as `206 Partial Content`, with a `Content-Range` header, and streams only the
   requested window. Each full hit then sends `Accept-Ranges: bytes`. A range that the cache cannot satisfy

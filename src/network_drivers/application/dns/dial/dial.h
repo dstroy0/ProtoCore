@@ -40,6 +40,8 @@ typedef struct
     const char *host;     ///< the name it dials, or a dotted quad. Each call reads it, until the name resolves
     embed_u16 port;       ///< the port it dials
     embed_u32 timeout_ms; ///< the time for the connect, after the name resolves
+    embed_bool secure;    ///< asks for TLS, and @c host is the name that the peer must prove. The text of @c host
+                          ///< must then live until the connection is up. Each call sets this member back to false
 } DialArgs;
 
 /**

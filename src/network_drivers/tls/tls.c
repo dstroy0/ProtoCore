@@ -128,53 +128,32 @@ const char *protocore_tls_alpn(embed_u8 slot)
 // The BIO: ciphertext out of the ring of the connection, and back through the raw write
 // ---------------------------------------------------------------------------
 
-// RFC 8446 sec 5.2: the longest fragment of a protected record. The data is in it with its type octet and the tag.
-#define TLS_CIPHERTEXT_MAX (PROTOCORE_TLS_MAX_PLAINTEXT + 1u + PROTOCORE_TLS_TAG_LEN)
-
-// Moves octets of the ring behind the part of a record that RX has, up to @p want octets of the record. The result says
-// if the record has that many now.
-static embed_bool record_fill(embed_u8 slot, TlsConn *c, embed_word want)
-{
-    if (c->rx_got < want)
-    {
-        ConnPoolV.slot = slot;
-        ConnPoolV.io.buf = c->rx + c->rx_held + c->rx_got;
-        ConnPoolV.io.cap = want - c->rx_got;
-        ConnPool.read(protocore_conn_pool_span());
-        c->rx_got += ConnPoolV.n;
-    }
-    return c->rx_got >= want;
-}
-
-// One TLS record out of the receive ring into the RX region of the connection, behind the octets that RX holds of a
-// message. The header has the length of the fragment (RFC 8446 sec 5.1). A record can be larger than the ring. Thus
-// each part of it goes to RX as it arrives, and the ring opens its window for the next part.
-//
-// The result is the length of the record, or 0 when it is not whole. A record past the bound of sec 5.1 or 5.2, and
-// one that RX has no room for, fail the connection.
+// One TLS record out of the receive ring into the RX region of the connection. The first part is its header, and the
+// second part is its fragment. The ring opens its window for each part. The result is the length of the record, or 0
+// when it is not whole or the connection failed.
 static embed_word frame_one(const embed_u8 *work, embed_u8 slot, TlsConn *c)
 {
-    if (!record_fill(slot, c, PROTOCORE_TLS_PLAINTEXT_HDR_LEN))
-    {
-        return 0u;
-    }
-    const embed_u8 *const header = c->rx + c->rx_held;
-    const embed_word fragment = ((embed_word)header[3] << 8) | (embed_word)header[4];
-    const embed_word total = PROTOCORE_TLS_PLAINTEXT_HDR_LEN + fragment;
-    const embed_word longest = c->hs_keys_ready ? TLS_CIPHERTEXT_MAX : PROTOCORE_TLS_MAX_PLAINTEXT;
-    if (fragment > longest || total > PROTOCORE_TLS_CONN_REC_CAP - c->rx_held)
+    embed_word got = 0u;
+    for (embed_u8 part = 0u; part < 3u; part++)
     {
         TlsConnectionV.conn = c;
-        TlsConnectionV.u8 = TLS_ALERT_RECORD_OVERFLOW;
-        TlsConnection.fail(work);
-        return 0u;
+        TlsConnectionV.io.rx_len = got;
+        TlsConnection.record_fill(work);
+        if (TlsConnectionV.ok)
+        {
+            return TlsConnectionV.n;
+        }
+        if (part == 2u || TlsConnectionV.n == 0u)
+        {
+            break;
+        }
+        ConnPoolV.slot = slot;
+        ConnPoolV.io.buf = c->rx + c->rx_held + c->rx_got;
+        ConnPoolV.io.cap = TlsConnectionV.n;
+        ConnPool.read(protocore_conn_pool_span());
+        got = ConnPoolV.n;
     }
-    if (!record_fill(slot, c, total))
-    {
-        return 0u;
-    }
-    c->rx_got = 0u;
-    return total;
+    return 0u;
 }
 
 // The bytes that the handshake owes, through the context-safe raw write of the transport. The pump
@@ -197,18 +176,14 @@ static embed_bool emit(embed_u8 *work, embed_u8 slot, embed_word len)
     return ConnPoolV.ok;
 }
 
-// The octets that one record adds to its plaintext: the header, the content type and the tag (RFC 8446 sec 5.2).
-#define TLS_RECORD_ADDS (PROTOCORE_TLS_PLAINTEXT_HDR_LEN + 1u + PROTOCORE_TLS_TAG_LEN)
-/** @brief The plaintext of the largest record that the flight buffer holds. */
-#define TLS_RECORD_TEXT (PROTOCORE_TLS_SEAM_OUT_CAP - TLS_RECORD_ADDS)
-EMBED_STATIC_ASSERT(TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
+EMBED_STATIC_ASSERT(PROTOCORE_TLS_RECORD_TEXT <= PROTOCORE_TLS_MAX_PLAINTEXT,
                     "PROTOCORE_TLS_SEAM_OUT_CAP is larger than the largest record of RFC 8446 sec 5.1");
 
-// The octets of plaintext that @p wire octets hold, in full records and a last one that is shorter.
-static embed_word tls_room(embed_word wire)
+embed_word protocore_tls_room(embed_word wire)
 {
     const embed_word last = wire % PROTOCORE_TLS_SEAM_OUT_CAP;
-    return wire / PROTOCORE_TLS_SEAM_OUT_CAP * TLS_RECORD_TEXT + (last > TLS_RECORD_ADDS ? last - TLS_RECORD_ADDS : 0u);
+    return wire / PROTOCORE_TLS_SEAM_OUT_CAP * PROTOCORE_TLS_RECORD_TEXT +
+           (last > PROTOCORE_TLS_RECORD_ADDS ? last - PROTOCORE_TLS_RECORD_ADDS : 0u);
 }
 
 // ---------------------------------------------------------------------------
@@ -218,7 +193,7 @@ static embed_word tls_room(embed_word wire)
 // The calls that the transport makes on a connection with tls set. protocore_tls_global_init puts them in.
 static const TcpSecureLayer s_tcp_secure_layer = {
     .write = protocore_tls_write,
-    .room = tls_room,
+    .room = protocore_tls_room,
     .conn_end = protocore_tls_conn_end,
     .conn_free = protocore_tls_conn_free,
 };
@@ -531,7 +506,7 @@ int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
     // Each record takes the next number of its key (RFC 8446 sec 5.3). A sealed record that does not go out puts the
     // two ends out of step. Thus the test of the room comes before the first seal.
     if (!connection->ap_keys_ready || storage->pcb[slot] == EMBED_NULL ||
-        len > tls_room(protocore_net_sndbuf(storage->pcb[slot])))
+        len > protocore_tls_room(protocore_net_sndbuf(storage->pcb[slot])))
     {
         return -1;
     }
@@ -540,7 +515,7 @@ int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
     while (done < len)
     {
         const embed_word left = len - done;
-        const embed_word part = left < TLS_RECORD_TEXT ? left : TLS_RECORD_TEXT;
+        const embed_word part = left < PROTOCORE_TLS_RECORD_TEXT ? left : PROTOCORE_TLS_RECORD_TEXT;
         TlsConnectionV.conn = connection;
         TlsConnectionV.io.data = text + done;
         TlsConnectionV.io.len = part;
@@ -557,39 +532,18 @@ int protocore_tls_write(embed_u8 slot, const void *data, embed_word len)
     return (int)len; // explicit cast: 16 bits bound the length
 }
 
-// The last record of a connection. RFC 8446 sec 6.1: each party MUST send a close_notify alert before it closes its
-// write side, unless it sent an error alert before. Sec 6.2: a connection that this end failed ends with its fatal
-// alert. One that an alert of the peer ended sends nothing. The alert goes under the write keys that the connection
-// holds (sec 5.2). A connection with no write keys sends it in a TLSPlaintext record (sec 5.1).
+// The last record of a connection goes out, when the connection has one.
 static void end_alert_send(embed_u8 *work, embed_u8 slot)
 {
-    TlsConn *const connection = &TLS_CTX(work)->conn[slot];
-    const embed_bool failed = (embed_bool)(connection->state == TLS_CONN_FAILED);
-    if (!TLS_CTX(work)->begun[slot] || (failed && connection->alert == 0u))
+    if (!TLS_CTX(work)->begun[slot])
     {
         return;
     }
-    // Sec 6 Alert: the level, warning(1) or fatal(2), then the description. A close_notify is the description 0.
-    embed_u8 *const alert = connection->rx;
-    alert[0] = failed ? 2u : 1u;
-    alert[1] = failed ? connection->alert : (embed_u8)TLS_ALERT_CLOSE_NOTIFY;
-    TlsRecordV.content_type = PROTOCORE_TLS_CT_ALERT;
-    TlsRecordV.out_args.out = TLS_CTX(work)->out;
-    TlsRecordV.out_args.out_cap = EMBED_SIZEOF(TLS_CTX(work)->out);
-    if (connection->ap_keys_ready || connection->hs_keys_ready)
-    {
-        TlsRecordV.key.keys = connection->ap_keys_ready ? &connection->ap_tx : &connection->hs_tx;
-        TlsRecordV.sealed.pt = alert;
-        TlsRecordV.sealed.pt_len = 2u;
-        TlsRecord.protect(work);
-    }
-    else
-    {
-        TlsRecordV.plain.fragment = alert;
-        TlsRecordV.plain.frag_len = 2u;
-        TlsRecord.plaintext_build(work);
-    }
-    (void)emit(work, slot, TlsRecordV.n);
+    TlsConnectionV.conn = &TLS_CTX(work)->conn[slot];
+    TlsConnectionV.out_args.out = TLS_CTX(work)->out;
+    TlsConnectionV.out_args.out_cap = EMBED_SIZEOF(TLS_CTX(work)->out);
+    TlsConnection.closing(work);
+    (void)emit(work, slot, TlsConnectionV.n);
 }
 
 void protocore_tls_conn_end(embed_u8 slot)

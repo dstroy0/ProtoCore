@@ -646,6 +646,10 @@ src/
 │   │   │   ├── CMakeLists.txt
 │   │   │   ├── tls13_rpk.c
 │   │   │   └── tls13_rpk.h
+│   │   ├── tls_client/
+│   │   │   ├── CMakeLists.txt
+│   │   │   ├── tls_client.c
+│   │   │   └── tls_client.h
 │   │   ├── CMakeLists.txt
 │   │   ├── tls.c
 │   │   └── tls.h
@@ -2110,7 +2114,8 @@ src/
 │   │   │   ├── prehash.h
 │   │   │   ├── slh_dsa.h
 │   │   │   ├── sntrup761.h
-│   │   │   └── tree_hash.h
+│   │   │   ├── tree_hash.h
+│   │   │   └── twiddle.h
 │   │   ├── random/
 │   │   │   ├── chacha20_rng.h
 │   │   │   ├── entropy_source.h
@@ -3145,6 +3150,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_TIME_SOURCE_MAX` | `4` | Maximum registered time sources. |
 | `PROTOCORE_TLS_ACK_MULTI_CONN_DRAM` | `0` | Acknowledge that a MAX_TLS_CONNS > 1 build has a size that fits. |
 | `PROTOCORE_TLS_ARENA_IN_PSRAM` | `PROTOCORE_POOLS_IN_PSRAM` | Place the bytes of each TLS connection in external PSRAM instead of internal DRAM (ESP32). |
+| `PROTOCORE_TLS_CLIENT_SESSIONS` | `1` | The TLS connections that this device opens at the same time. |
 | `PROTOCORE_TLS_ECDHE_PREFER_P256` | `PROTOCORE_HW_ECC` | Lead the ECDHE curve/group preference with secp256r1 (P-256) instead of x25519. |
 | `PROTOCORE_TLS_MAX_FRAG_LEN` | `0` | Cap TLS records via the Maximum Fragment Length extension (RFC 6066). |
 | `PROTOCORE_TLS_TICKET_LIFETIME_S` | `86400u` | The ticket_lifetime of a session ticket in seconds, and the time between two ticket keys. |
@@ -3173,7 +3179,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_WORKER_TASK_PRIORITY` | `5` | FreeRTOS priority for each server worker task (ESP32). |
 | `PROTOCORE_WS_CLIENT_BORROW` | `4608u` | The three rings of the WebSocket client: received octets, the assembled packet, and the queue to send. |
 | `PROTOCORE_WS_CLIENT_BUF_SIZE` | `1024` | WebSocket client send/receive buffer size in bytes (bounds one frame). |
-| `PROTOCORE_WS_CLIENT_CT_BUF_SIZE` | `4096` | Ciphertext receive ring size for wss://. |
 | `PROTOCORE_WS_FRAG_SIZE` | `0` | WebSocket outbound fragmentation size (RFC 6455 sec 5.4), in payload bytes. |
 | `PROTOCORE_ZIGBEE_MAX_DATA` | `128` | Max ASH payload bytes (an EZSP frame; the ASH data field caps near 128). |
 | `PROTOCORE_ZWAVE_MAX_DATA` | `64` | Reject a Z-Wave frame whose declared length exceeds this data cap (sanity). |

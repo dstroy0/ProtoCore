@@ -152,6 +152,10 @@ src/network_drivers/presentation/ssh/transport/transport/transport.c:ssh_transpo
 src/network_drivers/session/session.c:conn_end 341c572a2abe 5568d79d9d2b
 src/network_drivers/session/session.c:conn_release 1840c786cd45 5568d79d9d2b
 src/network_drivers/session/session.c:dispatch_event 8347f83af003 5568d79d9d2b
+src/network_drivers/tls/handshake/handshake.c:client_on_certificate e070be6b84d4 81620c6935a5
+src/network_drivers/tls/handshake/handshake.c:fail 2265e6b0770b 81620c6935a5
+src/network_drivers/tls/handshake/handshake.c:peer_key_keep a792d21cca44 81620c6935a5
+src/network_drivers/tls/handshake/handshake.c:transcript_add 6018b767b53d 81620c6935a5
 src/network_drivers/tls/tls13_msg/tls13_msg.c:list16_contains 87471b0b5a80 edd272144822
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_alpn 2b60a17ffa95 edd272144822
 src/network_drivers/tls/tls13_msg/tls13_msg.c:parse_extension 02df5f7d0b9b edd272144822
@@ -171,10 +175,18 @@ src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch16 620405176296 edd27214482
 src/network_drivers/tls/tls13_msg/tls13_msg.c:w_patch24 6c9d59d84cd8 edd272144822
 src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u16 eb39fe323f73 edd272144822
 src/network_drivers/tls/tls13_msg/tls13_msg.c:w_u8 39121a9b9d78 edd272144822
+src/network_drivers/tls/tls_client/tls_client.c:flight_send eea5e6230ba9 864a98d2ab42
+src/network_drivers/tls/tls_client/tls_client.c:keys_wipe 242f9317d18a 864a98d2ab42
+src/network_drivers/tls/tls_client/tls_client.c:layer_end b1c11dbe625d 864a98d2ab42
+src/network_drivers/tls/tls_client/tls_client.c:out_bind 434a1a72a27b 864a98d2ab42
+src/network_drivers/tls/tls_client/tls_client.c:session_of e0e36d44ac1e 864a98d2ab42
+src/network_drivers/tls/tls_client/tls_client.c:trust_is_whole 6b984733c440 67019f12589f
 src/network_drivers/transport/tcp/client/client.c:cc_connected 9007742c24d1 5568d79d9d2b
 src/network_drivers/transport/tcp/client/client.c:cc_do_connect 0cae24c66599 5568d79d9d2b
 src/network_drivers/transport/tcp/client/client.c:cc_err 1fca7309bc4f 5568d79d9d2b
 src/network_drivers/transport/tcp/client/client.c:cc_recv d2a17597cda1 5568d79d9d2b
+src/network_drivers/transport/tcp/client/client.c:protocore_tcp_client_secure 6bcefd2e6963 -
+src/network_drivers/transport/tcp/client/client.c:secure_begin 814a35a04b4d -
 src/network_drivers/transport/tcp/lower/lower.c:TCP_LOWER_OFF_CTX 30b383148bc4 5568d79d9d2b
 src/network_drivers/transport/tcp/lower/lower.c:pcb_bound 127da2c1467e 5568d79d9d2b
 src/network_drivers/transport/tcp/lower/lower.c:protocore_tcp_lower_stamp_ttl 3ffc16d29a7d 5568d79d9d2b
@@ -209,7 +221,7 @@ src/ports/idemip/idemip_net.c:net_acd_arp ac76054918f9 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_acd_claim b135f3ac7583 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_acd_pass c64aef24bcf9 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_acd_send dbb214aa7da7 5568d79d9d2b
-src/ports/idemip/idemip_net.c:net_addr4_put 6a37a0a1e3bc 5568d79d9d2b
+src/ports/idemip/idemip_net.c:net_addr4_put 91cde1d8ede7 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_calls_run 62881e7322db 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp6_apply a29273dae289 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp6_duplicate 9eb8d4057c60 5568d79d9d2b
@@ -226,7 +238,7 @@ src/ports/idemip/idemip_net.c:net_dhcp_begin 28ef88d07236 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp_decline a2cfb7be60de 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp_pass f9940e4fffcf 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp_receive dcaae147ddc4 5568d79d9d2b
-src/ports/idemip/idemip_net.c:net_dhcp_routes_add 212deb33bf61 5568d79d9d2b
+src/ports/idemip/idemip_net.c:net_dhcp_routes_add 0760a5c6bb30 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp_send f2d52c38e03c 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dhcp_start 0da29c243c6f 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_dns_drop 168674c310ef 5568d79d9d2b
@@ -263,7 +275,7 @@ src/ports/idemip/idemip_net.c:net_tcb_open_at 196b355ad989 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_tcb_reclaim a33af03708cd 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_tcb_reopen6 377ba27cfbe3 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_tcp_acked 4e246e290f22 5568d79d9d2b
-src/ports/idemip/idemip_net.c:net_tcp_act 3e68249d981b 5568d79d9d2b
+src/ports/idemip/idemip_net.c:net_tcp_act 86e7728602ef 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_tcp_deliver 202962c52f76 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_tcp_event ad6e0f30c952 5568d79d9d2b
 src/ports/idemip/idemip_net.c:net_tcp_give a257fd80a30f 5568d79d9d2b
@@ -301,29 +313,32 @@ src/services/iot/coap/coap/coap.c:transfer_own d615a32a7e60 -
 src/services/net/flow_export/flow_export.c:patch_u16 d85b312a91ab -
 src/services/net/flow_export/flow_export.c:protocore_flow_export_data_set_end a368c6ff9413 -
 src/services/net/flow_export/flow_export.c:put_zero ac00498693a8 -
+src/services/net/smtp/smtp.c:now_ms 8e75e1a403e5 863e6f25dcb5
+src/services/net/smtp/smtp.c:wire_starttls ad8a7f237ff3 863e6f25dcb5
+src/services/net/smtp/smtp.c:wire_up 8d741aec1ddf 863e6f25dcb5
 src/services/net/ws_client/ws_client.c:field_value 057f01ae259b 897ab9f95bae
-src/services/net/ws_client/ws_client.c:has_only 52c6ffcb3e90 07597d6fe6d0
+src/services/net/ws_client/ws_client.c:has_only 52c6ffcb3e90 69af3984f812
 src/services/net/ws_client/ws_client.c:is_close_code 31c4b1be0608 93d51edd6826
 src/services/net/ws_client/ws_client.c:is_control ccbee787e10e ddfedb7293e3
 src/services/net/ws_client/ws_client.c:is_utf8 8dc1ab5158e2 1613cb0f818d
-src/services/net/ws_client/ws_client.c:list_has b994e57571f9 071f91e3c5d9
-src/services/net/ws_client/ws_client.c:now_ms 8e75e1a403e5 76d5af2d05db
-src/services/net/ws_client/ws_client.c:offer_is_good 674b2af1a5fa 07597d6fe6d0
+src/services/net/ws_client/ws_client.c:list_has b994e57571f9 f441682e5315
+src/services/net/ws_client/ws_client.c:now_ms 8e75e1a403e5 516a0e0c857c
+src/services/net/ws_client/ws_client.c:offer_is_good 674b2af1a5fa 69af3984f812
 src/services/net/ws_client/ws_client.c:one_field 6c84a2eb73df 897ab9f95bae
 src/services/net/ws_client/ws_client.c:protocore_ws_client_accept_for_key 063d542ccedd 760b801ce2ff
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame 0b844127c45f f35ccada3188
 src/services/net/ws_client/ws_client.c:protocore_ws_client_build_opening_handshake ef5dcdd0f583 d491983c671c
 src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake 65b49b0e38a6 897ab9f95bae
-src/services/net/ws_client/ws_client.c:protocore_ws_client_connect 8bd2855f9c08 76d5af2d05db
-src/services/net/ws_client/ws_client.c:request_is_good c60ad3bedda4 1be28d579f7a
-src/services/net/ws_client/ws_client.c:ring_advance 0a804aed29f9 86189fa95d18
-src/services/net/ws_client/ws_client.c:ring_avail 58bfae69fe09 86189fa95d18
+src/services/net/ws_client/ws_client.c:protocore_ws_client_connect 6e110b278226 516a0e0c857c
+src/services/net/ws_client/ws_client.c:request_is_good c60ad3bedda4 742fa3fdea76
+src/services/net/ws_client/ws_client.c:ring_advance 0a804aed29f9 353cb592b445
+src/services/net/ws_client/ws_client.c:ring_avail 58bfae69fe09 353cb592b445
 src/services/net/ws_client/ws_client.c:ring_copy 33a408b4d712 59d39b3a2c52
-src/services/net/ws_client/ws_client.c:ring_peek f87881ac9b00 86189fa95d18
-src/services/net/ws_client/ws_client.c:ring_write 0c9a2e88ab2e 86189fa95d18
-src/services/net/ws_client/ws_client.c:same_text 838460af98f9 071f91e3c5d9
+src/services/net/ws_client/ws_client.c:ring_peek f87881ac9b00 353cb592b445
+src/services/net/ws_client/ws_client.c:ring_write 0c9a2e88ab2e 353cb592b445
+src/services/net/ws_client/ws_client.c:same_text 838460af98f9 f441682e5315
 src/services/net/ws_client/ws_client.c:server_took_the_offer a980ac65f7cf 897ab9f95bae
-src/services/net/ws_client/ws_client.c:ws_close_transport 04ad9e6dd5d7 0b017b481f01
+src/services/net/ws_client/ws_client.c:ws_close_transport 04ad9e6dd5d7 25f44dac03fb
 src/services/net/ws_client/ws_client.c:ws_deliver 866de9e9b57d bd9a35b8e875
 src/services/net/ws_client/ws_client.c:ws_emit_frame 45ce453972a1 e57f7cebb977
 src/services/net/ws_client/ws_client.c:ws_end 3e1eb76f63ca 64c7c09b118b
@@ -331,11 +346,11 @@ src/services/net/ws_client/ws_client.c:ws_fail fef4c8adfb75 64c7c09b118b
 src/services/net/ws_client/ws_client.c:ws_handle_frame 6553bda4ad87 affddef8da3b
 src/services/net/ws_client/ws_client.c:ws_header_error f28880e626a2 c3e8b5d6e65c
 src/services/net/ws_client/ws_client.c:ws_process_rx 9ba03e147fbe 59d39b3a2c52
-src/services/net/ws_client/ws_client.c:ws_pump a9dde680f35d 86189fa95d18
-src/services/net/ws_client/ws_client.c:ws_pump_plain 2ebf62c83707 86189fa95d18
+src/services/net/ws_client/ws_client.c:ws_pump a9dde680f35d 353cb592b445
+src/services/net/ws_client/ws_client.c:ws_pump_plain 2ebf62c83707 353cb592b445
 src/services/net/ws_client/ws_client.c:ws_take_close 22b5ff1046f0 93d51edd6826
-src/services/net/ws_client/ws_client.c:ws_tx f7c54b11ddf9 f3f3c39e9570
-src/services/net/ws_client/ws_client.c:ws_tx_plain f19b254e0306 f3f3c39e9570
+src/services/net/ws_client/ws_client.c:ws_tx f7c54b11ddf9 cf8072b237f2
+src/services/net/ws_client/ws_client.c:ws_tx_plain f19b254e0306 cf8072b237f2
 
 [unreached]
 
@@ -6710,6 +6725,22 @@ test_tls13_rpk.test_rfc8410_ed25519_spki
 test_tls13_rpk.test_rpk_certificate_round_trip
 test_tls13_rpk.test_spki_reader_refuses_a_wrong_prefix
 test_tls13_rpk.test_x509_certificate_is_not_read_as_a_raw_public_key
+test_tls_client.test_a_certificate_for_another_name_ends_the_connection
+test_tls_client.test_a_certificate_of_the_ca_speaks_for_its_name
+test_tls_client.test_a_certificate_out_of_its_time_ends_the_connection
+test_tls_client.test_a_close_with_no_close_notify_does_not_end_a_message
+test_tls_client.test_a_connection_with_no_room_for_tls_does_not_open
+test_tls_client.test_a_device_that_trusts_nothing_opens_no_connection
+test_tls_client.test_a_record_that_does_not_open_ends_the_connection
+test_tls_client.test_a_send_past_the_room_sends_nothing
+test_tls_client.test_an_address_is_not_a_server_name
+test_tls_client.test_an_answer_in_many_records_arrives_whole
+test_tls_client.test_an_mqtts_session_comes_up
+test_tls_client.test_an_mqtts_session_needs_a_trust
+test_tls_client.test_mail_over_implicit_tls_arrives
+test_tls_client.test_mail_to_a_server_with_another_key_does_not_go
+test_tls_client.test_the_next_dial_is_plain_again
+test_tls_client.test_tls_does_not_start_behind_octets_in_the_clear
 test_tls_conn.test_a_certificate_chain_authenticates_the_server
 test_tls_conn.test_a_certificate_for_another_name_is_refused
 test_tls_conn.test_a_certificate_for_another_purpose_does_not_authenticate_a_server
@@ -7602,6 +7633,7 @@ test_x509.test_a_part_that_is_malformed_is_refused
 test_x509.test_a_truncated_certificate_is_refused
 test_x509.test_a_wildcard_does_not_span_a_dot_or_match_the_bare_domain
 test_x509.test_a_wildcard_matches_one_label
+test_x509.test_an_address_matches_only_the_same_ip_address_of_the_certificate
 test_x509.test_an_ed25519_leaf_reads_as_openssl_wrote_it
 test_x509.test_an_exact_dns_name_matches
 test_x509.test_an_extension_that_is_malformed_is_refused
@@ -7942,7 +7974,6 @@ RFC3203-6-MUST-1 cf143222
 RFC3207-4-MUST-1 3b404b0e
 RFC3207-4-SHOULD-1 4f7137ad
 RFC3207-4-SHOULD-2 e5bf1f06
-RFC3207-4-MUST-2 a2eda8bb
 RFC3207-4-SHOULD-3 a5a1fa4f
 RFC3207-4.1-MUST-1 b6d6e212
 RFC3207-4.1-SHOULD-1 0d602f07
@@ -12233,9 +12264,6 @@ RFC6455-4.1-MUST-4 d272b0a4
 RFC6455-4.1-MUST-6 467c00a7
 RFC6455-4.1-MUST-7 f1936522.1
 RFC6455-4.1-SHOULD-1 f1936522.2
-RFC6455-4.1-MUST-10 81823b96
-RFC6455-4.1-MUST-11 48ede96a
-RFC6455-4.1-MUST-12 5e0f713d
 RFC6455-4.1-MUST-13 171e7bb0
 RFC6455-4.1-MUST-32 6ace2363
 RFC6455-4.2.1-MUST-1 c3cf502a
@@ -12284,7 +12312,6 @@ RFC6455-9.1-MUST-4 a69e84ae
 RFC6455-10.2-SHOULD-1 6a2727bb
 RFC6455-10.2-SHOULD-2 6832c6af
 RFC6455-10.4-SHOULD-1 ab7f5772
-RFC6455-10.6-MUST-1 458042b0.1
 RFC6455-10.6-SHOULD-1 458042b0.2
 RFC6455-10.7-SHOULD-2 73e077e9
 RFC6455-11.1.1-MUST-1 670f26a7
@@ -15765,13 +15792,10 @@ RFC9110-4.2.1-MUST-1 8e60de4f
 RFC9110-4.2.1-MUST-2 d168ae8c
 RFC9110-4.2.2-MUST-1 19e83627
 RFC9110-4.2.2-MUST-2 d168ae8c
-RFC9110-4.2.2-MUST-3 5f3eca6c
 RFC9110-4.2.3-SHOULD-1 8d287541
 RFC9110-4.2.4-MUST-1 41e47674
 RFC9110-4.2.4-SHOULD-1 e8e582e6
-RFC9110-4.3.4-MUST-1 bde48bcd
 RFC9110-4.3.4-MUST-2 28d927a5
-RFC9110-4.3.4-MUST-3 7c478502
 RFC9110-4.3.4-MUST-4 92289fc3
 RFC9110-4.3.4-MUST-5 2687e144
 RFC9110-4.3.4-MUST-6 3fefe5fd.1
@@ -16275,7 +16299,6 @@ RFC9112-9.6-SHOULD-3 6b34a859.2
 RFC9112-9.7-MUST-1 caa5aacd
 RFC9112-9.8-SHOULD-1 930d24f7
 RFC9112-9.8-SHOULD-2 4ff8788b
-RFC9112-9.8-MUST-1 28f2dfe1
 RFC9112-9.8-SHOULD-3 3db87e6b
 RFC9112-9.8-MUST-2 2b246235
 RFC9112-10.1-MUST-1 87f0381a
