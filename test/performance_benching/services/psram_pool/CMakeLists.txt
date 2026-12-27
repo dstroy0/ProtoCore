@@ -9,6 +9,7 @@ cmake_minimum_required(VERSION 3.16)
 # translation unit. Must precede project().
 add_compile_definitions(
     PROTOCORE_ENABLE_PSRAM_POOL=1
+    MMGR_ENABLE_EXTRAM=1
 )
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/bench_project.cmake")

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Z-Wave serial API codec (services/radio/zwave): the data-frame
@@ -24,7 +24,7 @@ void dbench_run(void)
         volatile uint32_t sink = 0;
         static uint8_t out[32];
         DBENCH_OP("protocore_zwave_build_frame", 200000,
-                  sink += protocore_zwave_build_frame(ZWAVE_REQ, 0x13, data, sizeof(data), out, sizeof(out)));
+                  sink += Zwave.build_frame(zwave_work, ZWAVE_REQ, 0x13, data, sizeof(data), out, sizeof(out)));
         DBENCH_OP("protocore_zwave_parse_frame", 200000, {
             uint8_t type;
             uint8_t cmd;
@@ -33,7 +33,7 @@ void dbench_run(void)
             int zwave_n = Zwave.parse_frame(zwave_work, frame, flen, &type, &cmd, &pdata, &pdata_len);
             sink += zwave_n >= 0 ? cmd : 0;
         });
-        DBENCH_OP("protocore_zwave_build_ack", 200000, sink += protocore_zwave_build_ack(out, sizeof(out)));
+        DBENCH_OP("protocore_zwave_build_ack", 200000, sink += Zwave.build_ack(zwave_work, out, sizeof(out)));
         (void)sink;
         DBENCH_DONE();
     }

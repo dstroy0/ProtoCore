@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the WebSocket client codec (services/net/ws_client): the RFC 6455
@@ -9,37 +9,50 @@
 #include "device_bench.h"
 #include "services/net/ws_client/ws_client.h"
 
+static uint8_t ws_client_work[16]; // the borrow of an entry that has no state
+
 void dbench_run(void)
 {
     static const uint8_t mask[4] = {0x37, 0xFA, 0x21, 0x3D};
     static const uint8_t payload[32] = {'h', 'e', 'l', 'l', 'o', '-', 'f', 'r', 'o', 'm', '-', 'd', 'w', 's', '-', 'r',
                                         'i', 'g', '-', 'w', 's', 'c', 'l', 'i', 'e', 'n', 't', '!', '!', '!', '!', '!'};
     static uint8_t frame[64];
-    size_t flen = ws_client_build_frame(frame, sizeof(frame), WSC_OP_TEXT, payload, sizeof(payload), mask);
+    WsClientV.buf.out = frame;
+    WsClientV.buf.cap = sizeof(frame);
+    WsClientV.frame.opcode = WSC_OP_TEXT;
+    WsClientV.frame.fin = EMBED_TRUE;
+    WsClientV.frame.payload = payload;
+    WsClientV.frame.payload_len = sizeof(payload);
+    WsClientV.frame.masking_key = mask;
+    WsClient.build_frame(ws_client_work);
+    const size_t flen = WsClientV.n;
 
     for (;;)
     {
         DBENCH_BANNER("ws_client");
         volatile size_t sink = 0;
         static uint8_t out[256];
-        DBENCH_OP("ws_client_build_handshake", 200000,
-                  sink +=
-                  ws_client_build_handshake(out, sizeof(out), "pc.example", "/ws", "dGhlIHNhbXBsZSBub25jZQ==", NULL));
         static char acc[32];
-        DBENCH_OP("ws_client_accept_for_key", 200000, {
-            ws_client_accept_for_key("dGhlIHNhbXBsZSBub25jZQ==", acc, sizeof(acc));
-            sink += acc[0];
-        });
-        DBENCH_OP("ws_client_build_frame (masked)", 200000,
-                  sink += ws_client_build_frame(out, sizeof(out), WSC_OP_TEXT, payload, sizeof(payload), mask));
-        DBENCH_OP("ws_client_parse_frame", 200000, {
-            uint8_t op;
-            embed_bool fin;
-            size_t poff;
-            size_t plen;
-            size_t consumed;
-            sink += ws_client_parse_frame(frame, flen, &op, &fin, &poff, &plen, &consumed) ? plen : 0;
-        });
+        WsClientV.handshake.host = "pc.example";
+        WsClientV.handshake.port = 80;
+        WsClientV.handshake.secure = EMBED_FALSE;
+        WsClientV.handshake.resource_name = "/ws";
+        WsClientV.handshake.key = "dGhlIHNhbXBsZSBub25jZQ==";
+        WsClientV.handshake.subprotocol = NULL;
+        WsClientV.handshake.accept = acc;
+        WsClientV.handshake.accept_cap = sizeof(acc);
+        WsClientV.buf.out = (uint8_t *)out;
+        WsClientV.buf.cap = sizeof(out);
+        DBENCH_OP("WsClient.build_opening_handshake", 200000,
+                  (WsClient.build_opening_handshake(ws_client_work), sink += WsClientV.n));
+        DBENCH_OP("WsClient.accept_for_key", 200000, (WsClient.accept_for_key(ws_client_work), sink += acc[0]));
+        WsClientV.frame.payload = payload;
+        WsClientV.frame.payload_len = sizeof(payload);
+        DBENCH_OP("WsClient.build_frame (masked)", 200000, (WsClient.build_frame(ws_client_work), sink += WsClientV.n));
+        WsClientV.buf.in = frame;
+        WsClientV.buf.avail = flen;
+        DBENCH_OP("WsClient.parse_frame", 200000,
+                  (WsClient.parse_frame(ws_client_work), sink += WsClientV.frame.payload_len));
         (void)sink;
         DBENCH_DONE();
     }

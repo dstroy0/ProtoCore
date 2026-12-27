@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the CDN edge-cache pure engine (server/web/edge_cache):
@@ -100,25 +100,44 @@ void dbench_run(void)
         volatile size_t sinksz = 0;
         volatile void *sinkp = NULL;
 
-        DBENCH_OP("edge_header_value (ETag)", 100000,
-                  sinkb = edge_header_value(
-                      RESP_HEAD, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RESP_HEAD), .cap = MMGR_CARCER_MAX),
-                      "ETag", hdr_out, sizeof(hdr_out)));
-        DBENCH_OP("edge_parse_http_date (IMF)", 100000,
-                  sink64 += edge_parse_http_date(
-                      IMF_DATE, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IMF_DATE), .cap = MMGR_CARCER_MAX)));
-        DBENCH_OP("edge_key_canon", 100000,
-                  sinksz = edge_key_canon("GET", "Example.COM", "/a/b", "x=1", EMBED_TRUE, key_out, sizeof(key_out)));
+        EdgeCacheV.header_value_args.hdrs = RESP_HEAD;
+        EdgeCacheV.header_value_args.len =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (RESP_HEAD), .cap = MMGR_CARCER_MAX);
+        EdgeCacheV.header_value_args.name = "ETag";
+        EdgeCacheV.header_value_args.out = hdr_out;
+        EdgeCacheV.header_value_args.out_cap = sizeof(hdr_out);
+        DBENCH_OP("EdgeCache.header_value (ETag)", 100000,
+                  (EdgeCache.header_value(edge_cache_work), sinkb = EdgeCacheV.ok));
+        HttpDateV.parse_args.text = IMF_DATE;
+        HttpDateV.parse_args.text_len =
+            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = (IMF_DATE), .cap = MMGR_CARCER_MAX);
+        DBENCH_OP("HttpDate.parse (IMF)", 100000, (HttpDate.parse(edge_cache_work), sink64 += HttpDateV.epoch));
+        EdgeCacheV.key_canon_args.method = "GET";
+        EdgeCacheV.key_canon_args.host = "Example.COM";
+        EdgeCacheV.key_canon_args.path = "/a/b";
+        EdgeCacheV.key_canon_args.query = "x=1";
+        EdgeCacheV.key_canon_args.include_query = EMBED_TRUE;
+        EdgeCacheV.key_canon_args.out = key_out;
+        EdgeCacheV.key_canon_args.out_cap = sizeof(key_out);
+        DBENCH_OP("EdgeCache.key_canon", 100000, (EdgeCache.key_canon(edge_cache_work), sinksz = EdgeCacheV.n));
         EdgeCacheV.key_digest_args.digest_work = tw;
         EdgeCacheV.key_digest_args.canon = key_out;
         EdgeCacheV.key_digest_args.len = key_len;
         EdgeCacheV.key_digest_args.digest = digest;
-        DBENCH_BULK("edge_key_digest (tw,SHA-256)", 2000, key_len,
-                    (EdgeCache.key_digest(edge_cache_work), EdgeCacheV.ok));
-        DBENCH_OP("edge_vary_serialize", 50000,
-                  sinkb = edge_vary_serialize("Accept-Encoding, Accept-Language", vary_lookup, NULL, vary_out,
-                                              sizeof(vary_out)));
-        DBENCH_OP("edge_store_lookup (L1 hit)", 50000, sinkp = edge_store_lookup(&store, "GET\nh\n/a", "", 100));
+        DBENCH_BULK("edge_key_digest (tw,SHA-256)", 2000, key_len, EdgeCache.key_digest(edge_cache_work));
+        EdgeCacheV.vary_serialize_args.vary_header = "Accept-Encoding, Accept-Language";
+        EdgeCacheV.vary_serialize_args.lookup = vary_lookup;
+        EdgeCacheV.vary_serialize_args.ctx = NULL;
+        EdgeCacheV.vary_serialize_args.out = vary_out;
+        EdgeCacheV.vary_serialize_args.out_cap = sizeof(vary_out);
+        DBENCH_OP("EdgeCache.vary_serialize", 50000,
+                  (EdgeCache.vary_serialize(edge_cache_work), sinkb = EdgeCacheV.ok));
+        EdgeCacheV.store_lookup_args.s = &store;
+        EdgeCacheV.store_lookup_args.canon = "GET\nh\n/a";
+        EdgeCacheV.store_lookup_args.vary_key = "";
+        EdgeCacheV.store_lookup_args.now_ms = 100;
+        DBENCH_OP("EdgeCache.store_lookup (L1 hit)", 50000,
+                  (EdgeCache.store_lookup(edge_cache_work), sinkp = EdgeCacheV.entry));
 
         (void)sinkb;
         (void)sink64;

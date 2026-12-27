@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the PSRAM buffer-placement policy + DMA ping-pong index
@@ -35,7 +35,7 @@ void dbench_run(void)
     static const size_t reserve = 32768;
 
     PingPong pp;
-    protocore_pingpong_init(&pp);
+    EMBED_CALL(exter.pingpong_init, ExternaCfg, .pingpong = &pp);
 
     for (;;)
     {
@@ -44,17 +44,24 @@ void dbench_run(void)
 
         // Large 64KB cold asset, no DMA -> prefers PSRAM.
         DBENCH_OP("protocore_psram_place large-cold->PSRAM", 200000,
-                  sink += (int)protocore_psram_place(65536, EMBED_FALSE, free_dram, free_psram, threshold, reserve));
+                  sink += (int)EMBED_CALL(exter.place, ExternaCfg, .size = 65536, .dma_required = EMBED_FALSE,
+                                          .free_dram = free_dram, .free_psram = free_psram,
+                                          .psram_threshold = threshold, .dram_reserve = reserve));
         // Small 512B hot buffer, no DMA -> prefers DRAM.
         DBENCH_OP("protocore_psram_place small-hot->DRAM", 200000,
-                  sink += (int)protocore_psram_place(512, EMBED_FALSE, free_dram, free_psram, threshold, reserve));
+                  sink += (int)EMBED_CALL(exter.place, ExternaCfg, .size = 512, .dma_required = EMBED_FALSE,
+                                          .free_dram = free_dram, .free_psram = free_psram,
+                                          .psram_threshold = threshold, .dram_reserve = reserve));
         // 8KB buffer that must be DMA-capable -> forced to DRAM (PSRAM is not DMA-capable).
         DBENCH_OP("protocore_psram_place dma->DRAM", 200000,
-                  sink += (int)protocore_psram_place(8192, EMBED_TRUE, free_dram, free_psram, threshold, reserve));
+                  sink += (int)EMBED_CALL(exter.place, ExternaCfg, .size = 8192, .dma_required = EMBED_TRUE,
+                                          .free_dram = free_dram, .free_psram = free_psram,
+                                          .psram_threshold = threshold, .dram_reserve = reserve));
         // Ping-pong role flip: swap + read the new fill/drain indices (one DMA swap's worth of work).
         DBENCH_OP("protocore_pingpong_swap+index", 200000,
-                  sink += protocore_pingpong_swap(&pp) + protocore_pingpong_fill_index(&pp) +
-                          protocore_pingpong_drain_index(&pp));
+                  sink += EMBED_CALL(exter.pingpong_swap, ExternaCfg, .pingpong = &pp) +
+                          EMBED_CALL(exter.pingpong_fill, ExternaCfg, .pingpong = &pp) +
+                          EMBED_CALL(exter.pingpong_drain, ExternaCfg, .pingpong = &pp));
         (void)sink;
         DBENCH_DONE();
     }

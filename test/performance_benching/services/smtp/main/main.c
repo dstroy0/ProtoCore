@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the SMTP client (services/net/smtp): the full smtp_run() dialogue
@@ -52,9 +52,19 @@ void dbench_run(void)
         "250 2.0.0 Ok: queued as ABC123\r\n",
         "221 2.0.0 Bye\r\n",
     };
-    const SmtpConfig cfg = {"mail.example.com", 25, SMTP_PLAIN, NULL, NULL, "rig@pc", "esp32"};
-    const char *body = "temperature 84C over threshold\nheap low\n";
-    const SmtpMessage msg = {"ops@pc", "pc rig alert", body};
+    SmtpV.session.host = "mail.example.com";
+    SmtpV.session.port = 25;
+    SmtpV.session.security = SMTP_PLAIN;
+    SmtpV.session.client_name = "esp32";
+    SmtpV.auth.user = NULL;
+    SmtpV.auth.pass = NULL;
+    SmtpV.envelope.reverse_path = "rig@pc";
+    SmtpV.envelope.forward_path = "ops@pc";
+    SmtpV.content.subject = "pc rig alert";
+    SmtpV.content.body = "temperature 84C over threshold\nheap low\n";
+    SmtpV.transport.send = scr_send;
+    SmtpV.transport.recv = scr_recv;
+    SmtpV.transport.starttls = NULL;
 
     for (;;)
     {
@@ -63,9 +73,11 @@ void dbench_run(void)
         Script sc;
         sc.replies = HAPPY;
         sc.count = 7;
+        SmtpV.transport.ctx = &sc;
         DBENCH_OP("smtp_run full dialogue", 50000, {
             sc.idx = 0; // rewind the scripted server for each run
-            sink += (int)smtp_run(&cfg, &msg, scr_send, scr_recv, NULL, &sc);
+            Smtp.run(protocore_smtp_span());
+            sink += (int)SmtpV.result;
         });
         (void)sink;
         DBENCH_DONE();

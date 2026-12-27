@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // On-device CCOUNT microbenchmark for the Wi-Fi promiscuous capture helpers (network_drivers/datalink/promisc):
@@ -33,6 +33,8 @@ static void hdr3(uint8_t *f, uint8_t fc0, uint8_t fc1, const uint8_t *a1, const 
     f[23] = (uint8_t)(sc >> 8);
 }
 
+static uint8_t promisc_work[16]; // the borrow of an entry that has no state
+
 void dbench_run(void)
 {
     static const uint8_t AP[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
@@ -52,14 +54,23 @@ void dbench_run(void)
         DBENCH_BANNER("promisc");
         volatile uint32_t sink = 0;
         WifiFrameInfo fi;
-        DBENCH_OP("wifi_frame_parse beacon(mgmt)", 200000, sink += wifi_frame_parse(beacon, sizeof(beacon), &fi));
+        DBENCH_OP("wifi_frame_parse beacon(mgmt)", 200000,
+                  sink += Promisc.wifi_frame_parse(promisc_work, beacon, sizeof(beacon), &fi));
         DBENCH_OP("wifi_frame_parse data(from-ds)", 200000,
-                  sink += wifi_frame_parse(data_fromds, sizeof(data_fromds), &fi));
-        DBENCH_OP("wifi_frame_parse qos data", 200000, sink += wifi_frame_parse(qos, sizeof(qos), &fi));
-        DBENCH_OP("protocore_pcap_record_header", 200000,
-                  sink += protocore_pcap_record_header(pcaprec, sizeof(pcaprec), 1720700000u, 123456u, 128u, 128u));
-        DBENCH_OP("protocore_pcap_global_header", 200000,
-                  sink += protocore_pcap_global_header(pcapglob, sizeof(pcapglob), PROTOCORE_DLT_IEEE802_11));
+                  sink += Promisc.wifi_frame_parse(promisc_work, data_fromds, sizeof(data_fromds), &fi));
+        DBENCH_OP("wifi_frame_parse qos data", 200000,
+                  sink += Promisc.wifi_frame_parse(promisc_work, qos, sizeof(qos), &fi));
+        PcapV.args.out = pcaprec;
+        PcapV.args.cap = sizeof(pcaprec);
+        PcapV.rec.ts_sec = 1720700000u;
+        PcapV.rec.ts_usec = 123456u;
+        PcapV.rec.caplen = 128u;
+        PcapV.rec.origlen = 128u;
+        DBENCH_OP("Pcap.record_header", 200000, (Pcap.record_header(promisc_work), sink += PcapV.n));
+        PcapV.args.out = pcapglob;
+        PcapV.args.cap = sizeof(pcapglob);
+        PcapV.args.linktype = PROTOCORE_DLT_IEEE802_11;
+        DBENCH_OP("Pcap.global_header", 200000, (Pcap.global_header(promisc_work), sink += PcapV.n));
         (void)sink;
         DBENCH_DONE();
     }

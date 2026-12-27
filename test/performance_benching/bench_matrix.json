@@ -2744,7 +2744,8 @@
       "desc": "On-device CCOUNT microbenchmark for the PSRAM buffer-placement policy + DMA ping-pong index\nmanager (services/storage/psram_pool). Two pure, heap-free decision paths are benched:\n- protocore_psram_place(): given a request size, DMA requirement, and the current free-heap headroom of\nboth internal DRAM and external PSRAM, it returns DRAM / PSRAM / FAIL (large-cold -> PSRAM,\nsmall-hot + DMA -> DRAM, always leaving a DRAM reserve). Benched across its large-cold, small-hot,\nand DMA-forced branches since each takes a different arm of the policy.\n- protocore_pingpong_swap()/fill/drain index: the classic double-buffer role flip the CPU does every DMA\nswap. A single xor + read, so it is benched as a tight bookkeeping loop.\nBoth are pure integer policy - no heap_caps_calloc, no PSRAM chip, no DMA engine is touched here\n(that allocation/transfer is the application's job and out of scope for this rig, which has no\nexternal PSRAM guaranteed and no peripheral attached). Every call exercises the real production code\npath, like the modbus worked example.\nBuild/flash (JTAG-capable S3 over its USB-Serial/JTAG port):\nidf.py -C test/performance_benching/psram_pool -t upload --upload-port COM7\nthen open the port to capture the repeating \"DB ...\" lines (each run repeats every ~5 s, so a\ncapture opened at any time still catches a full cycle).",
       "path": "services/psram_pool",
       "flags": [
-        "-DPROTOCORE_ENABLE_PSRAM_POOL=1"
+        "-DPROTOCORE_ENABLE_PSRAM_POOL=1",
+        "-DMMGR_ENABLE_EXTRAM=1"
       ],
       "src": [
         "src/mmgr/psram_pool/psram_pool.c",
