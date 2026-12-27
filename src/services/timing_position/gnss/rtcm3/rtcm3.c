@@ -198,7 +198,7 @@ static embed_word build_arp(embed_u8 *out, embed_word cap, embed_u16 msg, embed_
         body_bytes = 21;
     }
     // Every field width above is a constant; they total 152 bits (1005) or 168 (1006), and
-    // sizeof(payload) * 8 is 168 - so the writer can never have failed by this point.
+    // EMBED_SIZEOF(payload) * 8 is 168 - so the writer can never have failed by this point.
     if (!w.ok)
     {
         return 0;

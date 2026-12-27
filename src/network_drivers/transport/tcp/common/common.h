@@ -143,9 +143,9 @@ extern mmgr_ring protocore_conn_slots;
  *
  * A single `Listener` instance consumes:
  * @code{.c}
- *   sizeof(protocore_pcb*) + sizeof(protocore_platform_queue_ctrl) + EVT_QUEUE_DEPTH*sizeof(TcpEvt)
+ *   EMBED_SIZEOF(protocore_pcb*) + EMBED_SIZEOF(protocore_platform_queue_ctrl) + EVT_QUEUE_DEPTH*EMBED_SIZEOF(TcpEvt)
  * @endcode
- *   + sizeof(protocore_platform_queue) + 3 bytes overhead (port, proto, active).
+ *   + EMBED_SIZEOF(protocore_platform_queue) + 3 bytes overhead (port, proto, active).
  */
 typedef struct
 {

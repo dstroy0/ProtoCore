@@ -69,7 +69,7 @@ SshSession ssh_sess[MAX_SSH_CONNS];
 // one still connects.
 // ---------------------------------------------------------------------------
 
-// Arrays, and not pointers, because the KEXINIT worst case below sums sizeof() over these.
+// Arrays, and not pointers, because the KEXINIT worst case below sums EMBED_SIZEOF() over these.
 // The X25519 shared secret of a low-order point: 32 zero octets (RFC 7748 sec 6.1).
 
 static const char KEX_DH[] = "diffie-hellman-group14-sha256";
@@ -120,7 +120,7 @@ static const char ALG_COMP_ZLIB[] = "none";
 // ---------------------------------------------------------------------------
 
 // One name in a comma-separated list: its text plus the separator that may precede it.
-#define SSH_ADV(name) (EMBED_SIZEOF(name)) // sizeof includes the NUL, which pays for the comma
+#define SSH_ADV(name) (EMBED_SIZEOF(name)) // EMBED_SIZEOF includes the NUL, which pays for the comma
 
 // kex_algorithms: every method this build advertises, plus the indicators of the role.
 #if PROTOCORE_ENABLE_PQC_KEX

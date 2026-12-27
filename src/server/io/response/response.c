@@ -1177,8 +1177,8 @@ const char *protocore_resp_conn_hdr(embed_u8 slot_id, embed_bool *keep_out)
 const char PROTOCORE_RESP_HDR_OVERFLOW[] = "HTTP/1.1 500 Internal Server Error\r\n"
                                            "Content-Length: 0\r\n"
                                            "Connection: close\r\n\r\n";
-// The step takes sizeof at the definition, where the array bound is still visible. The send site sees only `extern
-// const char[]`. Thus a measure there is a scan of a string whose length the code already knows.
+// The step takes EMBED_SIZEOF at the definition, where the array bound is still visible. The send site sees only
+// `extern const char[]`. Thus a measure there is a scan of a string whose length the code already knows.
 const embed_word PROTOCORE_RESP_HDR_OVERFLOW_LEN = EMBED_SIZEOF(PROTOCORE_RESP_HDR_OVERFLOW) - 1;
 
 int proto_append_resp_trailer(char *buf, embed_word cap, int hlen, embed_u8 slot_id, const char *cl)

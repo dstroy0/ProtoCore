@@ -221,8 +221,8 @@
 // by a static_assert in h3_conn.c.
 //
 // The context leads the borrow, as the digest context leads sha256's: it carries no key material. Thus it belongs with
-// the stream bytes and not in the secure arena. It has one record for each stream. Proved against sizeof(H3ConnCtx) by
-// a static_assert in h3_conn.c.
+// the stream bytes and not in the secure arena. It has one record for each stream. Proved against
+// EMBED_SIZEOF(H3ConnCtx) by a static_assert in h3_conn.c.
 #ifndef PROTOCORE_H3_CONN_CTX
 #define PROTOCORE_H3_CONN_CTX (128u + (embed_word)PROTOCORE_H3_MAX_STREAMS * 32u)
 #endif
@@ -262,7 +262,7 @@
 // The EUROMAP 77 model state: the pointer to the caller-owned EmImm the resolvers read out of. Plaintext, because a
 // machine model has no key material. It comes from the persistent end. Thus the bind before begin() lasts longer than
 // every Read and Browse after it. A literal and not a formula, because the term is in euromap77.h, and that header
-// includes this file. Proved against sizeof(EuroMap77Ctx) by a static_assert in euromap77.c.
+// includes this file. Proved against EMBED_SIZEOF(EuroMap77Ctx) by a static_assert in euromap77.c.
 #ifndef PROTOCORE_EUROMAP77_BORROW
 #define PROTOCORE_EUROMAP77_BORROW 16
 #endif
@@ -270,28 +270,28 @@
 // The umati model state. It has the pointer to the UmatiMachineTool of the caller, which the resolvers read. It also
 // has the NamespaceIndex that the OPC UA server gave to the URI of this model. Plaintext for the same reason as EUROMAP
 // 77 above. It comes from the persistent end, and thus the bind before begin() lasts longer than every Read and Browse.
-// Proved against sizeof(UmatiCtx) by a static_assert in umati.c.
+// Proved against EMBED_SIZEOF(UmatiCtx) by a static_assert in umati.c.
 #ifndef PROTOCORE_UMATI_BORROW
 #define PROTOCORE_UMATI_BORROW 16
 #endif
 
 // The robotics model state. It is the same as that of umati, plus the per-axis BrowseName table that the Browse gives
 // out by pointer. That table has PROTOCORE_ROBOTICS_AXES names of "Axis_" plus up to two digits. Proved against
-// sizeof(RoboticsCtx) by a static_assert in robotics.c.
+// EMBED_SIZEOF(RoboticsCtx) by a static_assert in robotics.c.
 #ifndef PROTOCORE_ROBOTICS_BORROW
 #define PROTOCORE_ROBOTICS_BORROW 128
 #endif
 
 // The SIMATIC helper operands: the block that the helper walks, with its length, position and BCC variant. On the
 // receive side, the link of the caller, and the byte that arrived and its time. No key material. Thus the plaintext
-// end. Proved against sizeof(SimaticCtx) by a static_assert in simatic.c.
+// end. Proved against EMBED_SIZEOF(SimaticCtx) by a static_assert in simatic.c.
 #ifndef PROTOCORE_SIMATIC_BORROW
 #define PROTOCORE_SIMATIC_BORROW 48
 #endif
 
 // The J1939 frame-builder operands: the CanFrame that the builder fills, its PGN, priority, source and destination
 // addresses, and its data length. That is the widest set that one entry gives its private helper. No key material. Thus
-// the plaintext end. Proved against sizeof(J1939Ctx) by a static_assert in j1939.c.
+// the plaintext end. Proved against EMBED_SIZEOF(J1939Ctx) by a static_assert in j1939.c.
 #ifndef PROTOCORE_J1939_BORROW
 #define PROTOCORE_J1939_BORROW 16
 #endif
@@ -299,7 +299,7 @@
 // The Modbus data model: one bit for each coil and each discrete input, and one 16-bit word for each holding register
 // and each input register. Also the write callback, the alignment between them, and the request and the response of
 // one Modbus TCP ADU, 260 bytes each. Scales with the four table sizes above. No key material. Thus the plaintext end.
-// A static_assert in modbus.c proves this size against sizeof(ModbusCtx).
+// A static_assert in modbus.c proves this size against EMBED_SIZEOF(ModbusCtx).
 #ifndef PROTOCORE_MODBUS_BORROW
 #define PROTOCORE_MODBUS_BORROW                                                                                        \
     ((embed_word)((PROTOCORE_MODBUS_COILS + 7) / 8) + (embed_word)((PROTOCORE_MODBUS_DISCRETE_INPUTS + 7) / 8) +       \
@@ -307,34 +307,34 @@
 #endif
 
 // The ESP-NOW peer registry: a MAC and a used flag for each peer. On the vendor arm, also the receive callback, and the
-// channel of its bind. No key material. Thus the plaintext end. Proved against sizeof(EspnowCtx) by a static_assert in
-// espnow.c.
+// channel of its bind. No key material. Thus the plaintext end. Proved against EMBED_SIZEOF(EspnowCtx) by a
+// static_assert in espnow.c.
 #ifndef PROTOCORE_ESPNOW_BORROW
 #define PROTOCORE_ESPNOW_BORROW ((embed_word)PROTOCORE_ESPNOW_MAX_PEERS * 8u + 32u)
 #endif
 
 // The promiscuous-capture state: the frame sink the radio binding calls. No key material. Thus the
-// plaintext end. Proved against sizeof(PromiscCtx) by a static_assert in promisc.c.
+// plaintext end. Proved against EMBED_SIZEOF(PromiscCtx) by a static_assert in promisc.c.
 #ifndef PROTOCORE_PROMISC_BORROW
 #define PROTOCORE_PROMISC_BORROW 16
 #endif
 
 // The live sniff state: the packet-type tallies, the per-channel survey and the scan cursor, plus
-// the running flag. No key material. Thus the plaintext end. Proved against sizeof(WifiSnifferCtx)
+// the running flag. No key material. Thus the plaintext end. Proved against EMBED_SIZEOF(WifiSnifferCtx)
 // by a static_assert in wifi_sniffer.c.
 #ifndef PROTOCORE_WIFI_SNIFFER_BORROW
 #define PROTOCORE_WIFI_SNIFFER_BORROW 256
 #endif
 
 // The radio keep-awake refcount: how many transfers are holding active mode. No key material. Thus
-// the plaintext end. Proved against sizeof(struct RadioStorage) by a static_assert in radio_power.c.
+// the plaintext end. Proved against EMBED_SIZEOF(struct RadioStorage) by a static_assert in radio_power.c.
 #ifndef PROTOCORE_RADIO_POWER_BORROW
 #define PROTOCORE_RADIO_POWER_BORROW 16
 #endif
 
 // The authoritative A records this server answers from - the owner names, their addresses and the
 // count - plus the response staged for the last query. Scales with the record table. No key
-// material. Thus the plaintext end. Proved against sizeof(struct DnsServerStorage) by a static_assert
+// material. Thus the plaintext end. Proved against EMBED_SIZEOF(struct DnsServerStorage) by a static_assert
 // in dns_server.c.
 #ifndef PROTOCORE_DNS_SERVER_BORROW
 #define PROTOCORE_DNS_SERVER_BORROW                                                                                    \
@@ -344,7 +344,7 @@
 
 // The forwarding plane's tables: the (src, dst) controls, the access list, the policy routes, the
 // default verdict, the counters and the inspection hook. Scales with the three table caps. No key
-// material. Thus the plaintext end. Proved against sizeof(struct ForwardStorage) by a static_assert
+// material. Thus the plaintext end. Proved against EMBED_SIZEOF(struct ForwardStorage) by a static_assert
 // in forward.c.
 #ifndef PROTOCORE_FORWARD_BORROW
 #define PROTOCORE_FORWARD_BORROW                                                                                       \
@@ -354,20 +354,20 @@
 #endif
 
 // The one installed log sink, the function that gets every emitted line. A single pointer. No key material. Thus the
-// plaintext end. Proved against sizeof(struct LogStorage) by a static_assert in log.c.
+// plaintext end. Proved against EMBED_SIZEOF(struct LogStorage) by a static_assert in log.c.
 #ifndef PROTOCORE_LOG_BORROW
 #define PROTOCORE_LOG_BORROW 16u
 #endif
 
 // The two server-wide DSCP defaults: the mark outbound TCP connections start from and the mark
 // outbound UDP datagrams take. Two bytes, fixed. No key material. Thus the plaintext end. Proved
-// against sizeof(struct DiffServStorage) by a static_assert in diffserv.c.
+// against EMBED_SIZEOF(struct DiffServStorage) by a static_assert in diffserv.c.
 #ifndef PROTOCORE_DIFFSERV_BORROW
 #define PROTOCORE_DIFFSERV_BORROW 8u
 #endif
 
 // The one outbound control block of the UDP send side, which opens on the first send. A single pointer. No key
-// material. Thus the plaintext end. Proved against sizeof(struct UdpClientStorage) by a static_assert in
+// material. Thus the plaintext end. Proved against EMBED_SIZEOF(struct UdpClientStorage) by a static_assert in
 // udp/client/client.c.
 #ifndef PROTOCORE_UDP_CLIENT_BORROW
 #define PROTOCORE_UDP_CLIENT_BORROW 16u
@@ -379,7 +379,7 @@
 //
 // Scales with the listener count and the ring. No key material. Thus the plaintext end.
 //
-// Proved against sizeof(struct UdpListenerStorage) by a static_assert in udp/server/server.c. One ring of MMgr:
+// Proved against EMBED_SIZEOF(struct UdpListenerStorage) by a static_assert in udp/server/server.c. One ring of MMgr:
 // MMGR_RING_WORDS machine words. MMgr takes that count from MMGR_RING_LOCULI of mmgr_settings.h. The
 // static_assert behind each borrow that uses it proves it against the size of the ring type.
 #include "memoria_anularis/memoria_anularis.h" // MMGR_RING_WORDS: the size of one ring of MMgr.
@@ -395,14 +395,14 @@
 // The TCP/lower-level seam: one marshal record per connection entry. It also holds the stack thread it
 // captured on its first op and the TTL it stamps outbound segments with. No key material - the
 // record carries a pointer to the caller's bytes, never a copy - so the plaintext end. Proved
-// against sizeof(struct TcpLowerStorage) by a static_assert in tcp/lower/lower.c.
+// against EMBED_SIZEOF(struct TcpLowerStorage) by a static_assert in tcp/lower/lower.c.
 #ifndef PROTOCORE_TCP_LOWER_BORROW
 #define PROTOCORE_TCP_LOWER_BORROW ((embed_word)CONN_POOL_SLOTS * 96u + 64u)
 #endif
 
 // The own state of the connection pool: the nine close-reason counters, the idle deadline, and the installed observer.
 // No key material, because the connection payloads are in conn_pool, and not here. Thus the plaintext end. Proved
-// against sizeof(struct ConnPoolStorage) by a static_assert in tcp/protocol/protocol.c.
+// against EMBED_SIZEOF(struct ConnPoolStorage) by a static_assert in tcp/protocol/protocol.c.
 #ifndef PROTOCORE_CONN_POOL_BORROW
 #define PROTOCORE_CONN_POOL_BORROW 64u
 #endif
@@ -410,7 +410,7 @@
 // The accept-time state of the accept side: the global fixed-window throttle, the per-source-address bucket table, and
 // the CIDR allowlist. Above one worker, also the per-worker event queues. Scales with the two table caps and the worker
 // count. No key material, because a source address is not a secret. Thus the plaintext end. Proved against
-// sizeof(struct TcpListenerStorage) by a static_assert in tcp/server/server.c.
+// EMBED_SIZEOF(struct TcpListenerStorage) by a static_assert in tcp/server/server.c.
 #ifndef PROTOCORE_TCP_LISTENER_BORROW
 #define PROTOCORE_TCP_LISTENER_BORROW                                                                                  \
     ((embed_word)PROTOCORE_PER_IP_THROTTLE_SLOTS * 32u + (embed_word)PROTOCORE_IP_ALLOWLIST_SLOTS * 32u +              \
@@ -420,7 +420,7 @@
 // The dial side: one record for each outbound connection, and each record has its own receive ring. Also the record
 // that the private first step of every call points at. Scales with the connection count and that ring. No key material,
 // because the secrets of a TLS client are in the TLS context, and not here. Thus the plaintext end. Proved against
-// sizeof(struct TcpClientStorage) by a static_assert in tcp/client/client.c.
+// EMBED_SIZEOF(struct TcpClientStorage) by a static_assert in tcp/client/client.c.
 #ifndef PROTOCORE_TCP_CLIENT_BORROW
 #define PROTOCORE_TCP_CLIENT_BORROW                                                                                    \
     ((embed_word)PROTOCORE_CLIENT_CONNS * ((embed_word)PROTOCORE_CLIENT_RX_BUF + PROTOCORE_RING_STORAGE_BYTES + 96u) + \
@@ -430,15 +430,15 @@
 // The one address that a Happy Eyeballs preference step scores. The sort compares a key that it holds against the
 // element beside it. Thus the operand changes on each call, and it goes in the context, and not in a parameter.
 //
-// One pointer. No key material. Thus the plaintext end. Proved against sizeof(HappyEyeballsCtx) by a static_assert in
-// happy_eyeballs.c.
+// One pointer. No key material. Thus the plaintext end. Proved against EMBED_SIZEOF(HappyEyeballsCtx) by a
+// static_assert in happy_eyeballs.c.
 #ifndef PROTOCORE_HAPPY_EYEBALLS_BORROW
 #define PROTOCORE_HAPPY_EYEBALLS_BORROW 16u
 #endif
 
 // The Layer 1 interface registry: one row for each interface that the application registered. Each row has the callback
 // that puts octets on it, and the context that the callback gets back. Scales with PROTOCORE_PHY_MAX_IFACES. No key
-// material, because a send callback is not a secret. Thus the plaintext end. Proved against sizeof(struct
+// material, because a send callback is not a secret. Thus the plaintext end. Proved against EMBED_SIZEOF(struct
 // PhysicalStorage) by a static_assert in physical.c.
 #ifndef PROTOCORE_PHYSICAL_BORROW
 #define PROTOCORE_PHYSICAL_BORROW ((embed_word)PROTOCORE_PHY_MAX_IFACES * 32u + 32u)
@@ -467,8 +467,9 @@
  *
  * This file declares them, because PROTOCORE_SECURE_ARENA_SIZE below comes from them, and only this file can see them
  * all. A module header cannot hold its own, because every module header includes this file. The file of each struct
- * PROVES its value: the .cpp that owns it has a EMBED_STATIC_ASSERT(sizeof(X) <= PROTOCORE_WORK_X). Thus a working set
- * that grows past its declaration fails the build, and names itself. It does not use all of the pool at run time.
+ * PROVES its value: the .cpp that owns it has a EMBED_STATIC_ASSERT(EMBED_SIZEOF(X) <= PROTOCORE_WORK_X). Thus a
+ * working set that grows past its declaration fails the build, and names itself. It does not use all of the pool at run
+ * time.
  *
  * These are SIZES, and not offsets. Nothing here couples one module to another. Each is a term in a sum, the order is
  * not important, and a new module moves no other module.
@@ -637,8 +638,8 @@
  * @brief Size in bytes of the per-partition SECURE pool (see worker.h), DERIVED.
  *
  * Not a chosen number. Every borrow from this pool is a working set that a module declares. See the PROTOCORE_WORK_*
- * constants. A static_assert in the module that owns each one proves it against the sizeof of its struct. The floor is
- * the sum of the ones a build actually compiles.
+ * constants. A static_assert in the module that owns each one proves it against the EMBED_SIZEOF of its struct. The
+ * floor is the sum of the ones a build actually compiles.
  *
  * A sum, not a deepest-nest figure. The sum is a strict upper bound, and it is correct for each nest of those working
  * sets. A nest depth is correct only while the call graph does not change. This value must not be wrong. Thus it buys
@@ -671,7 +672,7 @@
 
 // The authentication lockout table: one bucket for each recently seen source address. Secure, because a bucket names a
 // throttled source. It comes from the persistent end, and thus the table lasts the life of the program. Proved against
-// sizeof(LockoutCtx) by a static_assert in auth_lockout.c.
+// EMBED_SIZEOF(LockoutCtx) by a static_assert in auth_lockout.c.
 #ifndef PROTOCORE_AUTH_LOCKOUT_BORROW
 #define PROTOCORE_AUTH_LOCKOUT_BORROW ((embed_word)PROTOCORE_AUTH_LOCKOUT_SLOTS * 48u)
 #endif
@@ -685,7 +686,7 @@
 
 // The audit ring: the retained records, their cursors, the chain anchor and the sink. Secure
 // because a record names who did what, and taken from the persistent end so the chain survives the
-// requests it spans. Proved against sizeof(AuditCtx) by a static_assert in audit_log.c.
+// requests it spans. Proved against EMBED_SIZEOF(AuditCtx) by a static_assert in audit_log.c.
 #ifndef PROTOCORE_AUDIT_LOG_BORROW
 #define PROTOCORE_AUDIT_LOG_BORROW                                                                                     \
     ((embed_word)PROTOCORE_AUDIT_LOG_ENTRIES * (PROTOCORE_AUDIT_MSG_LEN + PROTOCORE_AUDIT_HASH_LEN + 64u) + 128u)
@@ -705,7 +706,7 @@
 
 // The table of the forward listener: the published front-port binds, and one live bridge for each forward connection.
 // Each bridge has the two PROTOCORE_RELAY_BUF carry buffers of the forward engine. It comes from the persistent end.
-// Thus a bridge lasts longer than the poll ticks that it spans. Proved against sizeof(RelayListenerCtx) by a
+// Thus a bridge lasts longer than the poll ticks that it spans. Proved against EMBED_SIZEOF(RelayListenerCtx) by a
 // static_assert in relay_listener.c.
 #ifndef PROTOCORE_RELAY_LISTENER_BORROW
 #define PROTOCORE_RELAY_LISTENER_BORROW                                                                                \
@@ -715,14 +716,14 @@
 
 // The table of the southbound gateway: one entry for each published radio port, with its rate-limit window. Also the
 // northbound sink, the topic prefix and the counters. It comes from the persistent end. Thus a published port lasts
-// longer than the frames that it carries. Proved against sizeof(GatewayCtx) by a static_assert in gateway.c.
+// longer than the frames that it carries. Proved against EMBED_SIZEOF(GatewayCtx) by a static_assert in gateway.c.
 #ifndef PROTOCORE_GATEWAY_BORROW
 #define PROTOCORE_GATEWAY_BORROW ((embed_word)PROTOCORE_GW_MAX_PORTS * 32u + 128u)
 #endif
 
 // The rule table of the interface bridge: one address:port -> bus map for each rule. Each rule has a bind address, and
 // the bus target that it forwards to. It comes from the persistent end. Thus a published rule lasts longer than the
-// connections that it serves. Proved against sizeof(BridgeCtx) by a static_assert in iface_bridge.c.
+// connections that it serves. Proved against EMBED_SIZEOF(BridgeCtx) by a static_assert in iface_bridge.c.
 #ifndef PROTOCORE_IFACE_BRIDGE_BORROW
 #define PROTOCORE_IFACE_BRIDGE_BORROW ((embed_word)PROTOCORE_BRIDGE_MAX_RULES * 64u + 64u)
 #endif
@@ -731,7 +732,7 @@
 // It also has the one chunk that a STREAM target moves on each pump, and the frame and the read bytes of one
 // TRANSACTION. It comes from the persistent end. Thus a published bind lasts longer than the connections that it
 // serves. The 64 bytes of slack hold the flags and the 4-byte frame header. A static_assert in iface_bridge_hw.c
-// proves this size against sizeof(BridgeGlueCtx).
+// proves this size against EMBED_SIZEOF(BridgeGlueCtx).
 #ifndef PROTOCORE_IFACE_BRIDGE_HW_BORROW
 #define PROTOCORE_IFACE_BRIDGE_HW_BORROW                                                                               \
     ((embed_word)PROTOCORE_BRIDGE_MAX_RULES * 16u + PROTOCORE_BRIDGE_STREAM_CHUNK + 2u * PROTOCORE_BRIDGE_TXN_MAX + 64u)
@@ -743,8 +744,8 @@
 // table (PROTOCORE_DAV_LOCK_MAX entries of path + token).
 //
 // It comes from the persistent end. Thus a lock lasts longer than the request that took it. A literal and not a
-// formula, because the lock terms are in webdav.h, and that header includes this file. Proved against sizeof(DavCtx) by
-// a static_assert in webdav_handler.c.
+// formula, because the lock terms are in webdav.h, and that header includes this file. Proved against
+// EMBED_SIZEOF(DavCtx) by a static_assert in webdav_handler.c.
 #ifndef PROTOCORE_WEBDAV_BORROW
 #define PROTOCORE_WEBDAV_BORROW 4352
 #endif
@@ -752,7 +753,7 @@
 // The state of the provisioning service holds the softAP address that the captive-portal DNS answers with. The
 // call begin() stamps that address from the interface of the radio. It also holds the DNS reply of 300 octets, the SSID
 // of 33 octets and the passphrase of 64 octets. It comes from the persistent end. Thus it lasts longer than the DNS
-// callbacks that read it. A static_assert in provisioning_service.c proves it against sizeof(ProvCtx).
+// callbacks that read it. A static_assert in provisioning_service.c proves it against EMBED_SIZEOF(ProvCtx).
 #ifndef PROTOCORE_PROVISIONING_BORROW
 #define PROTOCORE_PROVISIONING_BORROW 416
 #endif
@@ -761,8 +762,8 @@
 // fault counts. It also has the four callbacks that the application registered, and the context that it passes back.
 //
 // It comes from the persistent end. Thus the state of a volume survives the polls that watch it. A literal and not a
-// formula, because the terms are in hotswap.h, and that header includes this file. Proved against sizeof(HotswapCtx) by
-// a static_assert in hotswap.c.
+// formula, because the terms are in hotswap.h, and that header includes this file. Proved against
+// EMBED_SIZEOF(HotswapCtx) by a static_assert in hotswap.c.
 #ifndef PROTOCORE_HOTSWAP_BORROW
 #define PROTOCORE_HOTSWAP_BORROW 128
 #endif
@@ -772,8 +773,8 @@
 // on the wire.
 //
 // It comes from the persistent end. Thus the PEC setting lasts longer than the transactions that use it. A literal and
-// not a formula, because the terms are in smbus.h, and that header includes this file. Proved against sizeof(SmbusCtx)
-// by a static_assert in smbus.c.
+// not a formula, because the terms are in smbus.h, and that header includes this file. Proved against
+// EMBED_SIZEOF(SmbusCtx) by a static_assert in smbus.c.
 #ifndef PROTOCORE_SMBUS_BORROW
 #define PROTOCORE_SMBUS_BORROW 64
 #endif
@@ -781,7 +782,7 @@
 // The I2C binding of the MPR121: the device address, the two-octet register frame, and the bring-up sequence. The
 // sequence has MPR121_INIT_MAX register/value pairs, and the driver writes one pair at a time. It comes from the
 // persistent end. Thus the address from begin() lasts longer than the reads that use it. A literal and not a formula,
-// because the terms are in mpr121.h, and that header includes this file. Proved against sizeof(Mpr121Ctx) by a
+// because the terms are in mpr121.h, and that header includes this file. Proved against EMBED_SIZEOF(Mpr121Ctx) by a
 // static_assert in mpr121.c.
 #ifndef PROTOCORE_MPR121_BORROW
 #define PROTOCORE_MPR121_BORROW 128
@@ -791,7 +792,8 @@
 // decoded report: detect, distance and 16 gate energies. It has the 64-octet chunk of a poll.
 //
 // It comes from the persistent end. Thus a frame across polls reassembles. A literal and not a formula, because the
-// terms are in hmmd.h, and that header includes this file. Proved against sizeof(HmmdCtx) by a static_assert in hmmd.c.
+// terms are in hmmd.h, and that header includes this file. Proved against EMBED_SIZEOF(HmmdCtx) by a static_assert in
+// hmmd.c.
 #ifndef PROTOCORE_HMMD_BORROW
 #define PROTOCORE_HMMD_BORROW 256
 #endif
@@ -800,7 +802,7 @@
 // decoded report with its 9 gate energies, the 64-octet receive chunk, and the 16-octet command frame.
 //
 // It comes from the persistent end. Thus a frame across polls reassembles. A literal and not a formula, because the
-// terms are those of ld2410. Proved against sizeof(Ld2410Ctx) by a static_assert in ld2410.c.
+// terms are those of ld2410. Proved against EMBED_SIZEOF(Ld2410Ctx) by a static_assert in ld2410.c.
 #ifndef PROTOCORE_LD2410_BORROW
 #define PROTOCORE_LD2410_BORROW 320
 #endif
@@ -808,7 +810,7 @@
 // The state of the dashboard. It has the widget table that the application registered, the current value of each
 // widget, and the inbound-control callback. It also has the two route paths that begin() makes, the SSE stream and the
 // control socket, each of MAX_PATH_LEN. Taken from the persistent end so the layout outlives the requests that render
-// it. Proved against sizeof(DashboardCtx) by a static_assert in dashboard.c.
+// it. Proved against EMBED_SIZEOF(DashboardCtx) by a static_assert in dashboard.c.
 #ifndef PROTOCORE_DASHBOARD_BORROW
 #define PROTOCORE_DASHBOARD_BORROW ((embed_word)PROTOCORE_DASHBOARD_MAX_WIDGETS * 4u + 2u * MAX_PATH_LEN + 64u)
 #endif
@@ -822,14 +824,14 @@
 
 // The TPM driver: the link, the response code, and the counts of the command and the response. It also holds one
 // block of 64 bytes and the frame of one bus transfer. The driver takes it from the persistent end, and thus the
-// link outlives the commands. A static_assert in tpm.c proves it against sizeof(TpmCtx).
+// link outlives the commands. A static_assert in tpm.c proves it against EMBED_SIZEOF(TpmCtx).
 #ifndef PROTOCORE_TPM_BORROW
 #define PROTOCORE_TPM_BORROW 192u
 #endif
 
 // The bus capture's binding: the frame sink a capture delivers to, and whether one is running.
 // Taken from the persistent end so the binding outlives the poll ticks it spans. Proved against
-// sizeof(BusCaptureCtx) by a static_assert in bus_capture.c.
+// EMBED_SIZEOF(BusCaptureCtx) by a static_assert in bus_capture.c.
 #ifndef PROTOCORE_BUS_CAPTURE_BORROW
 #define PROTOCORE_BUS_CAPTURE_BORROW 32u
 #endif
@@ -841,7 +843,7 @@
 // One for each connection. It comes from the persistent end, and thus it lasts as long as the connection. Measured at
 // 13568 bytes, a record of 88 for each stream, and in each packet number space a record of 16 for each packet in
 // flight. The QuicTls inside it carries ks_store (TLS13_KS_BORROW) and two transcript contexts (TLS13_TRANSCRIPT_BORROW
-// each). Thus it tracks both. Proved against sizeof(QuicConnCtx) by a static_assert in quic_conn.c.
+// each). Thus it tracks both. Proved against EMBED_SIZEOF(QuicConnCtx) by a static_assert in quic_conn.c.
 //
 // The key share of ML-KEM-768 makes the context larger by 2288 bytes.
 #ifndef PROTOCORE_QUIC_CONN_CTX_BORROW
@@ -1044,7 +1046,7 @@
 #endif
 
 // The own state of the resolver: the result of its last resolve. The stack holds the questions and the answers. A
-// static_assert in dns_resolver.c proves the size against sizeof(struct ResolverStorage).
+// static_assert in dns_resolver.c proves the size against EMBED_SIZEOF(struct ResolverStorage).
 #ifndef PROTOCORE_DNS_RESOLVER_BORROW
 #define PROTOCORE_DNS_RESOLVER_BORROW 8u
 #endif
@@ -1066,11 +1068,12 @@
 // presents, and the flight buffer above. A TlsConn holds its four traffic key generations inline and the credential is
 // a signing seed. Thus these are key material and take the end whose release wipes.
 //
-// Proved against sizeof(struct TlsStorage) by a static_assert in tls.c. For each connection: sizeof(TlsConn) 3312 +
-// sizeof(TlsConnConfig) 64 + the pcb 8 + the ephemeral key and Hello random 64, on the host at the default widths. 3584
-// rounds that up. Session resumption adds the two AES-256-GCM contexts of the ticket keys, and the 32-byte key of one
-// of them. It also adds 32 bytes for the period and the flags of the keys, and 16 fresh bytes for each connection. A
-// connection takes those 16 bytes for the ticket that it gets (RFC 8446 sec 4.6.1).
+// Proved against EMBED_SIZEOF(struct TlsStorage) by a static_assert in tls.c. For each connection:
+// EMBED_SIZEOF(TlsConn) 3312 + EMBED_SIZEOF(TlsConnConfig) 64 + the pcb 8 + the ephemeral key and Hello random 64, on
+// the host at the default widths. 3584 rounds that up. Session resumption adds the two AES-256-GCM contexts of the
+// ticket keys, and the 32-byte key of one of them. It also adds 32 bytes for the period and the flags of the keys, and
+// 16 fresh bytes for each connection. A connection takes those 16 bytes for the ticket that it gets (RFC 8446
+// sec 4.6.1).
 #if PROTOCORE_ENABLE_TLS_RESUMPTION
 #define PROTOCORE_TLS_TICKET_BORROW (2u * (embed_word)IDEMIP_AES_GCM_WORK_BYTES + 64u + (embed_word)MAX_CONNS * 16u)
 #else

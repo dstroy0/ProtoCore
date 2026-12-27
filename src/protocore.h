@@ -1344,7 +1344,7 @@ void protocore_sse_broadcast(const char *path, const char *data, const char *eve
  */
 extern const char PROTOCORE_RESP_HDR_OVERFLOW[];
 
-/** @brief Length of PROTOCORE_RESP_HDR_OVERFLOW, taken with sizeof where the array bound is still visible. */
+/** @brief Length of PROTOCORE_RESP_HDR_OVERFLOW, taken with EMBED_SIZEOF where the array bound is still visible. */
 extern const embed_word PROTOCORE_RESP_HDR_OVERFLOW_LEN;
 
 // HttpRoute is from http_route, and that module has a gate. Thus this line must be inside that gate. Without the guard,

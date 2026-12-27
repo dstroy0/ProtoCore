@@ -900,7 +900,7 @@
  * Each entry holds one TcpEvt (8 bytes). The queue is the only heap allocation the library makes at begin() time:
  *
  * @code{.c}
- *   heap = sizeof(StaticQueue_t) + EVT_QUEUE_DEPTH * sizeof(TcpEvt)
+ *   heap = EMBED_SIZEOF(StaticQueue_t) + EVT_QUEUE_DEPTH * EMBED_SIZEOF(TcpEvt)
  * @endcode
  *
  * Must be large enough to absorb a burst of MAX_CONNS * 4 events without
@@ -2140,9 +2140,9 @@
  * @brief Lowest severity the PROTOCORE_LOG* macros emit code for.
  *
  * The preprocessor discards a call below this floor. The build then has no call and no format work. Flash also has no
- * format string. The discarded form names its arguments only inside `sizeof`, an unevaluated context that still checks
- * their types. Thus instrumentation can stay in the source permanently, and it costs nothing in a build that does not
- * want it.
+ * format string. The discarded form names its arguments only inside `EMBED_SIZEOF`, an unevaluated context that still
+ * checks their types. Thus instrumentation can stay in the source permanently, and it costs nothing in a build that
+ * does not want it.
  *
  * Defaults to PROTOCORE_NONE: opt in per build (e.g. -DPROTOCORE_LOG_LEVEL=PROTOCORE_LOG_LEVEL_WARN).
  */

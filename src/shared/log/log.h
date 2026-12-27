@@ -11,7 +11,7 @@
  * a device flash is the scarce resource.
  *
  * So the filter is the preprocessor. A call below PROTOCORE_LOG_LEVEL expands to a form that names its
- * arguments only inside `sizeof(...)` - an unevaluated context - which emits no code and no string
+ * arguments only inside `EMBED_SIZEOF(...)` - an unevaluated context - which emits no code and no string
  * literal, yet still runs the compiler's printf format checking over them and marks the arguments
  * used (so a variable read only by a log does not warn). Enable the level and the same line starts
  * logging, with no source change.
@@ -36,7 +36,7 @@ EMBED_BEGIN_DECLS
 typedef void (*protocore_log_sink_fn)(embed_u8 level, const char *line);
 
 /**
- * @brief Declared, never defined: only ever named inside `sizeof`. Thus no call is ever generated.
+ * @brief Declared, never defined: only ever named inside `EMBED_SIZEOF`. Thus no call is ever generated.
  *
  * It exists to mark a discarded statement's arguments as used. Thus a variable read only by a log
  * does not warn its way into being deleted.

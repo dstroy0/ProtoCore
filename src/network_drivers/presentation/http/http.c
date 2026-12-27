@@ -39,7 +39,8 @@
 /**
  * @brief The root's compile-time storage: the handlers registered against it.
  *
- * All BSS. The blank template is in rodata. Thus a reset copies from it, and needs no temporary of sizeof(HttpStorage).
+ * All BSS. The blank template is in rodata. Thus a reset copies from it, and needs no temporary of
+ * EMBED_SIZEOF(HttpStorage).
  */
 struct HttpStorage
 {

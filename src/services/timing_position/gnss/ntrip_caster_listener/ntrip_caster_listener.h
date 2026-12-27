@@ -22,7 +22,7 @@
  *   protocore_ntrip_caster_add_mount((embed_u8)li, &m, nullptr);              // null = open (no auth)
  *   ...
  *   embed_u8 frame[64];
- *   embed_word n = protocore_rtcm3_build_1005(frame, sizeof(frame), 2003, x01mm, y01mm, z01mm);
+ *   embed_word n = protocore_rtcm3_build_1005(frame, EMBED_SIZEOF(frame), 2003, x01mm, y01mm, z01mm);
  *   protocore_ntrip_caster_broadcast("BASE1", frame, n);                    // -> every subscribed rover
  * @endcode
  *

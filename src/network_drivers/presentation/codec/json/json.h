@@ -15,7 +15,7 @@
  *   protocore_json_writer w;
  *   JsonV.init_args.w = &w;
  *   JsonV.init_args.buf = buf;
- *   JsonV.init_args.cap = sizeof(buf);
+ *   JsonV.init_args.cap = EMBED_SIZEOF(buf);
  *   Json.init(work);
  *   JsonV.begin_object_args.w = &w;
  *   Json.begin_object(work);
@@ -34,7 +34,7 @@
  *   JsonV.get_str_args.json = body;
  *   JsonV.get_str_args.key = "ssid";
  *   JsonV.get_str_args.out = ssid;
- *   JsonV.get_str_args.out_cap = sizeof(ssid);
+ *   JsonV.get_str_args.out_cap = EMBED_SIZEOF(ssid);
  *   Json.get_str(work);
  *   if (JsonV.ok) { ... }
  * @endcode

@@ -67,7 +67,8 @@ typedef struct
     short ifr_flags;
     embed_u8 rest[22];
 } TapRequest;
-_Static_assert(EMBED_SIZEOF(TapRequest) == 40u, "the kernel copies sizeof(struct ifreq), which is 40 on a 64-bit host");
+_Static_assert(EMBED_SIZEOF(TapRequest) == 40u,
+               "the kernel copies EMBED_SIZEOF(struct ifreq), which is 40 on a 64-bit host");
 
 // Attaches the TAP device @p name. IFF_NO_PI: each read and each write is one Ethernet frame, with no packet
 // information in front of it. O_NONBLOCK: a read that finds no frame gives -1 at once.

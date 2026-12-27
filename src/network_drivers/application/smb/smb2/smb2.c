@@ -940,8 +940,8 @@ embed_bool protocore_smb2_derive_signing_key(const embed_u8 *work, const embed_u
     }
 
     // Assemble the SP800-108 fixed input: `Label || 0x00 || Context || [L]`. The KDF puts the 32-bit counter
-    // first. The Label of MS-SMB2 sec 3.1.4.2 ends in its own NUL, and sizeof counts that NUL. The 0x00 after it is
-    // the separator of SP800-108. Thus two NULs follow the label text, as Windows, Samba and impacket send it.
+    // first. The Label of MS-SMB2 sec 3.1.4.2 ends in its own NUL, and EMBED_SIZEOF counts that NUL. The 0x00 after it
+    // is the separator of SP800-108. Thus two NULs follow the label text, as Windows, Samba and impacket send it.
     embed_u8 fixed[96];
     embed_word n = 0;
     if (dialect == (embed_u16)SMB2_DIALECT_0311)
@@ -950,7 +950,7 @@ embed_bool protocore_smb2_derive_signing_key(const embed_u8 *work, const embed_u
         {
             return EMBED_FALSE;
         }
-        static const char label[] = "SMBSigningKey"; // sizeof == 14 ("SMBSigningKey\0")
+        static const char label[] = "SMBSigningKey"; // EMBED_SIZEOF == 14 ("SMBSigningKey\0")
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = EMBED_SIZEOF(label));
         n += EMBED_SIZEOF(label);
         fixed[n++] = 0x00; // Label||0x00 separator
@@ -960,8 +960,8 @@ embed_bool protocore_smb2_derive_signing_key(const embed_u8 *work, const embed_u
     }
     else
     {
-        static const char label[] = "SMB2AESCMAC"; // sizeof == 12 ("SMB2AESCMAC\0")
-        static const char context[] = "SmbSign";   // sizeof == 8  ("SmbSign\0")
+        static const char label[] = "SMB2AESCMAC"; // EMBED_SIZEOF == 12 ("SMB2AESCMAC\0")
+        static const char context[] = "SmbSign";   // EMBED_SIZEOF == 8  ("SmbSign\0")
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = EMBED_SIZEOF(label));
         n += EMBED_SIZEOF(label);
         fixed[n++] = 0x00; // separator
@@ -991,7 +991,7 @@ static embed_bool smb3_derive_cipher_key(const embed_u8 session_key[16], embed_u
         {
             return EMBED_FALSE;
         }
-        static const char c2s_label[] = "SMBC2SCipherKey"; // sizeof == 16 (15 chars + NUL)
+        static const char c2s_label[] = "SMBC2SCipherKey"; // EMBED_SIZEOF == 16 (15 chars + NUL)
         static const char s2c_label[] = "SMBS2CCipherKey";
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = c2s ? c2s_label : s2c_label,
                    .bytes = EMBED_SIZEOF(c2s_label));
@@ -1003,9 +1003,9 @@ static embed_bool smb3_derive_cipher_key(const embed_u8 session_key[16], embed_u
     }
     else
     {
-        static const char label[] = "SMB2AESCCM";  // sizeof == 11
-        static const char ctx_in[] = "ServerIn ";  // sizeof == 10, with the space at the end (MS-SMB2 §3.1.4.2)
-        static const char ctx_out[] = "ServerOut"; // sizeof == 10
+        static const char label[] = "SMB2AESCCM";  // EMBED_SIZEOF == 11
+        static const char ctx_in[] = "ServerIn ";  // EMBED_SIZEOF == 10, with the space at the end (MS-SMB2 §3.1.4.2)
+        static const char ctx_out[] = "ServerOut"; // EMBED_SIZEOF == 10
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fixed + n, .src = label, .bytes = EMBED_SIZEOF(label));
         n += EMBED_SIZEOF(label);
         fixed[n++] = 0x00;

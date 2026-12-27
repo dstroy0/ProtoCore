@@ -67,10 +67,10 @@ typedef struct
  *
  * @code{.c}
  *   Csrf.secret_args.secret = seed;
- *   Csrf.secret_args.len = sizeof(seed);
+ *   Csrf.secret_args.len = EMBED_SIZEOF(seed);
  *   Csrf.set_secret(work);
  *   Csrf.issue_args.out = buf;
- *   Csrf.issue_args.cap = sizeof(buf);
+ *   Csrf.issue_args.cap = EMBED_SIZEOF(buf);
  *   Csrf.issue(work);
  *   // Csrf.n is the token length, 0 when no secret is set or the buffer is short
  * @endcode

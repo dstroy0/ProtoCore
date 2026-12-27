@@ -28,8 +28,8 @@
 // the build does not fail.
 //
 // CREATE is the case that sets the limit. It frames a 64-byte SMB2 header + a 56-byte body around a path. utf16le() can
-// fill the path to sizeof(SMB_CLIENT_CTX(work)->utf16) == PROTOCORE_SMB_BUF/2. The builders get sizeof(tx) - 4, because
-// a separate write puts the 4-byte NetBIOS length prefix:
+// fill the path to EMBED_SIZEOF(SMB_CLIENT_CTX(work)->utf16) == PROTOCORE_SMB_BUF/2. The builders get EMBED_SIZEOF(tx)
+// - 4, because a separate write puts the 4-byte NetBIOS length prefix:
 //
 // An encrypted request also carries a TRANSFORM_HEADER in the same space.
 EMBED_STATIC_ASSERT(
@@ -43,7 +43,7 @@ EMBED_STATIC_ASSERT(64 + 48 + 48 + 16 + 10 + 2 * PROTOCORE_SMB2_MAX_OFFER_CIPHER
 // a TRANSFORM_HEADER shorter.
 EMBED_STATIC_ASSERT(64 + 48 + (PROTOCORE_SMB_BUF - 128) <= PROTOCORE_SMB_BUF - 4,
                     "PROTOCORE_SMB_BUF is too small to frame a WRITE around a full chunk");
-// SESSION_SETUP round 2 wraps the NTLMSSP AUTHENTICATE blob, capped at sizeof(SMB_CLIENT_CTX(work)->sp2).
+// SESSION_SETUP round 2 wraps the NTLMSSP AUTHENTICATE blob, capped at EMBED_SIZEOF(SMB_CLIENT_CTX(work)->sp2).
 EMBED_STATIC_ASSERT(64 + 24 + PROTOCORE_SMB_BUF / 2 <= PROTOCORE_SMB_BUF - 4,
                     "PROTOCORE_SMB_BUF is too small to frame a SESSION_SETUP around a full security blob");
 

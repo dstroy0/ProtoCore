@@ -20,7 +20,7 @@
  *                                   {MMGR_FK_LIT, 0, 1, "\n"}, MMGR_END};
  *   void on_cmd(const char *line, embed_u8 client) {
  *     char out[64];
- *     EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = sizeof(out), .spec = SAID, .vals = (const
+ *     EMBED_CALL(numer.build, NumerosCfg, .out = out, .cap = EMBED_SIZEOF(out), .spec = SAID, .vals = (const
  * mmgr_fval[]){MMGR_VSTR(line)}, .nvals = 1); protocore_web_terminal_print(out);
  *   }
  *   void setup() {

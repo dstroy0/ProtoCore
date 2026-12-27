@@ -155,7 +155,7 @@ typedef struct
  *
  * @code{.c}
  *   MtConnect.doc.out = buf;
- *   MtConnect.doc.cap = sizeof(buf);
+ *   MtConnect.doc.cap = EMBED_SIZEOF(buf);
  *   MtConnect.doc.instance_id = 7;
  *   MtConnect.doc.sender = "agent-1";
  *   MtConnect.streams.next_seq = 100;

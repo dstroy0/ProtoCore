@@ -484,8 +484,8 @@
  * A `<X>Ns` is a run of function pointers. A positional initializer goes to the wrong function with no report when an
  * edit adds, removes or moves a member. A table with positions across a feature-flag split has that defect. An arm that
  * compiles out moves every member below it onto the wrong function, and the build still succeeds. This asserts that
- * each named member is at its own position in the given order, and that sizeof is exactly that many pointers. Thus a
- * wrong wire fails at the declaration, and not at a wrong call.
+ * each named member is at its own position in the given order, and that EMBED_SIZEOF is exactly that many pointers.
+ * Thus a wrong wire fails at the declaration, and not at a wrong call.
  *
  * Costs nothing at run time.
  */
@@ -497,8 +497,8 @@
 /**
  * @brief Pin the dispatch positions of a table that carries state after its entries.
  *
- * sizeof cannot pin a table whose tail is not function pointers. Thus @p tail names the first member after the run, and
- * its offset does the same job. If an edit adds or removes an entry, the tail moves, and the assert fails.
+ * EMBED_SIZEOF cannot pin a table whose tail is not function pointers. Thus @p tail names the first member after the
+ * run, and its offset does the same job. If an edit adds or removes an entry, the tail moves, and the assert fails.
  */
 #define PROTOCORE_NS_LAYOUT_OPEN(T, tail, ...)                                                                         \
     PROTOCORE_CAT(PROTOCORE_NS_L, PROTOCORE_NARG(__VA_ARGS__))(T, __VA_ARGS__)                                         \

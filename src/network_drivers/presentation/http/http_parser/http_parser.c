@@ -939,8 +939,8 @@ static embed_bool fwd_extract_client(const char *s, embed_word n, char *out, emb
         // that trip this guard.
         //
         // But the code also calls fwd_extract_client() directly on X-Forwarded-For, with no "for=" prefix. Thus all 47
-        // bytes are available there. '[' + 46 non-']' content bytes drive tlen to sizeof(tok)-1 (45), and trip the
-        // guard on the 46th byte.
+        // bytes are available there. '[' + 46 non-']' content bytes drive tlen to EMBED_SIZEOF(tok)-1 (45), and trip
+        // the guard on the 46th byte.
         embed_word i = 1;
         for (; i < n && s[i] != ']'; i++)
         {

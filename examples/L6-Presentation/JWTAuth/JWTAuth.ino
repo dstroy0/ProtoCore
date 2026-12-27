@@ -79,7 +79,7 @@ static void protected_handler(embed_u8 id, HttpReq *req)
     // For OAuth2 space-separated scopes, gate on the "scope" claim instead:
     //
     //   char scope[64];
-    //   JwtV.claim.name = "scope"; JwtV.claim.out = scope; JwtV.claim.out_cap = sizeof(scope);
+    //   JwtV.claim.name = "scope"; JwtV.claim.out = scope; JwtV.claim.out_cap = EMBED_SIZEOF(scope);
     //   Jwt.claim_str(jwt_work);
     //   JwtV.scope.claim = scope; JwtV.scope.required = "telemetry:write"; Jwt.scope_allows(jwt_work);
 

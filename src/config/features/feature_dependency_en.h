@@ -1,4 +1,4 @@
-// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.5 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -139,7 +139,7 @@
 
 // Derived sizes for the edge cache. Macros, and not constexpr. The default of PROTOCORE_EDGE_FETCH_BUF comes from
 // PROTOCORE_EDGE_MESH_RESP_MAX below, and an #error enforces the requirement. The preprocessor can evaluate neither
-// `constexpr` nor `sizeof`. SRCBANNED rule 18.
+// `constexpr` nor `EMBED_SIZEOF`. SRCBANNED rule 18.
 
 /**
  * @brief Opt-in mesh (sibling-cache) distribution for the edge cache (PROTOCORE_ENABLE_EDGE_MESH).

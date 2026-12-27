@@ -118,7 +118,7 @@ void protocore_server_reset(void)
 {
     // The state of the server is in the files that own it, by design. But "start over" is one concern. Thus it is one
     // call, and not a checklist that each caller must keep in agreement. The blank template is in rodata. Thus the
-    // reset is a plain copy, and never makes a sizeof(ServerCtx) temporary on the stack of the caller.
+    // reset is a plain copy, and never makes a EMBED_SIZEOF(ServerCtx) temporary on the stack of the caller.
     static const ServerCtx blank = {0};
     s_inst = blank;
     HttpRoutes.reset(protocore_http_route_span());

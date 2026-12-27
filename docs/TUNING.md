@@ -121,7 +121,7 @@ A borrow goes to a known address in known storage. There is no search and no fre
 fragmentation, and the device makes no layout decision while it runs.
 
 **The module that owns each structure proves its span**, with a
-`static_assert(sizeof(X) <= PROTOCORE_WORK_X)`. When a work set becomes larger than its declaration, the
+`EMBED_STATIC_ASSERT(EMBED_SIZEOF(X) <= PROTOCORE_WORK_X)`. When a work set becomes larger than its declaration, the
 build fails, and names it. It never uses all of a pool at run time. The declaration and the truth cannot
 drift apart.
 
