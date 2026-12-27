@@ -76,9 +76,9 @@ CI does that each night. A loop that no test enters has no check.
 | Class of a loop | Loops of `src/` |
 | --------------- | --------------- |
 | `define`        | 398             |
-| `constant`      | 232             |
+| `constant`      | 231             |
 | `clock`         | 7               |
-| `table`         | 23              |
+| `table`         | 22              |
 | `packet`        | 321             |
 | `config`        | 30              |
 | `caller`        | 195             |

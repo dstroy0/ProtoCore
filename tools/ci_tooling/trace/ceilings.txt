@@ -999,7 +999,6 @@ src/shared/ip/ip.c:parse_hextet packet
 src/shared/ip/ip.c:parse_v4 packet
 src/shared/ip/ip.c:parse_v6 packet
 src/shared/ip/ip.c:put_hex16 constant
-src/shared/real/real.c:real_polynomial table
 src/shared/utf8/utf8.c:protocore_utf8_to_utf16le caller
 src/shared/utf8/utf8.c:protocore_utf8_valid packet
 src/shared/utf8/utf8.c:utf8_take constant
