@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **421 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **422 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -344,6 +344,7 @@ The native test matrix has **421 environments**, one for each feature. [`harness
 | `native_profinet` | `PROTOCORE_ENABLE_PROFINET=1` | `unit/src/services/fieldbus/profinet/test_profinet` | PROFINET DCP frame codec (services/fieldbus/profinet). |
 | `native_promisc_dot11` | `PROTOCORE_ENABLE_PROMISC=1`, `PROTOCORE_PHYSICAL_HAS_BACKEND=1` | `unit/src/network_drivers/datalink/promisc/test_promisc` | Wi-Fi promiscuous capture helpers (network_drivers/datalink/promisc/promisc.c). |
 | `native_protobuf_wire` | `PROTOCORE_ENABLE_PROTOBUF=1` | `unit/src/services/iot/protobuf/test_protobuf` | Protocol Buffers wire codec (services/iot/protobuf), Google's Encoding document. |
+| `native_protocore_header` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_UPLOAD=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_WS_CLIENT=1`, `PROTOCORE_ENABLE_TRACE_CAPTURE=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_DNS=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_HAS_NET_STACK=1` | `env/misc/test_protocore_header` | protocore.h with features that share a name or a buffer. |
 | `native_prov` | `PROTOCORE_ENABLE_PROVISIONING=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/server/core/provisioning_service/test_provisioning` | First-boot WiFi provisioning / captive portal (server/core/provisioning_service). |
 | `native_proxy_protocol` | `PROTOCORE_ENABLE_PROXY_PROTOCOL=1` | `unit/src/network_drivers/transport/proxy_protocol/test_proxy_protocol` | HAProxy PROXY protocol codec (network_drivers/transport/proxy_protocol). |
 | `native_ptp_wire` | `PROTOCORE_ENABLE_PTP=1` | `unit/src/network_drivers/application/ptp/test_ptp` | PTPv2 message codec and slave clock math (network_drivers/application/ptp). |
@@ -392,10 +393,10 @@ The native test matrix has **421 environments**, one for each feature. [`harness
 | `native_sen0192` | `PROTOCORE_ENABLE_SEN0192=1` | `unit/src/server/peripherals/sen0192/test_sen0192` | SEN0192 microwave motion sensor presence state machine (server/peripherals/sen0192). |
 | `native_senml_pack` | `PROTOCORE_ENABLE_SENML=1`, `PROTOCORE_ENABLE_JSON=1`, `PROTOCORE_ENABLE_CBOR=1` | `unit/src/services/iot/senml/test_senml` | SenML Pack builders and Record resolver (services/iot/senml), RFC 8428. |
 | `native_sep2` | `PROTOCORE_ENABLE_SEP2=1` | `unit/src/services/energy/sep2/test_sep2` | IEEE 2030.5 (SEP 2.0) resource codec (services/energy/sep2): the DeviceCapability, EndDevice, and DERControl XML documents (urn:ieee:std:2030.5:ns), XML-escaped. |
-| `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_sercos` | `PROTOCORE_ENABLE_SERCOS=1` | `unit/src/services/fieldbus/sercos/test_sercos` | SERCOS III telegram + IDN codec (services/fieldbus/sercos). |
 | `native_session` | default | `unit/src/network_drivers/session/test_session` | test_session against the native_stack_l46 stack. |
 | `native_sftp_server` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_SSH_MAX_CHANNELS=3`, `PROTOCORE_ENABLE_MNT=1`, `PROTOCORE_ENABLE_SSH_SFTP=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_MNT_RAM_FILES=24` | `unit/src/network_drivers/application/sftp/test_sftp_server` | The SFTP version 3 server (application/sftp/ssh_sftp.c) on a real SSH session channel. |
 | `native_sftp_wire` | `PROTOCORE_ENABLE_SSH=1`, `PROTOCORE_ENABLE_SSH_SFTP=1` | `unit/src/network_drivers/application/sftp/test_ssh_sftp` | SFTP version 3 wire codec (network_drivers/application/sftp, draft-ietf-secsh-filexfer-02). |
@@ -495,10 +496,10 @@ The native test matrix has **421 environments**, one for each feature. [`harness
 | `native_utmc_xml` | `PROTOCORE_ENABLE_UTMC=1` | `unit/src/services/transportation/utmc/test_utmc` | UTMC common-database codec (services/transportation/utmc): the UTMCRequest and UTMCResponse documents, the quality flag, and the request-id parse. |
 | `native_vl53l0x` | `PROTOCORE_ENABLE_VL53L0X=1` | `unit/src/server/peripherals/vl53l0x/test_vl53l0x` | VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x). |
 | `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
-| `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
 | `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |

@@ -150,6 +150,7 @@ set(PROTOCORE_IDEMIP_SOURCES
   "dns/dns.c"
   "udp/udp.c"
   "udp/udp_pcb.c"
+  "udp/udp_group.c"
   "udp/udp_options.c"
   "udp/udp_reass.c"
   "udp/udplite.c"

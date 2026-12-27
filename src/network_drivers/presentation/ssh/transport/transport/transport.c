@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -1510,10 +1510,10 @@ embed_bool ssh_hostkey_verify(uint8_t i, const uint8_t *ks, size_t ks_len, const
     // The signature is string(algorithm) || string(raw) (RFC 4253 §6.6); the raw bytes are what the
     // algorithm verifies.
     size_t soff = 0;
-    const uint8_t *stype;
-    uint32_t stype_len;
-    const uint8_t *raw;
-    uint32_t raw_len;
+    const uint8_t *stype = NULL;
+    uint32_t stype_len = 0u;
+    const uint8_t *raw = NULL;
+    uint32_t raw_len = 0u;
     if (!protocore_ssh_read_string_at(sig, (uint32_t)sig_len, &soff, &stype, &stype_len) ||
         !protocore_ssh_read_string_at(sig, (uint32_t)sig_len, &soff, &raw, &raw_len))
     {

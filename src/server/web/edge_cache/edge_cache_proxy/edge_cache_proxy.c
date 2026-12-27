@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -148,9 +148,13 @@ typedef struct
 // region is that pointer plus a compile-time offset. Thus the assert below proves the span
 // covers them before anything runs.
 #define EDGE_CACHE_PROXY_OFF_CTX 0u
+// The store, the fetches and the scratch have the sizes of the PROTOCORE_EDGE_ settings. Thus the span takes the size
+// of the context.
+#ifndef PROTOCORE_EDGE_PROXY_BORROW
+#define PROTOCORE_EDGE_PROXY_BORROW (EDGE_CACHE_PROXY_OFF_CTX + sizeof(EdgeCacheProxyCtx))
+#endif
 EMBED_STATIC_ASSERT(EDGE_CACHE_PROXY_OFF_CTX + sizeof(EdgeCacheProxyCtx) <= PROTOCORE_EDGE_PROXY_BORROW,
-                    "PROTOCORE_EDGE_PROXY_BORROW is short of the module context - raise it in protocore_config.h, which"
-                    " sums it into its arena");
+                    "PROTOCORE_EDGE_PROXY_BORROW of this build is short of the module context");
 
 // A cast gives a region only the alignment of its OFFSET. A cellblock puts each cell on a MMGR_CARCER_ALIGN boundary.
 // Thus the alignment of the offset alone meets the need of a borrow. Both sides are compile-time constants. Thus this

@@ -2502,6 +2502,16 @@
 #error "ProtoCore: PROTOCORE_ENABLE_DASHBOARD needs PROTOCORE_ENABLE_JSON"
 #endif
 
+// The document store is a key and value store with a query over the fields of each JSON text.
+#define PROTOCORE_ENABLE_DOCSTORE_NEEDS_DBM PROTOCORE_ENABLE_DBM
+#if PROTOCORE_ENABLE_DOCSTORE && !PROTOCORE_ENABLE_DOCSTORE_NEEDS_DBM
+#error "ProtoCore: PROTOCORE_ENABLE_DOCSTORE needs PROTOCORE_ENABLE_DBM"
+#endif
+#define PROTOCORE_ENABLE_DOCSTORE_NEEDS_JSON PROTOCORE_ENABLE_JSON
+#if PROTOCORE_ENABLE_DOCSTORE && !PROTOCORE_ENABLE_DOCSTORE_NEEDS_JSON
+#error "ProtoCore: PROTOCORE_ENABLE_DOCSTORE needs PROTOCORE_ENABLE_JSON"
+#endif
+
 // ---------------------------------------------------------------------------
 // Full Authorization-header capture (internal)
 // ---------------------------------------------------------------------------
@@ -3025,21 +3035,25 @@
  * A packet that is larger than the receive region passes in parts. With SSH compression, the region holds the packet
  * of 35000 octets of RFC 4253 sec 6.1. The largest packet of this end is then the bound of the compressor. Those two
  * make the span larger by 33424 octets.
+ *
+ * The rx region has the RX_BUF_SIZE octets that one read of the transport ring gives. A feature can raise RX_BUF_SIZE
+ * after this file. Thus the sum has its name, and no number.
  */
 #ifndef PROTOCORE_SSH_SLOT_BYTES
 #if PROTOCORE_ENABLE_SSH_SNTRUP761
-#define PROTOCORE_SSH_SLOT_KEX 19280u
+#define PROTOCORE_SSH_SLOT_KEX 17232u
 #elif PROTOCORE_ENABLE_PQC_KEX
-#define PROTOCORE_SSH_SLOT_KEX 18800u
+#define PROTOCORE_SSH_SLOT_KEX 16752u
 #else
-#define PROTOCORE_SSH_SLOT_KEX 17840u
+#define PROTOCORE_SSH_SLOT_KEX 15792u
 #endif
 #if PROTOCORE_ENABLE_SSH_ZLIB
 #define PROTOCORE_SSH_SLOT_ZLIB 33424u
 #else
 #define PROTOCORE_SSH_SLOT_ZLIB 0u
 #endif
-#define PROTOCORE_SSH_SLOT_BYTES (PROTOCORE_SSH_SLOT_KEX + PROTOCORE_SSH_SLOT_ZLIB + PROTOCORE_SSH_HELD_CAP)
+#define PROTOCORE_SSH_SLOT_BYTES                                                                                       \
+    (PROTOCORE_SSH_SLOT_KEX + PROTOCORE_SSH_SLOT_ZLIB + PROTOCORE_SSH_HELD_CAP + RX_BUF_SIZE)
 #endif
 
 /**
@@ -3232,11 +3246,6 @@
 // plaintext end.
 #ifndef PROTOCORE_SIGNALING_BORROW
 #define PROTOCORE_SIGNALING_BORROW 64u
-#endif
-
-// The trace ring one capture fills. Measured at 176 bytes. No key material. Thus the plaintext end.
-#ifndef PROTOCORE_TRACE_CAPTURE_BORROW
-#define PROTOCORE_TRACE_CAPTURE_BORROW 256u
 #endif
 
 // The power manager's current mode and the two flags around it. Measured at 3 bytes. No key material. Thus the

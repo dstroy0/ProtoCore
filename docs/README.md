@@ -854,6 +854,7 @@ src/
 │   │   │   │   └── tcp_pcb.c
 │   │   │   ├── udp/
 │   │   │   │   ├── udp.c
+│   │   │   │   ├── udp_group.c
 │   │   │   │   ├── udp_options.c
 │   │   │   │   ├── udp_pcb.c
 │   │   │   │   ├── udp_reass.c
@@ -2209,6 +2210,7 @@ src/
 │   ├── udp/
 │   │   ├── udp.h
 │   │   ├── udp_defines.h
+│   │   ├── udp_group.h
 │   │   ├── udp_options.h
 │   │   ├── udp_out.h
 │   │   ├── udp_pcb.h
@@ -3149,7 +3151,6 @@ The full list of the `#define` constants that you can set, and their default val
 | `PROTOCORE_TPM_I2C_GUARD_US` | `250u` | The time between two I2C transfers to a TPM, in microseconds. |
 | `PROTOCORE_TPM_WAIT_MS` | `5000u` | How long the TPM driver waits for a state of the TPM, in milliseconds. |
 | `PROTOCORE_TPM_WAIT_STATES` | `1000u` | How many wait states the TPM driver accepts in one SPI transfer before it stops (PTP sec 7.4.5). |
-| `PROTOCORE_TRACE_CAPTURE_BORROW` | `256u` | The trace ring one capture fills. |
 | `PROTOCORE_TRUSTED_PROXY_MAX` | `2` | Number of trusted-upstream CIDR rules the forwarded-client resolver holds (BSS table). |
 | `PROTOCORE_UDP_RX_BUF_SIZE` | `1472` | Largest UDP datagram a bound port accepts, in bytes. |
 | `PROTOCORE_UDP_RX_RING` | `2048` | UDP receive ring of each port, in bytes. |

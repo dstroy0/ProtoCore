@@ -7741,6 +7741,36 @@ protocore_env(native_protobuf_wire
     "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
 )
 
+# protocore.h with features that share a name or a buffer.
+protocore_env(native_protocore_header
+  SUITE env/misc/test_protocore_header
+  SOURCES
+    "${PROTOCORE_ROOT}/src/server/signaling/trace_capture/trace_capture.c"
+    "${PROTOCORE_ROOT}/src/server/clock/clock.c"
+    "${PROTOCORE_ROOT}/src/server/core/worker/worker.c"
+    "${PROTOCORE_ROOT}/src/ports/portable/portable_platform.c"
+  DEFINES
+    "PROTOCORE_ENABLE_SSH=1"
+    "PROTOCORE_ENABLE_UPLOAD=1"
+    "PROTOCORE_ENABLE_WEBSOCKET=1"
+    "PROTOCORE_ENABLE_WS_CLIENT=1"
+    "PROTOCORE_ENABLE_TRACE_CAPTURE=1"
+    "PROTOCORE_ENABLE_TCP_CLIENT=1"
+    "PROTOCORE_ENABLE_DNS_RESOLVER=1"
+    "PROTOCORE_ENABLE_DNS=1"
+    "PROTOCORE_ENABLE_UDP=1"
+    "PROTOCORE_ENABLE_TCP=1"
+    "PROTOCORE_HAS_NET_STACK=1"
+  LIBS
+    pc_idemip
+  INCLUDES
+    "${PROTOCORE_ROOT}/test/core_setup/hal/host"
+    "${PROTOCORE_ROOT}/test/support"
+    "${PROTOCORE_ROOT}/src"
+    "${PROTOCORE_ROOT}/."
+    "${PROTOCORE_ROOT}/.pio/libdeps/host/littlefs/include"
+)
+
 # First-boot WiFi provisioning / captive portal (server/core/provisioning_service).
 protocore_env(native_prov
   SUITE unit/src/server/core/provisioning_service/test_provisioning

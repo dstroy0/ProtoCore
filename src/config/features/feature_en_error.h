@@ -258,17 +258,6 @@
     (((size_t)PROTOCORE_QUIC_MAX_STREAMS * PROTOCORE_QUIC_STREAM_TX) + 3u * (size_t)PROTOCORE_QUIC_CRYPTO_RX)
 #endif
 
-// The state of the edge cache, split across both pools, as a QUIC connection is. The L1 response store, the route maps,
-// the fetch entries and the per-connection scratch hold cached origin bytes, and nothing secret. Thus they take the
-// PLAINTEXT borrow. Measured at 18168 bytes with the default widths, and at 26128 with the mesh, L2 and range arms all
-// on. This number covers the second case. The static_assert refuses a build that needs more.
-//
-// Only the TLS half is secure, below. A literal and not a formula, because the terms are in edge_cache.h, and that
-// header includes this file. Proved against sizeof(EdgeCacheProxyCtx) by a static_assert in edge_cache_proxy.c.
-#ifndef PROTOCORE_EDGE_PROXY_BORROW
-#define PROTOCORE_EDGE_PROXY_BORROW 28672
-#endif
-
 // The EUROMAP 77 model state: the pointer to the caller-owned EmImm the resolvers read out of. Plaintext, because a
 // machine model has no key material. It comes from the persistent end. Thus the bind before begin() lasts longer than
 // every Read and Browse after it. A literal and not a formula, because the term is in euromap77.h, and that header

@@ -11,9 +11,11 @@ digraph flag_deps {
   COAP [label="COAP", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#coap", target="_blank", tooltip="PROTOCORE_ENABLE_COAP - needs UDP - enables 1"];
   COAP_BLOCK [label="COAP_BLOCK", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#coap-block", target="_blank", tooltip="PROTOCORE_ENABLE_COAP_BLOCK - needs COAP"];
   DASHBOARD [label="DASHBOARD", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dashboard", target="_blank", tooltip="PROTOCORE_ENABLE_DASHBOARD - needs JSON"];
+  DBM [label="DBM", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dbm", target="_blank", tooltip="PROTOCORE_ENABLE_DBM - enables 1"];
   DNC [label="DNC", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dnc", target="_blank", tooltip="PROTOCORE_ENABLE_DNC - needs TCP_CLIENT"];
   DNS_RESOLVER [label="DNS_RESOLVER", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-resolver", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_RESOLVER - enables 1"];
   DNS_SERVER [label="DNS_SERVER", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dns-server", target="_blank", tooltip="PROTOCORE_ENABLE_DNS_SERVER - needs UDP"];
+  DOCSTORE [label="DOCSTORE", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#docstore", target="_blank", tooltip="PROTOCORE_ENABLE_DOCSTORE - needs DBM"];
   DTLS [label="DTLS", fillcolor="#1c2338", color="#7c85e8", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#dtls", target="_blank", tooltip="PROTOCORE_ENABLE_DTLS - needs UDP"];
   EDGE_CACHE [label="EDGE_CACHE", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#edge-cache", target="_blank", tooltip="PROTOCORE_ENABLE_EDGE_CACHE - enables 1"];
   FILE_SERVING [label="FILE_SERVING", fillcolor="#173626", color="#3fb950", URL="https://github.com/dstroy0/ProtoCore/blob/main/docs/FEATURES.md#file-serving", target="_blank", tooltip="PROTOCORE_ENABLE_FILE_SERVING - enables 1"];
@@ -57,6 +59,7 @@ digraph flag_deps {
   AUTH -> AUTH_LOCKOUT;
   AUTH_LOCKOUT -> FORWARDED_TRUST;
   COAP -> COAP_BLOCK;
+  DBM -> DOCSTORE;
   DNS_RESOLVER -> TCP_CLIENT;
   EDGE_CACHE -> RANGE;
   FILE_SERVING -> WEBDAV;

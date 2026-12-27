@@ -7010,6 +7010,32 @@
         "pre:test/ensure_test_keys.py"
       ]
     },
+    "native_protocore_header": {
+      "desc": "protocore.h with features that share a name or a buffer.\nThe SSH server is with the upload of a file. The server of WebSocket is with its client. The trace capture has its default window.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_SSH=1",
+        "-DPROTOCORE_ENABLE_UPLOAD=1",
+        "-DPROTOCORE_ENABLE_WEBSOCKET=1",
+        "-DPROTOCORE_ENABLE_WS_CLIENT=1",
+        "-DPROTOCORE_ENABLE_TRACE_CAPTURE=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_DNS=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_HAS_NET_STACK=1"
+      ],
+      "src": [
+        "-<*>",
+        "+<server/signaling/trace_capture/trace_capture.c>",
+        "+<server/clock/clock.c>",
+        "+<server/core/worker/worker.c>",
+        "+<ports/portable/portable_platform.c>"
+      ],
+      "tests": [
+        "env/misc/test_protocore_header"
+      ]
+    },
     "native_ssh_inflate": {
       "desc": "SSH client-to-server resumable INFLATE (ssh_inflate): decompresses OpenSSH's per-packet\nZ_PARTIAL_FLUSH zlib stream across packets with a 32 KB context-takeover window. Verified against\ngolden vectors produced by real zlib (windowBits 15, Z_PARTIAL_FLUSH per packet; tools/crypto/gen_ssh_inflate_vectors.py),\ncovering fixed/dynamic/stored blocks, cross-packet back-references, and empty/tiny payloads. Pure host tests.",
       "flags": [

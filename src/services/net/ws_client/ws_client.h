@@ -93,7 +93,7 @@ typedef struct
     size_t payload_off;         ///< where a parse found Payload data inside the frame
     size_t consumed;            ///< the whole frame a parse read: header plus Payload data, or 0 before the header
     const uint8_t *masking_key; ///< the 4-octet Masking-key a build applies (RFC 6455 sec 5.3)
-} WsFrameArgs;
+} WsClientFrameArgs;
 
 /** @brief The octets a codec call moves: one buffer it writes, one it reads. */
 typedef struct
@@ -170,7 +170,7 @@ typedef struct
 typedef struct
 {
     WsHandshakeArgs handshake; ///< the URI terms and the handshake fields
-    WsFrameArgs frame;         ///< the base framing protocol's fields
+    WsClientFrameArgs frame;   ///< the base framing protocol's fields
     WsBufArgs buf;             ///< the octets a codec call moves
     WsMessageArgs msg;         ///< the Application data a Data frame carries
     embed_bool ok;

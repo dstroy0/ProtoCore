@@ -244,7 +244,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
   <img alt="Build-flag dependencies" src="docs/diagrams/flag_deps.svg">
 </a>
 
-> Not drawn (thus no two lines of the graph cross): **`PROTOCORE_ENABLE_RANGE`** also need `PROTOCORE_ENABLE_FILE_SERVING`; **`PROTOCORE_ENABLE_SSH_CLIENT`** also need `PROTOCORE_ENABLE_TCP_CLIENT`; **`PROTOCORE_ENABLE_PROVISIONING`** also need `PROTOCORE_ENABLE_UDP`.
+> Not drawn (thus no two lines of the graph cross): **`PROTOCORE_ENABLE_RANGE`** also need `PROTOCORE_ENABLE_FILE_SERVING`; **`PROTOCORE_ENABLE_DOCSTORE`** also need `PROTOCORE_ENABLE_JSON`; **`PROTOCORE_ENABLE_SSH_CLIENT`** also need `PROTOCORE_ENABLE_TCP_CLIENT`; **`PROTOCORE_ENABLE_PROVISIONING`** also need `PROTOCORE_ENABLE_UDP`.
 
 <details><summary><b>Auto-derived flags</b> - enabling the left flag turns the right one on for you; do not set it yourself.</summary>
 
@@ -263,7 +263,7 @@ Each **green** node is a parent feature, and each **blue** node is a child that 
 | `PROTOCORE_ENABLE_TLS` | MAX_TLS_CONNS gt 1 |
 </details>
 
-_39 hard dependencies, 2 PSRAM gates, 3 derived flags._
+_41 hard dependencies, 2 PSRAM gates, 3 derived flags._
 
 <!-- prettier-ignore-end -->
 

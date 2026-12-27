@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -526,7 +526,7 @@ EMBED_INLINE embed_bool protocore_ssh_mpint_fixed(const uint8_t *m, uint32_t mle
 //
 // byteio.rd_str() reads the field by reference. This only adds the copy and the terminator. That makes it different
 // from the by-reference reads below.
-static embed_bool read_string(const uint8_t *p, size_t len, size_t *off, char *out, size_t outcap)
+static inline embed_bool read_string(const uint8_t *p, size_t len, size_t *off, char *out, size_t outcap)
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
     const uint8_t *s = NULL;

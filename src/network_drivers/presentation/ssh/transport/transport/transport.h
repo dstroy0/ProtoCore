@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -384,7 +384,7 @@ embed_bool protocore_ssh_hostkey_ed25519_available(void);
  * @return EMBED_FALSE for an invalid scalar, and when the secure pool has no room for the work. The server then has no
  *         such key.
  */
-embed_bool protocore_ssh_hostkey_ecdsa_set(const uint8_t *priv);
+embed_bool protocore_ssh_hostkey_ecdsa_set(const uint8_t priv[IDEMIP_ECDSA_P256_SECRET_LEN]);
 
 /** @brief If this end has an installed ecdsa-sha2-nistp256 host key. */
 embed_bool protocore_ssh_hostkey_ecdsa_available(void);
