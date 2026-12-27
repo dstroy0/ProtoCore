@@ -4,10 +4,21 @@ This file records each important change to ProtoCore.
 
 ## [Unreleased]
 
+### CI / Build
+
+- update test report + coverage [skip ci] ([`cda5455`](https://github.com/dstroy0/ProtoCore/commit/cda54551dbf052a68492899717b03ddbaea23c99))
+- update CHANGELOG.md [skip ci] ([`a995848`](https://github.com/dstroy0/ProtoCore/commit/a995848d8ba8b9ccfcc58f3873f7f4c2b15a3920))
+
 ### Changes
 
+- Each dependency has its place beside src/, and MMgr, embedded_types and idemIP are at the head of main. ([`df891e7`](https://github.com/dstroy0/ProtoCore/commit/df891e7229243223b54234c8ac91310547c8e192))
 - CI refuses each new size_t and each new std name, and embed_index is the type of a length. ([`99cec63`](https://github.com/dstroy0/ProtoCore/commit/99cec636af182d304915c490b8ab883c207a3557))
 - Thirty more rules of RFC 6455 name their code and their tests, and two cases prove a new key and a new mask. ([`fbad20b`](https://github.com/dstroy0/ProtoCore/commit/fbad20bdeecaed9cf0a07ab1b69968577d182353))
+
+### Documentation
+
+- update the ESP32 build footprint table [skip ci] ([`d6f63f7`](https://github.com/dstroy0/ProtoCore/commit/d6f63f70409c35ab00a1623f86ddd4cf5a51954a))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`e21c6ae`](https://github.com/dstroy0/ProtoCore/commit/e21c6ae31294f1ba9e65878f0692780acfdba898))
 
 ## [2.0.5] - 2026-12-27
 
