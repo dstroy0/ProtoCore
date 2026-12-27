@@ -4,8 +4,19 @@ This file records each important change to ProtoCore.
 
 ## [Unreleased]
 
-### CI / Build
+### Changes
 
+- CI refuses each new size_t and each new std name, and embed_index is the type of a length. ([`99cec63`](https://github.com/dstroy0/ProtoCore/commit/99cec636af182d304915c490b8ab883c207a3557))
+- Thirty more rules of RFC 6455 name their code and their tests, and two cases prove a new key and a new mask. ([`fbad20b`](https://github.com/dstroy0/ProtoCore/commit/fbad20bdeecaed9cf0a07ab1b69968577d182353))
+
+## [2.0.5] - 2026-12-27
+
+<details>
+<summary><b>Show Changelog for version 2.0.5 - 2026-12-27</b></summary>
+
+<h3>CI / Build</h3>
+- update test report + coverage [skip ci] ([`c2448dd`](https://github.com/dstroy0/ProtoCore/commit/c2448dd95b1c74406621cc0e99f34f77f2f83f31))
+- update CHANGELOG.md [skip ci] ([`e172bf4`](https://github.com/dstroy0/ProtoCore/commit/e172bf488d23f0eb8e213fc44e4edfc8f0033a71))
 - update test report + coverage [skip ci] ([`1f8d58b`](https://github.com/dstroy0/ProtoCore/commit/1f8d58ba34c949c4ca65fbcf71a238ed8cc43d7f))
 - update CHANGELOG.md [skip ci] ([`36ffdd4`](https://github.com/dstroy0/ProtoCore/commit/36ffdd49eca88768331474ee4548eb32b5838b38))
 - update test report + coverage [skip ci] ([`129a88b`](https://github.com/dstroy0/ProtoCore/commit/129a88b386cceb291a801614cd17de12a2e5932b))
@@ -33,8 +44,8 @@ This file records each important change to ProtoCore.
 - update CHANGELOG.md [skip ci] ([`bb83dfd`](https://github.com/dstroy0/ProtoCore/commit/bb83dfd139ed8c7643b1a55e00da0721c6c5e6b6))
 - update CHANGELOG.md [skip ci] ([`a9344aa`](https://github.com/dstroy0/ProtoCore/commit/a9344aa5add46269384a43cb2cb16dc5e01216d3))
 
-### Changes
-
+<h3>Changes</h3>
+- The version is 2.0.5. ([`3c25b98`](https://github.com/dstroy0/ProtoCore/commit/3c25b98ca040ecc37f9b5b9e25a13f8363212503))
 - The WCET table has a board time for 1776 entries. ([`4503b79`](https://github.com/dstroy0/ProtoCore/commit/4503b79848264bd7333ebe9fb0d20c139f3edf8c))
 - Four tests print the same text with each compiler, because each one sets a value before it reads it. ([`79634eb`](https://github.com/dstroy0/ProtoCore/commit/79634eb956cff80ea31011e117218fc56c86187a))
 - Each feature names the features that it needs, and CI checks that and each performance test of the board. ([`f4aa4bc`](https://github.com/dstroy0/ProtoCore/commit/f4aa4bc823b84ec9fae067b0fe366819aca02c51))
@@ -72,8 +83,9 @@ This file records each important change to ProtoCore.
 - The idemIP submodule moves to a53e96b, and the hook stages the board profile. ([`7540995`](https://github.com/dstroy0/ProtoCore/commit/75409950a11b9a044db23a3fbcbc3a9d82141641))
 - Each sketch sets its number of TCP connections, and no feature is on that the build does not select. ([`7d68199`](https://github.com/dstroy0/ProtoCore/commit/7d68199aa06c3996b22914d4a77d87fa017d234f))
 
-### Documentation
-
+<h3>Documentation</h3>
+- update the ESP32 build footprint table [skip ci] ([`f0b861b`](https://github.com/dstroy0/ProtoCore/commit/f0b861b6ceea6ed02d8d10f74ce7527c934362d6))
+- regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`7a6eb69`](https://github.com/dstroy0/ProtoCore/commit/7a6eb691f24b6d7ff4d6bcc13c7789b24e085034))
 - update the ESP32 build footprint table [skip ci] ([`48c90d0`](https://github.com/dstroy0/ProtoCore/commit/48c90d09cfe138cd59f09ec48836bbd77113a52f))
 - update the ESP32 build footprint table [skip ci] ([`9670aa7`](https://github.com/dstroy0/ProtoCore/commit/9670aa7c31308509dbad4ebbcde36405efd78546))
 - update the ESP32 build footprint table [skip ci] ([`ca42bdc`](https://github.com/dstroy0/ProtoCore/commit/ca42bdc41d446c883d09c96679836fdc64a7c5e2))
@@ -90,6 +102,8 @@ This file records each important change to ProtoCore.
 - update the ESP32 build footprint table [skip ci] ([`958b3d4`](https://github.com/dstroy0/ProtoCore/commit/958b3d45f001b57c996f92ff15e5f4ec64b87b86))
 - regenerate feature tables + configurator + build_opt.h + example index [skip ci] ([`f416f2a`](https://github.com/dstroy0/ProtoCore/commit/f416f2a38cb93bc8b631af2717126ee710812fc4))
 - update the ESP32 build footprint table [skip ci] ([`95ed6c6`](https://github.com/dstroy0/ProtoCore/commit/95ed6c6a6226b3cc26fae9cb98fa0fd620ed0218))
+
+</details>
 
 ## [2.0.4] - 2026-12-26
 
