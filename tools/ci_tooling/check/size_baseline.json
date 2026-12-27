@@ -4,14 +4,12 @@
  "examples/host/SSH/main.c": 1,
  "src/crypto/rng/rng.c": 2,
  "src/crypto/rng/rng.h": 1,
- "src/network_drivers/presentation/ssh/app/server/server.c": 2,
- "src/network_drivers/presentation/ssh/common/common.h": 3,
  "src/ports/esp/esp_answers.h": 1,
  "src/ports/esp/esp_crypto_engines.c": 4,
  "src/ports/esp/esp_dump_hash.c": 2,
  "src/ports/esp/esp_file.c": 8,
  "src/ports/esp/esp_file_names.c": 2,
- "src/ports/esp/esp_format.c": 5,
+ "src/ports/esp/esp_format.c": 4,
  "src/ports/esp/esp_nvs.c": 2,
  "src/ports/esp/esp_platform.c": 4,
  "src/ports/esp/esp_runtime.c": 18,
@@ -36,7 +34,5 @@
  "test/unit/src/network_drivers/presentation/http/http3/test_quic_tls/test_quic_tls.c": 1,
  "test/unit/src/network_drivers/presentation/ssh/transport/test_kex_hybrid/test_kex_hybrid.c": 1,
  "test/unit/src/network_drivers/presentation/ssh/transport/test_random_fault/test_random_fault.c": 1,
- "test/unit/src/network_drivers/tls/handshake/test_tls_hybrid/test_tls_hybrid.c": 1,
- "test/unit/src/services/security/jwt/test_jwt/test_jwt.c": 2,
- "test/unit/src/services/security/oidc/test_oidc/test_oidc.c": 2
+ "test/unit/src/network_drivers/tls/handshake/test_tls_hybrid/test_tls_hybrid.c": 1
 }

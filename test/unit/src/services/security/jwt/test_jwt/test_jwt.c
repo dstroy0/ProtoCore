@@ -581,8 +581,8 @@ void test_each_header_that_is_not_hs256_is_refused(void)
 
 // The largest single cell that @p take can still give, found by a bisection. Each cell of the bisection goes back at
 // once.
-static embed_word pool_room(void *(*take)(size_t, const CellOwner *), void (*give)(void *, const CellOwner *),
-                            size_t (*available)(void), const CellOwner *owner)
+static embed_word pool_room(void *(*take)(embed_word, const CellOwner *), void (*give)(void *, const CellOwner *),
+                            embed_word (*available)(void), const CellOwner *owner)
 {
     embed_word lo = 0;
     embed_word hi = available();

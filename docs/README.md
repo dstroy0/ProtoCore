@@ -130,6 +130,7 @@ src/
 │   │   ├── platform_prototypes.h
 │   │   └── types.h
 │   ├── mmgr_config.h
+│   ├── mmgr_shim_bytes.h
 │   └── mmgr_string_shim.h
 ├── crypto/
 │   ├── pqc/

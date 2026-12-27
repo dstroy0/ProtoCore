@@ -678,7 +678,7 @@ void test_the_clock_survives_the_report(void)
     }
 }
 
-// The contract in power_mgmt.h: temp_c is "the die temperature, or INT16_MIN when there is no sensor". A sentinel is
+// The contract in power_mgmt.h: temp_c is "the die temperature, or -32768 when there is no sensor". A sentinel is
 // not a reading. Thus it must not appear as a number. RFC 8259 sec 3 publishes null for exactly this case. A consumer
 // that saw -32768 would take it for the coldest reading in the range.
 void test_the_sentinel_is_never_reported_as_a_reading(void)

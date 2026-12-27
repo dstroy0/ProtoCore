@@ -289,7 +289,7 @@ void test_snvt_temp_saturates_at_the_published_bounds(void)
 // ```
 //   value  unsigned short, Minimum 0, Maximum 200, "Scaling (A,B,C): 5, -1, 0",
 //          "Scaled value: 5 * 10^-1 * (Raw + 0)", "Resolution: 0.5"
-//   state  signed short, Minimum -1, Maximum 1, "This field can either be -1 (EMBED_NULL), 0 (OFF), or
+//   state  signed short, Minimum -1, Maximum 1, "This field can either be -1 (NULL), 0 (OFF), or
 //          1 (ON)", and "A state value of 0xFF indicates the switch value is undefined"
 // ```
 //

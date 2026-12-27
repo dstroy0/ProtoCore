@@ -38,7 +38,7 @@ void protocore_ssh_app_server_classify(const embed_u8 *work)
     if (rtype_len == 9 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "subsystem", .bytes = 9) == 0)
     {
         const embed_u8 *arg = EMBED_NULL;
-        size_t arg_len = 0;
+        embed_word arg_len = 0;
         if (EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &req, .blob = &arg, .blob_bytes = &arg_len) &&
             arg_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = arg, .other = "sftp", .bytes = 4) == 0)
         {
@@ -60,7 +60,7 @@ void protocore_ssh_app_server_classify(const embed_u8 *work)
     if (rtype_len == 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = rtype, .other = "exec", .bytes = 4) == 0)
     {
         const embed_u8 *arg = EMBED_NULL;
-        size_t arg_len = 0;
+        embed_word arg_len = 0;
         if (EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &req, .blob = &arg, .blob_bytes = &arg_len) &&
             arg_len >= 4 && EMBED_CALL(memor.cmp, MemoriaCfg, .src = arg, .other = "scp ", .bytes = 4) == 0)
         {

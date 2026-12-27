@@ -66,7 +66,7 @@ typedef struct
 {
     const PowerCfg *cfg;      ///< the thresholds
     embed_u8 load_pct;        ///< the load of the loop
-    embed_i16 temp_c;         ///< the die temperature, or (-32767 - 1) when there is no sensor
+    embed_i16 temp_c;         ///< the die temperature, or -32768 when there is no sensor
     embed_bool brownout_boot; ///< this boot followed a brownout
     embed_u32 since_boot_ms;  ///< the time since boot
     embed_bool was_throttled; ///< the plan's own previous output, which gives it hysteresis

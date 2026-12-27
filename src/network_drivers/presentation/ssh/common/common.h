@@ -465,7 +465,7 @@ EMBED_INLINE const embed_u8 *protocore_ssh_rd_string(Rd *r, embed_u32 *n)
 {
     mmgr_cspan c = {.buf = r->buf, .len = r->len, .pos = r->off, .err = EMBED_FALSE};
     const embed_u8 *p = EMBED_NULL;
-    size_t got = 0;
+    embed_word got = 0;
     if (!EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &c, .blob = &p, .blob_bytes = &got))
     {
         r->ok = EMBED_FALSE;
@@ -502,7 +502,7 @@ EMBED_INLINE embed_bool protocore_ssh_read_string_at(const embed_u8 *p, embed_wo
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
     const embed_u8 *s = EMBED_NULL;
-    size_t got = 0;
+    embed_word got = 0;
     if (!EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &c, .blob = &s, .blob_bytes = &got))
     {
         return EMBED_FALSE;
@@ -530,7 +530,7 @@ static inline embed_bool read_string(const embed_u8 *p, embed_word len, embed_wo
 {
     mmgr_cspan c = {.buf = p, .len = len, .pos = *off, .err = EMBED_FALSE};
     const embed_u8 *s = EMBED_NULL;
-    size_t n = 0;
+    embed_word n = 0;
     if (!EMBED_CALL(byteio.rd_str, OctetusCfg, .read_span = &c, .blob = &s, .blob_bytes = &n))
     {
         return EMBED_FALSE;

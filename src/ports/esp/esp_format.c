@@ -70,7 +70,7 @@ static int esp_format_output_count(embed_word output_length)
  *
  * @return 1 where the stream took each byte, else 0
  */
-static int esp_format_stream_flush(void *stream, const char *bytes, size_t size)
+static int esp_format_stream_flush(void *stream, const char *bytes, embed_word size)
 {
     return (protocore_esp_stream_write(stream, bytes, size) == size) ? 1 : 0;
 }
