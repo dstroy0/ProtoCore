@@ -1,6 +1,6 @@
 # Sysadmin - a single-page admin console
 
-**Layer:** Foundation (lesson) · **Build flags:** none (core features only)
+**Layer:** Foundation (lesson) · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -56,6 +56,7 @@ if (pending_reboot && (millis() - reboot_trigger_ms >= 1000)) { delay(100); ESP.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/Foundation/Sysadmin/Sysadmin.ino
 ```
 

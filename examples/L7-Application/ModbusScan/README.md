@@ -32,7 +32,7 @@ the only change needed to scan a real device.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MODBUS=1 -DPROTOCORE_ENABLE_MODBUS_MASTER=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MODBUS=1 -DPROTOCORE_ENABLE_MODBUS_MASTER=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/ModbusScan/ModbusScan.ino
 ```
 

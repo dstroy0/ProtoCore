@@ -78,7 +78,7 @@ The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_PROMISC=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_WIFI_SNIFFER=1 -DPROTOCORE_ENABLE_PROMISC=1 -DMAX_CONNS=2" \
   --lib="." examples/Peripherals/WifiSniffer/WifiSniffer.ino
 ```
 

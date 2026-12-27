@@ -42,6 +42,7 @@ the primitives give the correct bytes on your silicon.
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=4" \
   --lib="." examples/L5-Session/SSHCryptoSelfTest/SSHCryptoSelfTest.ino
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Tests for gen_build_opt and decorate_changelog.
 
@@ -74,7 +74,7 @@ def read(path):
         return fh.read()
 
 
-README = 'pio ci --project-option="build_flags=-DPROTOCORE_ENABLE_A=1 -Wall -DB"\nbuild_flags=-DLATER"\n'
+README = 'pio ci --project-option="build_flags=-DPROTOCORE_ENABLE_A=1 -Wall -DMAX_CONNS=2"\nbuild_flags=-DLATER"\n'
 
 
 class TheBuildOpt(unittest.TestCase):
@@ -95,30 +95,48 @@ class TheBuildOpt(unittest.TestCase):
         self.stack.close()
 
     def test_flags_and_wanted(self):
-        self.assertEqual(["-DPROTOCORE_ENABLE_A=1", "-DB"], gbo.flags_for(os.path.join(self.ex, "Flags")))
+        self.assertEqual(["-DPROTOCORE_ENABLE_A=1", "-DMAX_CONNS=2"], gbo.flags_for(os.path.join(self.ex, "Flags")))
         self.assertEqual([], gbo.flags_for(os.path.join(self.ex, "Bare")))
         self.assertEqual([], gbo.flags_for(os.path.join(self.ex, "Plain")))
         want = gbo.wanted()
         lto = "-flto=auto\n-ffat-lto-objects\n"
-        texts = {"Flags": "-DPROTOCORE_ENABLE_A=1\n-DB\n" + lto, "Plain": lto, "Bare": lto}
+        texts = {"Flags": "-DPROTOCORE_ENABLE_A=1\n-DMAX_CONNS=2\n" + lto, "Plain": lto, "Bare": lto}
         opts = {os.path.join(self.ex, name, "build_opt.h"): text for name, text in texts.items()}
         specs = {os.path.join(self.ex, name, "protocore_lto.specs"): gbo.LTO_SPECS for name in texts}
         self.assertEqual({**opts, **specs}, want)
 
+    def state_connections(self):
+        for name in ("Plain", "Bare"):
+            put(os.path.join(self.ex, name, "README.md"), 'build_flags=-DMAX_CONNS=4"\n')
+
+    def test_an_example_with_no_connection_count_stops_the_tool(self):
+        for args in ((), ("--check",)):
+            out = io.StringIO()
+            with argv(*args), contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stopped:
+                gbo.main()
+            self.assertEqual(1, stopped.exception.code)
+            self.assertIn("no -DMAX_CONNS=N", out.getvalue())
+            self.assertIn("examples/Plain\n", out.getvalue())
+            self.assertIn("examples/Bare\n", out.getvalue())
+            self.assertNotIn("examples/Flags\n", out.getvalue())
+
     def test_check_write_and_check_again(self):
+        self.state_connections()
         with argv("--check"), self.assertRaises(SystemExit) as stopped:
             _, out, _ = said(gbo.main)
         self.assertEqual(1, stopped.exception.code)
         with argv():
             self.assertEqual((None, "build_opt.h: wrote 6 files\n", ""), said(gbo.main))
         flags = os.path.join(self.ex, "Flags", "build_opt.h")
-        self.assertEqual("-DPROTOCORE_ENABLE_A=1\n-DB\n-flto=auto\n-ffat-lto-objects\n", read(flags))
-        self.assertEqual("-flto=auto\n-ffat-lto-objects\n", read(os.path.join(self.ex, "Plain", "build_opt.h")))
+        self.assertEqual("-DPROTOCORE_ENABLE_A=1\n-DMAX_CONNS=2\n-flto=auto\n-ffat-lto-objects\n", read(flags))
+        plain = read(os.path.join(self.ex, "Plain", "build_opt.h"))
+        self.assertEqual("-DMAX_CONNS=4\n-flto=auto\n-ffat-lto-objects\n", plain)
         put(flags, read(flags).replace("\n", "\r\n"))
         with argv("--check"):
             self.assertEqual((None, "build_opt.h files up to date\n", ""), said(gbo.main))
 
     def test_check_names_each_stale_file(self):
+        self.state_connections()
         out = io.StringIO()
         with argv("--check"), contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             gbo.main()

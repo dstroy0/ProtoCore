@@ -1,2 +1,3 @@
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

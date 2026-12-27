@@ -103,7 +103,7 @@ The codec functions are in the library. Thus the flags must get to the whole bui
 ```bash
 pio ci examples/Drivers/UbloxGnss \
   --board esp32dev --lib "." \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_NMEA0183=1 -DPROTOCORE_ENABLE_UBX=1"
+  --project-option="build_flags=-DPROTOCORE_ENABLE_NMEA0183=1 -DPROTOCORE_ENABLE_UBX=1 -DMAX_CONNS=2"
 ```
 
 (The Arduino IDE reads the flags from `build_opt.h` beside the sketch automatically.)

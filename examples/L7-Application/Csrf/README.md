@@ -33,7 +33,7 @@ token, then sends it back in the `X-CSRF-Token` header on each request that is n
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_CSRF=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_CSRF=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Csrf/Csrf.ino
 ```
 

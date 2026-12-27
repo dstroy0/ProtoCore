@@ -23,4 +23,6 @@ set(PROTOCORE_WITH_ARDUINO OFF CACHE BOOL "" FORCE)
 set(COMPONENTS main ProtoCore)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# The TCP connections that the program serves at one time.
+idf_build_set_property(COMPILE_DEFINITIONS "MAX_CONNS=2" APPEND)
 project(protocore_conversion_canary)

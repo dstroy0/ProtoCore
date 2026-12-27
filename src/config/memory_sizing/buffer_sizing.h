@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -24,16 +24,18 @@
 // ---------------------------------------------------------------------------
 
 /**
- * @brief Maximum simultaneous TCP connections (fixed static pool; ~3.95 KB of internal RAM for each connection).
+ * @brief Maximum simultaneous TCP connections, from the sketch. Each one takes 7 KB to 9 KB of internal RAM.
  *
- * Default 8. A keep-alive server needs headroom above its peak count of concurrent clients. The keep-alive fairness cap
+ * A build for a die has no default, and stack_profile.h stops it. A host build has 8.
+ *
+ * A keep-alive server needs headroom above its peak count of concurrent clients. The keep-alive fairness cap
  * (PROTOCORE_KEEPALIVE_MAX_REQUESTS) closes a connection, and that connection stays in CONN_CLOSING for a short time
  * while it drains. A client that connects again needs a free connection in that time. If the concurrency equals the
  * pool size, no connection is free, and the server refuses the overflow connection. That is correct backpressure, but
  * it caps clean throughput at concurrency == MAX_CONNS - 1.
  *
- * Set it lower (e.g. -DMAX_CONNS=4, ~16 KB less RAM) on a RAM-constrained target, or higher (16/32) for an HTTP server
- * with many connections. The event queue follows it automatically (EVT_QUEUE_DEPTH below).
+ * The TCBs and the packet buffers of the stack follow this number (stack_profile.h), and the event queue too
+ * (EVT_QUEUE_DEPTH below).
  */
 #ifndef MAX_CONNS
 #define MAX_CONNS 8
@@ -775,7 +777,11 @@
  * not exceed MAX_CONNS.
  */
 #ifndef MAX_WS_CONNS
+#if MAX_CONNS < 2 || (MAX_CONNS < 4 && PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_SSE)
+#define MAX_WS_CONNS 1
+#else
 #define MAX_WS_CONNS 2
+#endif
 #endif
 
 /**
@@ -816,7 +822,11 @@
  * MAX_SSE_CONNS must not exceed MAX_CONNS.
  */
 #ifndef MAX_SSE_CONNS
+#if MAX_CONNS < 2 || (MAX_CONNS < 4 && PROTOCORE_ENABLE_WEBSOCKET && PROTOCORE_ENABLE_SSE)
+#define MAX_SSE_CONNS 1
+#else
 #define MAX_SSE_CONNS 2
+#endif
 #endif
 
 /**

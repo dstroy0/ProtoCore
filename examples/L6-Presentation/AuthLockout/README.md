@@ -1,6 +1,6 @@
 # AuthLockout - brute-force lockout for HTTP auth
 
-**Layer:** L6 Presentation · **Build flags:** `PROTOCORE_ENABLE_AUTH_LOCKOUT` (requires `PROTOCORE_ENABLE_AUTH`, on by default)
+**Layer:** L6 Presentation · **Build flags:** `PROTOCORE_ENABLE_AUTH_LOCKOUT` (requires `PROTOCORE_ENABLE_AUTH`)
 
 ## What this example teaches
 
@@ -28,13 +28,14 @@ on_http(
 Set them as build flags, beside the flag that turns the feature on.
 
 **Build dependency.** `PROTOCORE_ENABLE_AUTH_LOCKOUT` requires `PROTOCORE_ENABLE_AUTH`
-(which is on by default) - enforced by a compile-time `#error`.
+
+- enforced by a compile-time `#error`.
 
 ## Build and run
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/AuthLockout/AuthLockout.ino
 ```
 
@@ -64,9 +65,8 @@ The complete sketch ([`AuthLockout.ino`](AuthLockout.ino)), the same as the file
  *
  * NOTE: enable the lockout for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1
- * (PROTOCORE_ENABLE_AUTH is on by default. Arduino IDE: the build_opt.h beside this sketch already sets
- * it, and thus it builds as it is.)
+ *     build_flags = -DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1 -DMAX_CONNS=2
+ * (Arduino IDE: the build_opt.h beside this sketch already sets them. Thus it builds as it is.)
  *
  * Try: repeat `curl -u admin:wrong http://<ip>/secret` until you get 429, then
  * `curl -u admin:s3cret http://<ip>/secret` once the Retry-After elapses.

@@ -1,6 +1,6 @@
 # Basic - the smallest complete server
 
-**Layer:** Foundation (lesson) · **Build flags:** none (core features only)
+**Layer:** Foundation (lesson) · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -92,6 +92,7 @@ then compile for an ESP32 board:
 ```sh
 pio ci --board=esp32dev \
   --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/Foundation/Basic/Basic.ino
 ```
 

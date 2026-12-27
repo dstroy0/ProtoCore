@@ -41,7 +41,7 @@ writes it as JSON for the `/health` endpoint.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_GUARDRAILS=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_GUARDRAILS=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Guardrails/Guardrails.ino
 ```
 

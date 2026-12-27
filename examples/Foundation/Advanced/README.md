@@ -1,6 +1,6 @@
 # Advanced - a RESTful CRUD API
 
-**Layer:** Foundation (lesson) · **Build flags:** none (core features only)
+**Layer:** Foundation (lesson) · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -73,6 +73,7 @@ line and headers, with no body.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/Foundation/Advanced/Advanced.ino
 ```
 

@@ -1,4 +1,5 @@
 -DPROTOCORE_ENABLE_PN532=1
 -DPROTOCORE_ENABLE_GATEWAY=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

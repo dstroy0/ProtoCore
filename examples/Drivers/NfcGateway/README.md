@@ -50,6 +50,6 @@ The flags must get to the library build. Thus give them as build flags:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_PN532=1 -DPROTOCORE_ENABLE_GATEWAY=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_PN532=1 -DPROTOCORE_ENABLE_GATEWAY=1 -DMAX_CONNS=2" \
   --lib="." examples/Drivers/NfcGateway/NfcGateway.ino
 ```

@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_SEN0192=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

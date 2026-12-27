@@ -38,7 +38,7 @@ can also tune `PROTOCORE_KEEPALIVE_MAX_REQUESTS` the same way.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_KEEPALIVE=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_KEEPALIVE=1 -DMAX_CONNS=2" \
   --lib="." examples/L4-Transport/KeepAlive/KeepAlive.ino
 ```
 

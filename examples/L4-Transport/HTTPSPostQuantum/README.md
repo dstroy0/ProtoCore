@@ -50,7 +50,7 @@ The flags must reach the library build. Thus pass them as build flags. The Ardui
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_X509=1 -DPROTOCORE_ENABLE_PQC_KEX=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DPROTOCORE_ENABLE_X509=1 -DPROTOCORE_ENABLE_PQC_KEX=1 -DMAX_CONNS=4" \
   --lib="." examples/L4-Transport/HTTPSPostQuantum/HTTPSPostQuantum.ino
 ```
 

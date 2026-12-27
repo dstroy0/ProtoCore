@@ -41,7 +41,7 @@ the design. Only the auth lockout follows the forwarded client.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1 -DPROTOCORE_ENABLE_FORWARDED_TRUST=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1 -DPROTOCORE_ENABLE_FORWARDED_TRUST=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/ForwardedTrust/ForwardedTrust.ino
 ```
 

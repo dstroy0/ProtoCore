@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_TELNET=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

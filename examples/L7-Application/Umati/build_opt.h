@@ -1,4 +1,5 @@
 -DPROTOCORE_ENABLE_OPCUA=1
 -DPROTOCORE_ENABLE_UMATI=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

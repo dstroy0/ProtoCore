@@ -96,7 +96,7 @@ The feature lives in the library. Thus its flag must reach the whole build:
 ```bash
 pio ci examples/Drivers/Ld2410 \
   --board esp32dev --lib "." \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_LD2410=1"
+  --project-option="build_flags=-DPROTOCORE_ENABLE_LD2410=1 -DMAX_CONNS=2"
 ```
 
 (The Arduino IDE reads the flag from `build_opt.h` beside the sketch automatically.)

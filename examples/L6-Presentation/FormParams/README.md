@@ -1,6 +1,6 @@
 # FormParams - reading urlencoded form fields
 
-**Layer:** L6 Presentation · **Build flags:** none (core features only)
+**Layer:** L6 Presentation · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -39,6 +39,7 @@ With neither field, the answer is `400`. Else the handler sends them back as JSO
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/FormParams/FormParams.ino
 ```
 

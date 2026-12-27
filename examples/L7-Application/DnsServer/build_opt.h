@@ -1,4 +1,5 @@
 -DPROTOCORE_ENABLE_DNS_SERVER=1
 -DPROTOCORE_ENABLE_UDP=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

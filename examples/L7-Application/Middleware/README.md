@@ -1,6 +1,6 @@
 # Middleware - a composable request pipeline
 
-**Layer:** L7 Application · **Build flags:** none (core features only)
+**Layer:** L7 Application · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -48,6 +48,7 @@ enable_rate_limit(5, 10000); // 5 requests / 10 s
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Middleware/Middleware.ino
 ```
 

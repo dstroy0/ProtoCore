@@ -58,7 +58,7 @@ select a path on it.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MSGPACK=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MSGPACK=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/MsgPack/MsgPack.ino
 ```
 

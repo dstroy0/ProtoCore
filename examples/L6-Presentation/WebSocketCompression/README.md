@@ -38,7 +38,7 @@ You can confirm it in the developer tools of the browser. The `/ws` 101 response
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_DEFLATE_RFC1951=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_WS_DEFLATE=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_DEFLATE_RFC1951=1 -DPROTOCORE_ENABLE_WEBSOCKET=1 -DPROTOCORE_ENABLE_WS_DEFLATE=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/WebSocketCompression/WebSocketCompression.ino
 ```
 

@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_ESPNOW=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

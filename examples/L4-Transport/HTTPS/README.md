@@ -30,7 +30,7 @@ person can read it. Never use it in production. Make your own key, and keep the 
 
 ```sh
 pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_TLS=1 -DPROTOCORE_ENABLE_TLS_RPK=1 -DMAX_CONNS=2" \
   --lib="." examples/L4-Transport/HTTPS/HTTPS.ino
 ```
 

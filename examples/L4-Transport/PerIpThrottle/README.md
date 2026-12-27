@@ -35,7 +35,7 @@ build_flags = -DPROTOCORE_ENABLE_PER_IP_THROTTLE=1 -DPROTOCORE_PER_IP_THROTTLE_M
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_PER_IP_THROTTLE=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_PER_IP_THROTTLE=1 -DMAX_CONNS=2" \
   --lib="." examples/L4-Transport/PerIpThrottle/PerIpThrottle.ino
 ```
 

@@ -47,6 +47,6 @@ The flag must reach the library build. Thus pass it as a build flag:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SIGFOX=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SIGFOX=1 -DMAX_CONNS=2" \
   --lib="." examples/Drivers/SigfoxUplink/SigfoxUplink.ino
 ```

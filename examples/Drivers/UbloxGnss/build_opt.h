@@ -1,4 +1,5 @@
 -DPROTOCORE_ENABLE_NMEA0183=1
 -DPROTOCORE_ENABLE_UBX=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

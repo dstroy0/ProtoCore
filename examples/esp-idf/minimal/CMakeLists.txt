@@ -15,4 +15,6 @@ get_filename_component(PROTOCORE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOL
 set(EXTRA_COMPONENT_DIRS "${PROTOCORE_ROOT}")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# The TCP connections that the program serves at one time.
+idf_build_set_property(COMPILE_DEFINITIONS "MAX_CONNS=2" APPEND)
 project(protocore_minimal)

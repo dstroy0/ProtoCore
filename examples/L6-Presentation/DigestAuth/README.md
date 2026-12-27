@@ -1,6 +1,6 @@
 # DigestAuth - HTTP Digest authentication (password never on the wire)
 
-**Layer:** L6 Presentation · **Build flags:** `PROTOCORE_ENABLE_AUTH` (on by default)
+**Layer:** L6 Presentation · **Build flags:** `PROTOCORE_ENABLE_AUTH`
 
 ## What this example teaches
 
@@ -28,7 +28,7 @@ with a browser, `wget`, or curl on Linux/macOS.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/DigestAuth/DigestAuth.ino
 ```
 

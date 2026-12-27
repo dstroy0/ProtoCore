@@ -99,7 +99,8 @@ The example uses only the base server (no `PROTOCORE_ENABLE_*` flag). Thus a pla
 flags:
 
 ```sh
-pio ci examples/L7-Application/MediaStreaming --board esp32-s3-devkitc-1 --lib "."
+pio ci examples/L7-Application/MediaStreaming --board esp32-s3-devkitc-1 --lib "." \
+  --project-option="build_flags=-DMAX_CONNS=4"
 ```
 
 On a board that is not an S3, this builds only the web part. To get the camera and the microphone, build it

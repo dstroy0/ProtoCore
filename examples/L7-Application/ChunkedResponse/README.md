@@ -1,6 +1,6 @@
 # ChunkedResponse - streaming a response of unknown length
 
-**Layer:** L7 Application · **Build flags:** none (core features only)
+**Layer:** L7 Application · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -42,6 +42,7 @@ payloads.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/ChunkedResponse/ChunkedResponse.ino
 ```
 

@@ -80,7 +80,8 @@ pio ci --board=esp32-s3-devkitc1-n8r8 --project-option="framework=arduino" \
   --lib="." examples/L5-Session/SSHHostKey/SSHHostKey.ino
 ```
 
-`MAX_CONNS=4` sets the number of TCP connections. The default is 12 on an ESP32-S3, and each one takes about 6 KB.
+`MAX_CONNS=4` sets the number of TCP connections. Each sketch gives its own
+number, and a build with no number stops.
 
 Then connect (the example accepts password auth for `admin`):
 

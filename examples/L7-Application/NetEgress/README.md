@@ -25,6 +25,7 @@ PHY alongside WiFi and the reported interface flips when you pull the cable.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/NetEgress/NetEgress.ino
 ```
 

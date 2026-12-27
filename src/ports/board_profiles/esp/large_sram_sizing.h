@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -14,10 +14,7 @@
 #ifndef PROTOCORE_LARGE_SRAM_SIZING_H
 #define PROTOCORE_LARGE_SRAM_SIZING_H
 
-// Connection pools, and the buffers of each connection.
-#ifndef MAX_CONNS
-#define MAX_CONNS 12
-#endif
+// The buffers of each connection.
 #ifndef RX_BUF_SIZE
 #define RX_BUF_SIZE 2048
 #endif
@@ -39,23 +36,7 @@
 #define BODY_BUF_SIZE 1024
 #endif
 
-// WebSocket and SSE.
-#ifndef MAX_WS_CONNS
-#define MAX_WS_CONNS 4
-#endif
-#ifndef MAX_SSE_CONNS
-#define MAX_SSE_CONNS 4
-#endif
-
-// TLS: internal SRAM holds the arena of one handshake.
-#ifndef MAX_TLS_CONNS
-#define MAX_TLS_CONNS 1
-#endif
-
 // SSH server, and the reverse-tunnel client.
-#ifndef MAX_SSH_CONNS
-#define MAX_SSH_CONNS 2
-#endif
 #ifndef PROTOCORE_SSH_MAX_CHANNELS
 #define PROTOCORE_SSH_MAX_CHANNELS 4
 #endif

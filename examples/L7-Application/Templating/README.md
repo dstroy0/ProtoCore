@@ -1,6 +1,6 @@
 # Templating - `{{name}}` placeholder substitution
 
-**Layer:** L7 Application · **Build flags:** none (core features only)
+**Layer:** L7 Application · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -32,6 +32,7 @@ it is. Thus a template with an error still gives usable output, and does not mak
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/Templating/Templating.ino
 ```
 

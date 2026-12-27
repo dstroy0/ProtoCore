@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -147,6 +147,31 @@
 #include "classic_defaults.h"
 #include "esp/esp32_defaults.h"
 #endif
+
+// --- Features ---
+// No feature is on in a build for a die that does not select it. The HTTP parser and the routes are the core. The
+// primitives below are on exactly where a feature that uses them is on. The tool named below writes these defaults.
+// BEGIN GENERATED primitive_defaults (tools/ci_tooling/generate/gen_profile_primitives.py)
+// clang-format off
+#ifndef PROTOCORE_ENABLE_SSH_RSA
+#define PROTOCORE_ENABLE_SSH_RSA (PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT)
+#endif
+#ifndef PROTOCORE_ENABLE_BASE64
+#define PROTOCORE_ENABLE_BASE64 ((PROTOCORE_ENABLE_OTA && PROTOCORE_HAS_VENDOR_OTA) || PROTOCORE_ENABLE_AUTH || \
+    PROTOCORE_ENABLE_JWT || PROTOCORE_ENABLE_OIDC || PROTOCORE_ENABLE_SMTP || PROTOCORE_ENABLE_WEBSOCKET || \
+    PROTOCORE_ENABLE_WS_CLIENT)
+#endif
+#ifndef PROTOCORE_ENABLE_RNG
+#define PROTOCORE_ENABLE_RNG ( \
+    ((PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT) && PROTOCORE_ENABLE_SSH_SNTRUP761) || \
+    (PROTOCORE_ENABLE_HTTP3 && PROTOCORE_ENABLE_PQC_KEX) || \
+    (PROTOCORE_ENABLE_PQC_KEX && (PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT)) || \
+    (PROTOCORE_ENABLE_WS_CLIENT && PROTOCORE_HAS_NET_STACK) || PROTOCORE_ENABLE_COAP || PROTOCORE_ENABLE_CSRF || \
+    PROTOCORE_ENABLE_SMB || PROTOCORE_ENABLE_SSH || PROTOCORE_ENABLE_SSH_CLIENT || PROTOCORE_ENABLE_TLS || \
+    PROTOCORE_ENABLE_WEBDAV)
+#endif
+// clang-format on
+// END GENERATED primitive_defaults
 
 #else
 // Non-ESP vendors (STM / RP / TI) and host/native builds: the universal sizing floor until per-vendor

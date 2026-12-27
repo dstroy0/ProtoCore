@@ -36,7 +36,7 @@ The `listener.h` include is what brings in `Tcp.listener->ip_allow_add_cidr`.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_IP_ALLOWLIST=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_IP_ALLOWLIST=1 -DMAX_CONNS=2" \
   --lib="." examples/L4-Transport/IpAllowlist/IpAllowlist.ino
 ```
 

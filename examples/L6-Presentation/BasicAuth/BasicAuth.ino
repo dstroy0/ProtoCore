@@ -8,8 +8,8 @@
  * The auth-aware on() overload protects a route with a realm + username +
  * password; the handler runs only after the credentials check passes, otherwise
  * the server answers 401 with a WWW-Authenticate challenge. Pass digest=true for
- * Digest auth instead (see the DigestAuth example). Auth is on by default
- * (PROTOCORE_ENABLE_AUTH).
+ * Digest auth instead (see the DigestAuth example). Auth is off by
+ * default, and PROTOCORE_ENABLE_AUTH=1 turns it on.
  *
  * NOTE: Basic credentials are base64 (not encryption) - use it over HTTPS or an
  * SSH tunnel on untrusted networks.

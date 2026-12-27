@@ -40,7 +40,7 @@ reports the current image state for the `/ota-state` endpoint.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_OTA_ROLLBACK=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_OTA_ROLLBACK=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/OtaRollback/OtaRollback.ino
 ```
 

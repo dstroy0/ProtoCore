@@ -60,7 +60,7 @@ a combination that is not legal fails with a compile time `#error`.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_DIAG=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_DIAG=1 -DMAX_CONNS=2" \
   --lib="." examples/Foundation/Configuration/Configuration.ino
 ```
 

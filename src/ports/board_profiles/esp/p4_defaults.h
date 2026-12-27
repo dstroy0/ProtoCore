@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -85,10 +85,7 @@
 // Internal-SRAM-budget values; a PSRAM-size profile (included first) scales the RAM-backed buffers
 // further and moves the big TLS / HTTP-2 pools to the (up to 32 MB) high-bandwidth PSRAM.
 
-// Connection pools + per-connection buffers.
-#ifndef MAX_CONNS
-#define MAX_CONNS 16
-#endif
+// The buffers of each connection.
 #ifndef RX_BUF_SIZE
 #define RX_BUF_SIZE 2048
 #endif
@@ -110,23 +107,7 @@
 #define BODY_BUF_SIZE 2048
 #endif
 
-// WebSocket / SSE fan-out.
-#ifndef MAX_WS_CONNS
-#define MAX_WS_CONNS 8
-#endif
-#ifndef MAX_SSE_CONNS
-#define MAX_SSE_CONNS 8
-#endif
-
-// TLS: one handshake on the internal-DRAM arena; a PSRAM profile raises this with the arena in PSRAM.
-#ifndef MAX_TLS_CONNS
-#define MAX_TLS_CONNS 1
-#endif
-
 // SSH server + reverse-SSH client.
-#ifndef MAX_SSH_CONNS
-#define MAX_SSH_CONNS 3
-#endif
 #ifndef PROTOCORE_SSH_MAX_CHANNELS
 #define PROTOCORE_SSH_MAX_CHANNELS 6
 #endif

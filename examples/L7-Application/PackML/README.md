@@ -63,7 +63,7 @@ GET /packml/unsuspend  GET /packml/abort     GET /packml/clear   GET /packml/com
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_PACKML=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_PACKML=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/PackML/PackML.ino
 ```
 

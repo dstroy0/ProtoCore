@@ -48,7 +48,7 @@ static void audit_sink(const protocore_audit_entry *e) {
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AUDIT_LOG=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AUDIT_LOG=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/AuditLog/AuditLog.ino
 ```
 

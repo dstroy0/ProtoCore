@@ -50,7 +50,7 @@ For a different compact binary format, see [MsgPack](../MsgPack).
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_CBOR=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_CBOR=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/Cbor/Cbor.ino
 ```
 

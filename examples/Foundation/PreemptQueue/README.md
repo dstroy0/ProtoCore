@@ -49,6 +49,6 @@ in the sketch does not get to the library, which is a separate compile unit. Thu
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_PREEMPT_QUEUE=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_PREEMPT_QUEUE=1 -DMAX_CONNS=2" \
   --lib="." examples/Foundation/PreemptQueue/PreemptQueue.ino
 ```

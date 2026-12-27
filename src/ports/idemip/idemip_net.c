@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -370,7 +370,11 @@ struct IdemipNetStorage
 #if PROTOCORE_HAS_DRAM2 && PROTOCORE_HAS_DRAM3
 PROTOCORE_POOL_STORAGE(net_unit_cells, NET_UNIT_BYTES);
 PROTOCORE_POOL_STORAGE(net_ctx_cells, NET_CTX_CELLS_BYTES);
+#if IDEMIP_TCP_PCBS <= 10
 PROTOCORE_POOL_IN_SEGMENT(dram3, net_send_cells, NET_SEND_CELLS_BYTES);
+#else
+PROTOCORE_POOL_STORAGE(net_send_cells, NET_SEND_CELLS_BYTES);
+#endif
 PROTOCORE_POOL_IN_SEGMENT(dram2, net_rx_frames, NET_RX_FRAMES_BYTES);
 PROTOCORE_POOL_IN_SEGMENT(dram2, net_out_rows, NET_OUT_BYTES);
 ParsMemoriaeInternae(net_tx_frames, NET_TX_FRAMES_BYTES);

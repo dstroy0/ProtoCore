@@ -33,7 +33,7 @@ the write route. Thus the only application code that stays is to serve the page 
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_GPIO_MAP=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_GPIO_MAP=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/GpioMap/GpioMap.ino
 ```
 

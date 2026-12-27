@@ -55,7 +55,7 @@ endpoint of a router.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_IKEV2=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_IKEV2=1 -DMAX_CONNS=2" \
   --lib="." examples/L5-Session/IKEv2/IKEv2.ino
 ```
 

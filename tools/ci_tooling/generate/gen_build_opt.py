@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 """Generate build_opt.h and protocore_lto.specs next to every example.
 
@@ -18,6 +18,8 @@ The source of truth is the first `build_flags=...` line in the README.md of each
 tools/ci_tooling/generate/example_footprints.py reads the same line. Run this again after the
 flags of an example change. The CI check fails when a committed build_opt.h does not match.
 
+Each example states its number of TCP connections with -DMAX_CONNS=N. The tool stops on an example that does not.
+
     python -m tools.ci_tooling.generate.gen_build_opt            # write the files
     python -m tools.ci_tooling.generate.gen_build_opt --check    # CI gate: fail on a stale file
 """
@@ -32,6 +34,7 @@ ROOT = dr.repo_root(__file__)
 EX = os.path.join(ROOT, "examples")
 FLAGS_RE = re.compile(r'build_flags=([^"]*)"')
 DEF_RE = re.compile(r"-D\S+")
+CONNS_RE = re.compile(r"-DMAX_CONNS=[1-9]\d*")
 LTO_FLAGS = ["-flto=auto", "-ffat-lto-objects"]
 # The options that the driver of GCC gives to the linker for its plugin where -fno-lto is absent.
 LTO_SPECS = (
@@ -63,9 +66,22 @@ def wanted():
     return out
 
 
+def without_connections():
+    """List each example whose flags do not state the number of TCP connections."""
+    opts = [path for path in sorted(wanted()) if path.endswith("build_opt.h")]
+    folders = [os.path.dirname(path) for path in opts]
+    return [d for d in folders if not any(CONNS_RE.fullmatch(flag) for flag in flags_for(d))]
+
+
 def main():
     # Each tool of tools/ci_tooling/ takes `--check` (see tools/ci_tooling/README.md).
     check = "--check" in sys.argv[1:]
+    bare = without_connections()
+    if bare:
+        print("no -DMAX_CONNS=N in the build_flags of the README:")
+        for d in bare:
+            print("  ", os.path.relpath(d, ROOT).replace(os.sep, "/"))
+        sys.exit(1)
     stale, wrote = [], 0
     for path, text in sorted(wanted().items()):
         cur = ""

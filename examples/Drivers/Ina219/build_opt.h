@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_INA219=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

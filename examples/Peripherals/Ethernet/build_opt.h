@@ -5,5 +5,6 @@
 -DETH_PHY_MDC=23
 -DETH_PHY_MDIO=18
 -DETH_CLK_MODE=ETH_CLOCK_GPIO0_IN
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

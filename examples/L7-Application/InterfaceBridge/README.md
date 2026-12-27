@@ -17,7 +17,7 @@ Arduino IDE reads it from `build_opt.h`; with PlatformIO:
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_IFACE_BRIDGE=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_IFACE_BRIDGE=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/InterfaceBridge/InterfaceBridge.ino
 ```
 

@@ -151,7 +151,7 @@ Feature flags control both. A build pays only for the code that it compiled.
 | `PROTOCORE_WORKER_STACK_RSA_MIN`    | 8192                               | Enforced floor for `PROTOCORE_WORKER_TASK_STACK` once an RSA-2048 verifier (OIDC/SSH) is compiled in. Lower it only if you marshal RSA verifies off the worker.                                                                                                            |
 | `PROTOCORE_WORKER_POLL_TICKS`       | 1                                  | Idle-sweep block timeout (ticks). Events wake the worker immediately regardless; this only sets how often an idle worker wakes to run the timeout sweep.                                                                                                                   |
 | `EVT_QUEUE_DEPTH`                   | `MAX_CONNS * 4` (32)               | Per-queue event entries; follows `MAX_CONNS`. A raised pool never trips the `>= MAX_CONNS * 4` guard. Raise it to absorb larger connection bursts.                                                                                                                         |
-| `MAX_CONNS`                         | 8                                  | Connection pool size. The hard ceiling on concurrent connections.                                                                                                                                                                                                          |
+| `MAX_CONNS`                         | none                               | Connection pool size, from the sketch. A build for an ESP32 stops without it. A host build has 8.                                                                                                                                                                          |
 | `PROTOCORE_PLAINTEXT_BODY_ROOM`     | 10240                              | The room for each body that waits for the send window of its connection. A body with no room gives an error answer.                                                                                                                                                        |
 | `PROTOCORE_SSH_MAX_CHANNELS`        | 1                                  | SSH channels for each connection of the server, for sessions and for tunnels.                                                                                                                                                                                              |
 | `PROTOCORE_SSH_MAX_SESSIONS`        | 1, or 2 with more than one channel | Session channels for each connection. Each one adds its window to the memory of the connection.                                                                                                                                                                            |
@@ -217,8 +217,8 @@ definition wins_:
 your -D / build_opt.h override  >  PSRAM profile  >  flash profile  >  chip profile  >  classic floor
 ```
 
-Nothing here changes a value that you set yourself. The classic ESP32 gets exactly its classic numbers,
-and thus no current board gets worse. A larger variant no longer stops at the limit of the smallest one.
+Nothing here changes a value that you set yourself. No profile has a number of connections. The sketch gives
+`MAX_CONNS`, and `stack_profile.h` takes the counts of the stack from it.
 
 The profiles control the edge cache and mesh pool sizes now (`PROTOCORE_EDGE_CACHE_SLOTS`,
 `PROTOCORE_EDGE_BODY_MAX`, `PROTOCORE_EDGE_FETCH_SLOTS`, `PROTOCORE_MESH_MAX_PEERS`,
@@ -274,7 +274,7 @@ full 2x, because worker 1 shares Core 0 with WiFi and the stack task. The latenc
   connection. The model already guarantees the isolation of the connections.
 - **Bursts of connections.** Make `EVT_QUEUE_DEPTH` higher, and thus a burst of accept and data events
   cannot overflow a queue. The code drops an overflow, and does not block, to keep the stack task free.
-  Make `MAX_CONNS` higher for more connections at the same time. The BSS cost is a fixed, linear value.
+  Make `MAX_CONNS` higher for more connections at the same time. Each one takes 7 KB to 9 KB of internal RAM.
 - **Move away from a busy core.** Set `PROTOCORE_WORKER_CORE=0` only if your application holds Core 1
   busy. By default, Core 1 is the correct place, because Core 0 carries WiFi and the stack task.
 

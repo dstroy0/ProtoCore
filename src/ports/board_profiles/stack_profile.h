@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -21,33 +21,57 @@
 // its default.
 #if defined(__has_include)
 #if __has_include("sdkconfig.h")
-#include "sdkconfig.h" // CONFIG_IDF_TARGET_ESP32: the classic die
+#include "sdkconfig.h" // CONFIG_IDF_TARGET: a die
 #endif
 #endif
 
-// The classic ESP32 has the smallest ceiling of static data in the ESP family. It carries 2 TCP connections. It
-// takes 8 receive buffers and 2 transmit buffers.
-//
-// Below the receive count is a pin budget of 7. That is 2 IPv4 fragments, 2 IPv6 fragments, and 1 segment out of order
-// on each of the 2 TCP connections. The other one is 1 frame that waits on ARP. Two fragments hold a packet of 1500
-// octets, which a node must accept (RFC 8200 sec 4.5).
-//
-// Each DNS question and each DNS answer of the cache holds a name of 256 octets. The part has 2 of each.
-//
-// The adapter copies a frame that waits on ND into a buffer of its own. Thus IDEMIP_ND6_PENDING is 0. The send storage
-// of each TCB holds 2 segments of the Ethernet MSS of 1460 octets.
-#if defined(CONFIG_IDF_TARGET_ESP32)
-#ifndef IDEMIP_TCP_PCBS
-#define IDEMIP_TCP_PCBS 2u
+/**
+ * @def MAX_CONNS
+ * @brief The TCP connections that the sketch serves at one time. The sketch gives it.
+ *
+ * -DMAX_CONNS=N goes in the build_opt.h of the sketch, or in build_flags. A build for a die stops where it is not
+ * there. No die has a number of its own.
+ *
+ * Each count below that grows with the connections comes from this number, and idemIP and ProtoCore both read it here.
+ * The receive buffers are more than the frames that the stack can hold back. Those are the IPv4 and IPv6 fragments, one
+ * segment out of order for each connection, and the frames that wait on ARP. Two fragments hold a packet of 1500
+ * octets, which a node must accept (RFC 8200 sec 4.5).
+ */
+#if defined(CONFIG_IDF_TARGET)
+#ifndef MAX_CONNS
+#error "ProtoCore: the sketch sets its number of TCP connections. Put -DMAX_CONNS=2 in its build_opt.h or build_flags."
 #endif
-#ifndef PROTOCORE_NET_SND_BYTES
-#define PROTOCORE_NET_SND_BYTES 2920u
+
+// A client of the sketch and a server of it can each have one connection at the same time.
+#ifndef IDEMIP_TCP_PCBS
+#if MAX_CONNS < 2
+#define IDEMIP_TCP_PCBS 2u
+#else
+#define IDEMIP_TCP_PCBS MAX_CONNS
+#endif
 #endif
 #ifndef PROTOCORE_RX_BUFFERS
+#if MAX_CONNS <= 2
 #define PROTOCORE_RX_BUFFERS 8u
+#elif MAX_CONNS <= 8
+#define PROTOCORE_RX_BUFFERS 16u
+#else
+#define PROTOCORE_RX_BUFFERS 32u
+#endif
 #endif
 #ifndef IDEMIP_TX_DESCRIPTORS
+#if MAX_CONNS <= 2
 #define IDEMIP_TX_DESCRIPTORS 2u
+#elif MAX_CONNS <= 8
+#define IDEMIP_TX_DESCRIPTORS 4u
+#else
+#define IDEMIP_TX_DESCRIPTORS 8u
+#endif
+#endif
+
+// The send storage of each connection holds 2 segments of the Ethernet MSS of 1460 octets.
+#ifndef PROTOCORE_NET_SND_BYTES
+#define PROTOCORE_NET_SND_BYTES 2920u
 #endif
 #ifndef IDEMIP_IP4_REASS_FRAGS
 #define IDEMIP_IP4_REASS_FRAGS 2u
@@ -61,9 +85,13 @@
 #ifndef IDEMIP_ARP_PENDING
 #define IDEMIP_ARP_PENDING 1u
 #endif
+
+// The adapter copies a frame that waits on ND into a buffer of its own.
 #ifndef IDEMIP_ND6_PENDING
 #define IDEMIP_ND6_PENDING 0u
 #endif
+
+// Each DNS question and each DNS answer of the cache holds a name of 256 octets.
 #ifndef IDEMIP_DNS_QUERIES
 #define IDEMIP_DNS_QUERIES 2u
 #endif

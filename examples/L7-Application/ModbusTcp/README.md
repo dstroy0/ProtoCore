@@ -34,7 +34,7 @@ control network that you trust, behind the accept throttle of each IP
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MODBUS=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MODBUS=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/ModbusTcp/ModbusTcp.ino
 ```
 

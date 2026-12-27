@@ -1,6 +1,6 @@
 # PathParams - capturing `:name` path segments
 
-**Layer:** L7 Application · **Build flags:** none (core features only)
+**Layer:** L7 Application · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -35,6 +35,7 @@ For a pattern match that is more than simple segments (only digits, file extensi
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/PathParams/PathParams.ino
 ```
 

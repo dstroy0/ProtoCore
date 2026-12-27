@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_SPA_ROUTER=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

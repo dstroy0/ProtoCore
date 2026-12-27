@@ -38,7 +38,7 @@ WebSocket clients.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_ESPNOW=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_ESPNOW=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/EspNow/EspNow.ino
 ```
 

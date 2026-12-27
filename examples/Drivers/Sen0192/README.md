@@ -35,7 +35,7 @@ Enable the feature for the whole build (already in `build_opt.h` for the Arduino
 
 ```sh
 pio ci examples/Drivers/Sen0192 --board esp32dev --lib "." \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_SEN0192=1"
+  --project-option="build_flags=-DPROTOCORE_ENABLE_SEN0192=1 -DMAX_CONNS=2"
 ```
 
 Flash, open Serial @ 115200, and walk in front of the sensor:

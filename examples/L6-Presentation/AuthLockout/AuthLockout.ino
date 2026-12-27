@@ -13,9 +13,8 @@
  *
  * NOTE: enable the lockout for the whole build (a .ino #define does not reach the
  * separately compiled library). In platformio.ini:
- *     build_flags = -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1
- * (PROTOCORE_ENABLE_AUTH is on by default. Arduino IDE: the build_opt.h beside this sketch already sets
- * it, and thus it builds as it is.)
+ *     build_flags = -DPROTOCORE_ENABLE_AUTH=1 -DPROTOCORE_ENABLE_AUTH_LOCKOUT=1 -DMAX_CONNS=2
+ * (Arduino IDE: the build_opt.h beside this sketch already sets them. Thus it builds as it is.)
  *
  * Try: repeat `curl -u admin:wrong http://<ip>/secret` until you get 429, then
  * `curl -u admin:s3cret http://<ip>/secret` once the Retry-After elapses.

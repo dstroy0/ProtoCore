@@ -1,3 +1,4 @@
 -DPROTOCORE_ENABLE_PER_IP_THROTTLE=1
+-DMAX_CONNS=2
 -flto=auto
 -ffat-lto-objects

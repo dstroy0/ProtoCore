@@ -23,7 +23,7 @@ heap).
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_PARTITION_MONITOR=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_PARTITION_MONITOR=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/PartitionMonitor/PartitionMonitor.ino
 ```
 

@@ -30,7 +30,7 @@ The HTML form at `/` sends a `name` field and a `file` input. Thus you can test 
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_MULTIPART=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_MULTIPART=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/Multipart/Multipart.ino
 ```
 

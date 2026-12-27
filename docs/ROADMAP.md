@@ -670,9 +670,9 @@ Each item has a working part in the tree and an explicit _Not done_ note.
     - The order of priority is: the `-D` of the user, then PSRAM, then flash, then chip, then the classic
       floor (`classic_defaults.h`). The classic ESP32 keeps its numbers, and the larger variants get larger
       values.
-    - _Delivered:_ the profiles set the connection counts (`MAX_CONNS`, `MAX_TLS_CONNS`, `MAX_WS_CONNS`,
-      `MAX_SSE_CONNS`, `MAX_SSH_CONNS`), the buffers (`RX_BUF_SIZE`, `BODY_BUF_SIZE`,
-      `PROTOCORE_CLIENT_RX_BUF`), the HTTP/2 and HTTP/3 stream counts, and the edge cache and mesh pools.
+    - _Delivered:_ the sketch sets the connection counts, and the first of them is `MAX_CONNS`. The profiles set
+      the buffers (`RX_BUF_SIZE`, `BODY_BUF_SIZE`, `PROTOCORE_CLIENT_RX_BUF`), the HTTP/2 and HTTP/3
+      stream counts, and the edge cache and mesh pools.
     - _Not done:_ the flash size files set no value yet. Fill that axis when a default that uses flash exists.
 
 ### Other partial items

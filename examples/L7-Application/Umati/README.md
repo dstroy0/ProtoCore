@@ -44,7 +44,7 @@ server of the example **OpcUa**.
 2. Build with both flags set (already in `build_opt.h` for the Arduino IDE):
     ```sh
     pio ci examples/L7-Application/Umati --board esp32dev --lib "." \
-      --project-option="build_flags=-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_UMATI=1"
+      --project-option="build_flags=-DPROTOCORE_ENABLE_OPCUA=1 -DPROTOCORE_ENABLE_UMATI=1 -DMAX_CONNS=2"
     ```
 3. Flash, open Serial @115200, note the IP.
 

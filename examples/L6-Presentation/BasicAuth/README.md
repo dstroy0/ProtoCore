@@ -1,6 +1,6 @@
 # BasicAuth - per-route HTTP Basic authentication
 
-**Layer:** L6 Presentation · **Build flags:** `PROTOCORE_ENABLE_AUTH` (on by default)
+**Layer:** L6 Presentation · **Build flags:** `PROTOCORE_ENABLE_AUTH`
 
 ## What this example teaches
 
@@ -26,14 +26,13 @@ The handler body runs only after a valid `Authorization: Basic` header.
 > networks. For a scheme where the password never crosses the wire, pass
 > `digest=true` - see [DigestAuth](../DigestAuth).
 
-`PROTOCORE_ENABLE_AUTH` is on by default; you only need to set it (to 0) to compile
-auth out.
+`PROTOCORE_ENABLE_AUTH` is off by default. The `build_opt.h` of this sketch sets it to 1.
 
 ## Build and run
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_AUTH=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/BasicAuth/BasicAuth.ino
 ```
 
@@ -57,8 +56,8 @@ The complete sketch ([`BasicAuth.ino`](BasicAuth.ino)), the same as the file:
  * The auth-aware on() overload protects a route with a realm + username +
  * password; the handler runs only after the credentials check passes, otherwise
  * the server answers 401 with a WWW-Authenticate challenge. Pass digest=true for
- * Digest auth instead (see the DigestAuth example). Auth is on by default
- * (PROTOCORE_ENABLE_AUTH).
+ * Digest auth instead (see the DigestAuth example). Auth is off by
+ * default, and PROTOCORE_ENABLE_AUTH=1 turns it on.
  *
  * NOTE: Basic credentials are base64 (not encryption) - use it over HTTPS or an
  * SSH tunnel on untrusted networks.

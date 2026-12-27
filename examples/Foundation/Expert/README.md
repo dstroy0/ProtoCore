@@ -1,6 +1,6 @@
 # Expert - introspection, rate limiting, and profiling
 
-**Layer:** Foundation (lesson) · **Build flags:** none (core features only)
+**Layer:** Foundation (lesson) · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -64,6 +64,7 @@ bool wants_json = (accept_header && strstr(accept_header, "application/json") !=
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/Foundation/Expert/Expert.ino
 ```
 

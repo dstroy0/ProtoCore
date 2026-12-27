@@ -1,6 +1,6 @@
 # RegexRoutes - bounded, allocation-free regex routes
 
-**Layer:** L7 Application · **Build flags:** none (core features only)
+**Layer:** L7 Application · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -27,6 +27,7 @@ use with input that you do not trust.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/RegexRoutes/RegexRoutes.ino
 ```
 

@@ -36,7 +36,7 @@ state of the connection (none here). Each WebSocket uses one connection slot (wi
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_WEBSOCKET=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_WEBSOCKET=1 -DMAX_CONNS=2" \
   --lib="." examples/L6-Presentation/WebSocket/WebSocket.ino
 ```
 

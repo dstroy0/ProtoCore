@@ -1,6 +1,6 @@
 # CORS - cross-origin headers and preflight
 
-**Layer:** L7 Application · **Build flags:** none (core features only)
+**Layer:** L7 Application · **Build flags:** `MAX_CONNS` (core features only)
 
 ## What this example teaches
 
@@ -23,6 +23,7 @@ for each request. In production, use a specific origin, and not `*`.
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
+  --project-option="build_flags=-DMAX_CONNS=2" \
   --lib="." examples/L7-Application/CORS/CORS.ino
 ```
 

@@ -2546,10 +2546,14 @@ platform = espressif32
 board = esp32dev
 framework = arduino
 build_flags =
+    -DMAX_CONNS=2
     -DPROTOCORE_ENABLE_PROVISIONING=1
-    -DPROTOCORE_ENABLE_WEBSOCKET=0
-    -DMAX_CONNS=6
 ```
+
+Each sketch for an ESP32 gives its number of TCP connections with `-DMAX_CONNS=N`. A build with no number
+stops with an `#error`. The packet storage and the send storage follow that number.
+
+Each feature is off until its flag is `1`.
 
 A feature flag set to `0` removes the matching code and its includes from the build completely.
 
@@ -2860,7 +2864,7 @@ The full list of the `#define` constants that you can set, and their default val
 | `JSON_MAX_DEPTH` | `8` | Maximum object/array depth for the JsonWriter (see json.h). |
 | `MAX_AUTH_LEN` | `32` | Maximum username or password length for HTTP Basic Authentication. |
 | `MAX_BOUNDARY_LEN` | `72` | Maximum MIME boundary length (RFC 2046 allows up to 70 characters). |
-| `MAX_CONNS` | `8` | Maximum simultaneous TCP connections (fixed static pool; ~3.95 KB of internal RAM for each connection). |
+| `MAX_CONNS` | `8` | Maximum simultaneous TCP connections, from the sketch. |
 | `MAX_HEADERS` | `8` | Maximum HTTP headers stored per request. |
 | `MAX_KEY_LEN` | `32` | Maximum header field-name length (e.g. |
 | `MAX_LISTENERS` | `3` | Maximum number of simultaneously active listener ports. |
@@ -2871,12 +2875,10 @@ The full list of the `#define` constants that you can set, and their default val
 | `MAX_QUERY_LEN` | `128` | Maximum raw length of the query (all text after `?`). |
 | `MAX_QUERY_PARAMS` | `8` | Maximum number of parsed query parameters. |
 | `MAX_ROUTES` | `16` | Maximum simultaneously registered routes. |
-| `MAX_SSE_CONNS` | `2` | Maximum simultaneous SSE connections. |
 | `MAX_SSH_CONNS` | `1` | Maximum simultaneous SSH connections. |
 | `MAX_TELNET_CONNS` | `2` | Maximum simultaneous Telnet connections. |
 | `MAX_TLS_CONNS` | `1` | The maximum number of TLS connections at the same time. |
 | `MAX_VAL_LEN` | `48` | Maximum header field-value length. |
-| `MAX_WS_CONNS` | `2` | Maximum simultaneous WebSocket connections. |
 | `PROTOCORE_ACCEPT_THROTTLE_MAX` | `20` | Max accepted connections per throttle window (see PROTOCORE_ENABLE_ACCEPT_THROTTLE). |
 | `PROTOCORE_ACCEPT_THROTTLE_WINDOW_MS` | `1000` | Throttle window length in milliseconds (see PROTOCORE_ENABLE_ACCEPT_THROTTLE). |
 | `PROTOCORE_ADS1115_DIFFERENTIAL` | `0` | ADS1115 input mode: 0 = single-ended (AINx vs GND), 1 = differential. |

@@ -46,7 +46,7 @@ The sketch calls `WiFi.setSleep(false)`, and thus the radio answers quickly for 
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_TELNET=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_TELNET=1 -DMAX_CONNS=2" \
   --lib="." examples/L5-Session/Telnet/Telnet.ino
 ```
 

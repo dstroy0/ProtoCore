@@ -58,7 +58,7 @@ begin_http(80, NULL);
 
 ```sh
 pio ci --board=esp32dev --project-option="framework=arduino" \
-  --project-option="build_flags=-DPROTOCORE_ENABLE_OPCUA=1" \
+  --project-option="build_flags=-DPROTOCORE_ENABLE_OPCUA=1 -DMAX_CONNS=2" \
   --lib="." examples/L7-Application/OpcUa/OpcUa.ino
 ```
 
