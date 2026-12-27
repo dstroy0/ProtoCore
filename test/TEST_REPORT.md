@@ -1,8 +1,8 @@
 # Test Report
 
-**Generated:** 2026-12-27 06:53:14
-**Command:** `harness.py run` over 417 native envs
-**Result:** ✅ 8740 passed, 0 failed - 3459s
+**Generated:** 2026-12-27 10:55:55
+**Command:** `harness.py run` over 420 native envs
+**Result:** ✅ 8849 passed, 0 failed - 2773s
 
 ---
 
@@ -250,6 +250,7 @@
 | test_proxy_protocol        | native_proxy_protocol           |    22 |   ✅   |        - |
 | test_ptp                   | native_ptp_wire                 |    25 |   ✅   |        - |
 | test_qpack                 | native_qpack_rfc                |    18 |   ✅   |        - |
+| test_quic_conn             | native_quic_conn_pqc            |   103 |   ✅   |        - |
 | test_quic_conn             | native_quic_conn                |   103 |   ✅   |        - |
 | test_quic_crypto           | native_quic_crypto_rfc          |    12 |   ✅   |        - |
 | test_quic_frame            | native_quic_frame_rfc           |    21 |   ✅   |        - |
@@ -352,6 +353,8 @@
 | test_connection            | native_ssh_flow                 |   147 |   ✅   |        - |
 | test_connection            | native_ssh_forward              |   147 |   ✅   |        - |
 | test_publickey_only        | native_ssh_hardened             |     2 |   ✅   |        - |
+| test_crypto_reset          | native_esp_crypto_reset         |     3 |   ✅   |        - |
+| test_protocore_header      | native_protocore_header         |     3 |   ✅   |        - |
 | test_inflate_golden        | native_ssh_inflate              |     2 |   ✅   |        - |
 | test_auth                  | native_ssh_kbdint               |    86 |   ✅   |        - |
 | test_kex_hybrid            | native_ssh_pqc                  |    20 |   ✅   |        - |
@@ -7794,6 +7797,121 @@
 
 ---
 
+## test_quic_conn - native_quic_conn_pqc - ✅ 103 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                      | Status | Description                                                                                           |
+| --: | :-------------------------------------------------------- | :----: | :---------------------------------------------------------------------------------------------------- |
+|   1 | `test_full_handshake_and_stream`                          |   ✅   |                                                                                                       |
+|   2 | `test_pto_retransmits_flight`                             |   ✅   |                                                                                                       |
+|   3 | `test_connection_close_api`                               |   ✅   |                                                                                                       |
+|   4 | `test_connection_close_on_malformed_frame`                |   ✅   |                                                                                                       |
+|   5 | `test_quic_recv_connection_close`                         |   ✅   |                                                                                                       |
+|   6 | `test_quic_recv_ping_and_max_data`                        |   ✅   | A limit does not go down (RFC 9000 sec 4.1).                                                          |
+|   7 | `test_quic_recv_bad_version`                              |   ✅   |                                                                                                       |
+|   8 | `test_quic_recv_unsupported_long_type`                    |   ✅   |                                                                                                       |
+|   9 | `test_quic_recv_short_before_app_keys`                    |   ✅   |                                                                                                       |
+|  10 | `test_quic_recv_short_too_short`                          |   ✅   |                                                                                                       |
+|  11 | `test_quic_recv_unprotect_failure`                        |   ✅   |                                                                                                       |
+|  12 | `test_quic_recv_truncated_long_header`                    |   ✅   |                                                                                                       |
+|  13 | `test_quic_send_amplification_limited`                    |   ✅   |                                                                                                       |
+|  14 | `test_quic_crypto_out_of_order_and_dup`                   |   ✅   |                                                                                                       |
+|  15 | `test_quic_timeout_when_closed`                           |   ✅   |                                                                                                       |
+|  16 | `test_quic_stream_send_table_full`                        |   ✅   |                                                                                                       |
+|  17 | `test_quic_recv_malformed_initial_headers`                |   ✅   |                                                                                                       |
+|  18 | `test_quic_recv_handshake_done_frame`                     |   ✅   | Only a server sends HANDSHAKE_DONE and NEW_TOKEN (RFC 9000 sec 19.7, 19.20).                          |
+|  19 | `test_quic_conn_app_frame_in_initial`                     |   ✅   | Sec 12.4: a STREAM frame in an Initial packet does not reach the application.                         |
+|  20 | `test_quic_conn_stream_frames`                            |   ✅   | Data after a gap does not go to the application, and its packet gets no ACK.                          |
+|  21 | `test_quic_conn_crypto_window_clamp`                      |   ✅   | RFC 9000 sec 7.5: the data does not fit in the window.                                                |
+|  22 | `test_quic_conn_crypto_error_close`                       |   ✅   |                                                                                                       |
+|  23 | `test_quic_conn_no_keys_build`                            |   ✅   |                                                                                                       |
+|  24 | `test_quic_conn_pto_not_yet`                              |   ✅   |                                                                                                       |
+|  25 | `test_quic_conn_send_tiny_cap`                            |   ✅   |                                                                                                       |
+|  26 | `test_quic_conn_stream_nothing_to_send`                   |   ✅   |                                                                                                       |
+|  27 | `test_quic_conn_short_header_tiny_cap`                    |   ✅   |                                                                                                       |
+|  28 | `test_quic_conn_late_initial_has_no_effect`               |   ✅   | RFC 9001 sec 4.9.1: the Initial keys have no use after a Handshake packet.                            |
+|  29 | `test_quic_conn_null_callbacks`                           |   ✅   |                                                                                                       |
+|  30 | `test_quic_conn_stream_duplicate_and_stale_fin`           |   ✅   | The same bytes in a new packet.                                                                       |
+|  31 | `test_quic_conn_final_size`                               |   ✅   | RFC 9000 sec 4.5: each of these changes the end of the stream.                                        |
+|  32 | `test_quic_conn_loss_from_client`                         |   ✅   | Packet 1 with "cd" got lost.                                                                          |
+|  33 | `test_quic_conn_loss_from_server`                         |   ✅   | The client has the last packet only.                                                                  |
+|  34 | `test_quic_conn_ack_of_unsent_packet`                     |   ✅   |                                                                                                       |
+|  35 | `test_quic_conn_many_requests`                            |   ✅   | A late copy of a frame does not open an ended stream, and no data goes out on one.                    |
+|  36 | `test_quic_conn_requests_end_out_of_order`                |   ✅   |                                                                                                       |
+|  37 | `test_quic_conn_client_resets_request`                    |   ✅   | A second RESET_STREAM changes nothing.                                                                |
+|  38 | `test_quic_conn_client_stops_answer`                      |   ✅   | The RESET_STREAM goes out again after a timeout.                                                      |
+|  39 | `test_quic_conn_stop_client_data`                         |   ✅   |                                                                                                       |
+|  40 | `test_quic_conn_obeys_client_limits`                      |   ✅   |                                                                                                       |
+|  41 | `test_quic_conn_holds_client_to_limits`                   |   ✅   | The limit of the connection goes up when the client used half of the step.                            |
+|  42 | `test_quic_conn_wrong_stream_kind`                        |   ✅   | RFC 9000 sec 19.4 to 19.10: a frame for a stream that cannot take it.                                 |
+|  43 | `test_quic_conn_server_control_streams`                   |   ✅   | The client must not end a control stream (RFC 9114 sec 6.2.1), and the server does not end it either. |
+|  44 | `test_quic_conn_client_ends_control_stream`               |   ✅   |                                                                                                       |
+|  45 | `test_quic_conn_path_challenge`                           |   ✅   |                                                                                                       |
+|  46 | `test_quic_conn_packets_in_flight_are_bounded`            |   ✅   | An ACK that we owe goes out with a full table.                                                        |
+|  47 | `test_quic_conn_frame_dispatch_variants`                  |   ✅   | An ACK with the ECN counts, and then an older ACK.                                                    |
+|  48 | `test_quic_recv_zero_version`                             |   ✅   |                                                                                                       |
+|  49 | `test_quic_recv_older_packet_number`                      |   ✅   |                                                                                                       |
+|  50 | `test_quic_recv_short_header_decrypt_failure`             |   ✅   |                                                                                                       |
+|  51 | `test_quic_conn_crypto_after_handshake_done`              |   ✅   | RFC 9001 sec 4.9.2: a late Handshake packet has no effect after the end of the handshake.             |
+|  52 | `test_quic_conn_close_after_peer_close`                   |   ✅   |                                                                                                       |
+|  53 | `test_quic_conn_close_queued_then_peer_close`             |   ✅   |                                                                                                       |
+|  54 | `test_quic_conn_close_send_no_room`                       |   ✅   |                                                                                                       |
+|  55 | `test_quic_conn_close_level_out_of_range`                 |   ✅   |                                                                                                       |
+|  56 | `test_quic_conn_highest_sealed_level_fallback`            |   ✅   |                                                                                                       |
+|  57 | `test_quic_conn_crypto_flight_fragmented`                 |   ✅   |                                                                                                       |
+|  58 | `test_quic_conn_stream_tx_partitioning`                   |   ✅   |                                                                                                       |
+|  59 | `test_quic_conn_stream_fin_only`                          |   ✅   |                                                                                                       |
+|  60 | `test_quic_conn_stream_tx_datagram_full`                  |   ✅   |                                                                                                       |
+|  61 | `test_quic_conn_stream_send_clamped`                      |   ✅   |                                                                                                       |
+|  62 | `test_quic_conn_stream_send_sentinel_id`                  |   ✅   |                                                                                                       |
+|  63 | `test_quic_conn_pto_backoff_ceiling`                      |   ✅   |                                                                                                       |
+|  64 | `test_quic_conn_ack_owed_without_rx`                      |   ✅   |                                                                                                       |
+|  65 | `test_quic_conn_close_level_without_keys`                 |   ✅   |                                                                                                       |
+|  66 | `test_quic_conn_is_closed_draining_only`                  |   ✅   |                                                                                                       |
+|  67 | `test_quic_conn_pto_outstanding_per_space`                |   ✅   |                                                                                                       |
+|  68 | `test_quic_conn_pto_disarms_when_all_acked`               |   ✅   |                                                                                                       |
+|  69 | `test_quic_conn_pto_requeues_handshake_done_once`         |   ✅   |                                                                                                       |
+|  70 | `test_quic_conn_entries_refuse_a_missing_operand`         |   ✅   | A context that no init opened has no octets, and thus no stream.                                      |
+|  71 | `test_quic_conn_streams_with_no_callbacks`                |   ✅   |                                                                                                       |
+|  72 | `test_quic_conn_server_streams_fill_the_table`            |   ✅   |                                                                                                       |
+|  73 | `test_quic_conn_final_size_copies`                        |   ✅   |                                                                                                       |
+|  74 | `test_quic_conn_reset_keeps_an_answer`                    |   ✅   |                                                                                                       |
+|  75 | `test_quic_conn_ack_ecn_in_initial`                       |   ✅   |                                                                                                       |
+|  76 | `test_quic_conn_frames_after_our_close`                   |   ✅   |                                                                                                       |
+|  77 | `test_quic_conn_handshake_packet_before_its_keys`         |   ✅   |                                                                                                       |
+|  78 | `test_quic_conn_reserved_bits`                            |   ✅   |                                                                                                       |
+|  79 | `test_quic_conn_frames_wait_for_room`                     |   ✅   | The header, the packet number, the tag and the PADDING take 1 + 4 + 1 + 16 + 4 octets.                |
+|  80 | `test_quic_conn_crypto_waits_for_room`                    |   ✅   |                                                                                                       |
+|  81 | `test_quic_conn_stop_sending_goes_out_one_time`           |   ✅   |                                                                                                       |
+|  82 | `test_quic_conn_stream_at_its_limit`                      |   ✅   |                                                                                                       |
+|  83 | `test_quic_conn_close_at_a_level_that_ended`              |   ✅   |                                                                                                       |
+|  84 | `test_quic_conn_handshake_space_waits_for_its_ack`        |   ✅   |                                                                                                       |
+|  85 | `test_quic_conn_crypto_in_a_1rtt_packet`                  |   ✅   |                                                                                                       |
+|  86 | `test_pn_first_packet_is_new`                             |   ✅   |                                                                                                       |
+|  87 | `test_pn_first_packet_with_a_high_number`                 |   ✅   |                                                                                                       |
+|  88 | `test_pn_packets_out_of_order`                            |   ✅   |                                                                                                       |
+|  89 | `test_pn_window_edges`                                    |   ✅   | A step of the full window leaves only the new packet.                                                 |
+|  90 | `test_pn_table_has_room_until_it_is_full`                 |   ✅   |                                                                                                       |
+|  91 | `test_pn_ack_removes_only_what_it_has`                    |   ✅   | The same ACK again removes nothing.                                                                   |
+|  92 | `test_pn_ack_ranges`                                      |   ✅   | 8 and 7, then 4, then 2 and 1.                                                                        |
+|  93 | `test_pn_ranges_round_trip`                               |   ✅   |                                                                                                       |
+|  94 | `test_pn_loss_needs_three_later_packets`                  |   ✅   |                                                                                                       |
+|  95 | `test_pn_lose_and_forget`                                 |   ✅   |                                                                                                       |
+|  96 | `test_quic_conn_an_answer_larger_than_its_buffer`         |   ✅   |                                                                                                       |
+|  97 | `test_quic_conn_a_loss_after_the_buffer_moved`            |   ✅   | One part is out, and one is behind it in the buffer, when the first ACK comes.                        |
+|  98 | `test_quic_conn_the_server_resets_its_answer`             |   ✅   |                                                                                                       |
+|  99 | `test_quic_conn_an_ended_stream_has_no_room`              |   ✅   |                                                                                                       |
+| 100 | `test_quic_conn_refuses_a_wrong_source_connection_id`     |   ✅   |                                                                                                       |
+| 101 | `test_quic_conn_close_of_the_application`                 |   ✅   |                                                                                                       |
+| 102 | `test_quic_conn_close_of_the_application_before_the_keys` |   ✅   |                                                                                                       |
+| 103 | `test_quic_conn_owns_its_two_ids`                         |   ✅   |                                                                                                       |
+
+</details>
+
+---
+
 ## test_quic_conn - native_quic_conn - ✅ 103 passed
 
 <details>
@@ -11631,6 +11749,36 @@
 | --: | :-------------------------------------- | :----: | :---------- |
 |   1 | `test_sec8_no_password_opens_a_session` |   ✅   |             |
 |   2 | `test_sec8_no_password_change_starts`   |   ✅   |             |
+
+</details>
+
+---
+
+## test_crypto_reset - native_esp_crypto_reset - ✅ 3 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                          | Status | Description |
+| --: | :-------------------------------------------- | :----: | :---------- |
+|   1 | `test_sha_runs_after_a_software_restart`      |   ✅   |             |
+|   2 | `test_each_state_gives_a_block_that_runs`     |   ✅   |             |
+|   3 | `test_a_block_that_runs_gets_no_second_start` |   ✅   |             |
+
+</details>
+
+---
+
+## test_protocore_header - native_protocore_header - ✅ 3 passed
+
+<details>
+<summary><b>Expand Suite Details</b></summary>
+
+|   # | Test                                                           | Status | Description |
+| --: | :------------------------------------------------------------- | :----: | :---------- |
+|   1 | `test_the_ssh_span_has_the_receive_buffer_of_the_upload`       |   ✅   |             |
+|   2 | `test_one_program_has_a_frame_of_the_server_and_of_the_client` |   ✅   |             |
+|   3 | `test_the_trace_capture_takes_its_default_window`              |   ✅   |             |
 
 </details>
 
