@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the SQLite3 on-disk file-format reader (services/storage/sqlite/sqlite_format.h).
@@ -1064,21 +1064,58 @@ void test_the_cursor_passes_a_damaged_cell(void)
     TEST_ASSERT_FALSE(protocore_sqlite_table_cursor_next(&c, &rowid, &row));
 }
 
+// A leaf with one row: two octets of payload, and one column with the value 0.
+static void leaf_page_of_one(uint32_t pgno, uint8_t rowid)
+{
+    const uint8_t cell[4] = {0x02u, rowid, 0x02u, 0x08u};
+    uint8_t *const page = s_db.pages[pgno - 1u];
+    page[0] = SQLITE_BTREE_LEAF_TABLE;
+    page[4] = 1u;
+    page[8] = 0x01u; // the cell is at 400
+    page[9] = 0x90u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = page + 400, .src = cell, .bytes = sizeof(cell));
+}
+
+// A small file can name one leaf as the child of many cells. With some levels of such pages, a cursor that takes each
+// child reads that leaf more times than anyone can count.
+void test_the_cursor_reads_no_leaf_two_times(void)
+{
+    SqliteTableCursor c;
+    db_clear();
+    interior_page(2u, 3u, 3u);
+    leaf_page_of_one(3u, 5u);
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    TEST_ASSERT_TRUE(cursor_row(&c));
+    TEST_ASSERT_FALSE(cursor_row(&c)); // the rowid 5 again
+
+    interior_page(2u, 3u, 4u);
+    s_db.pages[2][3] = 0u;
+    s_db.pages[2][4] = 0u; // no cell
+    leaf_page_of_one(4u, 6u);
+    TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    s_db.reads = 0u;
+    TEST_ASSERT_FALSE(cursor_row(&c)); // only a table of one page has a leaf with no row
+    TEST_ASSERT_EQUAL_UINT32(0u, s_db.reads);
+}
+
 // The cursor reads an interior page again when it comes back to it. That read can fail, or give another page.
 void test_the_cursor_stops_where_a_page_does_not_come_back(void)
 {
     SqliteTableCursor c;
     db_clear();
     interior_page(2u, 3u, 4u);
-    s_db.pages[2][0] = SQLITE_BTREE_LEAF_TABLE;
-    s_db.pages[3][0] = SQLITE_BTREE_LEAF_TABLE;
+    leaf_page_of_one(3u, 5u);
+    leaf_page_of_one(4u, 6u);
     TEST_ASSERT_TRUE(cursor_at(&c, 2u)); // the reads 1 and 2
-    TEST_ASSERT_FALSE(cursor_row(&c));   // the empty table ends after each page
+    TEST_ASSERT_TRUE(cursor_row(&c));
+    TEST_ASSERT_TRUE(cursor_row(&c)); // the reads 3 and 4
+    TEST_ASSERT_FALSE(cursor_row(&c));
     TEST_ASSERT_EQUAL_UINT32(5u, s_db.reads);
 
     s_db.reads = 0u;
     s_db.refuse_at = 3u;
     TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    TEST_ASSERT_TRUE(cursor_row(&c));
     TEST_ASSERT_FALSE(cursor_row(&c));
     TEST_ASSERT_EQUAL_UINT32(3u, s_db.reads);
 
@@ -1086,6 +1123,7 @@ void test_the_cursor_stops_where_a_page_does_not_come_back(void)
     s_db.refuse_at = 0u;
     s_db.blank_at = 3u;
     TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+    TEST_ASSERT_TRUE(cursor_row(&c));
     TEST_ASSERT_FALSE(cursor_row(&c));
     TEST_ASSERT_EQUAL_UINT32(3u, s_db.reads);
 
@@ -1095,6 +1133,7 @@ void test_the_cursor_stops_where_a_page_does_not_come_back(void)
     {
         interior_page(2u, 3u, LAST_CHILD[k]);
         TEST_ASSERT_TRUE(cursor_at(&c, 2u));
+        TEST_ASSERT_TRUE(cursor_row(&c));
         TEST_ASSERT_FALSE(cursor_row(&c));
     }
 }

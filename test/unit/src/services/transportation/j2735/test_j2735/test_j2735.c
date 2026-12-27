@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the J2735 UPER primitive codec and its BSMcore / SPaT / MAP blocks
@@ -119,6 +119,9 @@ void test_x691_published_bit_field_size_table(void)
     TEST_ASSERT_EQUAL_UINT(3u, protocore_uper_cint_bits(0, 4));
     TEST_ASSERT_EQUAL_UINT(4u, protocore_uper_cint_bits(0, 9));
     TEST_ASSERT_EQUAL_UINT(5u, protocore_uper_cint_bits(0, 31));
+    TEST_ASSERT_EQUAL_UINT(63u, protocore_uper_cint_bits(0, INT64_MAX));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_uper_cint_bits(-1, INT64_MAX));
+    TEST_ASSERT_EQUAL_UINT(64u, protocore_uper_cint_bits(INT64_MIN, INT64_MAX));
     TEST_ASSERT_EQUAL_UINT(7u, protocore_uper_cint_bits(0, 127));
 }
 

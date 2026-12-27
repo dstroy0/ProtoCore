@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -258,9 +258,12 @@ static embed_bool collect_cb(const char *key, uint16_t key_len, void *vctx)
 static uint32_t purge_matching(struct protocore_dbm *db, const char *prefix, uint8_t *scratch, size_t scratch_cap)
 {
     uint32_t total = 0;
-    for (;;)
+    uint32_t dropped = 0;
+    CollectCtx c;
+    // A full batch leaves more to read. A full log and a card with a fault refuse each delete, and the next pass
+    // then gets the same batch. Thus a pass that drops no record ends the loop.
+    do
     {
-        CollectCtx c;
         c.db = db;
         c.prefix = prefix;
         c.plen = prefix ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = prefix, .cap = PROTOCORE_EDGE_KEY_MAX) : 0;
@@ -268,19 +271,17 @@ static uint32_t purge_matching(struct protocore_dbm *db, const char *prefix, uin
         c.scratch_cap = scratch_cap;
         c.count = 0;
         c.full = EMBED_FALSE;
+        dropped = 0;
         protocore_dbm_iterate(db, collect_cb, &c);
         for (int i = 0; i < c.count; i++)
         {
             if (protocore_dbm_del(db, (const char *)c.batch[i], 32))
             {
-                total++;
+                dropped++;
             }
         }
-        if (!c.full)
-        {
-            break; // visited everything that matched
-        }
-    }
+        total += dropped;
+    } while (c.full && dropped != 0u);
     return total;
 }
 

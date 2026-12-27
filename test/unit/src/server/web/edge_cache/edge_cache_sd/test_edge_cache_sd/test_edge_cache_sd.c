@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -42,10 +42,12 @@ static size_t ram_read(void *ctx, uint64_t off, uint8_t *buf, size_t len)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = (buf), .src = (d->buf + off), .bytes = (len));
     return len;
 }
+// While this is true, the disk refuses each write, as a full card does.
+static embed_bool g_refuses;
 static size_t ram_write(void *ctx, uint64_t off, const uint8_t *buf, size_t len)
 {
     RamDisk *d = (RamDisk *)ctx;
-    if (off + len > d->size)
+    if (g_refuses || off + len > d->size)
     {
         return 0;
     }
@@ -673,6 +675,27 @@ void test_purge_prefix_multipass(void)
         TEST_ASSERT_FALSE(has_path(path));
     }
     TEST_ASSERT_TRUE(has_path("/keep/one"));
+}
+
+// More records than one batch has, on a disk that takes no write: the purge ends, and it reports no record.
+void test_purge_ends_when_the_disk_refuses_each_delete(void)
+{
+    fresh();
+    char path[] = "/cdn/pa";
+    for (char last = 'a'; last < 'm'; last++)
+    {
+        path[sizeof(path) - 2u] = last;
+        put_path(path);
+    }
+    g_refuses = EMBED_TRUE;
+    EdgeCacheSdV.purge_prefix_args.db = &g_db;
+    EdgeCacheSdV.purge_prefix_args.path_prefix = "/cdn/";
+    EdgeCacheSdV.purge_prefix_args.scratch = g_scratch;
+    EdgeCacheSdV.purge_prefix_args.scratch_cap = sizeof(g_scratch);
+    EdgeCacheSd.purge_prefix(edge_cache_sd_work);
+    g_refuses = EMBED_FALSE;
+    TEST_ASSERT_EQUAL_UINT32(0, EdgeCacheSdV.count);
+    TEST_ASSERT_TRUE(has_path("/cdn/pa"));
 }
 
 void test_purge_all(void)

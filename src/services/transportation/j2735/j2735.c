@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -73,9 +73,10 @@ unsigned protocore_uper_cint_bits(int64_t lo, int64_t hi)
     {
         return 0; // single value: encoded in zero bits
     }
-    uint64_t range = (uint64_t)(hi - lo); // number of steps above lo is 0..range
+    // The casts take the difference with no sign, because the widest range does not fit an int64_t.
+    const uint64_t range = (uint64_t)hi - (uint64_t)lo; // number of steps above lo is 0..range
     unsigned bits = 0;
-    while (((uint64_t)1 << bits) <= range)
+    while (bits < 64u && (range >> bits) != 0u)
     {
         bits++;
     }

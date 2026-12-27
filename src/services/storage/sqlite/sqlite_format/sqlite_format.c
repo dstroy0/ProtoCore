@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -411,6 +411,7 @@ static embed_bool cursor_descend(SqliteTableCursor *c, uint32_t pgno)
             c->leaf_pgno = pgno;
             c->leaf_count = h.cell_count;
             c->leaf_cell = 0;
+            c->leaf_row = EMBED_FALSE;
             return EMBED_TRUE;
         }
         if (h.type != SQLITE_BTREE_INTERIOR_TABLE)
@@ -448,6 +449,9 @@ embed_bool protocore_sqlite_table_cursor_begin(SqliteTableCursor *c, SqlitePageR
     c->depth = 0;
     c->leaf_count = 0;
     c->leaf_cell = 0;
+    c->last_rowid = 0;
+    c->any_row = EMBED_FALSE;
+    c->leaf_row = EMBED_FALSE;
     return cursor_descend(c, rootpage);
 }
 
@@ -492,6 +496,15 @@ embed_bool protocore_sqlite_table_cursor_next(SqliteTableCursor *c, uint64_t *ro
             {
                 continue;
             }
+            // The cast gives the rowid its sign back. The file keeps the 64 bits of a signed number.
+            const int64_t place = (int64_t)cell.rowid;
+            if (c->any_row && place <= c->last_rowid)
+            {
+                return EMBED_FALSE; // the rowids of a table go up. Thus this page came before
+            }
+            c->last_rowid = place;
+            c->any_row = EMBED_TRUE;
+            c->leaf_row = EMBED_TRUE;
             if (!protocore_sqlite_cursor_begin_row(c, &cell, row))
             {
                 continue;
@@ -503,6 +516,10 @@ embed_bool protocore_sqlite_table_cursor_next(SqliteTableCursor *c, uint64_t *ro
         if (c->depth == 0)
         {
             return EMBED_FALSE; // whole table consumed
+        }
+        if (!c->leaf_row)
+        {
+            return EMBED_FALSE; // only a table of one page can have a leaf with no row
         }
         int top = c->depth - 1;
         if (!c->read(c->ctx, c->stack_pg[top], c->work, c->page_size))

@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -202,6 +202,9 @@ embed_bool protocore_sqlite_read_payload(SqlitePageReader read, void *ctx, uint3
  * A row that overflows onto overflow pages yields only its in-page prefix by default, and @c has_overflow flags it.
  * With an overflow buffer from ::protocore_sqlite_table_cursor_set_overflow_buf, the cursor reassembles the full record
  * of each such row.
+ *
+ * A file can name one page as the child of many cells. Thus each leaf must bring a rowid above the last one, and a leaf
+ * below an interior page must have a row. If not, the cursor ends. No file then makes it read a leaf two times.
  */
 typedef struct
 {
@@ -221,6 +224,9 @@ typedef struct
     uint32_t leaf_pgno;
     uint16_t leaf_cell;  ///< next cell index within the current leaf
     uint16_t leaf_count; ///< cells in the current leaf
+    int64_t last_rowid;  ///< the rowid of the last cell, which each next cell must pass
+    embed_bool any_row;  ///< a cell came before, and last_rowid is thus valid
+    embed_bool leaf_row; ///< the current leaf gave a cell
 } SqliteTableCursor;
 
 /**
