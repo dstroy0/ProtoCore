@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -86,10 +86,12 @@ typedef struct
 {
     uint8_t opcode;             ///< the 4-bit opcode (RFC 6455 sec 5.2)
     embed_bool fin;             ///< FIN, the final fragment of a message (RFC 6455 sec 5.2, sec 5.4)
+    uint8_t rsv;                ///< RSV1 to RSV3 of a frame that a parse read, in the bits 0x70
+    embed_bool masked;          ///< the frame that a parse read has a Masking-key
     const uint8_t *payload;     ///< the Payload data a build masks into the frame
     size_t payload_len;         ///< its octet count; a parse reports the Payload data length it found
     size_t payload_off;         ///< where a parse found Payload data inside the frame
-    size_t consumed;            ///< the whole frame a parse read: header plus Payload data
+    size_t consumed;            ///< the whole frame a parse read: header plus Payload data, or 0 before the header
     const uint8_t *masking_key; ///< the 4-octet Masking-key a build applies (RFC 6455 sec 5.3)
 } WsFrameArgs;
 
@@ -145,8 +147,9 @@ typedef struct
  * Build one FIN frame for @c opcode into @c buf, its Payload data masked with @c masking_key
  * (RFC 6455 sec 5.2, sec 5.3).
  * @var WsClientNs::parse_frame
- * Read one inbound frame from @c buf, filling @c opcode, @c fin, @c payload_off, @c payload_len and
- * @c consumed. False when @c avail holds less than the whole frame (RFC 6455 sec 5.2).
+ * Read one inbound frame from @c buf, filling @c opcode, @c fin, @c rsv, @c masked, @c payload_off, @c payload_len and
+ * @c consumed as soon as the header is whole. False when @c avail holds less than the whole frame (RFC 6455 sec 5.2).
+ * A length that no buffer of a board holds gives SIZE_MAX.
  * @var WsClientNs::on_message
  *                              record @c on_message; call it before @ref WsClientNs::connect
  * @var WsClientNs::connect

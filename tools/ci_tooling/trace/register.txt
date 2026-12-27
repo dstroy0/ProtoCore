@@ -116,6 +116,12 @@ src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_product 85576c32885e
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_substitute_back cf6680c98769 -
 src/network_drivers/datalink/rsn_unwrap/rsn_unwrap.c:unwrap_turn 54355651014d -
 src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_channel_close eba5501d80cd 178b29eba065
+src/network_drivers/presentation/http/websocket/websocket.c:protocore_ws_feed_byte ecd6d1a3f9f1 dbef85d23f45
+src/network_drivers/presentation/http/websocket/websocket.c:ws_emit_one ddfe90db4647 9eb0ec05b197
+src/network_drivers/presentation/http/websocket/websocket.c:ws_finish_frame 4aa5164f3063 b273d627a170
+src/network_drivers/presentation/http/websocket/websocket.c:ws_is_control 72c1375b01b5 b273d627a170
+src/network_drivers/presentation/http/websocket/websocket.c:ws_reset_perframe a22b91fec575 b273d627a170
+src/network_drivers/presentation/http/websocket/websocket.c:ws_takes_octets b9e2194cd594 5c98f9f9ae0f
 src/network_drivers/presentation/presentation.c:http_release_upgrade_bindings b5a4010212d7 178b29eba065
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:protocore_dtls_handshake_reasm_add 9d8c42aee6b1 -
 src/network_drivers/presentation/security/dtls/dtls_handshake/dtls_handshake.c:reasm_merge ef1160f782b3 -
@@ -277,7 +283,27 @@ src/services/iot/coap/coap/coap.c:transfer_own 99571ead51a9 -
 src/services/net/flow_export/flow_export.c:patch_u16 5bcbf2a4e714 -
 src/services/net/flow_export/flow_export.c:protocore_flow_export_data_set_end d55aa8ef0d81 -
 src/services/net/flow_export/flow_export.c:put_zero 0378e0288185 -
+src/services/net/ws_client/ws_client.c:field_value c84dadc3ca79 d10de2b842de
+src/services/net/ws_client/ws_client.c:is_close_code 7e374fc79189 8815c3065fa1
+src/services/net/ws_client/ws_client.c:is_control 2b4532d4a70e a0c0a40e886a
+src/services/net/ws_client/ws_client.c:is_utf8 8019e7df0aa8 3668a525fd0f
+src/services/net/ws_client/ws_client.c:list_has 849ee083f1d4 d10de2b842de
+src/services/net/ws_client/ws_client.c:one_field 83de960e588a d10de2b842de
 src/services/net/ws_client/ws_client.c:protocore_ws_client_accept_for_key e5ede895cfab d10de2b842de
+src/services/net/ws_client/ws_client.c:protocore_ws_client_build_frame afe75374aca3 61aa2c4cf401
+src/services/net/ws_client/ws_client.c:protocore_ws_client_build_opening_handshake 9d7e90be3f70 35b853bdbd1d
+src/services/net/ws_client/ws_client.c:protocore_ws_client_check_server_handshake 491775a86065 d10de2b842de
+src/services/net/ws_client/ws_client.c:same_text a554ca07476b d10de2b842de
+src/services/net/ws_client/ws_client.c:server_took_the_offer acf2b0c228b2 d10de2b842de
+src/services/net/ws_client/ws_client.c:ws_deliver a2a2e2aa63cc 01a468d6816b
+src/services/net/ws_client/ws_client.c:ws_emit_frame 9210226131ba d97d449eca69
+src/services/net/ws_client/ws_client.c:ws_end 855b130fd57d 6f4911c8047a
+src/services/net/ws_client/ws_client.c:ws_fail 28dfeb5289b1 6f4911c8047a
+src/services/net/ws_client/ws_client.c:ws_handle_frame 0e08fc53e8ed 69412e9d711c
+src/services/net/ws_client/ws_client.c:ws_header_error 409fec6a4203 1efd16559905
+src/services/net/ws_client/ws_client.c:ws_take_close 90e10f16ca1a 8815c3065fa1
+src/services/net/ws_client/ws_client.c:ws_tx 3b9f8bb7e5b5 d97d449eca69
+src/services/net/ws_client/ws_client.c:ws_tx_plain 3d700e6d1088 d97d449eca69
 
 [unreached]
 
@@ -5829,6 +5855,12 @@ test_smtp.test_starttls_partial_keyword_is_not_a_match
 test_smtp.test_starttls_server_refuses_the_upgrade
 test_smtp.test_starttls_upgrades_and_reissues_ehlo
 test_smtp.test_starttls_without_an_upgrade_callback_is_an_arg_error
+test_smtp_session.test_a_message_goes_to_the_server
+test_smtp_session.test_a_name_that_does_not_resolve
+test_smtp_session.test_a_server_that_does_not_open
+test_smtp_session.test_a_server_that_says_nothing_ends_in_time
+test_smtp_session.test_a_server_that_stops_in_the_middle_ends_in_time
+test_smtp_session.test_a_session_that_cannot_start
 test_snmp_agent.test_add_string_null_value
 test_snmp_agent.test_counter64_v1_get_is_nosuchname
 test_snmp_agent.test_counter64_v1_getnext_at_end_is_nosuchname
@@ -7409,45 +7441,32 @@ test_websocket.test_ws_alloc_sets_parse_state_header1
 test_websocket.test_ws_alloc_sets_slot_id
 test_websocket.test_ws_binary_arbitrary_bytes_accepted
 test_websocket.test_ws_close_when_conn_inactive_skips_flush
-test_websocket.test_ws_continuation_without_start_rejected
-test_websocket.test_ws_control_frame_interleaved_in_fragments
 test_websocket.test_ws_deflate_inflate_error_closes
 test_websocket.test_ws_feed_byte_unknown_parse_state_is_nop
 test_websocket.test_ws_find_after_both_slots_allocated
 test_websocket.test_ws_find_returns_correct_conn
 test_websocket.test_ws_find_returns_null_for_different_slot
 test_websocket.test_ws_find_returns_null_when_empty
-test_websocket.test_ws_fragment_accumulation_overflow_rejected
 test_websocket.test_ws_fragment_start_waits_for_continuation
-test_websocket.test_ws_fragmented_message_reassembled
 test_websocket.test_ws_free_deactivates_slot
 test_websocket.test_ws_free_makes_slot_findable_as_null
 test_websocket.test_ws_free_nop_on_unallocated
 test_websocket.test_ws_free_restores_ws_id
 test_websocket.test_ws_free_skips_active_slot_with_different_id
 test_websocket.test_ws_ids_match_indices_after_init
-test_websocket.test_ws_new_data_frame_during_fragmentation_rejected
 test_websocket.test_ws_outbound_binary_and_scratch_starved
 test_websocket.test_ws_outbound_fragmentation
 test_websocket.test_ws_outbound_incompressible_not_flagged
 test_websocket.test_ws_outbound_pmd_zero_len_and_control
 test_websocket.test_ws_parse_16bit_length_frame
-test_websocket.test_ws_parse_64bit_length_closes_too_big
 test_websocket.test_ws_parse_binary_frame_sets_ready
 test_websocket.test_ws_parse_close_marks_ws_closed
 test_websocket.test_ws_parse_mask_applied_correctly
-test_websocket.test_ws_parse_oversized_16bit_length_closes_too_big
-test_websocket.test_ws_parse_payload_stored_correctly
 test_websocket.test_ws_parse_ping_auto_pong_resets_frame
 test_websocket.test_ws_parse_pong_silently_ignored
-test_websocket.test_ws_parse_rsv1_set_closes_protocol
-test_websocket.test_ws_parse_rsv2_set_closes_protocol
-test_websocket.test_ws_parse_rsv3_set_closes_protocol
-test_websocket.test_ws_parse_stops_after_close
 test_websocket.test_ws_parse_stops_at_frame_ready
 test_websocket.test_ws_parse_text_frame_sets_ready
 test_websocket.test_ws_parse_zero_length_masked_frame
-test_websocket.test_ws_parse_zero_length_unmasked_frame
 test_websocket.test_ws_payload_ctl_buf_capacity_guard_direct
 test_websocket.test_ws_payload_data_buf_capacity_guard_direct
 test_websocket.test_ws_payload_returns_buf_or_null
@@ -7460,20 +7479,14 @@ test_websocket.test_ws_ping_flush_skipped_when_conn_inactive
 test_websocket.test_ws_pmd_continuation_with_rsv1_rejected
 test_websocket.test_ws_pmd_negotiated_uncompressed_frame_accepted
 test_websocket.test_ws_pool_size
-test_websocket.test_ws_reject_fragmented_control_frame
-test_websocket.test_ws_reject_oversized_control_frame
-test_websocket.test_ws_reject_reserved_opcode
-test_websocket.test_ws_reject_unmasked_data_frame
 test_websocket.test_ws_reset_frame_clears_fields
 test_websocket.test_ws_rsv1_without_negotiation_closes
-test_websocket.test_ws_send_frame_fits_within_frag_size_single_frame
 test_websocket.test_ws_send_frame_fragmentation_mid_send_failure
 test_websocket.test_ws_send_frame_header_write_failure
 test_websocket.test_ws_send_frame_null_payload_with_nonzero_length
 test_websocket.test_ws_send_frame_paths_and_parse_guard
 test_websocket.test_ws_send_frame_payload_write_failure
 test_websocket.test_ws_send_frame_zero_length_payload
-test_websocket.test_ws_text_invalid_utf8_rejected
 test_websocket.test_ws_text_valid_utf8_accepted
 test_wifi_sniffer.test_a_frame_of_the_radio_reaches_the_tally_and_the_survey
 test_wifi_sniffer.test_a_tick_hops_the_radio_at_the_end_of_the_dwell
@@ -7531,13 +7544,17 @@ test_ws_client.test_rfc6455_256_octet_frame
 test_ws_client.test_rfc6455_64kib_frame
 test_ws_client.test_rfc6455_control_frames
 test_ws_client.test_rfc6455_fragmented_message
-test_ws_client.test_rfc6455_masked_text_frame
-test_ws_client.test_rfc6455_opening_handshake_fields
 test_ws_client.test_rfc6455_parse_unmasked_text_frame
 test_ws_client.test_rfc6455_payload_length_forms
 test_ws_client.test_rfc6455_server_handshake_is_verified
 test_ws_client.test_subprotocol_is_offered_only_when_named
 test_ws_client.test_transport_reports_no_connection
+test_ws_client_session.test_a_connect_with_a_part_that_is_absent
+test_ws_client_session.test_a_message_before_the_end_of_the_transport
+test_ws_client_session.test_a_server_that_does_not_answer
+test_ws_client_session.test_a_subprotocol_that_the_client_offered
+test_ws_client_session.test_an_answer_that_breaks_a_rule_opens_nothing
+test_ws_client_session.test_the_client_closes
 test_x509.test_a_ca_reports_its_constraints_and_usage
 test_x509.test_a_certificate_of_good_parts_parses
 test_x509.test_a_certificate_without_a_san_matches_nothing
@@ -11984,20 +12001,11 @@ RFC6455-4.1-MUST-12 5e0f713d
 RFC6455-4.1-MUST-13 171e7bb0
 RFC6455-4.1-MUST-14 2fdf47a1
 RFC6455-4.1-MUST-15 2d9ba233
-RFC6455-4.1-MUST-16 7b1a5b82.1
-RFC6455-4.1-MUST-17 7b1a5b82.2
 RFC6455-4.1-MUST-18 543ac909
-RFC6455-4.1-MUST-19 f5911573
-RFC6455-4.1-MUST-20 b1870532.1
-RFC6455-4.1-MUST-21 b1870532.2
-RFC6455-4.1-MUST-22 f0c05698.1
-RFC6455-4.1-MUST-23 f0c05698.2
-RFC6455-4.1-MUST-24 c0b1df63
 RFC6455-4.1-MUST-25 23caf186
 RFC6455-4.1-MUST-26 b2bace31
 RFC6455-4.1-MUST-27 5cb6a947
 RFC6455-4.1-MUST-28 f2208261
-RFC6455-4.1-MUST-29 1d08c799
 RFC6455-4.1-MUST-30 5c46bbcc.1
 RFC6455-4.1-MUST-31 5c46bbcc.2
 RFC6455-4.1-MUST-32 6ace2363
@@ -12022,12 +12030,7 @@ RFC6455-4.2.2-MUST-10 9c02611d
 RFC6455-4.3-MUST-1 f7e91b94
 RFC6455-4.4-MUST-1 b6e1c08e
 RFC6455-5.1-MUST-1 608be403
-RFC6455-5.1-MUST-2 73144bc1
-RFC6455-5.1-MUST-3 c94abc37
-RFC6455-5.1-MUST-4 5f6ee431
 RFC6455-5.2-MUST-1 8147f87b
-RFC6455-5.2-MUST-2 9f0f56a8
-RFC6455-5.2-MUST-3 3a46d1b9
 RFC6455-5.2-MUST-4 0b03c1c6
 RFC6455-5.2-MUST-5 f8b4725e
 RFC6455-5.2-MUST-6 a7740edf.1
@@ -12035,26 +12038,18 @@ RFC6455-5.2-MUST-7 a7740edf.2
 RFC6455-5.2-MUST-8 77236bab.1
 RFC6455-5.2-MUST-9 77236bab.2
 RFC6455-5.2-MUST-10 77236bab.3
-RFC6455-5.3-MUST-1 349f2d92
 RFC6455-5.3-MUST-2 2673db0d
 RFC6455-5.3-MUST-3 37e218a4.1
 RFC6455-5.3-MUST-4 37e218a4.2
 RFC6455-5.4-MUST-1 57886436
 RFC6455-5.4-MUST-2 929e8422
-RFC6455-5.4-MUST-3 8a79010a
-RFC6455-5.4-MUST-4 63e3aa75
-RFC6455-5.4-MUST-5 3a217c6a
 RFC6455-5.4-MUST-6 cfc0830e
 RFC6455-5.4-MUST-7 0cc87a2b
 RFC6455-5.4-MUST-8 e8e5c9f8
 RFC6455-5.4-MUST-9 6bb65cf6
 RFC6455-5.4-MUST-10 ec9255dc
-RFC6455-5.5-MUST-1 fd996f3b.1
-RFC6455-5.5-MUST-2 fd996f3b.2
-RFC6455-5.5.1-MUST-1 b8eae664
 RFC6455-5.5.1-MUST-2 63445980
 RFC6455-5.5.1-MUST-3 ebdb3024
-RFC6455-5.5.1-MUST-4 2bb27ae8
 RFC6455-5.5.1-SHOULD-1 7740272d
 RFC6455-5.5.1-MUST-5 bb502d4c
 RFC6455-5.5.1-MUST-6 45e49000.1
@@ -12069,7 +12064,6 @@ RFC6455-6.1-MUST-3 1bf23510
 RFC6455-6.1-MUST-4 f7d63427
 RFC6455-6.1-MUST-5 d37b1a8b
 RFC6455-6.1-MUST-6 888a4c11
-RFC6455-6.1-MUST-7 939f3ba0
 RFC6455-6.1-MUST-8 1d0f17c8
 RFC6455-6.2-MUST-1 406fd12b
 RFC6455-6.2-MUST-2 19c96ab5
@@ -12086,7 +12080,6 @@ RFC6455-7.1.7-MUST-1 02c4fe37
 RFC6455-7.1.7-MUST-2 c3abbbf0.1
 RFC6455-7.1.7-SHOULD-1 c3abbbf0.2
 RFC6455-7.1.7-SHOULD-2 e589e4b6
-RFC6455-7.1.7-MUST-3 0824ec46
 RFC6455-7.1.7-SHOULD-3 b6ad05f9
 RFC6455-7.2.1-MUST-1 424d4eb0
 RFC6455-7.2.1-MUST-2 8d7a07e6
@@ -12100,7 +12093,6 @@ RFC6455-7.4.1-MUST-1 c8ea50db
 RFC6455-7.4.1-MUST-2 34a426d5
 RFC6455-7.4.1-SHOULD-1 4a0032d7
 RFC6455-7.4.1-MUST-3 b4cff377
-RFC6455-8.1-MUST-1 d936c05d
 RFC6455-9-MUST-1 0e2b88db
 RFC6455-9-MUST-2 4d8d05a9
 RFC6455-9.1-MUST-1 c60eaf44
@@ -12111,7 +12103,6 @@ RFC6455-9.1-MUST-5 7037c08e
 RFC6455-10.2-SHOULD-1 6a2727bb
 RFC6455-10.2-SHOULD-2 6832c6af
 RFC6455-10.3-MUST-1 14766259
-RFC6455-10.4-MUST-1 81bd99f7
 RFC6455-10.4-SHOULD-1 ab7f5772
 RFC6455-10.6-MUST-1 458042b0.1
 RFC6455-10.6-SHOULD-1 458042b0.2

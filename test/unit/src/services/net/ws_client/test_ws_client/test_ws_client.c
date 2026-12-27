@@ -1,4 +1,4 @@
-// ProtoCore v2.0.0 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 // Host tests for the WebSocket client codec (services/net/ws_client/ws_client.h).
@@ -129,6 +129,16 @@ void test_rfc6455_accept_for_the_published_key(void)
 // field, an Upgrade field of "websocket", a Connection field of "Upgrade", the |Sec-WebSocket-Key|
 // and |Sec-WebSocket-Version| 13, ending with the empty line that ends any HTTP message header
 // (RFC 9112 sec 2.1).
+//
+// RFC 6455 sec 4.1: "The method of the request MUST be GET, and the HTTP version MUST be at least 1.1."
+//
+// RFC 6455 sec 4.1: "The request MUST contain an |Upgrade| header field whose value MUST include the"
+//
+// RFC 6455 sec 4.1: "The request MUST contain a |Connection| header field whose value MUST include the"
+//
+// RFC 6455 sec 4.1: "The request MUST include a header field with the name |Sec-WebSocket-Key|."
+//
+// RFC 6455 sec 4.1: "The value of this header field MUST be 13."
 void test_rfc6455_opening_handshake_fields(void)
 {
     uint8_t buf[256];
@@ -212,11 +222,13 @@ void test_rfc6455_server_handshake_is_verified(void)
     // RFC 9110 sec 5.1: field names are case-insensitive, and RFC 9112 sec 5 allows optional
     // whitespace between the colon and the value.
     static const char *const TABBED = "HTTP/1.1 101 Switching Protocols\r\n"
+                                      "Upgrade: websocket\r\nConnection: Upgrade\r\n"
                                       "sec-websocket-accept:\ts3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
     TEST_ASSERT_TRUE(check_response(TABBED, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
 
     // A longer field name that merely starts with the one being looked for is a different field.
     static const char *const PREFIX = "HTTP/1.1 101 Switching Protocols\r\n"
+                                      "Upgrade: websocket\r\nConnection: Upgrade\r\n"
                                       "Sec-WebSocket-Accept-Extra: bogus\r\n"
                                       "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n";
     TEST_ASSERT_TRUE(check_response(PREFIX, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
@@ -232,6 +244,8 @@ void test_rfc6455_server_handshake_is_verified(void)
 //   'H' 0x48 ^ 0x37 = 0x7f   'e' 0x65 ^ 0xfa = 0x9f   'l' 0x6c ^ 0x21 = 0x4d
 //   'l' 0x6c ^ 0x3d = 0x51   'o' 0x6f ^ 0x37 = 0x58
 // ```
+//
+// RFC 6455 sec 5.3: "A masked frame MUST have the field frame-masked set to 1, as defined in Section 5.2."
 void test_rfc6455_masked_text_frame(void)
 {
     static const uint8_t MASK[4] = {0x37, 0xfa, 0x21, 0x3d};

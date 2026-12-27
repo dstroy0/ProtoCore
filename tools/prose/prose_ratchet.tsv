@@ -475,7 +475,7 @@ src/services/net/snmp/snmp_v3/snmp_v3.h	13
 src/services/net/syslog/syslog.c	13
 src/services/net/syslog/syslog.h	6
 src/services/net/webhook/webhook.h	13
-src/services/net/ws_client/ws_client.c	25
+src/services/net/ws_client/ws_client.c	23
 src/services/net/ws_client/ws_client.h	13
 src/services/opcua/models/euromap77/euromap77.h	12
 src/services/opcua/models/robotics/robotics.h	8

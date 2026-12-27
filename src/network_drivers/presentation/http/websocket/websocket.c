@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -262,6 +262,8 @@ void protocore_ws_set_frag_size(uint8_t *work)
 
 // Emit one WebSocket frame. b0 is the finished first header byte (FIN | RSV1 | opcode). Server frames
 // are never masked (RFC 6455 sec 5.1). Returns false if a transport send fails.
+//
+// RFC 6455 sec 5.1: "A server MUST NOT mask any frames that it sends to the client."
 static embed_bool ws_emit_one(uint8_t slot, uint8_t b0, const uint8_t *payload, uint16_t len)
 {
     uint8_t header[4];
@@ -438,6 +440,13 @@ static inline embed_bool ws_is_control(WsOpcode op)
 // frames, that is true immediately after the parser consumes the mask key. The parser handles
 // control frames in place. It assembles data frames, and delivers them as WS_FRAME_READY only when
 // the FIN frame arrives.
+//
+// RFC 6455 sec 5.4: "An endpoint MUST be capable of handling control frames in the middle of a fragmented message."
+//
+// RFC 6455 sec 5.4: "Clients and servers MUST support receiving both fragmented and unfragmented messages."
+//
+// RFC 6455 sec 8.1: "When an endpoint is to interpret a byte stream as UTF-8 but finds that the byte stream is not, in
+// fact, a valid UTF-8 stream, that endpoint MUST _Fail the WebSocket Connection_."
 static void ws_finish_frame(uint8_t *work, WsConn *ws)
 {
     // ---- Control frames (ping/pong/close): use the separate ctl_buf ----
@@ -587,6 +596,9 @@ static void ws_finish_frame(uint8_t *work, WsConn *ws)
 void protocore_ws_feed_byte(uint8_t *work);
 
 // True while the parser takes octets. It stops at a whole message, and at the end of the connection.
+//
+// RFC 6455 sec 7.1.7: "An endpoint MUST NOT continue to attempt to process data (including a responding Close frame)
+// from the remote endpoint after being instructed to _Fail the WebSocket Connection_."
 static embed_bool ws_takes_octets(const WsConn *ws)
 {
     return (embed_bool)(ws->parse_state != WS_FRAME_READY && ws->parse_state != WS_CLOSED &&
@@ -620,6 +632,21 @@ void protocore_ws_parse(uint8_t *work)
     }
 }
 
+// RFC 6455 sec 5.1: "The server MUST close the connection upon receiving a frame that is not masked."
+//
+// RFC 6455 sec 5.2: "If a nonzero value is received and none of the negotiated extensions defines the meaning of such a
+// nonzero value, the receiving endpoint MUST _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 5.2: "If an unknown opcode is received, the receiving endpoint MUST _Fail the WebSocket Connection_."
+//
+// RFC 6455 sec 5.4: "The fragments of one message MUST NOT be interleaved between the fragments of another message
+// unless an extension has been negotiated that can interpret the interleaving."
+//
+// RFC 6455 sec 5.5: "All control frames MUST have a payload length of 125 bytes or less and MUST NOT be fragmented."
+//
+// RFC 6455 sec 10.4: "Implementations that have implementation- and/or platform-specific limitations regarding the
+// frame size or total message size after reassembly from multiple frames MUST protect themselves against exceeding
+// those limits."
 void protocore_ws_feed_byte(uint8_t *work)
 {
     (void)work;

@@ -83,7 +83,7 @@ For that, it uses a mock layer of its own.
 
 <!-- BEGIN GENERATED test-environments (edit test/test_matrix.json, run test/harness.py readme gen) -->
 
-The native test matrix has **420 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
+The native test matrix has **421 environments**, one for each feature. [`harness.py`](harness.py) makes them from [`test_matrix.json`](test_matrix.json) into [`platformio.ini`](../platformio.ini). Each builds a strict part of `src/` for its feature, with its own flags, and runs the test suite of that feature alone. Thus each feature always builds and passes its tests alone.
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -409,6 +409,7 @@ The native test matrix has **420 environments**, one for each feature. [`harness
 | `native_smb_pentest` | `PROTOCORE_ENABLE_SMB=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/network_drivers/application/smb/test_pentest` | Adversarial harness for the SMB-family parsers that consume untrusted bytes (network_drivers/application/smb: smb2, ntlmssp, spnego) and the bounded string core under them (mmgr/protostr). |
 | `native_smbus` | `PROTOCORE_ENABLE_SMBUS=1` | `unit/src/server/peripherals/test_smbus` | SMBus 3.1 Packet Error Code (server/peripherals/smbus). |
 | `native_smtp` | `PROTOCORE_ENABLE_SMTP=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/smtp/test_smtp` | SMTP client (RFC 5321) dialogue engine (services/net/smtp/smtp_run). |
+| `native_smtp_session` | `PROTOCORE_ENABLE_SMTP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/net/smtp/test_smtp_session` | One mail session of the SMTP client (services/net/smtp/smtp.c) over the host stack. |
 | `native_snmp` | `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/snmp/test_snmp_ber`, `unit/src/services/net/snmp/snmp_agent/test_snmp_agent` | SNMP ASN.1 BER codec (the version-agnostic base for the SNMP agent). |
 | `native_snmp_ber_x690` | `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/snmp/test_snmp_ber` | SNMP ASN.1 BER codec (services/net/snmp/snmp_ber.c) against ITU-T X.690. |
 | `native_snmp_notify` | `PROTOCORE_ENABLE_SNMP=1`, `PROTOCORE_ENABLE_SNMP_TRAP=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/snmp/test_snmp_trap` | SNMP notification originator (services/net/snmp/snmp_notify.c). |
@@ -495,10 +496,10 @@ The native test matrix has **420 environments**, one for each feature. [`harness
 | `native_vl53l0x` | `PROTOCORE_ENABLE_VL53L0X=1` | `unit/src/server/peripherals/vl53l0x/test_vl53l0x` | VL53L0X time-of-flight range sensor (server/peripherals/vl53l0x). |
 | `native_vxi11` | `PROTOCORE_ENABLE_VXI11=1` | `unit/src/services/instrumentation/vxi11/test_vxi11` | VXI-11 (TCP/IP Instrument Protocol) codec over ONC RPC / XDR (services/instrumentation/vxi11). |
 | `native_wal` | `PROTOCORE_ENABLE_WAL=1` | `unit/src/services/storage/wal/wal/test_wal`, `unit/src/services/storage/wal/wal_store/test_wal_store` | Write-ahead store for atomic buffer-to-flash storage (services/storage/wal). |
-| `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
 
 | Environment | Feature flag(s) | Test suite(s) | Purpose |
 | :--- | :--- | :--- | :--- |
+| `native_wamp` | `PROTOCORE_ENABLE_WAMP=1`, `PROTOCORE_ENABLE_JSON=1` | `unit/src/services/iot/wamp/test_wamp` | WAMP messaging codec (services/iot/wamp). |
 | `native_wave_wsmp` | `PROTOCORE_ENABLE_WAVE=1` | `unit/src/services/transportation/wave/test_wave` | IEEE 1609 WAVE codec (services/transportation/wave). |
 | `native_wearlevel` | `PROTOCORE_ENABLE_WEARLEVEL=1` | `unit/src/server/storage/test_wearlevel` | Flash wear-level block selector (server/storage/wearlevel): least-worn pick (ties -> lowest index), saturating mark, and the wear-imbalance spread metric. |
 | `native_web_terminal` | `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1` | `unit/src/server/web/web_terminal/test_web_terminal` | test_web_terminal against the native_stack_http stack. |
@@ -511,7 +512,7 @@ The native test matrix has **420 environments**, one for each feature. [`harness
 | `native_workers` | `PROTOCORE_WORKER_COUNT=2`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `env/transport/test_workers` | Core-partition invariant at N=2 (PROTOCORE_WORKER_COUNT=2): each worker reaps only its owned connections (check_timeouts ownership). |
 | `native_workers_stack` | `PROTOCORE_WORKER_COUNT=2`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP=1` | `env/transport/test_workers` | PROTOCORE_WORKER_COUNT=2 over the stack path, which nothing else compiles: native_tcp is single-worker and takes the other arm of listener_enqueue. |
 | `native_ws_client_rfc6455` | `PROTOCORE_ENABLE_WS_CLIENT=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/services/net/ws_client/test_ws_client` | WebSocket client codec (services/net/ws_client/ws_client.c) against RFC 6455. |
-| `native_ws_client_session` | `PROTOCORE_ENABLE_WS_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1` | - | WebSocket client with a net stack: the connection arm and its three rings, which the codec env compiles away |
+| `native_ws_client_session` | `PROTOCORE_ENABLE_WS_CLIENT=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_TCP_CLIENT=1`, `PROTOCORE_ENABLE_DNS_RESOLVER=1`, `PROTOCORE_ENABLE_UDP=1`, `PROTOCORE_ENABLE_TCP=1`, `PROTOCORE_ENABLE_DNS=1` | `unit/src/services/net/ws_client/test_ws_client_session` | The connection of the WebSocket client (services/net/ws_client/ws_client.c) over the host stack. |
 | `native_ws_deflate` | `PROTOCORE_ENFORCE_HOST_HEADER=0`, `PROTOCORE_ENABLE_WS_DEFLATE=1`, `PROTOCORE_ENABLE_WEBSOCKET=1`, `PROTOCORE_ENABLE_SSE=1`, `PROTOCORE_HAS_NET_STACK=1`, `PROTOCORE_ENABLE_MULTIPART=1`, `PROTOCORE_ENABLE_DEFLATE_RFC1951=1`, `PROTOCORE_ENABLE_TCP=1` | `unit/src/network_drivers/presentation/http/websocket/test_websocket` | WebSocket permessage-deflate (RFC 7692) inbound path wired through the real WS stack. |
 | `native_wycheproof_kat` | `PROTOCORE_ENABLE_HTTP3=1`, `PROTOCORE_ENABLE_UDP=1` | `unit/src/crypto/mac/test_crypto_kat` | Data-driven external known-answer tests for the shared crypto primitives. |
 | `native_x509` | `PROTOCORE_ENABLE_X509=1` | `unit/src/crypto/x509/test_x509` | RFC 5280 certificate parsing and RFC 9525 name matching (crypto/x509). |
@@ -752,7 +753,7 @@ This is fully reproducible, because no actual operating system threads take part
 
 <!-- BEGIN GENERATED test-directory (run test/harness.py readme gen) -->
 
-A full directory of all **7137 test cases**, in **377** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
+A full directory of all **7163 test cases**, in **379** test suite directories. Open a suite to see its test cases, and open a test case to see its objective and assertions.
 
 <details>
 <summary><b>test_accept_gate (19 tests)</b></summary>
@@ -63715,6 +63716,58 @@ A full directory of all **7137 test cases**, in **377** test suite directories. 
 </details>
 
 <details>
+<summary><b>test_smtp_session (6 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_goes_to_the_server</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_OK, sends());`
+      * `Assert true (EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = (const char *)tcp_captured()`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_says_nothing_ends_in_time</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sends() != (int32_t)SMTP_OK)`
+      * `TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_stops_in_the_middle_ends_in_time</b></summary>
+
+    * **Assertions**:
+      * `Assert true (sends() != (int32_t)SMTP_OK)`
+      * `TEST_ASSERT_UINT32_WITHIN(1000u, PROTOCORE_SMTP_TIMEOUT_MS, millis());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_does_not_open</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_CONNECT, sends());`
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_CONNECT, sends());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_name_that_does_not_resolve</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_CONNECT, sends());`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_session_that_cannot_start</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_ARG, sends());`
+      * `TEST_ASSERT_EQUAL_INT32((int32_t)SMTP_ERR_TLS, sends());`
+  </details>
+
+</details>
+
+<details>
 <summary><b>test_snmp_agent (47 tests)</b></summary>
 
   <details style="margin-left: 20px;">
@@ -81745,6 +81798,191 @@ A full directory of all **7137 test cases**, in **377** test suite directories. 
       * `Assert false (WsClientV.ok)`
       * `Assert false (WsClientV.ok)`
       * `Assert false (WsClientV.ok)`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+</details>
+
+<details>
+<summary><b>test_ws_client_session (20 tests)</b></summary>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_request_and_the_answer_open_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connects())`
+      * `Assert not null (in_capture("GET /chat HTTP/1.1\r\nHost: " SERVER ":8080\r\n"))`
+      * `Assert not null (in_capture("\r\nSec-WebSocket-Version: 13\r\n"))`
+      * `Assert true (WsClientV.ok)`
+      * `Assert true (steps())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_answer_that_breaks_a_rule_opens_nothing</b></summary>
+
+    * **Assertions**:
+      * `Assert false message (connects(), FIELDS[index])`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_subprotocol_that_the_client_offered</b></summary>
+
+    * **Assertions**:
+      * `Assert true (connects())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_server_that_does_not_answer</b></summary>
+
+    * **Assertions**:
+      * `Assert false (WsClientV.ok)`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_connect_with_a_part_that_is_absent</b></summary>
+
+    * **Assertions**:
+      * `Assert false (connects())`
+      * `Assert false (connects())`
+      * `Assert false (WsClientV.ok)`
+      * `Assert false (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_text_and_a_binary_message_come_to_the_sink</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SERVER_SENDS(0x81, 0x02, 'H', 'i'))`
+      * `Assert equal uint (1u, g_messages)`
+      * `TEST_ASSERT_EQUAL_HEX8(WSC_OP_TEXT, g_opcode);`
+      * `Assert equal memory ("Hi", g_payload, 2u)`
+      * `Assert true (SERVER_SENDS(0x82, 0x01, 0xFF))`
+      * `Assert equal uint (2u, g_messages)`
+      * `TEST_ASSERT_EQUAL_HEX8(WSC_OP_BINARY, g_opcode);`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_ping_between_two_fragments</b></summary>
+
+    * **Assertions**:
+      * `Assert true (SERVER_SENDS(0x01, 0x02, 'H', 'e', 0x89, 0x01, 'p', 0x80, 0x03, 'l', 'l', 'o'))`
+      * `Assert equal uint (1u, g_messages)`
+      * `TEST_ASSERT_EQUAL_HEX8(WSC_OP_TEXT, g_opcode);`
+      * `TEST_ASSERT_EQUAL_size_t(5u, g_payload_length);`
+      * `Assert equal memory ("Hello", g_payload, 5u)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_client_sends_each_message_with_a_mask</b></summary>
+
+    * **Assertions**:
+      * `Assert true (WsClientV.ok)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_masked_frame_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x81, 0x82, 0, 0, 0, 0, 'H', 'i'))`
+      * `Assert equal uint (0u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_reserved_bit_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(FIRST[index], 0x00))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_an_unknown_opcode_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(FIRST[index], 0x00))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_control_frame_that_is_long_or_in_parts_ends_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x09, 0x00))`
+      * `Assert false (SERVER_SENDS(0x89, 0x7E, 0x00, 0x7E))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_fragments_out_of_their_order_end_the_connection</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x80, 0x01, 'x'))`
+      * `Assert false (SERVER_SENDS(0x01, 0x01, 'a', 0x81, 0x01, 'b'))`
+      * `Assert equal uint (0u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_text_that_is_not_utf8_ends_the_connection</b> &mdash; <i>The sequence of one character can be in two fragments.</i></summary>
+
+    * **Objective**: The sequence of one character can be in two fragments.
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x81, 0x02, 0xC3, 0x28))`
+      * `Assert equal uint (0u, g_messages)`
+      * `Assert true (SERVER_SENDS(0x01, 0x01, 0xC3, 0x80, 0x01, 0xA9))`
+      * `Assert equal uint (1u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_past_the_buffer_ends_the_connection</b> &mdash; <i>Two fragments that each fit, and a message that does not.</i></summary>
+
+    * **Objective**: Two fragments that each fit, and a message that does not.
+    * **Assertions**:
+      * `TEST_ASSERT_FALSE(`
+      * `Assert false (SERVER_SENDS(0x82, 0x7F, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF))`
+      * `Assert false (SERVER_SENDS(0x82, 0x7F, 0x80, 0, 0, 0, 0, 0, 0, 0))`
+      * `Assert true (server_sends(g_frame, half + 4u))`
+      * `Assert false (server_sends(g_frame, half + 4u))`
+      * `Assert equal uint (0u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_frame_gets_its_code_back</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x88, 0x05, 0x03, 0xE9, 'b', 'y', 'e'))`
+      * `Assert false (SERVER_SENDS(0x88, 0x00))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_close_frame_with_a_body_that_breaks_a_rule</b></summary>
+
+    * **Assertions**:
+      * `Assert false (server_sends(CASES[index], 2u + CASES[index][1]))`
+      * `Assert false (SERVER_SENDS(0x88, 0x03, 0x03, 0xE8, 0xFF))`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_no_frame_counts_behind_the_end</b></summary>
+
+    * **Assertions**:
+      * `Assert false (SERVER_SENDS(0x83, 0x00, 0x81, 0x01, 'x'))`
+      * `Assert equal uint (0u, g_messages)`
+      * `Assert false (SERVER_SENDS(0x88, 0x00, 0x81, 0x01, 'x'))`
+      * `Assert equal uint (0u, g_messages)`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_a_message_before_the_end_of_the_transport</b></summary>
+
+    * **Assertions**:
+      * `TEST_ASSERT_EQUAL_size_t(sizeof(LAST), host_peer_send(g_conn, LAST, sizeof(LAST)));`
+      * `Assert equal uint (1u, g_messages)`
+      * `Assert false (steps())`
+  </details>
+
+  <details style="margin-left: 20px;">
+    <summary><b>test_the_client_closes</b></summary>
+
+    * **Assertions**:
       * `Assert false (WsClientV.ok)`
   </details>
 

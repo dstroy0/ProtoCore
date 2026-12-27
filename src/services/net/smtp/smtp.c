@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 
 /**
@@ -646,14 +646,20 @@ static int plain_send(void *ctx, const uint8_t *data, size_t len)
     return (int)len;
 }
 
+// The time now. Clock.ms alone is the time of the last reading, and a wait on it does not end.
+static uint32_t now_ms(void)
+{
+    Clock.millis(Clock.internal);
+    return Clock.ms;
+}
+
 // Cleartext read. Each read sets a new deadline here. Thus PROTOCORE_SMTP_TIMEOUT_MS bounds one reply and not the whole
 // session.
 static int plain_recv(void *ctx, uint8_t *buf, size_t cap)
 {
     SmtpChannel *chan = (SmtpChannel *)ctx;
-    Clock.millis(Clock.internal);
-    chan->deadline = Clock.ms + PROTOCORE_SMTP_TIMEOUT_MS;
-    while ((int32_t)(chan->deadline - Clock.ms) > 0)
+    chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
+    while ((int32_t)(chan->deadline - now_ms()) > 0)
     {
         TcpClientV.cid = chan->cid;
         TcpClientV.io.buf = buf;
@@ -710,8 +716,7 @@ void protocore_smtp_send(uint8_t *work)
     }
 
     SmtpChannel *chan = &SMTP_CTX(work)->chan;
-    Clock.millis(Clock.internal);
-    chan->deadline = Clock.ms + PROTOCORE_SMTP_TIMEOUT_MS;
+    chan->deadline = now_ms() + PROTOCORE_SMTP_TIMEOUT_MS;
 
     // The name of the server resolves first, a step at a time, inside the same budget. Then the dial opens the
     // connection to the address.
@@ -725,7 +730,7 @@ void protocore_smtp_send(uint8_t *work)
         {
             break;
         }
-        if ((int32_t)(chan->deadline - Clock.ms) <= 0)
+        if ((int32_t)(chan->deadline - now_ms()) <= 0)
         {
             finish(work, SMTP_ERR_CONNECT);
             return;
@@ -753,7 +758,7 @@ void protocore_smtp_send(uint8_t *work)
         }
         TcpClientV.cid = chan->cid;
         TcpClient.is_closed(protocore_tcp_client_span());
-        if (TcpClientV.ok || (int32_t)(chan->deadline - Clock.ms) <= 0)
+        if (TcpClientV.ok || (int32_t)(chan->deadline - now_ms()) <= 0)
         {
             TcpClientV.cid = chan->cid;
             TcpClient.close(protocore_tcp_client_span());

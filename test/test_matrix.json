@@ -5555,6 +5555,49 @@
         "unit/src/services/net/smtp/test_smtp"
       ]
     },
+    "native_smtp_session": {
+      "desc": "One mail session of the SMTP client (services/net/smtp/smtp.c) over the host stack. The peer is the mail server, and a server that stops at any step ends the session inside its time limit.",
+      "flags": [
+        "-DPROTOCORE_ENABLE_SMTP=1",
+        "-DPROTOCORE_HAS_NET_STACK=1",
+        "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
+        "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_DNS=1"
+      ],
+      "src": [
+        "+<services/net/smtp/smtp.c>",
+        "+<network_drivers/presentation/codec/base64/base64.c>",
+        "+<server/clock/clock.c>",
+        "+<server/core/worker/worker.c>",
+        "+<shared/utf8/utf8.c>",
+        "+<ports/portable/portable_platform.c>",
+        "+<src/shared/ip/ip.c>",
+        "+<src/network_drivers/transport/tcp/tcp.c>",
+        "+<src/network_drivers/application/dns/dial/dial.c>",
+        "+<src/network_drivers/transport/tcp/client/client.c>",
+        "+<src/network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<src/network_drivers/transport/tcp/server/server.c>",
+        "+<src/network_drivers/network/network.c>",
+        "+<src/network_drivers/application/dns/dns_resolver/dns_resolver.c>",
+        "+<src/network_drivers/application/dns/dns/dns.c>",
+        "+<src/network_drivers/transport/udp/udp.c>",
+        "+<src/network_drivers/transport/udp/server/server.c>",
+        "+<src/network_drivers/transport/udp/client/client.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<src/ports/idemip/idemip_net.c>",
+        "+<src/network_drivers/transport/tcp/lower/lower.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/mnt/mnt.c>"
+      ],
+      "tests": [
+        "unit/src/services/net/smtp/test_smtp_session"
+      ]
+    },
     "native_snmp": {
       "desc": "SNMP ASN.1 BER codec (the version-agnostic base for the SNMP agent). Pure\ncodec - no UDP - so it unit-tests on the host.",
       "flags": [
@@ -8973,6 +9016,7 @@
         "+<network_drivers/presentation/codec/base64/base64.c>",
         "+<server/clock/clock.c>",
         "+<shared/hex/hex.c>",
+        "+<shared/utf8/utf8.c>",
         "+<crypto/rng/rng.c>",
         "+<ports/portable/portable_platform.c>",
         "+<server/core/worker/worker.c>"
@@ -8985,24 +9029,48 @@
       ]
     },
     "native_ws_client_session": {
-      "desc": "WebSocket client with a net stack: the connection arm and its three rings, which the codec env compiles away",
+      "desc": "The connection of the WebSocket client (services/net/ws_client/ws_client.c) over the host stack. The peer answers the opening handshake, and the cases give the client each frame that RFC 6455 refuses.",
       "flags": [
         "-DPROTOCORE_ENABLE_WS_CLIENT=1",
         "-DPROTOCORE_HAS_NET_STACK=1",
         "-DPROTOCORE_ENABLE_TCP_CLIENT=1",
         "-DPROTOCORE_ENABLE_DNS_RESOLVER=1",
-        "-DPROTOCORE_ENABLE_UDP=1"
+        "-DPROTOCORE_ENABLE_UDP=1",
+        "-DPROTOCORE_ENABLE_TCP=1",
+        "-DPROTOCORE_ENABLE_DNS=1"
       ],
       "src": [
         "+<services/net/ws_client/ws_client.c>",
         "+<network_drivers/presentation/codec/base64/base64.c>",
-        "+<server/clock/clock.c>",
-        "+<shared/hex/hex.c>",
         "+<crypto/rng/rng.c>",
+        "+<server/clock/clock.c>",
+        "+<server/core/worker/worker.c>",
+        "+<shared/utf8/utf8.c>",
         "+<ports/portable/portable_platform.c>",
-        "+<server/core/worker/worker.c>"
+        "+<src/shared/ip/ip.c>",
+        "+<src/network_drivers/transport/tcp/tcp.c>",
+        "+<src/network_drivers/application/dns/dial/dial.c>",
+        "+<src/network_drivers/transport/tcp/client/client.c>",
+        "+<src/network_drivers/transport/tcp/protocol/protocol.c>",
+        "+<src/network_drivers/transport/tcp/server/server.c>",
+        "+<src/network_drivers/network/network.c>",
+        "+<src/network_drivers/application/dns/dns_resolver/dns_resolver.c>",
+        "+<src/network_drivers/application/dns/dns/dns.c>",
+        "+<src/network_drivers/transport/udp/udp.c>",
+        "+<src/network_drivers/transport/udp/server/server.c>",
+        "+<src/network_drivers/transport/udp/client/client.c>",
+        "+<src/shared/hex/hex.c>",
+        "+<src/network_drivers/transport/net_addr/net_addr.c>",
+        "+<src/ports/idemip/idemip_net.c>",
+        "+<src/network_drivers/transport/tcp/lower/lower.c>",
+        "+<test/core_setup/hal/host/host_link.c>",
+        "+<test/core_setup/hal/host/host_peer.c>",
+        "+<test/core_setup/hal/host/host_peer_conn.c>",
+        "+<src/server/storage/mnt/mnt.c>"
       ],
-      "tests": []
+      "tests": [
+        "unit/src/services/net/ws_client/test_ws_client_session"
+      ]
     },
     "native_ws_deflate": {
       "desc": "WebSocket permessage-deflate (RFC 7692) inbound path wired through the real WS\nstack. The suite covers handshake negotiation, the RSV1 frame path, and INFLATE delivery (with\nthe table scratch borrowed from the shared arena). Runs test_websocket with the\nfeature on (the deflate cases are #if-gated).",

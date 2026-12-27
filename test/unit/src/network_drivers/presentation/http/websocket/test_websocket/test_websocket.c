@@ -1,4 +1,4 @@
-// ProtoCore v2.0.3 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// ProtoCore v2.0.4 - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception
 //
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -545,6 +545,7 @@ void test_ws_parse_text_frame_sets_ready()
     TEST_ASSERT_EQUAL(WS_FRAME_READY, ws->parse_state);
 }
 
+// RFC 6455 sec 5.4: "Clients and servers MUST support receiving both fragmented and unfragmented messages."
 void test_ws_parse_payload_stored_correctly()
 {
     WsV.slot = 0;
@@ -582,6 +583,7 @@ void test_ws_parse_binary_frame_sets_ready()
     TEST_ASSERT_EQUAL(0x03, (int)ws->buf[2]);
 }
 
+// RFC 6455 sec 5.1: "The server MUST close the connection upon receiving a frame that is not masked."
 void test_ws_parse_zero_length_unmasked_frame()
 {
     WsV.slot = 0;
@@ -609,6 +611,7 @@ void test_ws_parse_zero_length_masked_frame()
     TEST_ASSERT_EQUAL(0, (int)ws->payload_len);
 }
 
+// RFC 6455 sec 5.1: "The server MUST close the connection upon receiving a frame that is not masked."
 void test_ws_reject_unmasked_data_frame()
 {
     WsV.slot = 0;
@@ -622,6 +625,7 @@ void test_ws_reject_unmasked_data_frame()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.2: "If an unknown opcode is received, the receiving endpoint MUST _Fail the WebSocket Connection_."
 void test_ws_reject_reserved_opcode()
 {
     WsV.slot = 0;
@@ -635,6 +639,7 @@ void test_ws_reject_reserved_opcode()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.5: "All control frames MUST have a payload length of 125 bytes or less and MUST NOT be fragmented."
 void test_ws_reject_fragmented_control_frame()
 {
     WsV.slot = 0;
@@ -648,6 +653,7 @@ void test_ws_reject_fragmented_control_frame()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.5: "All control frames MUST have a payload length of 125 bytes or less and MUST NOT be fragmented."
 void test_ws_reject_oversized_control_frame()
 {
     WsV.slot = 0;
@@ -685,6 +691,8 @@ void test_ws_parse_16bit_length_frame()
     TEST_ASSERT_EQUAL(129 & 0xFF, (int)ws->buf[129]);
 }
 
+// RFC 6455 sec 5.2: "If a nonzero value is received and none of the negotiated extensions defines the meaning of such a
+// nonzero value, the receiving endpoint MUST _Fail the WebSocket Connection_."
 void test_ws_parse_rsv1_set_closes_protocol()
 {
     WsV.slot = 0;
@@ -698,6 +706,8 @@ void test_ws_parse_rsv1_set_closes_protocol()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.2: "If a nonzero value is received and none of the negotiated extensions defines the meaning of such a
+// nonzero value, the receiving endpoint MUST _Fail the WebSocket Connection_."
 void test_ws_parse_rsv2_set_closes_protocol()
 {
     WsV.slot = 0;
@@ -711,6 +721,8 @@ void test_ws_parse_rsv2_set_closes_protocol()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.2: "If a nonzero value is received and none of the negotiated extensions defines the meaning of such a
+// nonzero value, the receiving endpoint MUST _Fail the WebSocket Connection_."
 void test_ws_parse_rsv3_set_closes_protocol()
 {
     WsV.slot = 0;
@@ -724,6 +736,9 @@ void test_ws_parse_rsv3_set_closes_protocol()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 10.4: "Implementations that have implementation- and/or platform-specific limitations regarding the
+// frame size or total message size after reassembly from multiple frames MUST protect themselves against exceeding
+// those limits."
 void test_ws_parse_64bit_length_closes_too_big()
 {
     WsV.slot = 0;
@@ -737,6 +752,9 @@ void test_ws_parse_64bit_length_closes_too_big()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 10.4: "Implementations that have implementation- and/or platform-specific limitations regarding the
+// frame size or total message size after reassembly from multiple frames MUST protect themselves against exceeding
+// those limits."
 void test_ws_parse_oversized_16bit_length_closes_too_big()
 {
     WsV.slot = 0;
@@ -765,6 +783,7 @@ void test_ws_fragment_start_waits_for_continuation()
     TEST_ASSERT_TRUE(ws->fragmenting);
 }
 
+// RFC 6455 sec 5.4: "Clients and servers MUST support receiving both fragmented and unfragmented messages."
 void test_ws_fragmented_message_reassembled()
 {
     WsV.slot = 0;
@@ -788,6 +807,7 @@ void test_ws_fragmented_message_reassembled()
     TEST_ASSERT_EQUAL_MEMORY("Hello", ws->buf, 5);
 }
 
+// RFC 6455 sec 5.4: "An endpoint MUST be capable of handling control frames in the middle of a fragmented message."
 void test_ws_control_frame_interleaved_in_fragments()
 {
     WsV.slot = 0;
@@ -809,6 +829,9 @@ void test_ws_control_frame_interleaved_in_fragments()
     TEST_ASSERT_EQUAL_MEMORY("Hello", ws->buf, 5);
 }
 
+// RFC 6455 sec 10.4: "Implementations that have implementation- and/or platform-specific limitations regarding the
+// frame size or total message size after reassembly from multiple frames MUST protect themselves against exceeding
+// those limits."
 void test_ws_fragment_accumulation_overflow_rejected()
 {
     WsV.slot = 0;
@@ -836,6 +859,8 @@ void test_ws_fragment_accumulation_overflow_rejected()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.4: "The fragments of one message MUST NOT be interleaved between the fragments of another message
+// unless an extension has been negotiated that can interpret the interleaving."
 void test_ws_continuation_without_start_rejected()
 {
     WsV.slot = 0;
@@ -849,6 +874,8 @@ void test_ws_continuation_without_start_rejected()
     TEST_ASSERT_EQUAL(WS_ERROR, ws->parse_state);
 }
 
+// RFC 6455 sec 5.4: "The fragments of one message MUST NOT be interleaved between the fragments of another message
+// unless an extension has been negotiated that can interpret the interleaving."
 void test_ws_new_data_frame_during_fragmentation_rejected()
 {
     WsV.slot = 0;
@@ -923,6 +950,8 @@ void test_ws_parse_stops_at_frame_ready()
     TEST_ASSERT_EQUAL(WS_FRAME_READY, ws->parse_state);
 }
 
+// RFC 6455 sec 7.1.7: "An endpoint MUST NOT continue to attempt to process data (including a responding Close frame)
+// from the remote endpoint after being instructed to _Fail the WebSocket Connection_."
 void test_ws_parse_stops_after_close()
 {
     WsV.slot = 0;
@@ -1028,6 +1057,8 @@ void test_ws_parse_mask_applied_correctly()
     TEST_ASSERT_EQUAL('H', (char)ws->buf[0]);
 }
 
+// RFC 6455 sec 8.1: "When an endpoint is to interpret a byte stream as UTF-8 but finds that the byte stream is not, in
+// fact, a valid UTF-8 stream, that endpoint MUST _Fail the WebSocket Connection_."
 void test_ws_text_invalid_utf8_rejected()
 {
     WsV.slot = 0;
@@ -1738,6 +1769,7 @@ void test_ws_send_frame_null_payload_with_nonzero_length()
     tcp_capture_disable();
 }
 
+// RFC 6455 sec 5.1: "A server MUST NOT mask any frames that it sends to the client."
 void test_ws_send_frame_fits_within_frag_size_single_frame()
 {
     WsV.slot = 0;
